@@ -230,6 +230,7 @@ export default function CountersPage() {
           onSubmit={(values) =>
             createCounter.mutate({
               ...values,
+              showInToday: true,
               timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
             })
           }

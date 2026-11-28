@@ -11,8 +11,12 @@ import {
   readBoardListSubmode,
   readBoardViewMode,
   readCollapsedBoardIds,
+  readHiddenScheduleCounterIds,
+  readScheduleCountersCollapsed,
   writeCollapsedBoardIds,
+  writeHiddenScheduleCounterIds,
   writeJsonObject,
+  writeScheduleCountersCollapsed,
 } from "./task-board-preferences";
 
 describe("task board preferences", () => {
@@ -77,6 +81,21 @@ describe("task board preferences", () => {
     ]);
     expect(readCollapsedBoardIds("schedule:tomorrow")).toEqual(["board-c"]);
     expect(readCollapsedBoardIds("schedule:missing")).toEqual([]);
+  });
+
+  it("stores hidden counters once for today and tomorrow", () => {
+    writeHiddenScheduleCounterIds(["counter-a", "counter-b"]);
+    expect(readHiddenScheduleCounterIds()).toEqual(["counter-a", "counter-b"]);
+    writeHiddenScheduleCounterIds([]);
+    expect(readHiddenScheduleCounterIds()).toEqual([]);
+  });
+
+  it("stores whether the counters section is collapsed per day", () => {
+    writeScheduleCountersCollapsed("schedule:today", true);
+    writeScheduleCountersCollapsed("schedule:tomorrow", false);
+    expect(readScheduleCountersCollapsed("schedule:today")).toBe(true);
+    expect(readScheduleCountersCollapsed("schedule:tomorrow")).toBe(false);
+    expect(readScheduleCountersCollapsed("schedule:missing")).toBe(false);
   });
 
   it("rejects invalid stored values", () => {

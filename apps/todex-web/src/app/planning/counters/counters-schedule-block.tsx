@@ -1,7 +1,12 @@
 "use client";
 
+import { useMemo } from "react";
 import Link from "next/link";
 import { addDaysToDate } from "@repo/api/todex";
+import type { Counter } from "@repo/api/todex";
+import { cn } from "@repo/ui";
+
+import { ChevronIcon } from "@components/icons";
 
 import { useCountersEnabled } from "../../settings/use-counters-enabled";
 import { groupBySection, localToday } from "./counter-helpers";
@@ -9,28 +14,49 @@ import { CounterRow } from "./counter-row";
 import { useCounterList, useCounterSections } from "./use-counters";
 
 /**
- * The Counters scheduled for one day, in Today or Tomorrow. Nothing is loaded
- * while the module is turned off.
+ * Counters scheduled on Today or Tomorrow, in the Counters page order.
+ * Nothing is loaded while the module is off or this is not a day view.
  */
-export function CountersScheduleBlock({ schedule }: ScheduleProps) {
-  const { enabled } = useCountersEnabled();
-  return enabled ? <ScheduledCounters schedule={schedule} /> : null;
+export function useScheduledCounters(schedule: "today" | "tomorrow" | null) {
+  const { enabled: moduleEnabled } = useCountersEnabled();
+  const active = moduleEnabled && schedule !== null;
+  const sections = useCounterSections(active);
+  const today = localToday();
+  const date = schedule === "tomorrow" ? addDaysToDate(today, 1) : today;
+  const list = useCounterList("active", date, active);
+  const counters = useMemo(() => {
+    if (!active || list.isPlaceholderData || sections.isLoading) return [];
+    return groupBySection(list.data ?? [], sections.data ?? [])
+      .flatMap((group) => group.counters)
+      .filter((counter) => counter.week[6]?.tracked);
+  }, [
+    active,
+    list.data,
+    list.isPlaceholderData,
+    sections.data,
+    sections.isLoading,
+  ]);
+
+  return {
+    enabled: active,
+    counters,
+    isError: active && list.isError,
+    isLoading:
+      active &&
+      (list.isLoading || list.isPlaceholderData || sections.isLoading),
+  };
 }
 
-/** Kept visually apart from Tasks so the two are never mistaken for each other. */
-function ScheduledCounters({ schedule }: ScheduleProps) {
-  const sections = useCounterSections();
-  const today = localToday();
-  const date = schedule === "today" ? today : addDaysToDate(today, 1);
-  const { data, isError } = useCounterList("active", date);
-  // The strip ends on the block's own day. The order is the Counters page's.
-  const counters = groupBySection(data ?? [], sections.data ?? [])
-    .flatMap((group) => group.counters)
-    .filter((counter) => counter.showInToday && counter.week[6]?.tracked);
-
+/** Last section of Today and Tomorrow. Hidden Counters are omitted by the caller. */
+export function CountersScheduleBlock({
+  counters,
+  isError,
+  collapsed,
+  onToggleCollapsed,
+}: ScheduleBlockProps) {
   if (isError) {
     return (
-      <p className="mb-6 text-sm text-muted-foreground">
+      <p className="mt-6 text-sm text-muted-foreground">
         Could not load counters.
       </p>
     );
@@ -40,31 +66,46 @@ function ScheduledCounters({ schedule }: ScheduleProps) {
   return (
     <section
       aria-labelledby="schedule-counters-heading"
-      className="mb-6 flex shrink-0 flex-col gap-2 rounded-2xl border border-dashed border-border p-2"
+      className="mt-6 flex shrink-0 flex-col gap-2"
     >
-      <div className="flex items-baseline justify-between gap-3 px-3 pt-1">
-        <h2
-          id="schedule-counters-heading"
-          className="text-sm font-medium text-muted-foreground"
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold hover:bg-surface"
+          onClick={onToggleCollapsed}
         >
-          Counters
-        </h2>
+          <ChevronIcon
+            size={14}
+            className={cn(
+              "text-muted-foreground transition-transform",
+              !collapsed && "rotate-90",
+            )}
+          />
+          <span id="schedule-counters-heading">Counters</span>
+          <span className="text-muted-foreground">{counters.length}</span>
+        </button>
         <Link
           href="/planning/counters"
-          className="text-xs text-muted-foreground hover:text-foreground"
+          className="px-1 text-xs text-muted-foreground hover:text-foreground"
         >
           All
         </Link>
       </div>
-      <ul className="flex flex-col gap-2">
-        {counters.map((counter) => (
-          <CounterRow key={counter.id} counter={counter} />
-        ))}
-      </ul>
+      {collapsed ? null : (
+        <ul className="flex flex-col gap-2">
+          {counters.map((counter) => (
+            <CounterRow key={counter.id} counter={counter} />
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
 
-interface ScheduleProps {
-  schedule: "today" | "tomorrow";
+interface ScheduleBlockProps {
+  counters: Counter[];
+  isError: boolean;
+  collapsed: boolean;
+  onToggleCollapsed: () => void;
 }

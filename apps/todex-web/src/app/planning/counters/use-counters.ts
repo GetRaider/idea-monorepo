@@ -25,10 +25,15 @@ export const COUNTERS_QUERY_KEY = ["counters"] as const;
 const SECTIONS_QUERY_KEY = [...COUNTERS_QUERY_KEY, "sections"] as const;
 
 // Task completions change Counters from other screens, so reads are never fresh.
-export function useCounterList(status: CounterStatus, until: string) {
+export function useCounterList(
+  status: CounterStatus,
+  until: string,
+  enabled = true,
+) {
   return useQuery({
     queryKey: [...COUNTERS_QUERY_KEY, "list", status, until],
     queryFn: () => todexClient.counters.list(status, until),
+    enabled,
     staleTime: 0,
     placeholderData: keepPreviousData,
   });
@@ -43,10 +48,11 @@ export function useCounter(counterId: string, until: string) {
   });
 }
 
-export function useCounterSections() {
+export function useCounterSections(enabled = true) {
   return useQuery({
     queryKey: SECTIONS_QUERY_KEY,
     queryFn: () => todexClient.counterSections.list(),
+    enabled,
   });
 }
 

@@ -9,6 +9,10 @@ export const BOARD_LIST_SUBMODE_STORAGE_KEY = "todex:board-list-submode:v1";
 export const BOARD_LIST_SORT_STORAGE_KEY = "todex:board-list-sort:v1";
 export const SCHEDULE_COLLAPSED_BOARDS_STORAGE_KEY =
   "todex:schedule-collapsed-boards:v1";
+export const SCHEDULE_HIDDEN_COUNTERS_STORAGE_KEY =
+  "todex:schedule-hidden-counters:v1";
+export const SCHEDULE_COUNTERS_COLLAPSED_STORAGE_KEY =
+  "todex:schedule-counters-collapsed:v1";
 
 export const DEFAULT_BOARD_VIEW_MODE: BoardViewMode = "kanban";
 export const DEFAULT_BOARD_LIST_SUBMODE: BoardListSubmode = "grouped";
@@ -89,6 +93,76 @@ export function writeCollapsedBoardIds(
   const map = readJsonObject(SCHEDULE_COLLAPSED_BOARDS_STORAGE_KEY);
   map[contextKey] = [...spaceIds];
   writeJsonObject(SCHEDULE_COLLAPSED_BOARDS_STORAGE_KEY, map);
+}
+
+export function readHiddenScheduleCounterIds(): string[] {
+  const stored = readJsonObject(SCHEDULE_HIDDEN_COUNTERS_STORAGE_KEY).ids;
+  if (!Array.isArray(stored)) return [];
+  return stored.filter(
+    (counterId): counterId is string => typeof counterId === "string",
+  );
+}
+
+export function writeHiddenScheduleCounterIds(
+  counterIds: Iterable<string>,
+): void {
+  writeJsonObject(SCHEDULE_HIDDEN_COUNTERS_STORAGE_KEY, {
+    ids: [...counterIds],
+  });
+}
+
+export function readScheduleCountersCollapsed(contextKey: string): boolean {
+  return (
+    readJsonObject(SCHEDULE_COUNTERS_COLLAPSED_STORAGE_KEY)[contextKey] === true
+  );
+}
+
+export function writeScheduleCountersCollapsed(
+  contextKey: string,
+  collapsed: boolean,
+): void {
+  const map = readJsonObject(SCHEDULE_COUNTERS_COLLAPSED_STORAGE_KEY);
+  map[contextKey] = collapsed;
+  writeJsonObject(SCHEDULE_COUNTERS_COLLAPSED_STORAGE_KEY, map);
+}
+
+/** Hidden Counters are one list for Today and Tomorrow. Collapse is per view. */
+export function useScheduleCounterPreferences(contextKey: string | null) {
+  const [hiddenCounterIds, setHiddenCounterIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [countersCollapsed, setCountersCollapsed] = useState(false);
+
+  useEffect(() => {
+    setHiddenCounterIds(new Set(readHiddenScheduleCounterIds()));
+    if (!contextKey) return;
+    setCountersCollapsed(readScheduleCountersCollapsed(contextKey));
+  }, [contextKey]);
+
+  const toggleCounterVisible = useCallback((counterId: string) => {
+    setHiddenCounterIds((current) => {
+      const next = new Set(current);
+      if (next.has(counterId)) next.delete(counterId);
+      else next.add(counterId);
+      writeHiddenScheduleCounterIds(next);
+      return next;
+    });
+  }, []);
+
+  const toggleCountersCollapsed = useCallback(() => {
+    setCountersCollapsed((current) => {
+      const next = !current;
+      if (contextKey) writeScheduleCountersCollapsed(contextKey, next);
+      return next;
+    });
+  }, [contextKey]);
+
+  return {
+    hiddenCounterIds,
+    countersCollapsed,
+    toggleCounterVisible,
+    toggleCountersCollapsed,
+  };
 }
 
 export function useCollapsedScheduleBoards(contextKey: string | null) {

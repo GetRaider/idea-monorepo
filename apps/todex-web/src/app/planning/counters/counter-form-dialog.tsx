@@ -12,7 +12,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Switch,
 } from "@repo/ui";
 import { COUNTER_TARGET_MAX, DEFAULT_SPACE_COLOR } from "@repo/api/todex";
 import type { Counter, CounterRule, SpaceColor } from "@repo/api/todex";
@@ -42,7 +41,6 @@ export function CounterFormDialog({
     scheduleDraft(initial.schedule, localToday()),
   );
   const [target, setTarget] = useState(String(initial.target));
-  const [showInToday, setShowInToday] = useState(counter?.showInToday ?? true);
   const { data: sections = [] } = useCounterSections();
   const [sectionId, setSectionId] = useState(
     counter?.sectionId ?? defaultSectionId ?? NO_SECTION_ID,
@@ -66,7 +64,6 @@ export function CounterFormDialog({
       name: name.trim(),
       schedule,
       target: targetNumber,
-      showInToday,
       sectionId: sectionId === NO_SECTION_ID ? null : sectionId,
       color,
     });
@@ -130,14 +127,6 @@ export function CounterFormDialog({
           <p className="text-sm font-medium">Color</p>
           <SpaceColorPicker value={color} onChange={setColor} />
         </div>
-        <label className="flex items-center justify-between gap-3 text-sm">
-          Show in Today/Tomorrow
-          <Switch
-            checked={showInToday}
-            onCheckedChange={setShowInToday}
-            aria-label="Show in Today/Tomorrow"
-          />
-        </label>
         <DialogActions>
           <Button type="button" variant="ghost" onClick={onClose}>
             Cancel
@@ -158,7 +147,6 @@ const DEFAULT_RULE: CounterRule = {
 
 export type CounterFormValues = CounterRule & {
   name: string;
-  showInToday: boolean;
   sectionId: string | null;
   color: SpaceColor;
 };

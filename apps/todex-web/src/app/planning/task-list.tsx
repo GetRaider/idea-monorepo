@@ -44,6 +44,7 @@ import { toast } from "sonner";
 
 import {
   ChevronIcon,
+  CounterIcon,
   RowsIcon,
   SettingsIcon,
   SortIcon,
@@ -62,9 +63,13 @@ import {
   TasksBreadcrumb,
 } from "./task-board.ui";
 import { useBoardPreferences } from "./board-preferences-provider";
-import { CountersScheduleBlock } from "./counters/counters-schedule-block";
+import {
+  CountersScheduleBlock,
+  useScheduledCounters,
+} from "./counters/counters-schedule-block";
 import {
   useCollapsedScheduleBoards,
+  useScheduleCounterPreferences,
   type BoardListSubmode,
   type BoardViewMode,
 } from "./task-board-preferences";
@@ -147,6 +152,18 @@ export function TaskList() {
     view.kind === "schedule" ? `schedule:${view.schedule}` : null;
   const { collapsedBoardIds, toggleBoardCollapsed } =
     useCollapsedScheduleBoards(scheduleContextKey);
+  const scheduledCounters = useScheduledCounters(
+    view.kind === "schedule" ? view.schedule : null,
+  );
+  const {
+    hiddenCounterIds,
+    countersCollapsed,
+    toggleCounterVisible,
+    toggleCountersCollapsed,
+  } = useScheduleCounterPreferences(scheduleContextKey);
+  const visibleScheduleCounters = scheduledCounters.counters.filter(
+    (counter) => !hiddenCounterIds.has(counter.id),
+  );
   const visibleGroups = useMemo(() => {
     if (view.kind !== "board") return groups;
     if (!selectedAreaId) {
@@ -541,6 +558,16 @@ export function TaskList() {
               showTasks={spaceId ? showTasks : undefined}
               onShowEpicsChange={setShowEpics}
               onShowTasksChange={setShowTasks}
+              scheduleCounters={
+                scheduledCounters.enabled
+                  ? scheduledCounters.counters.map((counter) => ({
+                      id: counter.id,
+                      name: counter.name,
+                      visible: !hiddenCounterIds.has(counter.id),
+                    }))
+                  : undefined
+              }
+              onToggleScheduleCounter={toggleCounterVisible}
             />
             {view.kind === "board" ? (
               <DropdownMenu>
@@ -586,9 +613,6 @@ export function TaskList() {
             )}
           </div>
         </div>
-        {view.kind === "schedule" ? (
-          <CountersScheduleBlock schedule={view.schedule} />
-        ) : null}
         {view.kind === "schedule" && boards.length === 0 ? (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
             <span>Create a space to schedule tasks.</span>
@@ -633,6 +657,14 @@ export function TaskList() {
             </DragOverlay>
           </DndContext>
         )}
+        {view.kind === "schedule" ? (
+          <CountersScheduleBlock
+            counters={visibleScheduleCounters}
+            isError={scheduledCounters.isError}
+            collapsed={countersCollapsed}
+            onToggleCollapsed={toggleCountersCollapsed}
+          />
+        ) : null}
       </section>
     </StageNameProvider>
   );
@@ -1035,6 +1067,8 @@ function ViewSettingsMenu({
   onListSortChange,
   onShowEpicsChange,
   onShowTasksChange,
+  scheduleCounters,
+  onToggleScheduleCounter,
 }: ViewSettingsMenuProps) {
   return (
     <Popover>
@@ -1152,6 +1186,30 @@ function ViewSettingsMenu({
             <ProgressStageSettings spaceId={spaceId} />
           </>
         ) : null}
+        {scheduleCounters && scheduleCounters.length > 0 ? (
+          <>
+            <div className="mx-2 my-1 h-px bg-border" />
+            <p className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">
+              Counters
+            </p>
+            <div className="max-h-64 overflow-auto">
+              {scheduleCounters.map((counter) => (
+                <SettingsRow
+                  key={counter.id}
+                  icon={<CounterIcon size={16} />}
+                  label={counter.name}
+                  control={
+                    <SettingsChoice
+                      label={counter.visible ? "On" : "Off"}
+                      pressed={counter.visible}
+                      onClick={() => onToggleScheduleCounter?.(counter.id)}
+                    />
+                  }
+                />
+              ))}
+            </div>
+          </>
+        ) : null}
       </PopoverContent>
     </Popover>
   );
@@ -1161,7 +1219,9 @@ function SettingsRow({ icon, label, control }: SettingsRowProps) {
   return (
     <div className="flex items-center gap-3 px-2.5 py-2">
       <span className="text-muted-foreground">{icon}</span>
-      <span className="min-w-0 flex-1 text-sm text-foreground">{label}</span>
+      <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+        {label}
+      </span>
       {control}
     </div>
   );
@@ -1289,6 +1349,12 @@ interface ViewSettingsMenuProps {
   }) => void;
   onShowEpicsChange?: (next: boolean) => void;
   onShowTasksChange?: (next: boolean) => void;
+  scheduleCounters?: ReadonlyArray<{
+    id: string;
+    name: string;
+    visible: boolean;
+  }>;
+  onToggleScheduleCounter?: (counterId: string) => void;
 }
 
 interface SettingsRowProps {

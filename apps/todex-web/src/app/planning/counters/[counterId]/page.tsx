@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Button, Spinner, Switch } from "@repo/ui";
+import { Button, Spinner } from "@repo/ui";
 import { formatCounterRule } from "@repo/api/todex";
 import type { CounterDetail } from "@repo/api/todex";
 
@@ -71,17 +71,6 @@ function CounterCard({
               weeksBack={week.weeksBack}
               onChange={week.setWeeksBack}
             />
-            <label className="mr-2 flex items-center gap-2 text-sm">
-              <Switch
-                checked={counter.showInToday}
-                disabled={update.isPending}
-                onCheckedChange={(showInToday) =>
-                  update.mutate({ showInToday })
-                }
-                aria-label="Show in Today/Tomorrow"
-              />
-              Show in Today/Tomorrow
-            </label>
             <Button
               size="sm"
               variant="outline"

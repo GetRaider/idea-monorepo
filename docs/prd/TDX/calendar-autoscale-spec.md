@@ -11,6 +11,7 @@ The autoscale engine is a **pure TypeScript function in `todex-api`**:
 Recurring events are expanded **on the server** with the existing `expandRecurrenceStarts` from `@repo/api/todex`, the same helper the web's `eventBlocks()` uses. Masters and exceptions are merged the same way. A moved or resized occurrence becomes a normal series exception (`seriesEventId` + `originalStart`). A dropped occurrence becomes a `cancelled` exception. The exception path already exists in `CalendarEventsService.upsertException`.
 
 Rejected alternatives:
+
 - Running the engine on the client: preview and apply could disagree, and the v3 AI agent needs it on the server anyway.
 - Pushing to Google in the request (today's `pushEvent` per call): an apply touches 5–20 instances, so it would be slow and fail halfway.
 - Storing the lock scope only in `autoscaleMode` on exception rows: an "unchanged" exception would get pushed to Google as a modified instance.
@@ -18,12 +19,14 @@ Rejected alternatives:
 ## Changes by area
 
 **`packages/api/src/todex/`** (shared contracts)
+
 - New `autoscale.ts`: Zod schemas and types for tiers, modes, allocations, day bounds, preview/apply/undo bodies and responses. Exported from `index.ts`.
 - `calendar.ts`: `CalendarEventSchema` gains `autoscaleMode`. `UpdateCalendarEventBodySchema` accepts `autoscaleMode`.
 - New `time-distribution.ts`: tiers, allocations, day bounds and the distribution GET/PUT contract. The tier travels in this contract; `SpaceSchema` is unchanged.
 - `user-preferences.ts`: adds `sleepMode` and `sleepMinMinutes`.
 
 **`apps/todex-api`**
+
 - `src/db/schema.ts` and hand-written drizzle migrations (the repo's latest snapshot is 0033, so `drizzle-kit generate` is not usable): `0046_calendar_time_distribution.sql` for Slice 2, later ones per slice. See Data model.
 - New `src/modules/calendar/autoscale/`:
   - `autoscale-engine.ts`: the pure engine (cut order, proportional split, P1 extend, 15-minute placement, splitting).
@@ -39,6 +42,7 @@ Rejected alternatives:
 - Actual time comes from `execution_sessions` (it already has `spaceId`) through the existing `ExecutionService.calendar` query logic.
 
 **`apps/todex-web/src/app/calendar/`**
+
 - New route `/planning/calendar/distribution` (`time-distribution-page.tsx`, linked from the calendar toolbar): Time Distribution grid (Spaces × Mon–Sun, tier, floor, cap, totals, unallocated of 168 h, planned-vs-allocation mismatch).
 - New `calendar-day-panel.tsx`: per-Space allocated / planned / actual / left (left = allocated − actual) for a day, plus a Mon–Sun week mode with unallocated of 168 h. Planned over the allocation is amber, under it sky. It opens from a "Time" toolbar button and shares the side slot with the Schedule panel (opening one closes the other).
 - New `calendar-day-bounds.tsx`: today's start and end in the toolbar (highlighted when changed from the weekday default). "Save & preview rescale" saves and opens the preview; "Save only" just saves.
@@ -48,16 +52,16 @@ Rejected alternatives:
 
 ## Data model
 
-| Change | Fields |
-| --- | --- |
-| `spaces` | `allocation_tier` enum `p0 \| p1 \| p2 \| p3`, nullable (null = no tier; engine treats it as P3) |
-| new `time_allocations` | `id`, `workspace_id`, `space_id` (FK cascade), `weekday` smallint 0–6 (0 = Sun, matches `TASK_WEEKDAYS`), `minutes`, `min_minutes`, `max_minutes`; unique `(space_id, weekday)`; checks `min ≤ minutes ≤ max` |
-| `calendar_events` | `autoscale_mode` enum `locked \| fixed_length \| flexible`, nullable, no default. null = inherit: the series mode for an exception, Flexible otherwise. On a master it applies to the series, on an exception to that occurrence. Nullable so exceptions pulled from Google inherit the series mode. |
-| new `autoscale_locks` | `id`, `workspace_id`, `event_id` (series master, FK cascade), `from_date` date, `until_date` date null (null = open-ended). One occurrence = `from = until`. |
-| new `day_bounds` | `workspace_id`, `weekday`, `default_start_minute`, `default_end_minute` (minutes from local midnight; end may be up to 1800 so a day can end after midnight, for example 24:00 or 01:30); PK `(workspace_id, weekday)` |
-| new `day_overrides` | `workspace_id`, `date` (local `YYYY-MM-DD`), `start_minute`, `end_minute`, `applied_diff` jsonb null (undo payload for the last apply), `applied_at`; PK `(workspace_id, date)` |
-| new `autoscale_pieces` | `event_id` (new one-off event created by a split, FK cascade), `source_event_id`, `date`; lets undo and repeat rescale find split pieces |
-| `user_preferences` | `sleep_mode` enum `derived \| blocks` default `derived`, `sleep_min_minutes` default 480 |
+| Change                 | Fields                                                                                                                                                                                                                                                                                               |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spaces`               | `allocation_tier` enum `p0 \| p1 \| p2 \| p3`, nullable (null = no tier; engine treats it as P3)                                                                                                                                                                                                     |
+| new `time_allocations` | `id`, `workspace_id`, `space_id` (FK cascade), `weekday` smallint 0–6 (0 = Sun, matches `TASK_WEEKDAYS`), `minutes`, `min_minutes`, `max_minutes`; unique `(space_id, weekday)`; checks `min ≤ minutes ≤ max`                                                                                        |
+| `calendar_events`      | `autoscale_mode` enum `locked \| fixed_length \| flexible`, nullable, no default. null = inherit: the series mode for an exception, Flexible otherwise. On a master it applies to the series, on an exception to that occurrence. Nullable so exceptions pulled from Google inherit the series mode. |
+| new `autoscale_locks`  | `id`, `workspace_id`, `event_id` (series master, FK cascade), `from_date` date, `until_date` date null (null = open-ended). One occurrence = `from = until`.                                                                                                                                         |
+| new `day_bounds`       | `workspace_id`, `weekday`, `default_start_minute`, `default_end_minute` (minutes from local midnight; end may be up to 1800 so a day can end after midnight, for example 24:00 or 01:30); PK `(workspace_id, weekday)`                                                                               |
+| new `day_overrides`    | `workspace_id`, `date` (local `YYYY-MM-DD`), `start_minute`, `end_minute`, `applied_diff` jsonb null (undo payload for the last apply), `applied_at`; PK `(workspace_id, date)`                                                                                                                      |
+| new `autoscale_pieces` | `event_id` (new one-off event created by a split, FK cascade), `source_event_id`, `date`; lets undo and repeat rescale find split pieces                                                                                                                                                             |
+| `user_preferences`     | `sleep_mode` enum `derived \| blocks` default `derived`, `sleep_min_minutes` default 480                                                                                                                                                                                                             |
 
 Effective mode for an occurrence, first match wins: event has no Space → `locked`; `organizerSelf = false` → `locked`; an `autoscale_locks` row covers the date → `locked`; the exception's `autoscale_mode`; the master's `autoscale_mode`; Flexible. The resolver is `resolveAutoscaleMode` in `@repo/api/todex` (`autoscale.ts`), shared by the API and the web. The lock date is the occurrence's original local date.
 
@@ -69,13 +73,22 @@ type AllocationTier = "foundation" | "p1" | "p2" | "p3";
 type AutoscaleMode = "locked" | "fixed_length" | "flexible";
 
 type AutoscaleBlock = {
-  key: string;               // `${eventId}@${originalStartIso}` or eventId
-  eventId: string; seriesEventId: string | null; originalStart: string | null;
-  spaceId: string | null; mode: AutoscaleMode;
-  start: string; end: string; // ISO
+  key: string; // `${eventId}@${originalStartIso}` or eventId
+  eventId: string;
+  seriesEventId: string | null;
+  originalStart: string | null;
+  spaceId: string | null;
+  mode: AutoscaleMode;
+  start: string;
+  end: string; // ISO
 };
 
-type RescaleRequest = { date: string; timeZone: string; start?: number; end?: number }; // minutes; omitted = current override/default
+type RescaleRequest = {
+  date: string;
+  timeZone: string;
+  start?: number;
+  end?: number;
+}; // minutes; omitted = current override/default
 
 type RescaleChange =
   | { kind: "moved" | "resized"; key: string; from: Interval; to: Interval }
@@ -83,31 +96,40 @@ type RescaleChange =
   | { kind: "dropped"; key: string; from: Interval };
 
 type RescalePreview = {
-  planHash: string;          // hash of input blocks + bounds; apply rejects on mismatch (409)
+  planHash: string; // hash of input blocks + bounds; apply rejects on mismatch (409)
   changes: RescaleChange[];
-  perSpace: { spaceId: string; allocated: number; before: number; after: number }[];
-  deficit: null | { minutes: number; bySpace: { spaceId: string; minutes: number }[] };
+  perSpace: {
+    spaceId: string;
+    allocated: number;
+    before: number;
+    after: number;
+  }[];
+  deficit: null | {
+    minutes: number;
+    bySpace: { spaceId: string; minutes: number }[];
+  };
 };
 ```
 
 Routes (all `WorkspaceGuard`, Zod-validated like `calendar.controller.ts`):
 
-| Method | Path | Body / query → result |
-| --- | --- | --- |
-| GET / PUT | `/calendar/distribution` | allocations, tiers and day bounds for the workspace; PUT replaces only the listed Spaces and weekdays |
-| GET | `/calendar/autoscale-locks` | the workspace's date locks |
-| POST / DELETE | `/calendar/autoscale-locks/:eventId` / `:id` | `{ fromDate, untilDate \| null }` adds a lock on a series (400 for a one-off event); DELETE removes one |
-| GET | `/calendar/overview?from&to&timeZone` | `from`/`to` are local dates, inclusive, at most 31 days → per day: `{ date, weekday, spaces: [{ spaceId, allocated, planned, actual }] }` (minutes; Spaces with no time that day are left out) |
-| GET / PUT | `/calendar/days/:date` | `{ startMinute, endMinute }` → `{ date, startMinute, endMinute, overridden }`; GET falls back to the weekday default; PUT saves the override (no rescale) |
-| POST | `/calendar/autoscale/preview` | `{ date, timeZone, startMinute?, endMinute? }` (both bounds or neither; neither = the date's saved bounds) → `RescalePreview` plus `dayStart`, `window` and the input `blocks` (key, event ids, title, Space, mode, minutes). `planHash` covers blocks, Spaces and window but not `now`. Writes nothing. |
-| POST | `/calendar/autoscale/apply` | `RescaleRequest & { planHash }` → `RescalePreview` (applied) or 409 |
-| POST | `/calendar/autoscale/undo` | `{ date, timeZone }` → restores `applied_diff`, re-queues the Google push |
+| Method        | Path                                         | Body / query → result                                                                                                                                                                                                                                                                                    |
+| ------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET / PUT     | `/calendar/distribution`                     | allocations, tiers and day bounds for the workspace; PUT replaces only the listed Spaces and weekdays                                                                                                                                                                                                    |
+| GET           | `/calendar/autoscale-locks`                  | the workspace's date locks                                                                                                                                                                                                                                                                               |
+| POST / DELETE | `/calendar/autoscale-locks/:eventId` / `:id` | `{ fromDate, untilDate \| null }` adds a lock on a series (400 for a one-off event); DELETE removes one                                                                                                                                                                                                  |
+| GET           | `/calendar/overview?from&to&timeZone`        | `from`/`to` are local dates, inclusive, at most 31 days → per day: `{ date, weekday, spaces: [{ spaceId, allocated, planned, actual }] }` (minutes; Spaces with no time that day are left out)                                                                                                           |
+| GET / PUT     | `/calendar/days/:date`                       | `{ startMinute, endMinute }` → `{ date, startMinute, endMinute, overridden }`; GET falls back to the weekday default; PUT saves the override (no rescale)                                                                                                                                                |
+| POST          | `/calendar/autoscale/preview`                | `{ date, timeZone, startMinute?, endMinute? }` (both bounds or neither; neither = the date's saved bounds) → `RescalePreview` plus `dayStart`, `window` and the input `blocks` (key, event ids, title, Space, mode, minutes). `planHash` covers blocks, Spaces and window but not `now`. Writes nothing. |
+| POST          | `/calendar/autoscale/apply`                  | `RescaleRequest & { planHash }` → `RescalePreview` (applied) or 409                                                                                                                                                                                                                                      |
+| POST          | `/calendar/autoscale/undo`                   | `{ date, timeZone }` → restores `applied_diff`, re-queues the Google push                                                                                                                                                                                                                                |
 
 Queue job `calendar-push`: `{ userId, workspaceId, eventIds: string[] }`, `jobId = autoscale-${workspaceId}-${date}-${appliedAt}`, 3 attempts with exponential backoff.
 
 ## Risks & unknowns
 
 Verified in code:
+
 - Exceptions (`seriesEventId` + `originalStart`, `cancelled`) and `upsertException` exist.
 - `pushRow` uses `sendUpdates: "none"` and refuses `organizerSelf = false`.
 - BullMQ queue/worker pattern exists.
@@ -116,6 +138,7 @@ Verified in code:
 - The minimum timed event of 15 minutes is already enforced (`MIN_TIMED_EVENT_MS`).
 
 Not verified / risky:
+
 - **Split pieces of a recurring occurrence.** One occurrence can hold only one exception row, so a second piece has to be a new one-off event, and a new event gets pushed to Google as a separate event. Slice 6 owns this and tracks it in `autoscale_pieces`.
 - **Events with only `rawRrule`** (Google rules that `rruleToRecurrence` can't parse) are not expanded today, not even on the web. The engine treats them as Locked and only sees their first instance. That is acceptable for v1.
 - **Timezone.** The server stores no user timezone, and the web sends `deviceTimeZone()`. Autoscale requests carry `timeZone`, and `date` / `weekday` are resolved in it.
@@ -201,6 +224,7 @@ Not verified / risky:
 ### Follow-up slices (agreed 2026-12-04, after a UX review)
 
 **Slice 8: Quick UX fixes and toolbar**
+
 - Status: done (not yet checked in the browser). During a preview the grid shows one day, derived from state, so the saved day count is kept. Undo stays available as an "Undo rescale" button next to the day-bounds chip until any event changes.
 - Rename the Foundation tier to P0: enum value `foundation` → `p0` (migration `ALTER TYPE ... RENAME VALUE`), plus labels.
 - The drag-selection on the grid uses the foreground colour (dashed border, faint fill) instead of purple.
@@ -220,6 +244,7 @@ Not verified / risky:
   - The Apply note is no longer hidden by the floating button.
 
 **Slice 9: Day anchored to events**
+
 - Status: done.
   - `day_bounds.start_anchor_event_id` / `end_anchor_event_id` (migration 0052) must be series masters; `GET /calendar/days/:date?timeZone=` resolves them. The start is the first occurrence of the start anchor that day; the end is the first occurrence of the end anchor between 12:00 and 06:00 next day. An override still wins, and without a time zone the fixed times are used.
   - The Distribution page sets one anchor for every weekday.
@@ -230,6 +255,7 @@ Not verified / risky:
 - Derived sleep uses the anchor events when there are any.
 
 **Slice 10: Event buffers**
+
 - Status: done (not yet checked in the browser).
   - Migration 0053.
   - The engine block carries `buffer` minutes, and Space totals leave them out.

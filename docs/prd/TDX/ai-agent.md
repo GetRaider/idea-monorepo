@@ -1,11 +1,11 @@
 # AI agent
 
-| Field           | Value                                      |
-| --------------- | ------------------------------------------ |
-| Status          | Draft                                      |
-| Scope           | TDX                                        |
-| Apps / packages | `apps/todex-api`                           |
-| Created         | 2026-10-16                                 |
+| Field           | Value            |
+| --------------- | ---------------- |
+| Status          | Draft            |
+| Scope           | TDX              |
+| Apps / packages | `apps/todex-api` |
+| Created         | 2026-10-16       |
 
 ## Problem
 
@@ -166,7 +166,11 @@ interface ToolHandler {
   readonly name: string;
   readonly description: string;
   readonly parameters: ZodType;
-  handle(input: { workspaceId: string; userId: string; args: unknown }): Promise<unknown>;
+  handle(input: {
+    workspaceId: string;
+    userId: string;
+    args: unknown;
+  }): Promise<unknown>;
 }
 ```
 
@@ -196,18 +200,18 @@ Call path: `AgentOrchestrator` → `ToolExecutionLayer` → `ToolHandler.handle`
 
 `conversation_messages`
 
-| Column         | Type                                                        |
-| -------------- | ----------------------------------------------------------- |
-| id             | text pk                                                     |
-| conversation_id | text not null, fk `conversations.id` on delete cascade     |
-| job_id         | text null, fk `jobs.id`                                     |
-| agent_run_id   | text null, fk `agent_runs.id`                               |
-| position       | integer not null                                            |
-| role           | text not null (`system`, `user`, `assistant`, `tool`)       |
-| content        | text not null, default `""`                                 |
-| tool_calls     | jsonb null                                                  |
-| tool_call_id   | text null                                                   |
-| created_at     | timestamp not null                                          |
+| Column          | Type                                                   |
+| --------------- | ------------------------------------------------------ |
+| id              | text pk                                                |
+| conversation_id | text not null, fk `conversations.id` on delete cascade |
+| job_id          | text null, fk `jobs.id`                                |
+| agent_run_id    | text null, fk `agent_runs.id`                          |
+| position        | integer not null                                       |
+| role            | text not null (`system`, `user`, `assistant`, `tool`)  |
+| content         | text not null, default `""`                            |
+| tool_calls      | jsonb null                                             |
+| tool_call_id    | text null                                              |
+| created_at      | timestamp not null                                     |
 
 Unique index on `(conversation_id, position)`.
 
@@ -215,21 +219,21 @@ Unique index on `(conversation_id, position)`.
 
 `jobs`
 
-| Column            | Type                                                                 |
-| ----------------- | -------------------------------------------------------------------- |
-| id                | text pk                                                              |
-| conversation_id   | text not null, fk `conversations.id` on delete cascade               |
-| workspace_id      | text not null, fk `workspaces.id` on delete cascade                  |
-| user_id           | text not null, fk `users.id`                                         |
-| user_message_id   | text not null, fk `conversation_messages.id`                         |
-| status            | enum `agent_job_status`: `pending`, `running`, `completed`, `failed` |
-| idempotency_key   | text not null                                                        |
-| error_code        | text null                                                            |
-| error_message     | text null                                                            |
-| started_at        | timestamp null                                                       |
-| finished_at       | timestamp null                                                       |
-| created_at        | timestamp not null                                                   |
-| updated_at        | timestamp not null                                                   |
+| Column          | Type                                                                 |
+| --------------- | -------------------------------------------------------------------- |
+| id              | text pk                                                              |
+| conversation_id | text not null, fk `conversations.id` on delete cascade               |
+| workspace_id    | text not null, fk `workspaces.id` on delete cascade                  |
+| user_id         | text not null, fk `users.id`                                         |
+| user_message_id | text not null, fk `conversation_messages.id`                         |
+| status          | enum `agent_job_status`: `pending`, `running`, `completed`, `failed` |
+| idempotency_key | text not null                                                        |
+| error_code      | text null                                                            |
+| error_message   | text null                                                            |
+| started_at      | timestamp null                                                       |
+| finished_at     | timestamp null                                                       |
+| created_at      | timestamp not null                                                   |
+| updated_at      | timestamp not null                                                   |
 
 Unique index on `(conversation_id, idempotency_key)`.
 
@@ -237,40 +241,40 @@ The job does not have a `message` or `result` column. The user text is the linke
 
 `agent_runs`
 
-| Column            | Type                                                          |
-| ----------------- | ------------------------------------------------------------- |
-| id                | text pk                                                       |
-| job_id            | text not null, fk `jobs.id` on delete cascade                 |
-| attempt           | integer not null                                              |
-| status            | enum `agent_run_status`: `running`, `completed`, `failed`     |
-| model             | text not null                                                 |
-| outcome_text      | text null                                                     |
-| prompt_tokens     | integer not null, default 0                                   |
-| completion_tokens | integer not null, default 0                                   |
-| iteration_count   | integer not null, default 0                                   |
-| max_iterations    | integer not null                                              |
-| max_duration_ms   | integer not null                                              |
-| max_tokens        | integer not null                                              |
-| error_code        | text null                                                     |
-| error_message     | text null                                                     |
-| started_at        | timestamp not null                                            |
-| finished_at       | timestamp null                                                |
+| Column            | Type                                                      |
+| ----------------- | --------------------------------------------------------- |
+| id                | text pk                                                   |
+| job_id            | text not null, fk `jobs.id` on delete cascade             |
+| attempt           | integer not null                                          |
+| status            | enum `agent_run_status`: `running`, `completed`, `failed` |
+| model             | text not null                                             |
+| outcome_text      | text null                                                 |
+| prompt_tokens     | integer not null, default 0                               |
+| completion_tokens | integer not null, default 0                               |
+| iteration_count   | integer not null, default 0                               |
+| max_iterations    | integer not null                                          |
+| max_duration_ms   | integer not null                                          |
+| max_tokens        | integer not null                                          |
+| error_code        | text null                                                 |
+| error_message     | text null                                                 |
+| started_at        | timestamp not null                                        |
+| finished_at       | timestamp null                                            |
 
 Unique index on `(job_id, attempt)`.
 
 `agent_tool_executions`
 
-| Column       | Type                                                |
-| ------------ | --------------------------------------------------- |
-| id           | text pk                                             |
-| job_id       | text not null, fk `jobs.id` on delete cascade       |
-| agent_run_id | text not null, fk `agent_runs.id`                   |
-| tool_call_id | text not null                                       |
-| tool_name    | text not null                                       |
-| arguments    | jsonb not null                                      |
-| status       | text not null (`completed` or `failed`)             |
-| result       | jsonb not null                                      |
-| created_at   | timestamp not null                                  |
+| Column       | Type                                          |
+| ------------ | --------------------------------------------- |
+| id           | text pk                                       |
+| job_id       | text not null, fk `jobs.id` on delete cascade |
+| agent_run_id | text not null, fk `agent_runs.id`             |
+| tool_call_id | text not null                                 |
+| tool_name    | text not null                                 |
+| arguments    | jsonb not null                                |
+| status       | text not null (`completed` or `failed`)       |
+| result       | jsonb not null                                |
+| created_at   | timestamp not null                            |
 
 Unique index on `(job_id, tool_call_id)`.
 
@@ -311,13 +315,13 @@ Insert order for a new turn: `conversations` (already exists) → `conversation_
 
 Task pack argument schemas (the only pack in this iteration):
 
-| Tool          | Fields                                                                 |
-| ------------- | ---------------------------------------------------------------------- |
-| `list_tasks`  | `boardId: string`                                                      |
-| `get_task`    | `taskId: string`                                                       |
+| Tool          | Fields                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `list_tasks`  | `boardId: string`                                                                                                                     |
+| `get_task`    | `taskId: string`                                                                                                                      |
 | `create_task` | `taskBoardId: string`, `summary: string`, optional `description`, `status`, `priority` using the same enums as `CreateTaskBodySchema` |
-| `update_task` | `taskId: string`, optional `summary`, `description`, `status`, `priority` |
-| `delete_task` | `taskId: string`                                                       |
+| `update_task` | `taskId: string`, optional `summary`, `description`, `status`, `priority`                                                             |
+| `delete_task` | `taskId: string`                                                                                                                      |
 
 `create_task` / `update_task` pass only those fields into `TasksService`. They do not accept recurrence, estimation, dates, area, or parent id in this slice. A later revision of the task pack can widen the schema without changing these tables.
 
@@ -358,16 +362,16 @@ N/A.
 
 - **Env vars** in `apps/todex-api/src/env/env.ts` and `.env.example`. Add `REDIS_URL` to `turbo.json` `globalEnv`. `AI_PROVIDER`, `AI_MODEL`, `AI_API_KEY`, and `AI_BASE_URL` are already global.
 
-| Variable                | Rule                                                                 |
-| ----------------------- | -------------------------------------------------------------------- |
-| `REDIS_URL`             | required URL, local default `redis://localhost:6379`                 |
-| `AI_PROVIDER`           | `local` or `external`, default `local`                               |
-| `AI_MODEL`              | default `llama3.1:8b`                                                |
+| Variable                | Rule                                                                   |
+| ----------------------- | ---------------------------------------------------------------------- |
+| `REDIS_URL`             | required URL, local default `redis://localhost:6379`                   |
+| `AI_PROVIDER`           | `local` or `external`, default `local`                                 |
+| `AI_MODEL`              | default `llama3.1:8b`                                                  |
 | `AI_BASE_URL`           | required when provider is `local`, default `http://localhost:11434/v1` |
-| `AI_API_KEY`            | optional; local client uses `ollama` when empty                     |
-| `AGENT_MAX_ITERATIONS`  | optional positive int, default `8`                                   |
-| `AGENT_MAX_DURATION_MS` | optional positive int, default `120000`                              |
-| `AGENT_MAX_TOKENS`      | optional positive int, default `8000`                                |
+| `AI_API_KEY`            | optional; local client uses `ollama` when empty                        |
+| `AGENT_MAX_ITERATIONS`  | optional positive int, default `8`                                     |
+| `AGENT_MAX_DURATION_MS` | optional positive int, default `120000`                                |
+| `AGENT_MAX_TOKENS`      | optional positive int, default `8000`                                  |
 
 In `NODE_ENV=test`, `REDIS_URL` and `AI_BASE_URL` may be absent. Tests must not open Redis or Ollama.
 

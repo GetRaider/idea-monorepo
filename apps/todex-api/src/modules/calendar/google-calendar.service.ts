@@ -19,6 +19,7 @@ import { accounts, users } from "../../db/auth-schema";
 import { mapCalendarEvent } from "../../db/mappers";
 import {
   calendarEvents,
+  calendarEventTasks,
   googleCalendarIntegrations,
   spaces,
   taskScheduleSlots,
@@ -325,15 +326,14 @@ export class GoogleCalendarService {
     const now = new Date();
     const values = {
       title: draft.title,
-      start: draft.start,
-      end: draft.end,
+      startAt: draft.start,
+      endAt: draft.end,
       allDay: draft.allDay,
       timeZone: draft.timeZone,
       recurrence: draft.recurringEventId ? null : draft.recurrence,
       rawRrule: draft.recurringEventId ? null : draft.rawRrule,
       description: draft.description,
       meetingUrl: draft.meetingUrl,
-      taskScope,
       participants: draft.participants,
       rsvpStatus: draft.rsvpStatus,
       googleEventId: draft.googleEventId,
@@ -341,7 +341,7 @@ export class GoogleCalendarService {
       googleUpdatedAt: draft.updated,
       organizerSelf: draft.organizerSelf,
       seriesEventId,
-      originalStart: draft.originalStart,
+      originalStartAt: draft.originalStart,
       cancelled: false,
       updatedAt: now,
     };
@@ -350,14 +350,17 @@ export class GoogleCalendarService {
         .update(calendarEvents)
         .set(values)
         .where(eq(calendarEvents.id, existing.id));
+      await this.writeScope(existing.id, taskScope);
       return;
     }
+    const id = randomUUID();
     await this.db.insert(calendarEvents).values({
-      id: randomUUID(),
+      id,
       workspaceId,
       createdAt: now,
       ...values,
     });
+    await this.writeScope(id, taskScope);
   }
 
   /**
@@ -446,7 +449,7 @@ export class GoogleCalendarService {
         description: tasks.description,
         status: tasks.status,
         priority: tasks.priority,
-        estimation: tasks.estimation,
+        estimation: tasks.estimationMinutes,
         spaceId: tasks.spaceId,
       })
       .from(tasks)
@@ -574,20 +577,25 @@ export class GoogleCalendarService {
     const scoped = await this.db
       .select({ seriesEventId: calendarEvents.seriesEventId })
       .from(calendarEvents)
+      .innerJoin(
+        calendarEventTasks,
+        eq(calendarEventTasks.eventId, calendarEvents.id),
+      )
       .where(
         and(
           eq(calendarEvents.workspaceId, workspaceId),
           isNotNull(calendarEvents.seriesEventId),
-          sql`jsonb_array_length(${calendarEvents.taskScope}) > 0`,
         ),
       );
     const withScopedExceptions = new Set(
       scoped.map((row) => row.seriesEventId),
     );
+    const scopes = await this.scopesOf(rows.map((row) => row.id));
     const current = rows.filter(
       (row) =>
-        (row.end > since || Boolean(row.recurrence || row.rawRrule)) &&
-        (row.taskScope.length > 0 || withScopedExceptions.has(row.id)),
+        (row.endAt > since || Boolean(row.recurrence || row.rawRrule)) &&
+        ((scopes.get(row.id)?.length ?? 0) > 0 ||
+          withScopedExceptions.has(row.id)),
     );
     for (const row of current) {
       try {
@@ -619,7 +627,7 @@ export class GoogleCalendarService {
       await this.pushRsvp(accessToken, calendarId, email, row);
       return;
     }
-    const event = mapCalendarEvent(row);
+    const event = mapCalendarEvent(row, await this.scopeOf(row.id));
     const scopeTasks = googleScopeTasks(
       await this.scopeTasks(workspaceId, event.taskScope),
       Boolean(event.recurrence || event.rawRrule),
@@ -795,10 +803,10 @@ export class GoogleCalendarService {
     if (!row.seriesEventId) return row.googleEventId;
     if (row.googleEventId) return row.googleEventId;
     const master = await this.findById(workspaceId, row.seriesEventId);
-    if (!master?.googleEventId || !row.originalStart) return null;
+    if (!master?.googleEventId || !row.originalStartAt) return null;
     return googleInstanceId(
       master.googleEventId,
-      row.originalStart,
+      row.originalStartAt,
       master.allDay,
       master.timeZone,
     );
@@ -843,7 +851,7 @@ export class GoogleCalendarService {
         summary: tasks.summary,
         status: tasks.status,
         priority: tasks.priority,
-        estimation: tasks.estimation,
+        estimation: tasks.estimationMinutes,
         recurrence: tasks.recurrence,
       })
       .from(tasks)
@@ -861,7 +869,7 @@ export class GoogleCalendarService {
           eq(calendarEvents.organizerSelf, true),
           eq(calendarEvents.cancelled, false),
           isNotNull(calendarEvents.googleEventId),
-          sql`${calendarEvents.taskScope} @> ${JSON.stringify([taskId])}::jsonb`,
+          sql`exists (select 1 from ${calendarEventTasks} where ${calendarEventTasks.eventId} = ${calendarEvents.id} and ${calendarEventTasks.taskId} = ${taskId})`,
         ),
       );
   }
@@ -871,6 +879,42 @@ export class GoogleCalendarService {
   private async linkedToEvent(workspaceId: string, taskId: string) {
     const links = await loadTaskLinks(this.db, workspaceId);
     return links.some((link) => link.taskId === taskId);
+  }
+
+  /** An event's task scope lives in `calendar_event_tasks`. */
+  private async writeScope(eventId: string, taskIds: string[]) {
+    await this.db
+      .delete(calendarEventTasks)
+      .where(eq(calendarEventTasks.eventId, eventId));
+    if (taskIds.length === 0) return;
+    await this.db
+      .insert(calendarEventTasks)
+      .values(
+        taskIds.map((taskId, position) => ({ eventId, taskId, position })),
+      );
+  }
+
+  private async scopeOf(eventId: string): Promise<string[]> {
+    return (await this.scopesOf([eventId])).get(eventId) ?? [];
+  }
+
+  private async scopesOf(eventIds: string[]) {
+    const scopes = new Map<string, string[]>();
+    if (eventIds.length === 0) return scopes;
+    const rows = await this.db
+      .select({
+        eventId: calendarEventTasks.eventId,
+        taskId: calendarEventTasks.taskId,
+      })
+      .from(calendarEventTasks)
+      .where(inArray(calendarEventTasks.eventId, eventIds))
+      .orderBy(asc(calendarEventTasks.position));
+    for (const row of rows) {
+      const current = scopes.get(row.eventId) ?? [];
+      current.push(row.taskId);
+      scopes.set(row.eventId, current);
+    }
+    return scopes;
   }
 
   private async tasksByIds(workspaceId: string, ids: string[]) {

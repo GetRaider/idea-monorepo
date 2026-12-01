@@ -411,22 +411,22 @@ The slice that introduces a behavior ships its tests. Slice 6 runs those suites 
 
 Dark, minimal, current Todex surfaces. Sidebar width stays `lg:w-[22rem]`.
 
-| Property        | Glyph            |
-| --------------- | ---------------- |
-| Task Progress   | `circle-dashed`  |
-| Time Used       | `clock`          |
-| Estimate        | `hourglass`      |
-| Executed        | `clock`          |
-| Progress Stage  | `milestone`      |
-| Complexity      | `gauge`          |
-| Space           | `box`            |
-| Section         | `layers`         |
-| Epic            | `folder`         |
-| Goal            | `target`         |
-| Parent          | `git-branch`     |
-| Schedule        | `calendar`       |
-| Due             | `calendar-clock` |
-| Repeat          | `repeat`         |
+| Property       | Glyph            |
+| -------------- | ---------------- |
+| Task Progress  | `circle-dashed`  |
+| Time Used      | `clock`          |
+| Estimate       | `hourglass`      |
+| Executed       | `clock`          |
+| Progress Stage | `milestone`      |
+| Complexity     | `gauge`          |
+| Space          | `box`            |
+| Section        | `layers`         |
+| Epic           | `folder`         |
+| Goal           | `target`         |
+| Parent         | `git-branch`     |
+| Schedule       | `calendar`       |
+| Due            | `calendar-clock` |
+| Repeat         | `repeat`         |
 
 Reference rows may use `file-text`, `message-square`, and `link`. The References heading does not.
 

@@ -1,11 +1,11 @@
 # Planning, Knowledge, and Goals
 
-| Field           | Value                                      |
-| --------------- | ------------------------------------------ |
-| Status          | Draft                                      |
-| Scope           | TDX                                        |
+| Field           | Value                                                 |
+| --------------- | ----------------------------------------------------- |
+| Status          | Draft                                                 |
+| Scope           | TDX                                                   |
 | Apps / packages | `apps/todex-web`, `apps/todex-api`, `@repo/api/todex` |
-| Created         | 2026-10-26                                 |
+| Created         | 2026-10-26                                            |
 
 ## Problem
 
@@ -148,11 +148,11 @@ Todex navigation treats Goals as a Docs document type. Planning (today labeled T
 
     ```ts
     {
-      why: ProseDoc
-      successCriteria: AcceptanceCriteria
-      preconditions: AcceptanceCriteria
-      status: "active" | "paused" | "done"
-      deadline: string | null // YYYY-MM-DD
+      why: ProseDoc;
+      successCriteria: AcceptanceCriteria;
+      preconditions: AcceptanceCriteria;
+      status: "active" | "paused" | "done";
+      deadline: string | null; // YYYY-MM-DD
     }
     ```
 

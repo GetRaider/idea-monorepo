@@ -3,6 +3,7 @@ import { UnrecoverableError } from "bullmq";
 import { z } from "zod";
 
 import type {
+  MessageRole,
   AgentRunRow,
   ConversationMessageRow,
   JobRow,
@@ -91,7 +92,9 @@ describe("AgentOrchestrator", () => {
     const harness = createHarness(handle);
     harness.complete.mockResolvedValueOnce({
       content: "I can create that",
-      toolCalls: [{ id: "call-2", name: "create_doc", arguments: { title: "Notes" } }],
+      toolCalls: [
+        { id: "call-2", name: "create_doc", arguments: { title: "Notes" } },
+      ],
       promptTokens: 1,
       completionTokens: 1,
     });
@@ -99,9 +102,17 @@ describe("AgentOrchestrator", () => {
     await harness.orchestrator.execute(job(), run());
 
     expect(handle).not.toHaveBeenCalled();
-    expect(harness.jobs.markAwaitingConfirmation).toHaveBeenCalledWith("job-1", [
-      { id: "call-2", name: "create_doc", arguments: { title: "Notes" }, sources: [] },
-    ]);
+    expect(harness.jobs.markAwaitingConfirmation).toHaveBeenCalledWith(
+      "job-1",
+      [
+        {
+          id: "call-2",
+          name: "create_doc",
+          arguments: { title: "Notes" },
+          sources: [],
+        },
+      ],
+    );
     expect(harness.jobs.markCompleted).not.toHaveBeenCalled();
 
     harness.complete.mockResolvedValueOnce({
@@ -112,7 +123,9 @@ describe("AgentOrchestrator", () => {
     });
     await harness.orchestrator.execute(
       job({
-        pendingToolCalls: [{ id: "call-2", name: "create_doc", arguments: { title: "Notes" } }],
+        pendingToolCalls: [
+          { id: "call-2", name: "create_doc", arguments: { title: "Notes" } },
+        ],
         confirmationDecision: "approved",
       }),
       run(),
@@ -132,7 +145,9 @@ describe("AgentOrchestrator", () => {
     harness.complete
       .mockResolvedValueOnce({
         content: "",
-        toolCalls: [{ id: "call-3", name: "create_doc", arguments: { title: "Notes" } }],
+        toolCalls: [
+          { id: "call-3", name: "create_doc", arguments: { title: "Notes" } },
+        ],
         promptTokens: 1,
         completionTokens: 1,
       })
@@ -155,7 +170,9 @@ describe("AgentOrchestrator", () => {
     const harness = createHarness(handle);
     harness.complete.mockResolvedValueOnce({
       content: "I cannot change that",
-      toolCalls: [{ id: "call-4", name: "create_doc", arguments: { title: "Notes" } }],
+      toolCalls: [
+        { id: "call-4", name: "create_doc", arguments: { title: "Notes" } },
+      ],
       promptTokens: 1,
       completionTokens: 1,
     });
@@ -168,7 +185,9 @@ describe("AgentOrchestrator", () => {
 
     await harness.orchestrator.execute(job({ mode: "ask" }), run());
 
-    const offered = harness.complete.mock.calls[0]?.[0] as { tools: { name: string }[] };
+    const offered = harness.complete.mock.calls[0]?.[0] as {
+      tools: { name: string }[];
+    };
     expect(offered.tools.map((tool) => tool.name)).toEqual(["list_tasks"]);
     expect(handle).not.toHaveBeenCalled();
     expect(harness.jobs.markAwaitingConfirmation).not.toHaveBeenCalled();
@@ -219,9 +238,11 @@ function createHarness(
     findToolExecution: vi.fn(async (_jobId: string, toolCallId: string) => {
       return executions.get(toolCallId) ?? null;
     }),
-    insertToolExecution: vi.fn(async (input: { toolCallId: string; result: unknown }) => {
-      executions.set(input.toolCallId, { result: input.result });
-    }),
+    insertToolExecution: vi.fn(
+      async (input: { toolCallId: string; result: unknown }) => {
+        executions.set(input.toolCallId, { result: input.result });
+      },
+    ),
     complete: vi.fn(),
     fail: vi.fn(),
   };
@@ -274,8 +295,8 @@ function job(overrides?: Partial<JobRow>): JobRow {
     errorMessage: null,
     startedAt: new Date(),
     finishedAt: null,
-    focalType: null,
-    focalId: null,
+    focalTaskId: null,
+    focalDocId: null,
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -307,7 +328,7 @@ function run(overrides?: Partial<AgentRunRow>): AgentRunRow {
   };
 }
 
-function message(role: string, content: string): ConversationMessageRow {
+function message(role: MessageRole, content: string): ConversationMessageRow {
   return {
     id: "message-1",
     conversationId: "conversation-1",

@@ -26,14 +26,19 @@ import { AutoscaleService } from "./autoscale.service";
 import { CalendarPushQueue } from "./calendar-push.queue";
 
 const MINUTE = 60_000;
+/**
+ * The instant columns of `calendar_events`, which jsonb keeps as ISO strings. `satisfies` ties
+ * the list to the row type, so a renamed or added column is a compile error rather than a string
+ * written into a Date column at undo time.
+ */
 const TIMESTAMP_COLUMNS = [
-  "start",
-  "end",
-  "originalStart",
+  "startAt",
+  "endAt",
+  "originalStartAt",
   "googleUpdatedAt",
   "createdAt",
   "updatedAt",
-] as const;
+] as const satisfies readonly (keyof EventRow)[];
 
 /**
  * Writes a previewed rescale in one transaction and keeps what it replaced,
@@ -107,14 +112,14 @@ export class AutoscaleApplyService {
           throw new ConflictException("A locked event can't be rescaled.");
         }
         const times = interval
-          ? { start: at(interval.start), end: at(interval.end) }
+          ? { startAt: at(interval.start), endAt: at(interval.end) }
           : {};
         const isVirtual =
           block.seriesEventId !== null && block.eventId === block.seriesEventId;
         if (isVirtual) {
           const id = randomUUID();
-          const duration = row.end.getTime() - row.start.getTime();
-          const originalStart = new Date(block.originalStart ?? row.start);
+          const duration = row.endAt.getTime() - row.startAt.getTime();
+          const originalStart = new Date(block.originalStart ?? row.startAt);
           await tx.insert(calendarEvents).values({
             ...copyableFields(row),
             id,
@@ -122,9 +127,9 @@ export class AutoscaleApplyService {
             seriesEventId: row.id,
             recurrence: null,
             rawRrule: null,
-            originalStart,
-            start: times.start ?? originalStart,
-            end: times.end ?? new Date(originalStart.getTime() + duration),
+            originalStartAt: originalStart,
+            startAt: times.startAt ?? originalStart,
+            endAt: times.endAt ?? new Date(originalStart.getTime() + duration),
             cancelled: interval === null,
             autoscaleMode: null,
             createdAt: appliedAt,
@@ -169,9 +174,9 @@ export class AutoscaleApplyService {
             seriesEventId: null,
             recurrence: null,
             rawRrule: null,
-            originalStart: null,
-            start: at(piece.start),
-            end: at(piece.end),
+            originalStartAt: null,
+            startAt: at(piece.start),
+            endAt: at(piece.end),
             cancelled: false,
             autoscaleMode: null,
             createdAt: appliedAt,
@@ -306,7 +311,6 @@ function copyableFields(row: EventRow) {
     timeZone: row.timeZone,
     description: row.description,
     spaceId: row.spaceId,
-    taskScope: row.taskScope,
     participants: row.participants,
     rsvpStatus: row.rsvpStatus,
     organizerSelf: row.organizerSelf,

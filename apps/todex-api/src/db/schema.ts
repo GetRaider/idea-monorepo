@@ -1,14 +1,19 @@
 import {
+  DEFAULT_SPACE_COLOR,
   DocType,
+  GoalStatus,
+  SPACE_COLORS,
+  TEXT_LIMITS,
   RelationEntityType,
   RelationKind,
   RelationOrigin,
   type CalendarRsvpStatus,
-  type DocBody,
+  type CommonDocBody,
+  type StoredGoalDocBody,
   type DocPlainText,
-  type KnowledgeCellValue,
-  type KnowledgePropertyType,
-  type KnowledgeView,
+  type DocDatabaseCellValue,
+  type DocDatabasePropertyType,
+  type DocDatabaseView,
   type CounterRule,
   type CounterSchedule,
   type SpaceColor,
@@ -43,6 +48,48 @@ import {
 
 import { users } from "./auth-schema";
 
+/**
+ * Every instant column in this schema is `timestamptz`. Postgres stores it as UTC and
+ * node-postgres converts it back with the offset attached, so a row written by the API and a row
+ * written by `psql` mean the same moment regardless of the process time zone.
+ */
+const instant = <Name extends string>(name: Name) =>
+  timestamp(name, { withTimezone: true });
+
+/**
+ * A Space colour is one of a fixed list. `mappers.ts` used to rewrite an unknown value on read,
+ * which hid bad writes; the database rejects them instead.
+ */
+const colorCheck = (column: AnyPgColumn) =>
+  sql`${column} in (${sql.raw(SPACE_COLORS.map((color) => `'${color}'`).join(", "))})`;
+
+/**
+ * The twin of a Zod `max()`: the same number, from the same constant, enforced for writes that
+ * never pass through the HTTP API. See `TEXT_LIMITS`.
+ */
+const maxLength = (column: AnyPgColumn, limit: number) =>
+  sql`length(${column}) <= ${sql.raw(String(limit))}`;
+
+/** 64 lowercase hex characters, so a hash column cannot hold the text it stands for. */
+const sha256Check = (column: AnyPgColumn) =>
+  sql`${column} ~ '^[0-9a-f]{64}$'`;
+
+/**
+ * Written once, by the database, on insert. Defined as a single shared builder rather than a
+ * factory: Drizzle clones it per table, and one inferred type instead of thirty keeps the
+ * program's type-instantiation cost down.
+ */
+const createdAtColumn = instant("created_at").defaultNow().notNull();
+
+/**
+ * Maintained by the database on insert and by Drizzle on every `update()`, so a service that
+ * forgets to set it cannot leave a stale value behind.
+ */
+const updatedAtColumn = instant("updated_at")
+  .defaultNow()
+  .$onUpdate(() => new Date())
+  .notNull();
+
 export const taskStatusEnum = pgEnum("task_status", [
   "todo",
   "in_progress",
@@ -58,6 +105,12 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 ]);
 
 export const docTypeEnum = pgEnum("doc_type", [DocType.COMMON, DocType.GOAL]);
+
+export const goalStatusEnum = pgEnum("goal_status", [
+  GoalStatus.ACTIVE,
+  GoalStatus.PAUSED,
+  GoalStatus.DONE,
+]);
 
 export const relationEntityTypeEnum = pgEnum("relation_entity_type", [
   RelationEntityType.TASK,
@@ -103,18 +156,20 @@ export const seriesExceptionKindEnum = pgEnum("series_exception_kind", [
 
 export const allocationTierEnum = pgEnum("allocation_tier", ALLOCATION_TIERS);
 
-export const workspaces = pgTable("workspaces", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull(),
-  taskSeq: integer("task_seq").notNull().default(0),
-  docSeq: integer("doc_seq").notNull().default(0),
-  createdAt: timestamp("created_at")
-    .$defaultFn(() => new Date())
-    .notNull(),
-  updatedAt: timestamp("updated_at")
-    .$defaultFn(() => new Date())
-    .notNull(),
-});
+export const workspaces = pgTable(
+  "workspaces",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    taskSeq: integer("task_seq").notNull().default(0),
+    docSeq: integer("doc_seq").notNull().default(0),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
+  },
+  (table) => [
+    check("workspaces_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+  ],
+);
 
 export const workspaceMembers = pgTable(
   "workspace_members",
@@ -127,9 +182,7 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
     role: workspaceMemberRoleEnum("role").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("workspace_members_user_id_unique").on(table.userId),
@@ -152,6 +205,12 @@ export const userPreferences = pgTable("user_preferences", {
   sleepMinMinutes: integer("sleep_min_minutes")
     .notNull()
     .default(DEFAULT_SLEEP_MIN_MINUTES),
+  /**
+   * IANA zone name. The only place the user's own zone is stored: the API needs it to name a
+   * local day and to label a record with a local time, and Counters and Calendar events keep
+   * their own zone only because a single Counter or event may live in another one.
+   */
+  timeZone: text("time_zone").notNull().default("UTC"),
 });
 
 export const spaceFolders = pgTable(
@@ -164,14 +223,17 @@ export const spaceFolders = pgTable(
     name: text("name").notNull(),
     emoji: text("emoji"),
     position: doublePrecision("position").notNull().default(0),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
-  (table) => [index("space_folders_workspace_id_idx").on(table.workspaceId)],
+  (table) => [
+    index("space_folders_workspace_id_idx").on(table.workspaceId),
+    check("space_folders_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check(
+      "space_folders_emoji_length",
+      maxLength(table.emoji, TEXT_LIMITS.emoji),
+    ),
+  ],
 );
 
 export const spaces = pgTable(
@@ -187,16 +249,15 @@ export const spaces = pgTable(
     isInbox: boolean("is_inbox").notNull().default(false),
     name: text("name").notNull(),
     emoji: text("emoji"),
-    color: text("color").notNull().default("#B8A4D1"),
+    color: text("color")
+      .$type<SpaceColor>()
+      .notNull()
+      .default(DEFAULT_SPACE_COLOR),
     position: doublePrecision("position").notNull().default(0),
     /** Calendar autoscale priority; null = no tier (cut as P3). */
     allocationTier: allocationTierEnum("allocation_tier"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     index("spaces_workspace_folder_idx").on(
@@ -206,6 +267,9 @@ export const spaces = pgTable(
     uniqueIndex("spaces_workspace_inbox_unique")
       .on(table.workspaceId)
       .where(sql`${table.isInbox} = true`),
+    check("spaces_color_known", colorCheck(table.color)),
+    check("spaces_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check("spaces_emoji_length", maxLength(table.emoji, TEXT_LIMITS.emoji)),
   ],
 );
 
@@ -286,12 +350,20 @@ export const dayOverrides = pgTable(
     startMinute: integer("start_minute").notNull(),
     /** May pass 1440 when the day ends after midnight. */
     endMinute: integer("end_minute").notNull(),
-    /** Undo payload for the last apply on this date (Slice 6). */
+    /**
+     * Undo payload for the last apply on this date (Slice 6): the event rows as they were, and
+     * the ids the apply created. Untyped on purpose — the shape is the row type of
+     * `calendar_events`, which would make this column's type circular.
+     */
     appliedDiff: jsonb("applied_diff"),
-    appliedAt: timestamp("applied_at"),
+    appliedAt: instant("applied_at"),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.date] }),
+    check(
+      "day_overrides_applied_pair",
+      sql`(${table.appliedDiff} is null) = (${table.appliedAt} is null)`,
+    ),
     check(
       "day_overrides_order",
       sql`0 <= ${table.startMinute} and ${table.startMinute} < ${table.endMinute} and ${table.endMinute} <= 1800`,
@@ -314,16 +386,19 @@ export const docFolders = pgTable(
       { onDelete: "cascade" },
     ),
     name: text("name").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    /** Drag order inside the space, like `space_folders.position`. */
+    position: doublePrecision("position").notNull().default(0),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     index("doc_folders_space_id_idx").on(table.spaceId),
     index("doc_folders_parent_id_idx").on(table.parentId),
+    check("doc_folders_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check(
+      "doc_folders_parent_not_self",
+      sql`${table.parentId} is null OR ${table.parentId} <> ${table.id}`,
+    ),
   ],
 );
 
@@ -337,12 +412,8 @@ export const spaceSections = pgTable(
     name: text("name").notNull(),
     position: integer("position").notNull().default(0),
     isDefault: boolean("is_default").notNull().default(false),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     uniqueIndex("space_sections_space_position_unique").on(
@@ -356,6 +427,10 @@ export const spaceSections = pgTable(
     uniqueIndex("space_sections_default_unique")
       .on(table.spaceId)
       .where(sql`${table.isDefault} = true`),
+    check(
+      "space_sections_name_length",
+      maxLength(table.name, TEXT_LIMITS.shortName),
+    ),
   ],
 );
 
@@ -368,12 +443,8 @@ export const spaceProgressStages = pgTable(
       .references(() => spaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     position: integer("position").notNull().default(0),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     uniqueIndex("space_progress_stages_space_position_unique").on(
@@ -401,12 +472,8 @@ export const epics = pgTable(
     description: text("description").notNull().default(""),
     status: taskStatusEnum("status").notNull().default("todo"),
     priority: taskPriorityEnum("priority").notNull().default("medium"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     uniqueIndex("epics_space_name_unique").on(
@@ -415,6 +482,11 @@ export const epics = pgTable(
     ),
     index("epics_space_id_idx").on(table.spaceId),
     index("epics_section_id_idx").on(table.sectionId),
+    check("epics_name_length", maxLength(table.name, TEXT_LIMITS.shortName)),
+    check(
+      "epics_description_length",
+      maxLength(table.description, TEXT_LIMITS.longText),
+    ),
   ],
 );
 
@@ -425,19 +497,15 @@ export const recurringSeries = pgTable(
     workspaceId: text("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    anchor: timestamp("anchor").notNull(),
+    anchor: instant("anchor").notNull(),
     rule: jsonb("rule").$type<TaskRecurrence>().notNull(),
     ruleVersion: integer("rule_version").notNull(),
-    stoppedAt: timestamp("stopped_at"),
-    ruleEffectiveAt: timestamp("rule_effective_at").notNull(),
+    stoppedAt: instant("stopped_at"),
+    ruleEffectiveAt: instant("rule_effective_at").notNull(),
     cursorRuleVersion: integer("cursor_rule_version").notNull(),
-    generatedThrough: text("generated_through"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    generatedThroughKey: text("generated_through_key"),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     index("recurring_series_workspace_stopped_idx").on(
@@ -462,10 +530,14 @@ export const tasks = pgTable(
     description: text("description").notNull().default(""),
     outcome: text("outcome").notNull().default(""),
     status: taskStatusEnum("status").notNull().default("todo"),
+    /** Set when `status` becomes `done`, cleared when the Task is reopened. */
+    completedAt: instant("completed_at"),
+    /** Set when `status` becomes `cancelled`, cleared when the Task is reopened. */
+    cancelledAt: instant("cancelled_at"),
     priority: taskPriorityEnum("priority").notNull().default("medium"),
     complexity: taskComplexityEnum("complexity"),
-    dueDate: timestamp("due_date"),
-    estimation: integer("estimation").notNull(),
+    dueDate: instant("due_date"),
+    estimationMinutes: integer("estimation_minutes").notNull(),
     ownerId: text("owner_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
@@ -473,7 +545,12 @@ export const tasks = pgTable(
       onDelete: "restrict",
     }),
     occurrenceKey: text("occurrence_key"),
-    occurrenceAnchor: timestamp("occurrence_anchor"),
+    occurrenceAnchor: instant("occurrence_anchor"),
+    /**
+     * The series this Task came from, kept with no foreign key on purpose: an occurrence outlives
+     * the series it was generated from, so deleting the series must not delete its history.
+     * `counter_links.series_id` is the same choice, made explicit there.
+     */
     originSeriesId: text("origin_series_id"),
     overriddenFields: jsonb("overridden_fields")
       .$type<string[]>()
@@ -484,6 +561,11 @@ export const tasks = pgTable(
       .$type<TaskAcceptanceCriterion[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /**
+     * The rule as the client sent it, and the seed used when a series is started from this Task
+     * (`recurrence.service.ts`). It is not read for scheduling: once a series exists,
+     * `recurring_series.rule` with its `rule_version` is the only rule the materializer reads.
+     */
     recurrence: jsonb("recurrence").$type<TaskRecurrence | null>(),
     sectionId: text("section_id")
       .notNull()
@@ -497,12 +579,8 @@ export const tasks = pgTable(
     }),
     parentTaskId: text("parent_task_id"),
     position: integer("position").notNull().default(0),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     uniqueIndex("tasks_workspace_task_key_unique").on(
@@ -516,7 +594,42 @@ export const tasks = pgTable(
       columns: [table.parentTaskId],
       foreignColumns: [table.id],
     }).onDelete("cascade"),
-    check("tasks_estimation_positive", sql`${table.estimation} > 0`),
+    check(
+      "tasks_summary_length",
+      maxLength(table.summary, TEXT_LIMITS.taskSummary),
+    ),
+    check(
+      "tasks_outcome_length",
+      maxLength(table.outcome, TEXT_LIMITS.shortText),
+    ),
+    check(
+      "tasks_description_length",
+      maxLength(table.description, TEXT_LIMITS.richText),
+    ),
+    check(
+      "tasks_estimation_minutes_positive",
+      sql`${table.estimationMinutes} > 0`,
+    ),
+    check(
+      "tasks_completed_at_matches_status",
+      sql`(${table.status} = 'done') = (${table.completedAt} is not null)`,
+    ),
+    check(
+      "tasks_cancelled_at_matches_status",
+      sql`(${table.status} = 'cancelled') = (${table.cancelledAt} is not null)`,
+    ),
+    index("tasks_workspace_space_status_idx").on(
+      table.workspaceId,
+      table.spaceId,
+      table.status,
+    ),
+    index("tasks_workspace_due_date_idx").on(table.workspaceId, table.dueDate),
+    index("tasks_parent_task_id_idx").on(table.parentTaskId),
+    index("tasks_owner_id_idx").on(table.ownerId),
+    index("tasks_workspace_completed_at_idx").on(
+      table.workspaceId,
+      table.completedAt,
+    ),
     uniqueIndex("tasks_series_occurrence_key_unique")
       .on(table.seriesId, table.occurrenceKey)
       .where(sql`${table.seriesId} is not null`),
@@ -536,9 +649,9 @@ export const taskScheduleSlots = pgTable(
     taskId: text("task_id")
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
-    startAt: timestamp("start_at").notNull(),
-    endAt: timestamp("end_at").notNull(),
-    retiredAt: timestamp("retired_at"),
+    startAt: instant("start_at").notNull(),
+    endAt: instant("end_at").notNull(),
+    retiredAt: instant("retired_at"),
   },
   (table) => [
     index("task_schedule_slots_task_id_idx").on(table.taskId),
@@ -560,7 +673,7 @@ export const taskLifecycleLocks = pgTable("task_lifecycle_locks", {
     .references(() => tasks.id, { onDelete: "cascade" }),
   transitionId: text("transition_id").notNull(),
   action: lifecycleActionEnum("action").notNull(),
-  expiresAt: timestamp("expires_at").notNull(),
+  expiresAt: instant("expires_at").notNull(),
 });
 
 export const seriesTemplateVersions = pgTable(
@@ -570,7 +683,7 @@ export const seriesTemplateVersions = pgTable(
     seriesId: text("series_id")
       .notNull()
       .references(() => recurringSeries.id, { onDelete: "cascade" }),
-    effectiveAt: timestamp("effective_at").notNull(),
+    effectiveAt: instant("effective_at").notNull(),
     template: jsonb("template").$type<SeriesTemplate>().notNull(),
   },
   (table) => [
@@ -614,25 +727,29 @@ export const docs = pgTable(
     }),
     /** Set for a database doc: it lives only inside that database, never in a folder. */
     databaseId: text("database_id").references(
-      (): AnyPgColumn => knowledgeDatabases.id,
+      (): AnyPgColumn => docDatabases.id,
       { onDelete: "cascade" },
     ),
     properties: jsonb("properties")
-      .$type<Record<string, KnowledgeCellValue>>()
+      .$type<Record<string, DocDatabaseCellValue>>()
       .notNull()
       .default(sql`'{}'::jsonb`),
     position: integer("position").notNull().default(0),
     type: docTypeEnum("type").notNull(),
     docKey: text("doc_key").notNull(),
     title: text("title").notNull(),
-    body: jsonb("body").$type<DocBody>().notNull(),
+    /**
+     * The doc's prose. A goal's `status` and `deadline` are columns, not keys in here: the
+     * Planning page filters and sorts on them.
+     */
+    body: jsonb("body").$type<CommonDocBody | StoredGoalDocBody>().notNull(),
+    /** Goals only. */
+    goalStatus: goalStatusEnum("goal_status"),
+    /** Goals only, and a day rather than an instant. */
+    goalDeadline: date("goal_deadline", { mode: "string" }),
     plainText: jsonb("plain_text").$type<DocPlainText>().notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     uniqueIndex("docs_workspace_doc_key_unique").on(
@@ -643,65 +760,114 @@ export const docs = pgTable(
     index("docs_space_id_idx").on(table.spaceId),
     index("docs_folder_id_idx").on(table.folderId),
     index("docs_database_id_idx").on(table.databaseId),
+    check("docs_title_length", maxLength(table.title, TEXT_LIMITS.name)),
+    check(
+      "docs_goal_status_matches_type",
+      sql`(${table.type} = 'goal') = (${table.goalStatus} is not null)`,
+    ),
+    check(
+      "docs_goal_deadline_requires_goal",
+      sql`${table.goalDeadline} is null OR ${table.type} = 'goal'`,
+    ),
+    check(
+      "docs_database_doc_has_no_folder",
+      sql`${table.databaseId} is null OR ${table.folderId} is null`,
+    ),
+    index("docs_workspace_goal_status_idx").on(
+      table.workspaceId,
+      table.goalStatus,
+    ),
   ],
 );
 
-export const knowledgeDatabases = pgTable(
-  "knowledge_databases",
+export const docDatabases = pgTable(
+  "doc_databases",
   {
     id: text("id").primaryKey(),
-    workspaceId: text("workspace_id").notNull()
+    workspaceId: text("workspace_id")
+      .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    spaceId: text("space_id").notNull()
+    spaceId: text("space_id")
+      .notNull()
       .references(() => spaces.id, { onDelete: "cascade" }),
     hostDocId: text("host_doc_id").notNull()
       .references((): AnyPgColumn => docs.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    createdAt: timestamp("created_at").$defaultFn(() => new Date()).notNull(),
-    updatedAt: timestamp("updated_at").$defaultFn(() => new Date()).notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
-    index("knowledge_databases_workspace_idx").on(table.workspaceId),
-    index("knowledge_databases_host_doc_idx").on(table.hostDocId),
+    index("doc_databases_workspace_idx").on(table.workspaceId),
+    index("doc_databases_host_doc_idx").on(table.hostDocId),
+    check("doc_databases_name_length", maxLength(table.name, TEXT_LIMITS.name)),
   ],
 );
 
-export const knowledgeDatabaseProperties = pgTable(
-  "knowledge_database_properties",
+export const docDatabaseProperties = pgTable(
+  "doc_database_properties",
   {
     id: text("id").primaryKey(),
-    databaseId: text("database_id").notNull()
-      .references(() => knowledgeDatabases.id, { onDelete: "cascade" }),
+    databaseId: text("database_id")
+      .notNull()
+      .references(() => docDatabases.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    type: text("type").$type<KnowledgePropertyType>().notNull(),
-    options: jsonb("options").$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    type: text("type").$type<DocDatabasePropertyType>().notNull(),
+    options: jsonb("options")
+      .$type<string[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
     position: integer("position").notNull(),
   },
   (table) => [
-    index("knowledge_database_properties_database_idx").on(table.databaseId),
-    uniqueIndex("knowledge_database_properties_position_unique").on(table.databaseId, table.position),
-    check("knowledge_database_properties_type_check",
-      sql`${table.type} IN ('title', 'text', 'number', 'select', 'multi_select', 'date', 'checkbox')`),
+    index("doc_database_properties_database_idx").on(table.databaseId),
+    uniqueIndex("doc_database_properties_position_unique").on(
+      table.databaseId,
+      table.position,
+    ),
+    check(
+      "doc_database_properties_name_length",
+      maxLength(table.name, TEXT_LIMITS.name),
+    ),
+    check(
+      "doc_database_properties_type_check",
+      sql`${table.type} IN ('title', 'text', 'number', 'select', 'multi_select', 'date', 'checkbox')`,
+    ),
   ],
 );
 
-export const knowledgeDatabaseViews = pgTable(
-  "knowledge_database_views",
+export const docDatabaseViews = pgTable(
+  "doc_database_views",
   {
     id: text("id").primaryKey(),
-    databaseId: text("database_id").notNull()
-      .references(() => knowledgeDatabases.id, { onDelete: "cascade" }),
+    databaseId: text("database_id")
+      .notNull()
+      .references(() => docDatabases.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
-    kind: text("kind").$type<KnowledgeView["kind"]>().notNull().default("table"),
-    sorts: jsonb("sorts").$type<KnowledgeView["sorts"]>().notNull().default(sql`'[]'::jsonb`),
-    filters: jsonb("filters").$type<KnowledgeView["filters"]>().notNull().default(sql`'[]'::jsonb`),
+    kind: text("kind")
+      .$type<DocDatabaseView["kind"]>()
+      .notNull()
+      .default("table"),
+    sorts: jsonb("sorts")
+      .$type<DocDatabaseView["sorts"]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    filters: jsonb("filters")
+      .$type<DocDatabaseView["filters"]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
   },
   (table) => [
-    index("knowledge_database_views_database_idx").on(table.databaseId),
-    check("knowledge_database_views_kind_check", sql`${table.kind} = 'table'`),
+    index("doc_database_views_database_idx").on(table.databaseId),
+    check("doc_database_views_kind_check", sql`${table.kind} = 'table'`),
   ],
 );
 
+/**
+ * Goal ↔ Task. One of the three link mechanisms, and the narrowest: this one, and only this one,
+ * carries a Task's goal (`TasksService.writeTaskGoal` replaces every row for the Task).
+ * `task_references` carries a Task's typed references to a doc, a conversation or a url;
+ * `entity_relations` carries the generic graph. Nothing else belongs in here.
+ */
 export const docTasks = pgTable(
   "doc_tasks",
   {
@@ -718,6 +884,16 @@ export const docTasks = pgTable(
   ],
 );
 
+/**
+ * The generic graph: mentions (`origin = 'mention'`) and explicit `related_to` / `depends_on`.
+ *
+ * It is polymorphic, so it can carry no foreign keys, and the invariant is upheld in code
+ * instead: every delete path for an entity type in `relation_entity_type` calls
+ * `RelationsService.deleteTouching` in the same transaction as the delete —
+ * `tasks.service.ts`, `docs.service.ts`, `epics.service.ts`, `calendar-events.service.ts`,
+ * `spaces.service.ts` and `doc-folders.service.ts`. A new entity type in the enum needs one too,
+ * or its edges outlive it.
+ */
 export const entityRelations = pgTable(
   "entity_relations",
   {
@@ -731,9 +907,7 @@ export const entityRelations = pgTable(
     targetId: text("target_id").notNull(),
     kind: relationKindEnum("kind").notNull(),
     origin: relationOriginEnum("origin").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("entity_relations_edge_unique").on(
@@ -799,17 +973,14 @@ export const calendarEvents = pgTable(
     }),
     seriesEventId: text("series_event_id"),
     title: text("title").notNull(),
-    start: timestamp("start").notNull(),
-    end: timestamp("end").notNull(),
+    startAt: instant("start_at").notNull(),
+    endAt: instant("end_at").notNull(),
     allDay: boolean("all_day").notNull().default(false),
     timeZone: text("time_zone").notNull(),
     recurrence: jsonb("recurrence").$type<TaskRecurrence | null>(),
     rawRrule: text("raw_rrule"),
     description: text("description").notNull().default(""),
-    taskScope: jsonb("task_scope")
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
+
     participants: jsonb("participants")
       .$type<string[]>()
       .notNull()
@@ -817,28 +988,29 @@ export const calendarEvents = pgTable(
     rsvpStatus: calendarRsvpStatusEnum("rsvp_status"),
     googleEventId: text("google_event_id"),
     googleEtag: text("google_etag"),
-    googleUpdatedAt: timestamp("google_updated_at"),
+    googleUpdatedAt: instant("google_updated_at"),
     organizerSelf: boolean("organizer_self").notNull().default(true),
-    originalStart: timestamp("original_start"),
+    originalStartAt: instant("original_start_at"),
     cancelled: boolean("cancelled").notNull().default(false),
     /** null = inherit: the series mode for an exception, Flexible otherwise. */
     autoscaleMode: autoscaleModeEnum("autoscale_mode"),
     /** Travel minutes around the event; they move with it and count toward no Space. */
     bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
     bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
+    /** The conference link, read from Google; Todex does not create one. */
     meetingUrl: text("meeting_url"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
-    index("calendar_events_workspace_space_start_idx").on(
+    index("calendar_events_workspace_space_start_at_idx").on(
       table.workspaceId,
       table.spaceId,
-      table.start,
+      table.startAt,
+    ),
+    index("calendar_events_workspace_start_at_idx").on(
+      table.workspaceId,
+      table.startAt,
     ),
     index("calendar_events_series_event_id_idx").on(table.seriesEventId),
     uniqueIndex("calendar_events_workspace_google_event_unique")
@@ -861,13 +1033,22 @@ export const autoscalePieces = pgTable(
     workspaceId: text("workspace_id")
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
-    /** The row the piece was cut from (series master or one-off). */
-    sourceEventId: text("source_event_id").notNull(),
+    /**
+     * The row the piece was cut from (series master or one-off). The foreign key drops this
+     * bookkeeping row, not the piece itself, when the source goes away.
+     */
+    sourceEventId: text("source_event_id")
+      .notNull()
+      .references(() => calendarEvents.id, { onDelete: "cascade" }),
     /** Local `YYYY-MM-DD` of the rescaled day. */
     date: date("date", { mode: "string" }).notNull(),
   },
   (table) => [
-    index("autoscale_pieces_workspace_date_idx").on(table.workspaceId, table.date),
+    index("autoscale_pieces_workspace_date_idx").on(
+      table.workspaceId,
+      table.date,
+    ),
+    index("autoscale_pieces_source_event_id_idx").on(table.sourceEventId),
   ],
 );
 
@@ -885,9 +1066,7 @@ export const autoscaleLocks = pgTable(
     fromDate: date("from_date", { mode: "string" }).notNull(),
     /** null = open-ended. */
     untilDate: date("until_date", { mode: "string" }),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     index("autoscale_locks_workspace_id_idx").on(table.workspaceId),
@@ -896,6 +1075,26 @@ export const autoscaleLocks = pgTable(
       "autoscale_locks_range",
       sql`${table.untilDate} is null or ${table.untilDate} >= ${table.fromDate}`,
     ),
+  ],
+);
+/**
+ * Which Tasks an event is about. A join table rather than a jsonb array of ids, so a deleted Task
+ * leaves no id behind and the detach-on-delete pass in `tasks.service.ts` is unnecessary.
+ */
+export const calendarEventTasks = pgTable(
+  "calendar_event_tasks",
+  {
+    eventId: text("event_id")
+      .notNull()
+      .references(() => calendarEvents.id, { onDelete: "cascade" }),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.eventId, table.taskId] }),
+    index("calendar_event_tasks_task_id_idx").on(table.taskId),
   ],
 );
 
@@ -910,17 +1109,29 @@ export const calendarEventTemplates = pgTable("calendar_event_templates", {
   title: text("title").notNull(),
   durationMinutes: integer("duration_minutes").notNull(),
   description: text("description").notNull().default(""),
-  taskScope: jsonb("task_scope")
-    .$type<string[]>()
-    .notNull()
-    .default(sql`'[]'::jsonb`),
-  createdAt: timestamp("created_at")
-    .$defaultFn(() => new Date())
-    .notNull(),
-  updatedAt: timestamp("updated_at")
-    .$defaultFn(() => new Date())
-    .notNull(),
+  /** Order in the template picker. */
+  position: doublePrecision("position").notNull().default(0),
+  createdAt: createdAtColumn,
+  updatedAt: updatedAtColumn,
 });
+
+/** The same join, for a template's Task scope. */
+export const calendarEventTemplateTasks = pgTable(
+  "calendar_event_template_tasks",
+  {
+    templateId: text("template_id")
+      .notNull()
+      .references(() => calendarEventTemplates.id, { onDelete: "cascade" }),
+    taskId: text("task_id")
+      .notNull()
+      .references(() => tasks.id, { onDelete: "cascade" }),
+    position: integer("position").notNull().default(0),
+  },
+  (table) => [
+    primaryKey({ columns: [table.templateId, table.taskId] }),
+    index("calendar_event_template_tasks_task_id_idx").on(table.taskId),
+  ],
+);
 
 export const googleCalendarIntegrations = pgTable(
   "google_calendar_integrations",
@@ -931,14 +1142,10 @@ export const googleCalendarIntegrations = pgTable(
     enabled: boolean("enabled").notNull().default(false),
     calendarId: text("calendar_id").notNull().default("primary"),
     syncToken: text("sync_token"),
-    lastSyncAt: timestamp("last_sync_at"),
+    lastSyncAt: instant("last_sync_at"),
     lastError: text("last_error"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
 );
 
@@ -947,7 +1154,7 @@ export const executionExecutorTypeEnum = pgEnum("execution_executor_type", [
   "ai",
 ]);
 
-export const executionResultOutcomeEnum = pgEnum("execution_result_outcome", [
+export const agentReportStatusEnum = pgEnum("agent_report_status", [
   "implemented",
   "blocked",
   "partial",
@@ -963,19 +1170,16 @@ export const executionSessions = pgTable(
     spaceId: text("space_id")
       .notNull()
       .references(() => spaces.id, { onDelete: "restrict" }),
-    title: text("title"),
-    startedAt: timestamp("started_at").notNull(),
-    endedAt: timestamp("ended_at"),
-    duration: integer("duration"),
+    /** Always set: the API derives one from the space and the local start time. */
+    title: text("title").notNull(),
+    startedAt: instant("started_at").notNull(),
+    endedAt: instant("ended_at"),
+    durationSeconds: integer("duration_seconds"),
     executorType: executionExecutorTypeEnum("executor_type")
       .notNull()
       .default("human"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     uniqueIndex("execution_sessions_open_workspace_unique")
@@ -989,6 +1193,10 @@ export const executionSessions = pgTable(
       table.workspaceId,
       table.spaceId,
       table.startedAt,
+    ),
+    check(
+      "execution_sessions_title_length",
+      maxLength(table.title, TEXT_LIMITS.name),
     ),
   ],
 );
@@ -1019,8 +1227,8 @@ export const executionSessionTasks = pgTable(
   ],
 );
 
-export const taskExecutionResults = pgTable(
-  "task_execution_results",
+export const taskAgentReports = pgTable(
+  "task_agent_reports",
   {
     id: text("id").primaryKey(),
     workspaceId: text("workspace_id")
@@ -1033,18 +1241,16 @@ export const taskExecutionResults = pgTable(
       .notNull()
       .references(() => users.id),
     summary: text("summary").notNull(),
-    outcome: executionResultOutcomeEnum("outcome").notNull(),
+    status: agentReportStatusEnum("status").notNull(),
     artifactUrls: jsonb("artifact_urls")
       .$type<string[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
     decisions: text("decisions").notNull().default(""),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
-    index("task_execution_results_workspace_task_created_idx").on(
+    index("task_agent_reports_workspace_task_created_idx").on(
       table.workspaceId,
       table.taskId,
       table.createdAt,
@@ -1057,9 +1263,7 @@ export const executionCurrent = pgTable("execution_current", {
     .primaryKey()
     .references(() => workspaces.id, { onDelete: "cascade" }),
   taskId: text("task_id").references(() => tasks.id, { onDelete: "set null" }),
-  updatedAt: timestamp("updated_at")
-    .$defaultFn(() => new Date())
-    .notNull(),
+  updatedAt: updatedAtColumn,
 });
 
 export const executionQueue = pgTable(
@@ -1073,9 +1277,7 @@ export const executionQueue = pgTable(
       .notNull()
       .references(() => tasks.id, { onDelete: "cascade" }),
     position: integer("position").notNull().default(0),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("execution_queue_workspace_task_unique").on(
@@ -1114,12 +1316,8 @@ export const conversations = pgTable("conversations", {
     .notNull()
     .references(() => users.id),
   title: text("title"),
-  createdAt: timestamp("created_at")
-    .$defaultFn(() => new Date())
-    .notNull(),
-  updatedAt: timestamp("updated_at")
-    .$defaultFn(() => new Date())
-    .notNull(),
+  createdAt: createdAtColumn,
+  updatedAt: updatedAtColumn,
 });
 
 export const taskReferences = pgTable(
@@ -1139,12 +1337,16 @@ export const taskReferences = pgTable(
     }),
     url: text("url"),
     title: text("title").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     index("task_references_task_id_idx").on(table.taskId),
+    index("task_references_workspace_id_idx").on(table.workspaceId),
+    check("task_references_url_length", maxLength(table.url, TEXT_LIMITS.url)),
+    check(
+      "task_references_title_length",
+      maxLength(table.title, TEXT_LIMITS.name),
+    ),
     check(
       "task_references_kind",
       sql`${table.kind} in ('doc', 'conversation', 'url')`,
@@ -1158,6 +1360,33 @@ export const taskReferences = pgTable(
       )`,
     ),
   ],
+);
+
+export const agentModeEnum = pgEnum("agent_mode", ["execute", "ask"]);
+
+export const webSearchCapabilityEnum = pgEnum("web_search_capability", [
+  "native",
+  "tool",
+  "none",
+]);
+
+export const confirmationDecisionEnum = pgEnum("confirmation_decision", [
+  "approved",
+  "rejected",
+]);
+
+export const aiProviderEnum = pgEnum("ai_provider", ["ollama", "openai"]);
+
+export const messageRoleEnum = pgEnum("message_role", [
+  "user",
+  "assistant",
+  "tool",
+]);
+
+/** `reserved` and `rejected` are the web-search attempt states; the rest are outcomes. */
+export const agentToolExecutionStatusEnum = pgEnum(
+  "agent_tool_execution_status",
+  ["reserved", "rejected", "completed", "failed"],
 );
 
 export const jobs = pgTable(
@@ -1175,31 +1404,33 @@ export const jobs = pgTable(
       .references(() => users.id),
     userMessageId: text("user_message_id").notNull(),
     status: agentJobStatusEnum("status").notNull(),
-    mode: text("mode").$type<AgentMode>().notNull().default("execute"),
-    focalType: text("focal_type").$type<"task" | "doc" | null>(),
-    focalId: text("focal_id"),
+    mode: agentModeEnum("mode").notNull().default("execute"),
+    /**
+     * What the message is about, so the agent has a subject. At most one is set; both null is a
+     * general chat. Typed columns rather than a `focal_type` + `focal_id` pair, so a deleted
+     * Task or doc cannot leave the job pointing at nothing.
+     */
+    focalTaskId: text("focal_task_id").references(() => tasks.id, {
+      onDelete: "set null",
+    }),
+    focalDocId: text("focal_doc_id").references(() => docs.id, {
+      onDelete: "set null",
+    }),
     webResearch: boolean("web_research").notNull().default(false),
-    webSearchCapability: text("web_search_capability")
-      .$type<WebSearchCapability>()
+    webSearchCapability: webSearchCapabilityEnum("web_search_capability")
       .notNull()
       .default("none"),
     idempotencyKey: text("idempotency_key").notNull(),
     pendingToolCalls: jsonb("pending_tool_calls").$type<
       PendingToolCall[] | null
     >(),
-    confirmationDecision: text(
-      "confirmation_decision",
-    ).$type<ConfirmationDecision | null>(),
+    confirmationDecision: confirmationDecisionEnum("confirmation_decision"),
     errorCode: text("error_code"),
     errorMessage: text("error_message"),
-    startedAt: timestamp("started_at"),
-    finishedAt: timestamp("finished_at"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    startedAt: instant("started_at"),
+    finishedAt: instant("finished_at"),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     uniqueIndex("jobs_conversation_idempotency_unique").on(
@@ -1207,13 +1438,11 @@ export const jobs = pgTable(
       table.idempotencyKey,
     ),
     check(
-      "jobs_focal_pair",
-      sql`(${table.focalType} is null) = (${table.focalId} is null)`,
+      "jobs_focal_one_target",
+      sql`num_nonnulls(${table.focalTaskId}, ${table.focalDocId}) <= 1`,
     ),
-    check(
-      "jobs_focal_type",
-      sql`${table.focalType} is null OR ${table.focalType} in ('task', 'doc')`,
-    ),
+    index("jobs_focal_task_id_idx").on(table.focalTaskId),
+    index("jobs_focal_doc_id_idx").on(table.focalDocId),
   ],
 );
 
@@ -1227,7 +1456,7 @@ export const agentRuns = pgTable(
     attempt: integer("attempt").notNull(),
     status: agentRunStatusEnum("status").notNull(),
     model: text("model").notNull(),
-    provider: text("provider").$type<AiProvider>().notNull().default("ollama"),
+    provider: aiProviderEnum("provider").notNull().default("ollama"),
     webSearchCalls: integer("web_search_calls"),
     estimatedCostMicroUsd: integer("estimated_cost_micro_usd"),
     outcomeText: text("outcome_text"),
@@ -1239,10 +1468,10 @@ export const agentRuns = pgTable(
     maxTokens: integer("max_tokens").notNull(),
     errorCode: text("error_code"),
     errorMessage: text("error_message"),
-    startedAt: timestamp("started_at")
+    startedAt: instant("started_at")
       .$defaultFn(() => new Date())
       .notNull(),
-    finishedAt: timestamp("finished_at"),
+    finishedAt: instant("finished_at"),
   },
   (table) => [
     uniqueIndex("agent_runs_job_attempt_unique").on(table.jobId, table.attempt),
@@ -1261,15 +1490,13 @@ export const conversationMessages = pgTable(
       onDelete: "set null",
     }),
     position: integer("position").notNull(),
-    role: text("role").notNull(),
+    role: messageRoleEnum("role").notNull(),
     content: text("content").notNull().default(""),
     toolCalls: jsonb("tool_calls"),
     toolCallId: text("tool_call_id"),
     citations: jsonb("citations").$type<MessageCitation[] | null>(),
     providerItems: jsonb("provider_items"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("conversation_messages_position_unique").on(
@@ -1292,11 +1519,9 @@ export const agentToolExecutions = pgTable(
     toolCallId: text("tool_call_id").notNull(),
     toolName: text("tool_name").notNull(),
     arguments: jsonb("arguments").notNull(),
-    status: text("status").notNull(),
+    status: agentToolExecutionStatusEnum("status").notNull(),
     result: jsonb("result").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("agent_tool_executions_job_tool_call_unique").on(
@@ -1314,14 +1539,25 @@ export const agentDocuments = pgTable(
       .notNull()
       .references(() => workspaces.id, { onDelete: "cascade" }),
     sourceType: agentSourceTypeEnum("source_type").notNull(),
-    sourceId: text("source_id").notNull(),
+    /**
+     * The indexed source, as a typed pair rather than a polymorphic id: deleting the doc or Task
+     * takes its chunks and embeddings with it instead of leaving them behind.
+     */
+    docId: text("doc_id").references(() => docs.id, { onDelete: "cascade" }),
+    taskId: text("task_id").references(() => tasks.id, { onDelete: "cascade" }),
     title: text("title").notNull(),
   },
   (table) => [
-    uniqueIndex("agent_documents_source_unique").on(
-      table.workspaceId,
-      table.sourceType,
-      table.sourceId,
+    uniqueIndex("agent_documents_doc_unique")
+      .on(table.workspaceId, table.docId)
+      .where(sql`${table.docId} is not null`),
+    uniqueIndex("agent_documents_task_unique")
+      .on(table.workspaceId, table.taskId)
+      .where(sql`${table.taskId} is not null`),
+    check(
+      "agent_documents_source_pair",
+      sql`(${table.sourceType} = 'doc') = (${table.docId} is not null)
+        and (${table.sourceType} = 'task') = (${table.taskId} is not null)`,
     ),
   ],
 );
@@ -1346,6 +1582,11 @@ export const agentChunks = pgTable(
       table.documentId,
       table.position,
     ),
+    // Semantic retrieval is a cosine search; without this every query is a sequential scan.
+    index("agent_chunks_embedding_hnsw_idx").using(
+      "hnsw",
+      table.embedding.op("vector_cosine_ops"),
+    ),
   ],
 );
 
@@ -1361,16 +1602,20 @@ export const agentToolAllows = pgTable(
       .references(() => users.id),
     toolName: text("tool_name").notNull(),
     argumentsJson: text("arguments_json").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    /** sha256 of `arguments_json`; tool arguments are unbounded, a btree entry is not. */
+    argumentsHash: text("arguments_hash").notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("agent_tool_allows_request_unique").on(
       table.workspaceId,
       table.userId,
       table.toolName,
-      table.argumentsJson,
+      table.argumentsHash,
+    ),
+    check(
+      "agent_tool_allows_arguments_hash_sha256",
+      sha256Check(table.argumentsHash),
     ),
   ],
 );
@@ -1389,14 +1634,22 @@ export const agentMemories = pgTable(
       onDelete: "set null",
     }),
     content: text("content").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    /**
+     * sha256 of `content`, written by the repository. A btree entry is capped at about 2704
+     * bytes, so the uniqueness of a memory is enforced on the digest, not on the text.
+     */
+    contentHash: text("content_hash").notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
-    uniqueIndex("agent_memories_workspace_content_unique").on(
+    uniqueIndex("agent_memories_workspace_content_hash_unique").on(
       table.workspaceId,
-      table.content,
+      table.contentHash,
+    ),
+    check("agent_memories_content_hash_sha256", sha256Check(table.contentHash)),
+    check(
+      "agent_memories_content_length",
+      maxLength(table.content, TEXT_LIMITS.memory),
     ),
     index("agent_memories_workspace_created_idx").on(
       table.workspaceId,
@@ -1437,15 +1690,15 @@ export const counterSections = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     position: doublePrecision("position").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     index("counter_sections_workspace_id_idx").on(table.workspaceId),
+    check(
+      "counter_sections_name_length",
+      maxLength(table.name, TEXT_LIMITS.sectionName),
+    ),
   ],
 );
 
@@ -1461,7 +1714,10 @@ export const counters = pgTable(
     }),
     /** Every Task completed in a linked space counts, not only picked ones. */
     countsAnyTask: boolean("counts_any_task").notNull().default(false),
-    color: text("color").$type<SpaceColor>().notNull().default("#B8A4D1"),
+    color: text("color")
+      .$type<SpaceColor>()
+      .notNull()
+      .default(DEFAULT_SPACE_COLOR),
     name: text("name").notNull(),
     schedule: jsonb("schedule").$type<CounterSchedule>().notNull(),
     target: integer("target").notNull(),
@@ -1473,17 +1729,33 @@ export const counters = pgTable(
     status: counterStatusEnum("status").notNull().default("active"),
     closedThrough: date("closed_through", { mode: "string" }).notNull(),
     pendingChange: jsonb("pending_change").$type<CounterRule | null>(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
-    updatedAt: timestamp("updated_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    /** The local date the pending change starts on; read instead of assuming "tomorrow". */
+    pendingChangeEffectiveDate: date("pending_change_effective_date", {
+      mode: "string",
+    }),
+    /** When `status` became `archived`, so history can say for how long. */
+    archivedAt: instant("archived_at"),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
   },
   (table) => [
     index("counters_workspace_status_idx").on(table.workspaceId, table.status),
     index("counters_section_id_idx").on(table.sectionId),
     check("counters_target_positive", sql`${table.target} > 0`),
+    check("counters_color_known", colorCheck(table.color)),
+    check("counters_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check(
+      "counters_time_zone_length",
+      maxLength(table.timeZone, TEXT_LIMITS.timeZone),
+    ),
+    check(
+      "counters_pending_change_pair",
+      sql`(${table.pendingChange} is null) = (${table.pendingChangeEffectiveDate} is null)`,
+    ),
+    check(
+      "counters_archived_at_matches_status",
+      sql`(${table.status} = 'archived') = (${table.archivedAt} is not null)`,
+    ),
   ],
 );
 
@@ -1496,9 +1768,7 @@ export const counterSpaces = pgTable(
     spaceId: text("space_id")
       .notNull()
       .references(() => spaces.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     primaryKey({
@@ -1519,9 +1789,7 @@ export const counterLinks = pgTable(
     taskId: text("task_id").references(() => tasks.id, { onDelete: "cascade" }),
     // No foreign key: the link must keep working after the series is deleted.
     seriesId: text("series_id"),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("counter_links_counter_task_unique").on(
@@ -1555,9 +1823,7 @@ export const counterOccurrences = pgTable(
     taskId: text("task_id").references(() => tasks.id, {
       onDelete: "set null",
     }),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("counter_occurrences_counter_task_unique")
@@ -1571,6 +1837,10 @@ export const counterOccurrences = pgTable(
     check(
       "counter_occurrences_skip_reason",
       sql`(${table.status} = 'skipped') = (${table.skipReason} is not null)`,
+    ),
+    check(
+      "counter_occurrences_skip_reason_length",
+      maxLength(table.skipReason, TEXT_LIMITS.shortText),
     ),
   ],
 );
@@ -1590,9 +1860,7 @@ export const counterDays = pgTable(
     skipped: integer("skipped").notNull(),
     failed: integer("failed").notNull(),
     outcome: counterDayOutcomeEnum("outcome").notNull(),
-    createdAt: timestamp("created_at")
-      .$defaultFn(() => new Date())
-      .notNull(),
+    createdAt: createdAtColumn,
   },
   (table) => [
     uniqueIndex("counter_days_counter_date_unique").on(
@@ -1605,8 +1873,9 @@ export const counterDays = pgTable(
 export type ConversationRow = typeof conversations.$inferSelect;
 export type ConversationMessageRow = typeof conversationMessages.$inferSelect;
 export type JobRow = typeof jobs.$inferSelect;
-export type ConfirmationDecision = "approved" | "rejected";
-export type AgentMode = "execute" | "ask";
+export type ConfirmationDecision =
+  (typeof confirmationDecisionEnum.enumValues)[number];
+export type AgentMode = (typeof agentModeEnum.enumValues)[number];
 
 export interface PendingToolCall {
   id: string;
@@ -1615,8 +1884,12 @@ export interface PendingToolCall {
   sources?: MessageCitation[];
 }
 
-export type AiProvider = "ollama" | "openai";
-export type WebSearchCapability = "native" | "tool" | "none";
+export type AiProvider = (typeof aiProviderEnum.enumValues)[number];
+export type WebSearchCapability =
+  (typeof webSearchCapabilityEnum.enumValues)[number];
+export type MessageRole = (typeof messageRoleEnum.enumValues)[number];
+export type AgentToolExecutionStatus =
+  (typeof agentToolExecutionStatusEnum.enumValues)[number];
 
 export interface MessageCitation {
   url: string;

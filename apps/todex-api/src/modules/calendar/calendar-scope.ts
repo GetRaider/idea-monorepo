@@ -53,10 +53,6 @@ export function assertOneSpace(rows: { spaceId: string }[]) {
   return spaceId;
 }
 
-export function withoutTaskId(taskScope: string[], taskId: string) {
-  return taskScope.filter((id) => id !== taskId);
-}
-
 export async function lockWorkspaceTasks(
   db: Pick<NodePgDatabase, "select">,
   workspaceId: string,
@@ -82,20 +78,23 @@ const NEXT_OCCURRENCE_SEARCH_MS = 400 * 24 * 60 * 60_000;
  */
 export function scopeSlotWindow(
   event: {
-    start: Date;
-    end: Date;
+    startAt: Date;
+    endAt: Date;
     recurrence: TaskRecurrence | null;
     rawRrule: string | null;
   },
   now: Date,
 ): { startAt: string; endAt: string } | null {
-  const duration = event.end.getTime() - event.start.getTime();
+  const duration = event.endAt.getTime() - event.startAt.getTime();
   if (!event.recurrence) {
     if (event.rawRrule) return null;
-    return { startAt: event.start.toISOString(), endAt: event.end.toISOString() };
+    return {
+      startAt: event.startAt.toISOString(),
+      endAt: event.endAt.toISOString(),
+    };
   }
   const [next] = expandRecurrenceStarts({
-    start: event.start,
+    start: event.startAt,
     rule: event.recurrence,
     rangeStart: zonedLocalDateTime(
       formatWallDate(now, event.recurrence.timeZone),

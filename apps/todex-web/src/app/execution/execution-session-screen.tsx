@@ -10,7 +10,6 @@ import { ExecutionFocusView } from "./execution-focus-view";
 import { ExecutionWorkspaceView } from "./execution-workspace-view";
 import { readSelectedTask, writeSelectedTask } from "./execution-selection";
 import {
-  executionSessionTitle,
   extendGoalMinutes,
   selectedSessionTaskId,
   sessionClockSeconds,
@@ -109,11 +108,7 @@ function SessionScreenBody() {
 
   if (!session) return <Spinner delay={150} className="flex-1" />;
 
-  const sessionTitle = executionSessionTitle({
-    startedAt: session.startedAt,
-    spaceName: tasks[0]?.spaceName ?? null,
-    title: session.title,
-  });
+  const sessionTitle = session.title;
   const clockSeconds = sessionClockSeconds({
     mode,
     elapsedSeconds: sessionElapsedSeconds,

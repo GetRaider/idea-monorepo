@@ -35,6 +35,7 @@ export function applyRule(
     target: rule.target,
     anchorDate: isNewSchedule ? from : counter.anchorDate,
     pendingChange: null,
+    pendingChangeEffectiveDate: null,
   };
 }
 
@@ -120,7 +121,11 @@ export function toCounter(input: {
         : null,
     },
     pendingChange: counter.pendingChange
-      ? { ...counter.pendingChange, effectiveDate: tomorrow }
+      ? {
+          ...counter.pendingChange,
+          // The stored date, not an assumption about tomorrow.
+          effectiveDate: counter.pendingChangeEffectiveDate ?? tomorrow,
+        }
       : null,
     stats: {
       totalDays: totalDays(occurrences, targetOn),
@@ -151,10 +156,13 @@ export function toCounter(input: {
   };
 }
 
-/** A waiting change already decides the days after today. */
+/** A waiting change already decides the days from its effective date on. */
 function ruleOn(counter: CounterRow, date: string, today: string): CounterRow {
-  if (!counter.pendingChange || date <= today) return counter;
-  return applyRule(counter, counter.pendingChange, addDaysToDate(today, 1));
+  if (!counter.pendingChange) return counter;
+  const effective =
+    counter.pendingChangeEffectiveDate ?? addDaysToDate(today, 1);
+  if (date < effective) return counter;
+  return applyRule(counter, counter.pendingChange, effective);
 }
 
 export type OccurrenceWithTask = CounterOccurrenceRow & {

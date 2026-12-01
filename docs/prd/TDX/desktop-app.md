@@ -1,11 +1,11 @@
 # Todex — Desktop app (tech spec)
 
-| Field   | Value                                      |
-| ------- | ------------------------------------------ |
-| Status  | Draft                                      |
-| Scope   | TDX                                        |
+| Field   | Value                                                                      |
+| ------- | -------------------------------------------------------------------------- |
+| Status  | Draft                                                                      |
+| Scope   | TDX                                                                        |
 | Apps    | `apps/todex-desktop` (new), `apps/todex-web`, `apps/todex-api` (unchanged) |
-| Created | 2026-11-26                                 |
+| Created | 2026-11-26                                                                 |
 
 Companion: [architecture.md](./architecture.md), [flows.md](./flows.md), [mcp-server-mvp.md](./mcp-server-mvp.md).
 
@@ -80,10 +80,10 @@ Root `package.json`: add `"dev:todex-desktop": "turbo run dev --filter=todex-des
 
 ### Config
 
-| Var              | Default                 | Notes                                                    |
-| ---------------- | ----------------------- | -------------------------------------------------------- |
-| `TODEX_WEB_URL`  | `http://localhost:3002` | Must equal the API's `WEB_BASE_URL`                      |
-| `TODEX_API_URL`  | `http://localhost:8091` | Must equal `NEXT_PUBLIC_API_BASE_URL`                    |
+| Var             | Default                 | Notes                                 |
+| --------------- | ----------------------- | ------------------------------------- |
+| `TODEX_WEB_URL` | `http://localhost:3002` | Must equal the API's `WEB_BASE_URL`   |
+| `TODEX_API_URL` | `http://localhost:8091` | Must equal `NEXT_PUBLIC_API_BASE_URL` |
 
 ### Window
 

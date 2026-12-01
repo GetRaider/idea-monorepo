@@ -2,17 +2,17 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { KnowledgeCellValue } from "@repo/api/todex";
+import type { DocDatabaseCellValue } from "@repo/api/todex";
 
 import { todexClient } from "@lib/todex-client";
-import { KnowledgeCellEditor } from "./knowledge-database-cell";
-import { PropertyIcon } from "./knowledge-database-controls";
+import { DocDatabaseCellEditor } from "./doc-database-cell";
+import { PropertyIcon } from "./doc-database-controls";
 
 /** The database a doc belongs to. The table uses the same query, so both stay in sync. */
-export function useKnowledgeDatabase(databaseId: string | null) {
+export function useDocDatabase(databaseId: string | null) {
   return useQuery({
     queryKey: ["knowledge-database", databaseId],
-    queryFn: () => todexClient.knowledgeDatabases.get(databaseId!),
+    queryFn: () => todexClient.docDatabases.get(databaseId!),
     enabled: databaseId !== null,
   });
 }
@@ -25,16 +25,16 @@ export function DatabaseDocProperties({
   databaseId: string;
 }) {
   const queryClient = useQueryClient();
-  const database = useKnowledgeDatabase(databaseId);
+  const database = useDocDatabase(databaseId);
   const save = useMutation({
     mutationFn: async (input: {
       propertyId: string;
-      value: KnowledgeCellValue;
+      value: DocDatabaseCellValue;
     }) => {
       await todexClient.docs.update(docId, {
         properties: { [input.propertyId]: input.value },
       });
-      return todexClient.knowledgeDatabases.get(databaseId);
+      return todexClient.docDatabases.get(databaseId);
     },
     onSuccess: (next) => {
       queryClient.setQueryData(["knowledge-database", databaseId], next);
@@ -62,7 +62,7 @@ export function DatabaseDocProperties({
             <span className="truncate">{property.name}</span>
           </dt>
           <dd className="min-h-9 rounded-md border-b border-[#262626] hover:bg-surface">
-            <KnowledgeCellEditor
+            <DocDatabaseCellEditor
               value={row.cells[property.id] ?? null}
               property={property}
               disabled={save.isPending}
@@ -71,7 +71,7 @@ export function DatabaseDocProperties({
               }
               onCreateOption={async (option) => {
                 const next =
-                  await todexClient.knowledgeDatabases.updateProperty(
+                  await todexClient.docDatabases.updateProperty(
                     databaseId,
                     property.id,
                     { options: [...property.options, option] },

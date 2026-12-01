@@ -1,12 +1,14 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 import { IsoDateTimeSchema } from "./iso.ts";
 import { DEFAULT_SPACE_COLOR, SpaceColorSchema } from "./space-colors.ts";
 import { TaskWeekdaySchema, TimeZoneSchema } from "./recurrence.ts";
 
 export const COUNTER_TARGET_MAX = 999;
 
-export const COUNTER_SKIP_REASON_MAX_LENGTH = 500;
+export const COUNTER_SKIP_REASON_MAX_LENGTH = TEXT_LIMITS.shortText;
 
 export const COUNTER_DAY_INTERVAL_MAX = 99;
 
@@ -58,7 +60,7 @@ const occurrenceStatusSchema = z.enum(["completed", "skipped", "failed"]);
 
 const localDateSchema = z.iso.date();
 
-const nameSchema = z.string().trim().min(1).max(200);
+const nameSchema = z.string().trim().min(1).max(TEXT_LIMITS.name);
 
 const targetSchema = z.number().int().min(1).max(COUNTER_TARGET_MAX);
 
@@ -70,7 +72,7 @@ const spaceIdsSchema = z
     message: "Duplicate space",
   });
 
-const sectionNameSchema = z.string().trim().min(1).max(100);
+const sectionNameSchema = z.string().trim().min(1).max(TEXT_LIMITS.sectionName);
 
 const ruleShape = {
   schedule: CounterScheduleSchema,

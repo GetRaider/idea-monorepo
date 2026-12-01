@@ -36,7 +36,12 @@ import type {
 } from "@repo/api/todex";
 
 import { mapCalendarEvent } from "../../db/mappers";
-import { calendarEvents, spaces, tasks } from "../../db/schema";
+import {
+  calendarEvents,
+  calendarEventTasks,
+  spaces,
+  tasks,
+} from "../../db/schema";
 import type { CalendarEventRow } from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
 import { RelationsService } from "../relations/relations.service";
@@ -79,13 +84,13 @@ export class CalendarEventsService {
                 isNotNull(calendarEvents.recurrence),
                 isNotNull(calendarEvents.rawRrule),
               ),
-              lt(calendarEvents.start, to),
+              lt(calendarEvents.startAt, to),
             ),
-            and(lt(calendarEvents.start, to), gt(calendarEvents.end, from)),
+            and(lt(calendarEvents.startAt, to), gt(calendarEvents.endAt, from)),
             and(
-              isNotNull(calendarEvents.originalStart),
-              gte(calendarEvents.originalStart, from),
-              lt(calendarEvents.originalStart, to),
+              isNotNull(calendarEvents.originalStartAt),
+              gte(calendarEvents.originalStartAt, from),
+              lt(calendarEvents.originalStartAt, to),
             ),
           ),
           ...(query.spaceId?.length
@@ -93,11 +98,13 @@ export class CalendarEventsService {
             : []),
         ),
       );
-    return rows.map(mapCalendarEvent);
+    const scopes = await this.scopesOf(rows.map((row) => row.id));
+    return rows.map((row) => mapCalendarEvent(row, scopes.get(row.id) ?? []));
   }
 
   async get(workspaceId: string, eventId: string) {
-    return mapCalendarEvent(await this.require(workspaceId, eventId));
+    const row = await this.require(workspaceId, eventId);
+    return mapCalendarEvent(row, await this.scopeOf(row.id));
   }
 
   async create(
@@ -124,14 +131,13 @@ export class CalendarEventsService {
         id,
         workspaceId,
         title: body.title,
-        start,
-        end,
+        startAt: start,
+        endAt: end,
         allDay,
         timeZone: body.timeZone,
         recurrence: body.recurrence ?? null,
         description: body.description ?? "",
         spaceId: body.spaceId ?? null,
-        taskScope,
         participants: body.participants ?? [],
         rsvpStatus: body.rsvpStatus ?? null,
         autoscaleMode: body.autoscaleMode ?? null,
@@ -141,6 +147,7 @@ export class CalendarEventsService {
         createdAt: now,
         updatedAt: now,
       });
+      await writeEventScope(tx, id, taskScope);
     });
     await this.googleCalendar.pushEvent(userId, workspaceId, id);
     await this.syncScopedTasks(workspaceId, userId, id, []);
@@ -158,8 +165,9 @@ export class CalendarEventsService {
     master: CalendarEventRow,
     body: UpdateCalendarEventBody,
     guests: { notify: boolean },
+    /** The master's scope as it was before this update wrote the new one. */
+    before: string[],
   ) {
-    const before = master.taskScope ?? [];
     const after = body.taskScope ?? before;
     const timeZone = master.recurrence?.timeZone ?? master.timeZone;
     const today = zonedLocalDateTime(
@@ -179,17 +187,21 @@ export class CalendarEventsService {
           eq(calendarEvents.workspaceId, workspaceId),
           eq(calendarEvents.seriesEventId, master.id),
           eq(calendarEvents.cancelled, false),
-          gte(calendarEvents.originalStart, from),
+          gte(calendarEvents.originalStartAt, from),
         ),
       );
+    const scopes = await this.scopesOf(exceptions.map((row) => row.id));
     for (const exception of exceptions) {
-      const current = exception.taskScope ?? [];
+      const current = scopes.get(exception.id) ?? [];
       const next = applyScopeEdit(current, before, after);
       if (next.join(",") === current.join(",")) continue;
-      await this.db
-        .update(calendarEvents)
-        .set({ taskScope: next, updatedAt: new Date() })
-        .where(eq(calendarEvents.id, exception.id));
+      await this.db.transaction(async (tx) => {
+        await writeEventScope(tx, exception.id, next);
+        await tx
+          .update(calendarEvents)
+          .set({ updatedAt: new Date() })
+          .where(eq(calendarEvents.id, exception.id));
+      });
       // Task times follow the series (its own sync ran); only Google updates here.
       await this.googleCalendar.pushEvent(
         userId,
@@ -209,17 +221,18 @@ export class CalendarEventsService {
         and(
           eq(calendarEvents.workspaceId, workspaceId),
           eq(calendarEvents.cancelled, false),
-          sql`jsonb_array_length(${calendarEvents.taskScope}) > 0`,
+          sql`exists (select 1 from ${calendarEventTasks} where ${calendarEventTasks.eventId} = ${calendarEvents.id})`,
         ),
       )
-      .orderBy(asc(calendarEvents.start));
+      .orderBy(asc(calendarEvents.startAt));
     const now = new Date();
+    const scopes = await this.scopesOf(rows.map((row) => row.id));
     for (const row of rows) {
       const window = scopeSlotWindow(row, now);
       if (!window) continue;
       const movable = await this.movableScopeTasks(
         workspaceId,
-        row.taskScope ?? [],
+        scopes.get(row.id) ?? [],
         Boolean(row.recurrence || row.rawRrule),
       );
       if (movable.length > 0) {
@@ -269,7 +282,7 @@ export class CalendarEventsService {
     previousScope: string[],
   ) {
     const row = await this.require(workspaceId, eventId);
-    const scope = row.cancelled ? [] : (row.taskScope ?? []);
+    const scope = row.cancelled ? [] : await this.scopeOf(row.id);
     const now = new Date();
     const window = scopeSlotWindow(row, now);
     const movable = await this.movableScopeTasks(
@@ -298,8 +311,8 @@ export class CalendarEventsService {
     const guests = { notify: body.notifyGuests === true };
     if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
     const nextAllDay = body.allDay ?? existing.allDay;
-    const nextStart = body.start ? new Date(body.start) : existing.start;
-    const nextEnd = body.end ? new Date(body.end) : existing.end;
+    const nextStart = body.start ? new Date(body.start) : existing.startAt;
+    const nextEnd = body.end ? new Date(body.end) : existing.endAt;
     const rangeTouched =
       body.start !== undefined ||
       body.end !== undefined ||
@@ -313,12 +326,13 @@ export class CalendarEventsService {
     }
     const nextSpaceId =
       body.spaceId === undefined ? existing.spaceId : body.spaceId;
-    const nextScope = body.taskScope ?? existing.taskScope ?? [];
+    const existingScope = await this.scopeOf(existing.id);
+    const nextScope = body.taskScope ?? existingScope;
     if (
       body.scope === "following" &&
       isSeriesMaster(existing) &&
       body.originalStart &&
-      new Date(body.originalStart).getTime() > existing.start.getTime()
+      new Date(body.originalStart).getTime() > existing.startAt.getTime()
     ) {
       return this.splitSeries(workspaceId, userId, existing, body);
     }
@@ -339,7 +353,7 @@ export class CalendarEventsService {
           .from(calendarEvents)
           .where(eq(calendarEvents.id, existing.id))
           .for("update");
-        return this.upsertException(tx, workspaceId, existing, body);
+        return this.upsertException(tx, workspaceId, existing, body, nextScope);
       });
       await this.googleCalendar.pushEvent(
         userId,
@@ -357,9 +371,9 @@ export class CalendarEventsService {
         workspaceId,
         userId,
         exception.id,
-        existing.taskScope ?? [],
+        existingScope,
       );
-      return mapCalendarEvent(exception);
+      return mapCalendarEvent(exception, await this.scopeOf(exception.id));
     }
     const now = new Date();
     await this.db.transaction(async (tx) => {
@@ -378,8 +392,10 @@ export class CalendarEventsService {
         .update(calendarEvents)
         .set({
           ...(body.title !== undefined ? { title: body.title } : {}),
-          ...(body.start !== undefined ? { start: new Date(body.start) } : {}),
-          ...(body.end !== undefined ? { end: new Date(body.end) } : {}),
+          ...(body.start !== undefined
+            ? { startAt: new Date(body.start) }
+            : {}),
+          ...(body.end !== undefined ? { endAt: new Date(body.end) } : {}),
           ...(body.allDay !== undefined ? { allDay: body.allDay } : {}),
           ...(body.timeZone !== undefined ? { timeZone: body.timeZone } : {}),
           ...(body.recurrence !== undefined
@@ -387,9 +403,6 @@ export class CalendarEventsService {
             : {}),
           ...(body.description !== undefined
             ? { description: body.description }
-            : {}),
-          ...(body.taskScope !== undefined
-            ? { taskScope: body.taskScope }
             : {}),
           ...(body.participants !== undefined
             ? { participants: body.participants }
@@ -412,6 +425,9 @@ export class CalendarEventsService {
           updatedAt: now,
         })
         .where(eq(calendarEvents.id, existing.id));
+      if (body.taskScope !== undefined) {
+        await writeEventScope(tx, existing.id, body.taskScope);
+      }
     });
     await this.googleCalendar.pushEvent(
       userId,
@@ -419,14 +435,16 @@ export class CalendarEventsService {
       existing.id,
       guests,
     );
-    await this.syncScopedTasks(
-      workspaceId,
-      userId,
-      existing.id,
-      existing.taskScope ?? [],
-    );
+    await this.syncScopedTasks(workspaceId, userId, existing.id, existingScope);
     if (body.taskScope !== undefined && isSeriesMaster(existing)) {
-      await this.spreadScopeEdit(userId, workspaceId, existing, body, guests);
+      await this.spreadScopeEdit(
+        userId,
+        workspaceId,
+        existing,
+        body,
+        guests,
+        existingScope,
+      );
     }
     return this.get(workspaceId, existing.id);
   }
@@ -438,6 +456,7 @@ export class CalendarEventsService {
     query: DeleteCalendarEventQuery,
   ) {
     const existing = await this.require(workspaceId, eventId);
+    const existingScope = await this.scopeOf(existing.id);
     const guests = { notify: query.notifyGuests === true };
     if (query.scope === "instance" && isSeriesMaster(existing)) {
       if (!query.originalStart) {
@@ -454,6 +473,7 @@ export class CalendarEventsService {
           originalStart: query.originalStart,
           title: existing.title,
         },
+        existingScope,
       );
       await this.db
         .update(calendarEvents)
@@ -486,7 +506,7 @@ export class CalendarEventsService {
       await tx.delete(calendarEvents).where(eq(calendarEvents.id, existing.id));
     });
     // Its tasks are on their own again, so they get their Google mirrors back.
-    for (const taskId of existing.taskScope ?? []) {
+    for (const taskId of existingScope) {
       await this.googleCalendar.pushTask(userId, workspaceId, taskId);
     }
   }
@@ -508,23 +528,23 @@ export class CalendarEventsService {
         "This repeating event can only be changed as a whole",
       );
     }
-    const splitAt = new Date(body.originalStart ?? master.start);
+    const splitAt = new Date(body.originalStart ?? master.startAt);
     const firstDay = formatWallDate(splitAt, rule.timeZone);
     const lastDay = new Date(`${firstDay}T00:00:00.000Z`);
     lastDay.setUTCDate(lastDay.getUTCDate() - 1);
     let end = rule.end;
     if (rule.end.type === "count") {
       const before = expandRecurrenceStarts({
-        start: master.start,
+        start: master.startAt,
         rule,
-        rangeStart: master.start,
+        rangeStart: master.startAt,
         rangeEnd: splitAt,
       }).length;
       const count = rule.end.count - before;
       if (count < 1) throw new BadRequestException("The series has ended");
       end = { type: "count", count };
     }
-    const duration = master.end.getTime() - master.start.getTime();
+    const duration = master.endAt.getTime() - master.startAt.getTime();
     const start = body.start ? new Date(body.start) : splitAt;
     const finish = body.end
       ? new Date(body.end)
@@ -533,7 +553,8 @@ export class CalendarEventsService {
     assertTimedEventRange({ allDay, start, end: finish });
     const spaceId = body.spaceId === undefined ? master.spaceId : body.spaceId;
     if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
-    const taskScope = body.taskScope ?? master.taskScope ?? [];
+    const masterScope = await this.scopeOf(master.id);
+    const taskScope = body.taskScope ?? masterScope;
     const now = new Date();
     const id = randomUUID();
     await this.db.transaction(async (tx) => {
@@ -554,21 +575,20 @@ export class CalendarEventsService {
         .where(
           and(
             eq(calendarEvents.seriesEventId, master.id),
-            gte(calendarEvents.originalStart, splitAt),
+            gte(calendarEvents.originalStartAt, splitAt),
           ),
         );
       await tx.insert(calendarEvents).values({
         id,
         workspaceId,
         title: body.title ?? master.title,
-        start,
-        end: finish,
+        startAt: start,
+        endAt: finish,
         allDay,
         timeZone: body.timeZone ?? master.timeZone,
         recurrence: { ...(body.recurrence ?? rule), end },
         description: body.description ?? master.description,
         spaceId,
-        taskScope,
         participants: body.participants ?? master.participants,
         rsvpStatus:
           body.rsvpStatus === undefined ? master.rsvpStatus : body.rsvpStatus,
@@ -584,21 +604,24 @@ export class CalendarEventsService {
         createdAt: now,
         updatedAt: now,
       });
+      await writeEventScope(tx, id, taskScope);
     });
     const guests = { notify: body.notifyGuests === true };
     await this.googleCalendar.pushEvent(userId, workspaceId, master.id, guests);
     await this.googleCalendar.pushEvent(userId, workspaceId, id, guests);
-    await this.syncScopedTasks(workspaceId, userId, id, master.taskScope ?? []);
+    await this.syncScopedTasks(workspaceId, userId, id, masterScope);
     return this.get(workspaceId, id);
   }
 
   private async upsertException(
-    db: Pick<NodePgDatabase, "select" | "insert" | "update">,
+    db: Pick<NodePgDatabase, "select" | "insert" | "update" | "delete">,
     workspaceId: string,
     master: CalendarEventRow,
     body: UpdateCalendarEventBody,
+    /** The scope the exception takes; an exception keeps its own. */
+    scope: string[],
   ) {
-    const originalStart = new Date(body.originalStart ?? master.start);
+    const originalStart = new Date(body.originalStart ?? master.startAt);
     const rows = await db
       .select()
       .from(calendarEvents)
@@ -609,22 +632,22 @@ export class CalendarEventsService {
         ),
       );
     const existing = rows.find(
-      (row) => row.originalStart?.getTime() === originalStart.getTime(),
+      (row) => row.originalStartAt?.getTime() === originalStart.getTime(),
     );
-    const duration = master.end.getTime() - master.start.getTime();
+    const duration = master.endAt.getTime() - master.startAt.getTime();
     const start = body.start ? new Date(body.start) : originalStart;
     const end = body.end
       ? new Date(body.end)
       : new Date(start.getTime() + duration);
     const current = existing ?? {
-      start: originalStart,
-      end: new Date(originalStart.getTime() + duration),
+      startAt: originalStart,
+      endAt: new Date(originalStart.getTime() + duration),
     };
     const now = new Date();
     const values = {
       title: body.title ?? existing?.title ?? master.title,
-      start,
-      end,
+      startAt: start,
+      endAt: end,
       allDay: body.allDay ?? existing?.allDay ?? master.allDay,
       timeZone: body.timeZone ?? existing?.timeZone ?? master.timeZone,
       description:
@@ -633,14 +656,13 @@ export class CalendarEventsService {
         body.spaceId === undefined
           ? (existing?.spaceId ?? master.spaceId)
           : body.spaceId,
-      taskScope: body.taskScope ?? existing?.taskScope ?? master.taskScope,
       participants:
         body.participants ?? existing?.participants ?? master.participants,
       rsvpStatus:
         body.rsvpStatus === undefined
           ? (existing?.rsvpStatus ?? master.rsvpStatus)
           : body.rsvpStatus,
-      originalStart,
+      originalStartAt: originalStart,
       autoscaleMode: existing?.autoscaleMode ?? null,
       bufferBeforeMinutes:
         body.bufferBeforeMinutes ??
@@ -658,6 +680,7 @@ export class CalendarEventsService {
         .update(calendarEvents)
         .set(values)
         .where(eq(calendarEvents.id, existing.id));
+      await writeEventScope(db, existing.id, scope);
       const [updated] = await db
         .select()
         .from(calendarEvents)
@@ -681,6 +704,7 @@ export class CalendarEventsService {
       })
       .returning();
     if (!created) throw new NotFoundException("Calendar event");
+    await writeEventScope(db, created.id, scope);
     return created;
   }
 
@@ -703,6 +727,30 @@ export class CalendarEventsService {
     if (locked.some((value) => value !== undefined)) {
       throw new BadRequestException("This event can only be RSVP'd");
     }
+  }
+
+  /** An event's task scope, in the order it was sent. */
+  private async scopeOf(eventId: string): Promise<string[]> {
+    return (await this.scopesOf([eventId])).get(eventId) ?? [];
+  }
+
+  private async scopesOf(eventIds: string[]) {
+    const scopes = new Map<string, string[]>();
+    if (eventIds.length === 0) return scopes;
+    const rows = await this.db
+      .select({
+        eventId: calendarEventTasks.eventId,
+        taskId: calendarEventTasks.taskId,
+      })
+      .from(calendarEventTasks)
+      .where(inArray(calendarEventTasks.eventId, eventIds))
+      .orderBy(asc(calendarEventTasks.position));
+    for (const row of rows) {
+      const current = scopes.get(row.eventId) ?? [];
+      current.push(row.taskId);
+      scopes.set(row.eventId, current);
+    }
+    return scopes;
   }
 
   private async require(workspaceId: string, eventId: string) {
@@ -740,16 +788,31 @@ function modeChange(
 }
 
 function movedFrom(
-  current: { start: Date; end: Date },
+  current: { startAt: Date; endAt: Date },
   start: Date,
   end: Date,
 ) {
   return (
-    current.start.getTime() !== start.getTime() ||
-    current.end.getTime() !== end.getTime()
+    current.startAt.getTime() !== start.getTime() ||
+    current.endAt.getTime() !== end.getTime()
   );
 }
 
 function isSeriesMaster(row: CalendarEventRow): boolean {
   return !row.seriesEventId && (row.recurrence != null || row.rawRrule != null);
+}
+
+/** Replaces an event's scope; `position` keeps the order the client sent. */
+async function writeEventScope(
+  tx: Pick<NodePgDatabase, "delete" | "insert">,
+  eventId: string,
+  taskIds: string[],
+) {
+  await tx
+    .delete(calendarEventTasks)
+    .where(eq(calendarEventTasks.eventId, eventId));
+  if (taskIds.length === 0) return;
+  await tx
+    .insert(calendarEventTasks)
+    .values(taskIds.map((taskId, position) => ({ eventId, taskId, position })));
 }

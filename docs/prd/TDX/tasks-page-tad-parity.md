@@ -1,11 +1,11 @@
 # Tasks page — TAD parity
 
-| Field           | Value                                                                 |
-| --------------- | --------------------------------------------------------------------- |
-| Status          | Draft                                                                 |
-| Scope           | TDX                                                                   |
-| Apps / packages | `apps/todex-web`, `apps/todex-api`, `@repo/api/todex`, `@repo/ui`      |
-| Created         | 2026-09-10                                                            |
+| Field           | Value                                                             |
+| --------------- | ----------------------------------------------------------------- |
+| Status          | Draft                                                             |
+| Scope           | TDX                                                               |
+| Apps / packages | `apps/todex-web`, `apps/todex-api`, `@repo/api/todex`, `@repo/ui` |
+| Created         | 2026-09-10                                                        |
 
 ## Problem
 
@@ -19,10 +19,10 @@ Do **not** port TAD’s custom chrome. Match TAD **behavior**, implement with **
 
 ## Dates (do not conflate)
 
-| Field           | Meaning                                                                 | Used by |
-| --------------- | ----------------------------------------------------------------------- | ------- |
+| Field              | Meaning                                                                | Used by                                                    |
+| ------------------ | ---------------------------------------------------------------------- | ---------------------------------------------------------- |
 | **`scheduleDate`** | When the work is **planned to be done** (calendar / Today / Tomorrow). | Today, Tomorrow, list sort “schedule”, TaskView “Schedule” |
-| **`dueDate`**      | The **last day it should be done** (deadline). Independent of plan.    | TaskView “Due”; **never** filters Today/Tomorrow |
+| **`dueDate`**      | The **last day it should be done** (deadline). Independent of plan.    | TaskView “Due”; **never** filters Today/Tomorrow           |
 
 A task can have a due date and no schedule, a schedule and no due date, both, or neither. Today/Tomorrow **only** query `scheduleDate`. Current Todex code filtering schedules on `dueDate` is a bug — fix it.
 
@@ -42,13 +42,13 @@ A task can have a due date and no schedule, a schedule and no due date, both, or
 
 One slice per PR (or a small PR sequence inside the slice). **Do not start slice N+1 until N is merged and usable.**
 
-| Pri | Slice | Ships | Explicitly out of this slice |
-| --- | --- | --- | --- |
-| **P0** | Shell + nav | App Router (`/tasks`, `/board/:name`, `/schedule/today\|tomorrow`), root index, collapsible icon sidebar, folder/board create/rename/delete/move, existing list + Sheet still work on the board route | Kanban, scheduleDate wiring, TipTap, labels, emoji |
-| **P1** | Schedule vs due | `scheduleDate` on create/update; `GET /v1/tasks` by schedule range; Today/Tomorrow real; Sheet **Schedule** vs **Due**; stop filtering on `dueDate` | Kanban, TipTap, labels, emoji |
-| **P2** | Board views | Kanban + list + single-list, settings menu, status DnD, quick create, in-view search only | TipTap, labels, emoji, global search |
-| **P3** | Task detail | `taskKey` in URL; TipTap (bubble menu); HTML sanitize on API | Labels, emoji |
-| **P4** | Labels + emoji | **Last.** Workspace labels + attach on task; folder/board emoji field in UI | — |
+| Pri    | Slice           | Ships                                                                                                                                                                                                 | Explicitly out of this slice                       |
+| ------ | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| **P0** | Shell + nav     | App Router (`/tasks`, `/board/:name`, `/schedule/today\|tomorrow`), root index, collapsible icon sidebar, folder/board create/rename/delete/move, existing list + Sheet still work on the board route | Kanban, scheduleDate wiring, TipTap, labels, emoji |
+| **P1** | Schedule vs due | `scheduleDate` on create/update; `GET /v1/tasks` by schedule range; Today/Tomorrow real; Sheet **Schedule** vs **Due**; stop filtering on `dueDate`                                                   | Kanban, TipTap, labels, emoji                      |
+| **P2** | Board views     | Kanban + list + single-list, settings menu, status DnD, quick create, in-view search only                                                                                                             | TipTap, labels, emoji, global search               |
+| **P3** | Task detail     | `taskKey` in URL; TipTap (bubble menu); HTML sanitize on API                                                                                                                                          | Labels, emoji                                      |
+| **P4** | Labels + emoji  | **Last.** Workspace labels + attach on task; folder/board emoji field in UI                                                                                                                           | —                                                  |
 
 **P4 is last on purpose.** Do not add `labels` / `task_labels` schema, label APIs, or emoji pickers before P0–P3 are done.
 

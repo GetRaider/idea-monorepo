@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 import { TaskPriority, TaskStatus } from "./enums.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 import { AcceptanceCriteriaSchema, ScheduleSlotSchema } from "./task.ts";
@@ -89,7 +91,8 @@ export const ExecutionSessionSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   spaceId: z.string(),
-  title: z.string().nullable(),
+  /** Always set; the API derives one when the user gives none. */
+  title: z.string(),
   tasks: z.array(ExecutionTaskRefSchema),
   startedAt: IsoDateTimeSchema,
   endedAt: IsoDateTimeSchema.nullable(),
@@ -138,7 +141,7 @@ export const CompleteExecutionBodySchema = z.object({
 
 export const UpdateExecutionSessionBodySchema = z
   .object({
-    title: z.string().trim().max(200).optional(),
+    title: z.string().trim().max(TEXT_LIMITS.name).optional(),
     startedAt: IsoDateTimeSchema.optional(),
     endedAt: IsoDateTimeSchema.optional(),
   })
@@ -187,7 +190,7 @@ export const ExecutionCalendarSchema = z.object({
       spaceId: z.string(),
       spaceName: z.string(),
       color: z.string(),
-      title: z.string().nullable(),
+      title: z.string(),
       tasks: z.array(
         z.object({
           id: z.string(),

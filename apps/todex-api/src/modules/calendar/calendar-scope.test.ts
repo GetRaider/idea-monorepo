@@ -10,8 +10,8 @@ describe("scopeSlotWindow", () => {
     expect(
       scopeSlotWindow(
         {
-          start: new Date("2026-12-09T10:00:00.000Z"),
-          end: new Date("2026-12-09T11:00:00.000Z"),
+          startAt: new Date("2026-12-09T10:00:00.000Z"),
+          endAt: new Date("2026-12-09T11:00:00.000Z"),
           recurrence: null,
           rawRrule: null,
         },
@@ -27,8 +27,8 @@ describe("scopeSlotWindow", () => {
     expect(
       scopeSlotWindow(
         {
-          start: new Date("2026-12-01T10:00:00.000Z"),
-          end: new Date("2026-12-01T11:00:00.000Z"),
+          startAt: new Date("2026-12-01T10:00:00.000Z"),
+          endAt: new Date("2026-12-01T11:00:00.000Z"),
           recurrence: {
             frequency: "daily",
             interval: 1,
@@ -49,8 +49,8 @@ describe("scopeSlotWindow", () => {
     expect(
       scopeSlotWindow(
         {
-          start: new Date("2026-12-01T10:00:00.000Z"),
-          end: new Date("2026-12-01T11:00:00.000Z"),
+          startAt: new Date("2026-12-01T10:00:00.000Z"),
+          endAt: new Date("2026-12-01T11:00:00.000Z"),
           recurrence: null,
           rawRrule: "RRULE:FREQ=DAILY",
         },

@@ -19,12 +19,12 @@ import {
   CreateCalendarEventBodySchema,
   CreateCalendarEventTemplateBodySchema,
   CreateDocBodySchema,
-  KnowledgeDatabaseSchema,
-  CreateKnowledgeDatabaseSchema,
-  RenameKnowledgeDatabaseSchema,
-  CreateKnowledgePropertySchema,
-  UpdateKnowledgePropertySchema,
-  UpdateKnowledgeViewSchema,
+  DocDatabaseSchema,
+  CreateDocDatabaseSchema,
+  RenameDocDatabaseSchema,
+  CreateDocDatabasePropertySchema,
+  UpdateDocDatabasePropertySchema,
+  UpdateDocDatabaseViewSchema,
   CreateDocFolderBodySchema,
   CreateEpicBodySchema,
   CreateRelationBodySchema,
@@ -658,37 +658,37 @@ export const todexClient = {
     complete: () =>
       call("post", "/v1/execution/complete", ExecutionStateSchema),
   },
-  knowledgeDatabases: {
+  docDatabases: {
     create: (body: unknown) =>
-      call("post", "/v1/knowledge-databases", KnowledgeDatabaseSchema,
-        CreateKnowledgeDatabaseSchema.parse(body)),
+      call("post", "/v1/doc-databases", DocDatabaseSchema,
+        CreateDocDatabaseSchema.parse(body)),
     get: (id: string) =>
-      call("get", `/v1/knowledge-databases/${encodeURIComponent(id)}`,
-        KnowledgeDatabaseSchema),
+      call("get", `/v1/doc-databases/${encodeURIComponent(id)}`,
+        DocDatabaseSchema),
     rename: (id: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}`,
-        KnowledgeDatabaseSchema, RenameKnowledgeDatabaseSchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}`,
+        DocDatabaseSchema, RenameDocDatabaseSchema.parse(body)),
     addProperty: (id: string, body: unknown) =>
-      call("post", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties`,
-        KnowledgeDatabaseSchema, CreateKnowledgePropertySchema.parse(body)),
+      call("post", `/v1/doc-databases/${encodeURIComponent(id)}/properties`,
+        DocDatabaseSchema, CreateDocDatabasePropertySchema.parse(body)),
     updateProperty: (id: string, propertyId: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
-        KnowledgeDatabaseSchema, UpdateKnowledgePropertySchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
+        DocDatabaseSchema, UpdateDocDatabasePropertySchema.parse(body)),
     deleteProperty: (id: string, propertyId: string) =>
-      call("delete", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
-        KnowledgeDatabaseSchema),
+      call("delete", `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
+        DocDatabaseSchema),
     remove: (id: string) =>
       call(
         "delete",
-        `/v1/knowledge-databases/${id}`,
+        `/v1/doc-databases/${id}`,
         z.object({ ok: z.boolean() }),
       ),
     addDoc: (id: string) =>
-      call("post", `/v1/knowledge-databases/${encodeURIComponent(id)}/docs`,
-        KnowledgeDatabaseSchema),
+      call("post", `/v1/doc-databases/${encodeURIComponent(id)}/docs`,
+        DocDatabaseSchema),
     updateView: (id: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/view`,
-        KnowledgeDatabaseSchema, UpdateKnowledgeViewSchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/view`,
+        DocDatabaseSchema, UpdateDocDatabaseViewSchema.parse(body)),
   },
   docs: {
     list: (query?: {

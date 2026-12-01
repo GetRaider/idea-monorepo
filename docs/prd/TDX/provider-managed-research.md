@@ -33,12 +33,12 @@ Which chat client runs a turn is an explicit operator setting. Guessing the prov
 
 The four configurations:
 
-| Configuration | Workspace read | Workspace write | Web search |
-| --- | --- | --- | --- |
-| Ask | Yes | No | No |
-| Ask + Web Research | Yes | No | Yes, when capability is `native` or `tool` and the model calls it |
-| Execute | Yes | Yes, after confirmation | No |
-| Execute + Web Research | Yes | Yes, after confirmation | Yes, when capability is `native` or `tool` and the model calls it |
+| Configuration          | Workspace read | Workspace write         | Web search                                                        |
+| ---------------------- | -------------- | ----------------------- | ----------------------------------------------------------------- |
+| Ask                    | Yes            | No                      | No                                                                |
+| Ask + Web Research     | Yes            | No                      | Yes, when capability is `native` or `tool` and the model calls it |
+| Execute                | Yes            | Yes, after confirmation | No                                                                |
+| Execute + Web Research | Yes            | Yes, after confirmation | Yes, when capability is `native` or `tool` and the model calls it |
 
 ## Non-goals
 
@@ -299,26 +299,26 @@ The Knowledge doc page does not get a new citation renderer. Sources are normal 
 
 ### Error handling
 
-| Case | Result |
-| --- | --- |
-| `AI_PROVIDER` is not `ollama` or `openai` | Process does not boot |
-| `AI_PROVIDER=openai` and `AI_OPENAI_API_KEY` is empty | Process does not boot |
-| `AI_WEB_SEARCH` disagrees with the provider, or `tool` has no `SEARXNG_BASE_URL` | Process does not boot |
-| `mode` or `webResearch` has the wrong JSON type | 400 from `PostConversationMessageSchema` |
-| `webResearch` omitted | Stored `false` |
-| Web Research on, capability `none` | Job `failed`, `web_search_unavailable`, "This agent cannot search the web." No model call |
-| SearXNG down, times out, returns 429, or returns a bad body | Tool result `{ error }` of the matching kind. The job continues. The model is told not to claim the search worked |
-| SearXNG returns no rows | Tool result `{ results: [] }` |
-| Web Research off, or stored capability is not `tool`, and a `web_search` call reaches `execute` | Stored tool error `web_search_unauthorized`. No HTTP call |
-| At the attempt cap | Stored `rejected` tool error `limit`. The row does not count as an attempt. No HTTP call |
-| OpenAI tool-calling assistant row has null `provider_items` on resume | Job `failed`, `provider_state_missing`, "The model reply cannot be continued." No other model |
-| Responses request throws | Job `failed` with that error. No second provider |
-| Redis log no longer contains the client's next `seq` | SSE `resync`. Client refetches the job and the conversation |
-| Model missing from `AI_PRICE_JSON` while provider is OpenAI | Job `failed`, `price_unconfigured`, before the model call |
-| User or workspace daily estimate already at the cap | Job `failed`, `budget_exceeded`, before the model call |
-| Citation URL or span fails the checks above | That citation is dropped. The message is kept |
-| SSE drops | Client retries three times from `lastSeq`, then refetches the job |
-| Redis publish or log append throws | Log and continue. The transcript is still written |
+| Case                                                                                            | Result                                                                                                            |
+| ----------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `AI_PROVIDER` is not `ollama` or `openai`                                                       | Process does not boot                                                                                             |
+| `AI_PROVIDER=openai` and `AI_OPENAI_API_KEY` is empty                                           | Process does not boot                                                                                             |
+| `AI_WEB_SEARCH` disagrees with the provider, or `tool` has no `SEARXNG_BASE_URL`                | Process does not boot                                                                                             |
+| `mode` or `webResearch` has the wrong JSON type                                                 | 400 from `PostConversationMessageSchema`                                                                          |
+| `webResearch` omitted                                                                           | Stored `false`                                                                                                    |
+| Web Research on, capability `none`                                                              | Job `failed`, `web_search_unavailable`, "This agent cannot search the web." No model call                         |
+| SearXNG down, times out, returns 429, or returns a bad body                                     | Tool result `{ error }` of the matching kind. The job continues. The model is told not to claim the search worked |
+| SearXNG returns no rows                                                                         | Tool result `{ results: [] }`                                                                                     |
+| Web Research off, or stored capability is not `tool`, and a `web_search` call reaches `execute` | Stored tool error `web_search_unauthorized`. No HTTP call                                                         |
+| At the attempt cap                                                                              | Stored `rejected` tool error `limit`. The row does not count as an attempt. No HTTP call                          |
+| OpenAI tool-calling assistant row has null `provider_items` on resume                           | Job `failed`, `provider_state_missing`, "The model reply cannot be continued." No other model                     |
+| Responses request throws                                                                        | Job `failed` with that error. No second provider                                                                  |
+| Redis log no longer contains the client's next `seq`                                            | SSE `resync`. Client refetches the job and the conversation                                                       |
+| Model missing from `AI_PRICE_JSON` while provider is OpenAI                                     | Job `failed`, `price_unconfigured`, before the model call                                                         |
+| User or workspace daily estimate already at the cap                                             | Job `failed`, `budget_exceeded`, before the model call                                                            |
+| Citation URL or span fails the checks above                                                     | That citation is dropped. The message is kept                                                                     |
+| SSE drops                                                                                       | Client retries three times from `lastSeq`, then refetches the job                                                 |
+| Redis publish or log append throws                                                              | Log and continue. The transcript is still written                                                                 |
 
 ### Testing
 

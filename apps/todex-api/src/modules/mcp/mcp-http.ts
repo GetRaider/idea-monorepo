@@ -14,7 +14,7 @@ import { DocsService } from "../docs/docs.service";
 import { RelationsService } from "../relations/relations.service";
 import { SpacesService } from "../spaces/spaces.service";
 import { TasksService } from "../tasks/tasks.service";
-import { ExecutionResultsService } from "./execution-results.service";
+import { TaskAgentReportsService } from "./task-agent-reports.service";
 import { KnowledgeSearch } from "./knowledge-search";
 import { KnowledgeToolHandler } from "../agent/tools/knowledge-tool-handler";
 import { McpAuthService, WWW_AUTHENTICATE, type McpCaller } from "./mcp-auth";
@@ -55,7 +55,7 @@ export class McpHttp {
     private readonly spaces: SpacesService,
     private readonly knowledge: KnowledgeSearch,
     private readonly context: TaskContextService,
-    private readonly results: ExecutionResultsService,
+    private readonly results: TaskAgentReportsService,
     private readonly knowledgeTools: KnowledgeToolHandler,
   ) {}
 
@@ -66,14 +66,20 @@ export class McpHttp {
       res.end();
       return;
     }
-    if (req.method !== "POST" && req.method !== "GET" && req.method !== "DELETE") {
+    if (
+      req.method !== "POST" &&
+      req.method !== "GET" &&
+      req.method !== "DELETE"
+    ) {
       res.statusCode = 405;
       res.end();
       return;
     }
     let caller: McpCaller;
     try {
-      caller = await this.authService.authenticate(header(req, "authorization"));
+      caller = await this.authService.authenticate(
+        header(req, "authorization"),
+      );
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         writeCors(res);

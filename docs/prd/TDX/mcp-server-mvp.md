@@ -1,11 +1,11 @@
 # Todex MCP Server MVP
 
-| Field           | Value                                      |
-| --------------- | ------------------------------------------ |
-| Status          | Draft                                      |
-| Scope           | TDX                                        |
-| Apps / packages | `apps/todex-api`, `apps/todex-web`         |
-| Created         | 2026-10-28                                 |
+| Field           | Value                              |
+| --------------- | ---------------------------------- |
+| Status          | Draft                              |
+| Scope           | TDX                                |
+| Apps / packages | `apps/todex-api`, `apps/todex-web` |
+| Created         | 2026-10-28                         |
 
 ## Problem
 
@@ -79,19 +79,19 @@ Plan A is this MVP: external tools write Knowledge through MCP, planning stays i
 1. Expose one Streamable HTTP MCP endpoint at `/mcp` on `todex-api` (GET, POST, DELETE). Stateless: every request authenticates. Do not keep an in-memory session map.
 2. Tools, names exact:
 
-| Tool | Access | Behavior |
-| ---- | ------ | -------- |
-| `search_knowledge` | read | Embed `query` (1–500 chars). `ChunksRepository.search(workspaceId, embedding, 8)`. Keep `sourceType === "doc"`. Return `{ title, sourceId, snippet }` with snippet ≤ 500 chars. |
-| `get_document` | read | `DocsService.get`. Return id, type, docKey, title, folderId, plain text, updatedAt. Plain text ≤ 24,000 chars; set `truncated: true` when cut. Do not return Prose JSON. |
-| `create_document` | write | `type` is always `common`. Args: `title` (1–200), optional `content` (≤ 20,000), optional `folderId`. Plain text becomes a Prose doc via the shared `proseFromText`. Call `DocsService.create`. |
-| `update_document` | write | Args: `docId`, and at least one of `title`, `content` (≤ 20,000), `folderId` (`null` clears). Same Prose conversion as `update_doc` for common docs. Call `DocsService.update`. |
-| `list_spaces` | read | `SpacesService.list(workspaceId)`. |
-| `list_tasks` | read | `ListTasksQuerySchema`: `spaceId`, or `epicId`, or both `scheduleFrom` and `scheduleTo`. Call `TasksService.list`. Strip `actualTime` from each row. |
-| `get_task` | read | `TasksService.get`. Omit `actualTime`. |
-| `create_task` | write | `CreateTaskBodySchema`, including required `estimation` (positive int, minutes). Call `TasksService.create`. Response omits `actualTime`. |
-| `update_task` | write | `taskId` plus `UpdateTaskBodySchema` fields. At least one field. Call `TasksService.update`. Response omits `actualTime`. |
-| `get_task_context` | read | Assemble the bundle in **Unified context** below. |
-| `submit_execution_result` | write | Insert one result row. Do not update the task. |
+| Tool                      | Access | Behavior                                                                                                                                                                                        |
+| ------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `search_knowledge`        | read   | Embed `query` (1–500 chars). `ChunksRepository.search(workspaceId, embedding, 8)`. Keep `sourceType === "doc"`. Return `{ title, sourceId, snippet }` with snippet ≤ 500 chars.                 |
+| `get_document`            | read   | `DocsService.get`. Return id, type, docKey, title, folderId, plain text, updatedAt. Plain text ≤ 24,000 chars; set `truncated: true` when cut. Do not return Prose JSON.                        |
+| `create_document`         | write  | `type` is always `common`. Args: `title` (1–200), optional `content` (≤ 20,000), optional `folderId`. Plain text becomes a Prose doc via the shared `proseFromText`. Call `DocsService.create`. |
+| `update_document`         | write  | Args: `docId`, and at least one of `title`, `content` (≤ 20,000), `folderId` (`null` clears). Same Prose conversion as `update_doc` for common docs. Call `DocsService.update`.                 |
+| `list_spaces`             | read   | `SpacesService.list(workspaceId)`.                                                                                                                                                              |
+| `list_tasks`              | read   | `ListTasksQuerySchema`: `spaceId`, or `epicId`, or both `scheduleFrom` and `scheduleTo`. Call `TasksService.list`. Strip `actualTime` from each row.                                            |
+| `get_task`                | read   | `TasksService.get`. Omit `actualTime`.                                                                                                                                                          |
+| `create_task`             | write  | `CreateTaskBodySchema`, including required `estimation` (positive int, minutes). Call `TasksService.create`. Response omits `actualTime`.                                                       |
+| `update_task`             | write  | `taskId` plus `UpdateTaskBodySchema` fields. At least one field. Call `TasksService.update`. Response omits `actualTime`.                                                                       |
+| `get_task_context`        | read   | Assemble the bundle in **Unified context** below.                                                                                                                                               |
+| `submit_execution_result` | write  | Insert one result row. Do not update the task.                                                                                                                                                  |
 
 3. Tool arguments are Zod-strict. `workspaceId` and `userId` in arguments are rejected.
 4. Read tools require scope `todex:read` or `todex:write`. Write tools require `todex:write`.
@@ -158,17 +158,17 @@ MCP code stays in `apps/todex-api`. Shared Zod request/response types stay in `@
 
 `task_execution_results`:
 
-| Column | Type | Notes |
-| ------ | ---- | ----- |
-| `id` | text pk | `randomUUID()` |
-| `workspace_id` | text not null | fk `workspaces.id` on delete cascade |
-| `task_id` | text not null | fk `tasks.id` on delete cascade |
-| `user_id` | text not null | fk `users.id` |
-| `summary` | text not null | 1–8,000 chars |
-| `outcome` | enum `implemented`, `blocked`, `partial` | |
-| `artifact_urls` | jsonb `string[]` not null default `[]` | max 20 http(s) URLs, each ≤ 2,000 chars |
-| `decisions` | text not null default `''` | ≤ 8,000 chars |
-| `created_at` | timestamptz not null | |
+| Column          | Type                                     | Notes                                   |
+| --------------- | ---------------------------------------- | --------------------------------------- |
+| `id`            | text pk                                  | `randomUUID()`                          |
+| `workspace_id`  | text not null                            | fk `workspaces.id` on delete cascade    |
+| `task_id`       | text not null                            | fk `tasks.id` on delete cascade         |
+| `user_id`       | text not null                            | fk `users.id`                           |
+| `summary`       | text not null                            | 1–8,000 chars                           |
+| `outcome`       | enum `implemented`, `blocked`, `partial` |                                         |
+| `artifact_urls` | jsonb `string[]` not null default `[]`   | max 20 http(s) URLs, each ≤ 2,000 chars |
+| `decisions`     | text not null default `''`               | ≤ 8,000 chars                           |
+| `created_at`    | timestamptz not null                     |                                         |
 
 Index `(workspace_id, task_id, created_at)`.
 
@@ -263,19 +263,19 @@ Zod at the tool boundary, `.strict()`. Reuse `CreateTaskBodySchema`, `UpdateTask
 
 ### Error handling & edge cases
 
-| Case | Result |
-| ---- | ------ |
-| No bearer / bad token | HTTP 401 + `WWW-Authenticate` |
-| Read token calls a write tool | Tool error `Missing scope todex:write` |
-| User without exactly one workspace | HTTP 403 |
-| Zod failure | Tool error listing issue paths |
-| `workspaceId` in args | Tool error `workspaceId is not allowed` |
-| Unknown or foreign task/doc/space | Tool error `Not found` |
-| `update_document` / `update_task` with no fields | Tool error `No changes` |
-| `create_document` content over 20,000 chars | Zod error |
-| Embedding provider down during search | Tool error `Knowledge search unavailable` |
-| Embedding provider down during context | Partial context + `retrievalError` |
-| Task deleted before result insert | `Not found` |
+| Case                                             | Result                                    |
+| ------------------------------------------------ | ----------------------------------------- |
+| No bearer / bad token                            | HTTP 401 + `WWW-Authenticate`             |
+| Read token calls a write tool                    | Tool error `Missing scope todex:write`    |
+| User without exactly one workspace               | HTTP 403                                  |
+| Zod failure                                      | Tool error listing issue paths            |
+| `workspaceId` in args                            | Tool error `workspaceId is not allowed`   |
+| Unknown or foreign task/doc/space                | Tool error `Not found`                    |
+| `update_document` / `update_task` with no fields | Tool error `No changes`                   |
+| `create_document` content over 20,000 chars      | Zod error                                 |
+| Embedding provider down during search            | Tool error `Knowledge search unavailable` |
+| Embedding provider down during context           | Partial context + `retrievalError`        |
+| Task deleted before result insert                | `Not found`                               |
 
 Do not log bearer tokens, raw tool arguments, or document bodies. Log tool name, user id, workspace id, and error class.
 

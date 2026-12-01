@@ -16,31 +16,31 @@ Read from Notion on 2026-10-31. Customer-facing sentences below are copied from 
 2. Pricing is omitted from the header, the footer, and the sitemap. No `/pricing` route until plans are approved. Notion prices stay off the site.
 3. Counters are out of scope. Do not mention them.
 
-| Doc | URL |
-| --- | --- |
-| Home Page Copy | https://app.notion.com/p/40ac6069bb3381a59b75d1fae7b6448c |
-| Product Page Copy | https://app.notion.com/p/40ac6069bb33814a8c61d33cd14a7aac |
-| Solutions Page Copy | https://app.notion.com/p/40ac6069bb3381a49b6cf8504e4d8588 |
-| Use Cases Page Copy | https://app.notion.com/p/40ac6069bb3381e9ab10da396e7b5a18 |
-| Pricing Page Copy | https://app.notion.com/p/40ac6069bb3381f58a36edee9e7d9564 |
+| Doc                              | URL                                                       |
+| -------------------------------- | --------------------------------------------------------- |
+| Home Page Copy                   | https://app.notion.com/p/40ac6069bb3381a59b75d1fae7b6448c |
+| Product Page Copy                | https://app.notion.com/p/40ac6069bb33814a8c61d33cd14a7aac |
+| Solutions Page Copy              | https://app.notion.com/p/40ac6069bb3381a49b6cf8504e4d8588 |
+| Use Cases Page Copy              | https://app.notion.com/p/40ac6069bb3381e9ab10da396e7b5a18 |
+| Pricing Page Copy                | https://app.notion.com/p/40ac6069bb3381f58a36edee9e7d9564 |
 | Resources, FAQ & Messaging Guide | https://app.notion.com/p/40ac6069bb338143ad40d46e36b20f21 |
-| Product Overview | https://app.notion.com/p/401c6069bb33812fa766cffbec06d68a |
-| Product & Sales Pitch | https://app.notion.com/p/402c6069bb33812cbd74ff1a62d27465 |
-| Pricing & Monetization Strategy | https://app.notion.com/p/408c6069bb3381c49be9f7e053c03390 |
+| Product Overview                 | https://app.notion.com/p/401c6069bb33812fa766cffbec06d68a |
+| Product & Sales Pitch            | https://app.notion.com/p/402c6069bb33812cbd74ff1a62d27465 |
+| Pricing & Monetization Strategy  | https://app.notion.com/p/408c6069bb3381c49be9f7e053c03390 |
 
 The messaging guide says the primary CTA is "Get started", and to change it to early access until self-service onboarding exists. This PRD uses **Join the Waitlist**.
 
 ## Product overview and positioning
 
-| Field | Text |
-| --- | --- |
-| Product | Todex |
-| Category | AI-native Work OS |
-| Tagline | Your work, actually done. |
-| One line | Planning, knowledge, and execution live together in one context for humans and AI agents. |
-| Wedge | Execution-first. |
-| Audience | Solo founders and small teams. |
-| Only button | Join the Waitlist |
+| Field       | Text                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------- |
+| Product     | Todex                                                                                     |
+| Category    | AI-native Work OS                                                                         |
+| Tagline     | Your work, actually done.                                                                 |
+| One line    | Planning, knowledge, and execution live together in one context for humans and AI agents. |
+| Wedge       | Execution-first.                                                                          |
+| Audience    | Solo founders and small teams.                                                            |
+| Only button | Join the Waitlist                                                                         |
 
 Todex is not another task manager. Tasks are part of it. The site describes one workflow: decide what matters, plan, execute, and keep the outcome in the same context.
 
@@ -113,18 +113,18 @@ The home page layout, with no marketing sentences and no email send.
 
 Marketing origin: `https://trytodex.com`. Application origin: `https://todex.app`.
 
-| Route | Page |
-| --- | --- |
-| `/` | Home |
-| `/product` | Product |
-| `/solutions` | Solutions |
-| `/use-cases` | Use cases |
-| `/docs` | Docs index |
+| Route                   | Page            |
+| ----------------------- | --------------- |
+| `/`                     | Home            |
+| `/product`              | Product         |
+| `/solutions`            | Solutions       |
+| `/use-cases`            | Use cases       |
+| `/docs`                 | Docs index      |
 | `/docs/getting-started` | Getting started |
-| `/docs/ai` | Working with AI |
-| `/docs/mcp` | MCP |
-| `/docs/faq` | FAQ |
-| `/changelog` | Changelog |
+| `/docs/ai`              | Working with AI |
+| `/docs/mcp`             | MCP             |
+| `/docs/faq`             | FAQ             |
+| `/changelog`            | Changelog       |
 
 Header, left to right:
 
@@ -149,13 +149,13 @@ Mobile: logo, the waitlist button, and a control that opens the nav. Resources e
 
 Every **Join the Waitlist** button opens one dialog. Email only. No name field.
 
-| State | Copy |
-| --- | --- |
-| Title | Join the Waitlist |
-| Intro | Join the waitlist to hear when Todex opens. |
+| State   | Copy                                                  |
+| ------- | ----------------------------------------------------- |
+| Title   | Join the Waitlist                                     |
+| Intro   | Join the waitlist to hear when Todex opens.           |
 | Success | You're on the list. We'll email you when Todex opens. |
-| Non-200 | Could not join the waitlist. Try again later. |
-| Thrown | Network error. Check your connection and try again. |
+| Non-200 | Could not join the waitlist. Try again later.         |
+| Thrown  | Network error. Check your connection and try again.   |
 
 Reject an empty or invalid email before the request. Disable the submit control while the request is in flight. Signups are stored in a Google Sheet; the owner gets an email. Repeats succeed but add no row or email. A missing config shows `Could not join the waitlist. Try again later.`
 
@@ -299,17 +299,17 @@ Resources is a menu. `/docs` is the index.
 
 **FAQ.** H1: `FAQ`.
 
-| Question | Answer |
-| --- | --- |
-| What is Todex? | Todex is an AI-native Work OS where planning, knowledge, calendar, and execution share one connected context. |
-| Is Todex another task manager? | Tasks are part of Todex, but the product focuses on the entire process: decide what matters, plan, execute, and capture outcomes. |
-| Can I work without AI? | Yes. Todex is designed to support human-first workflows alongside AI-assisted ones. |
-| Why does every task need an estimate? | An estimate creates a deliberate time boundary and gives you a starting point for reviewing planned versus actual effort. It is not a promise that every estimate will be exact. |
-| Is Todex only for startups? | No. Solo founders and small teams are the initial audience, but the work model is intended for anyone managing complex responsibilities. |
-| Will AI modify my workspace without permission? | The planned AI model requires approval for writes. This is not a production guarantee. |
-| Is my detailed execution history visible to my team? | The intended privacy model keeps individual sessions and detailed time records private by default. This is not a production guarantee. |
-| Can I connect Cursor, Claude, or ChatGPT? | Todex is designed for compatible external agents using MCP. Actual availability depends on each client, its connector support, authentication, and permissions. |
-| Does MCP execute work automatically? | No. MCP exposes authorized tools and context. A connected agent must initiate and perform supported operations. |
+| Question                                             | Answer                                                                                                                                                                           |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| What is Todex?                                       | Todex is an AI-native Work OS where planning, knowledge, calendar, and execution share one connected context.                                                                    |
+| Is Todex another task manager?                       | Tasks are part of Todex, but the product focuses on the entire process: decide what matters, plan, execute, and capture outcomes.                                                |
+| Can I work without AI?                               | Yes. Todex is designed to support human-first workflows alongside AI-assisted ones.                                                                                              |
+| Why does every task need an estimate?                | An estimate creates a deliberate time boundary and gives you a starting point for reviewing planned versus actual effort. It is not a promise that every estimate will be exact. |
+| Is Todex only for startups?                          | No. Solo founders and small teams are the initial audience, but the work model is intended for anyone managing complex responsibilities.                                         |
+| Will AI modify my workspace without permission?      | The planned AI model requires approval for writes. This is not a production guarantee.                                                                                           |
+| Is my detailed execution history visible to my team? | The intended privacy model keeps individual sessions and detailed time records private by default. This is not a production guarantee.                                           |
+| Can I connect Cursor, Claude, or ChatGPT?            | Todex is designed for compatible external agents using MCP. Actual availability depends on each client, its connector support, authentication, and permissions.                  |
+| Does MCP execute work automatically?                 | No. MCP exposes authorized tools and context. A connected agent must initiate and perform supported operations.                                                                  |
 
 Do not publish the pricing FAQ (free trial, charge per MCP call, "are prices final"). Those answers describe unapproved packages.
 
@@ -329,23 +329,23 @@ Do not publish the pricing FAQ (free trial, charge per MCP call, "are prices fin
 
 Match the app. Notion design note: monochrome black, white, and silver; restrained metallic gradient; subtle particle dust; fine-grain noise on dark surfaces and on the white primary button; actual product UI; no abstract space imagery.
 
-| Rule | Detail |
-| --- | --- |
-| Type | Inter, same family as `apps/todex-web`. Large headings, generous space. |
-| Button | One style: white pill, dark label, light noise. Label is always **Join the Waitlist**. |
-| Sign in | Text link. Not a pill. |
-| Chrome | Subtle borders, shadows, controlled silver glow. |
-| Logo | Copy `apps/todex-web/public/todex-mark.png`. Word "Todex" is text. Do not use `todex-logo-silver.svg`. |
-| Motion | No dust animation and no transition longer than a color change when `prefers-reduced-motion: reduce`. |
-| Noise | Small repeating image or SVG filter. No particle library. |
+| Rule    | Detail                                                                                                 |
+| ------- | ------------------------------------------------------------------------------------------------------ |
+| Type    | Inter, same family as `apps/todex-web`. Large headings, generous space.                                |
+| Button  | One style: white pill, dark label, light noise. Label is always **Join the Waitlist**.                 |
+| Sign in | Text link. Not a pill.                                                                                 |
+| Chrome  | Subtle borders, shadows, controlled silver glow.                                                       |
+| Logo    | Copy `apps/todex-web/public/todex-mark.png`. Word "Todex" is text. Do not use `todex-logo-silver.svg`. |
+| Motion  | No dust animation and no transition longer than a color change when `prefers-reduced-motion: reduce`.  |
+| Noise   | Small repeating image or SVG filter. No particle library.                                              |
 
 ## Responsive and accessibility
 
-| Viewport | Behavior |
-| --- | --- |
-| Under 768px | One column. Nav collapses. Previews fit the column and sit below the hero button. |
-| 768px to 1023px | Links may wrap. Previews stay inside the viewport. |
-| 1024px and up | Full header. Content max width 1120px. The preview does not cover the hero text. |
+| Viewport        | Behavior                                                                          |
+| --------------- | --------------------------------------------------------------------------------- |
+| Under 768px     | One column. Nav collapses. Previews fit the column and sit below the hero button. |
+| 768px to 1023px | Links may wrap. Previews stay inside the viewport.                                |
+| 1024px and up   | Full header. Content max width 1120px. The preview does not cover the hero text.  |
 
 - Silver body text must meet WCAG AA on black.
 - Visible focus ring on every control.
@@ -361,29 +361,29 @@ Canonical origin `https://trytodex.com` plus the path. `og:title` and `og:descri
 
 When `NEXT_PUBLIC_MIXPANEL_TOKEN` is unset, tracking is a no-op. No second vendor. Do not send the email address.
 
-| Event | When | Properties |
-| --- | --- | --- |
-| `Page Viewed` | route render | `path` |
-| `Waitlist Opened` | dialog opens | `path` |
-| `Waitlist Submitted` | HTTP 200 | `path` |
-| `Waitlist Failed` | validation, missing recipient, non-200, or throw | `path`, `reason` |
-| `Sign In Clicked` | sign-in link | `path` |
-| `Nav Clicked` | header, footer, or Resources | `path`, `target` |
+| Event                | When                                             | Properties       |
+| -------------------- | ------------------------------------------------ | ---------------- |
+| `Page Viewed`        | route render                                     | `path`           |
+| `Waitlist Opened`    | dialog opens                                     | `path`           |
+| `Waitlist Submitted` | HTTP 200                                         | `path`           |
+| `Waitlist Failed`    | validation, missing recipient, non-200, or throw | `path`, `reason` |
+| `Sign In Clicked`    | sign-in link                                     | `path`           |
+| `Nav Clicked`        | header, footer, or Resources                     | `path`, `target` |
 
 ## Launch readiness
 
 "In the repo" is not end-to-end sign-off.
 
-| Capability | Label | Site rule |
-| --- | --- | --- |
-| Planning, Knowledge, Calendar, Execution | In the repo, not launch-verified | Use the page copy. No SLA. Calendar does not "replace Google Calendar". |
-| In-app agent and MCP tokens | In the repo, not launch-verified | Say compatible and authorized. Do not say any client, autonomous completion, or unlimited use. |
-| AI write approval | Planned | FAQ says it is not a production guarantee. |
-| Execution-history privacy | Intended, not validated | FAQ says it is not a production guarantee. |
-| Counters | Out of scope | Absent from the site. |
-| Team invites, roles, billing | Not a shipped screen | Use-case copy may say small teams. It must not say roles, SSO, or shared billing. |
-| Prices | Unapproved | No Pricing link and no pricing page. |
-| Public signup | Disabled outside development | Waitlist button. Sign in is only a link. |
+| Capability                               | Label                            | Site rule                                                                                      |
+| ---------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Planning, Knowledge, Calendar, Execution | In the repo, not launch-verified | Use the page copy. No SLA. Calendar does not "replace Google Calendar".                        |
+| In-app agent and MCP tokens              | In the repo, not launch-verified | Say compatible and authorized. Do not say any client, autonomous completion, or unlimited use. |
+| AI write approval                        | Planned                          | FAQ says it is not a production guarantee.                                                     |
+| Execution-history privacy                | Intended, not validated          | FAQ says it is not a production guarantee.                                                     |
+| Counters                                 | Out of scope                     | Absent from the site.                                                                          |
+| Team invites, roles, billing             | Not a shipped screen             | Use-case copy may say small teams. It must not say roles, SSO, or shared billing.              |
+| Prices                                   | Unapproved                       | No Pricing link and no pricing page.                                                           |
+| Public signup                            | Disabled outside development     | Waitlist button. Sign in is only a link.                                                       |
 
 ## Functional requirements
 

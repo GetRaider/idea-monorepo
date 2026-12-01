@@ -8,10 +8,7 @@ import { executionSessionTasks } from "../../db/schema";
 export const LIFECYCLE_LEASE_MS = 2 * 60 * 1000;
 
 export class TaskLifecycleException extends ConflictException {
-  constructor(
-    code: LifecycleCode,
-    extra?: { version?: number },
-  ) {
+  constructor(code: LifecycleCode, extra?: { version?: number }) {
     super({ message: code, code, ...extra });
   }
 }
@@ -81,8 +78,7 @@ export async function executionIsActive(
     .from(jobs)
     .where(
       and(
-        eq(jobs.focalType, "task"),
-        inArray(jobs.focalId, taskIds),
+        inArray(jobs.focalTaskId, taskIds),
         inArray(jobs.status, ["running", "awaiting_confirmation"]),
       ),
     );

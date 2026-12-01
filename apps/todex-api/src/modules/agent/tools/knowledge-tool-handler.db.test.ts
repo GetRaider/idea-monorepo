@@ -3,7 +3,7 @@ import { randomUUID } from "crypto";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { DocType, applyKnowledgeView } from "@repo/api/todex";
+import { DocType, applyDocDatabaseView } from "@repo/api/todex";
 
 import { migrateTestDatabase } from "../../../../test/migrate-test-database";
 import { users } from "../../../db/auth-schema";
@@ -12,7 +12,7 @@ import { spaces } from "../../../db/schema";
 import { DocsService } from "../../docs/docs.service";
 import { DocFoldersService } from "../../folders/doc-folders.service";
 import { SpaceFoldersService } from "../../folders/space-folders.service";
-import { KnowledgeDatabasesService } from "../../knowledge-databases/knowledge-databases.service";
+import { DocDatabasesService } from "../../doc-databases/doc-databases.service";
 import { callMcpTool, type McpToolDeps } from "../../mcp/mcp-tools";
 import { RelationsService } from "../../relations/relations.service";
 import { SpacesService } from "../../spaces/spaces.service";
@@ -25,7 +25,7 @@ describe.skipIf(!databaseUrl)("Knowledge tools (database)", () => {
   let pool: Pool;
   let database: NodePgDatabase;
   let docs: DocsService;
-  let databases: KnowledgeDatabasesService;
+  let databases: DocDatabasesService;
   let deps: McpToolDeps;
   let workspaceId: string;
   let spaceId: string;
@@ -52,7 +52,7 @@ describe.skipIf(!databaseUrl)("Knowledge tools (database)", () => {
     const workspace = new WorkspaceService(database);
     const relations = new RelationsService(database);
     docs = new DocsService(database, workspace, relations);
-    databases = new KnowledgeDatabasesService(database, docs);
+    databases = new DocDatabasesService(database, docs);
     const handler = new KnowledgeToolHandler(
       docs,
       new DocFoldersService(database, workspace, relations),
@@ -125,7 +125,7 @@ describe.skipIf(!databaseUrl)("Knowledge tools (database)", () => {
     await pool?.end();
   });
 
-  it("query_database returns what applyKnowledgeView returns for the same view", async () => {
+  it("query_database returns what applyDocDatabaseView returns for the same view", async () => {
     const result = await call("query_database", {
       databaseId,
       filters: [{ property: "Status", operator: "equals", value: "Active" }],
@@ -135,7 +135,7 @@ describe.skipIf(!databaseUrl)("Knowledge tools (database)", () => {
     const data = await databases.get(workspaceId, databaseId);
     const status = data.properties.find((p) => p.name === "Status")!;
     const founded = data.properties.find((p) => p.name === "Founded")!;
-    const expected = applyKnowledgeView(data.docs, data.properties, {
+    const expected = applyDocDatabaseView(data.docs, data.properties, {
       filters: [{ propertyId: status.id, operator: "equals", value: "Active" }],
       sorts: [{ propertyId: founded.id, direction: "desc" }],
     });

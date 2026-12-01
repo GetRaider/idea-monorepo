@@ -5,7 +5,7 @@ import {
   callMcpTool,
   createDocumentSchema,
   listTasksSchema,
-  submitExecutionResultSchema,
+  submitTaskAgentReportSchema,
   updateDocumentSchema,
   updateTaskSchema,
   type McpToolDeps,
@@ -22,17 +22,21 @@ const caller: McpCaller = {
 describe("mcp tool schemas", () => {
   it("rejects extra keys, missing task filters, empty updates, and bad urls", () => {
     expect(listTasksSchema.safeParse({}).success).toBe(false);
-    expect(listTasksSchema.safeParse({ spaceId: "space-1", extra: true }).success).toBe(
-      false,
-    );
-    expect(updateTaskSchema.safeParse({ taskId: "task-1" }).success).toBe(true);
-    expect(updateDocumentSchema.safeParse({ docId: "doc-1" }).success).toBe(true);
     expect(
-      createDocumentSchema.safeParse({ title: "Notes", content: "x".repeat(20_001) })
-        .success,
+      listTasksSchema.safeParse({ spaceId: "space-1", extra: true }).success,
+    ).toBe(false);
+    expect(updateTaskSchema.safeParse({ taskId: "task-1" }).success).toBe(true);
+    expect(updateDocumentSchema.safeParse({ docId: "doc-1" }).success).toBe(
+      true,
+    );
+    expect(
+      createDocumentSchema.safeParse({
+        title: "Notes",
+        content: "x".repeat(20_001),
+      }).success,
     ).toBe(false);
     expect(
-      submitExecutionResultSchema.safeParse({
+      submitTaskAgentReportSchema.safeParse({
         taskId: "task-1",
         summary: "Shipped",
         outcome: "implemented",
@@ -46,7 +50,10 @@ describe("mcp tool schemas", () => {
       taskId: "task-1",
       workspaceId: "other",
     });
-    expect(result).toEqual({ isError: true, data: "workspaceId is not allowed" });
+    expect(result).toEqual({
+      isError: true,
+      data: "workspaceId is not allowed",
+    });
   });
 
   it("blocks writes for a read token", async () => {
@@ -54,7 +61,10 @@ describe("mcp tool schemas", () => {
       taskId: "task-1",
       summary: "Rename",
     });
-    expect(result).toEqual({ isError: true, data: "Missing scope todex:write" });
+    expect(result).toEqual({
+      isError: true,
+      data: "Missing scope todex:write",
+    });
   });
 
   it("returns no changes when an update has no fields", async () => {
@@ -125,7 +135,16 @@ describe("fitTaskContext", () => {
 function context(): TaskContext {
   return {
     task: { id: "task-1", summary: "Ship MCP" },
-    documents: [{ id: "doc-1", type: "common", docKey: "DOC-1", title: "PRD", plainText: "d".repeat(30_000), truncated: false }],
+    documents: [
+      {
+        id: "doc-1",
+        type: "common",
+        docKey: "DOC-1",
+        title: "PRD",
+        plainText: "d".repeat(30_000),
+        truncated: false,
+      },
+    ],
     epic: null,
     parent: null,
     executionResults: [],

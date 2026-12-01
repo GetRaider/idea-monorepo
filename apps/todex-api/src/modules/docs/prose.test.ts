@@ -46,15 +46,29 @@ describe("projectProse", () => {
             {
               type: "tableRow",
               content: [
-                { type: "tableHeader", content: [{ type: "paragraph", content: [text("Mode")] }] },
-                { type: "tableHeader", content: [{ type: "paragraph", content: [text("Access")] }] },
+                {
+                  type: "tableHeader",
+                  content: [{ type: "paragraph", content: [text("Mode")] }],
+                },
+                {
+                  type: "tableHeader",
+                  content: [{ type: "paragraph", content: [text("Access")] }],
+                },
               ],
             },
             {
               type: "tableRow",
               content: [
-                { type: "tableCell", content: [{ type: "paragraph", content: [text("Ask")] }] },
-                { type: "tableCell", content: [{ type: "paragraph", content: [text("Read only")] }] },
+                {
+                  type: "tableCell",
+                  content: [{ type: "paragraph", content: [text("Ask")] }],
+                },
+                {
+                  type: "tableCell",
+                  content: [
+                    { type: "paragraph", content: [text("Read only")] },
+                  ],
+                },
               ],
             },
           ],
@@ -62,7 +76,9 @@ describe("projectProse", () => {
         {
           type: "callout",
           attrs: { variant: "info" },
-          content: [{ type: "paragraph", content: [text("Keep writes approved")] }],
+          content: [
+            { type: "paragraph", content: [text("Keep writes approved")] },
+          ],
         },
         {
           type: "details",
@@ -76,7 +92,11 @@ describe("projectProse", () => {
         },
       ],
     };
-    const projected = projectProse(doc, () => true, () => "");
+    const projected = projectProse(
+      doc,
+      () => true,
+      () => "",
+    );
     expect(projected.plainText).toContain("Mode\tAccess");
     expect(projected.plainText).toContain("Ask\tRead only");
     expect(projected.plainText).toContain("Keep writes approved");
@@ -87,13 +107,17 @@ describe("projectProse", () => {
   it("rejects unsafe image URLs in persisted Knowledge JSON", () => {
     const valid = {
       type: "doc",
-      content: [{ type: "image", attrs: { src: "https://example.com/diagram.png" } }],
+      content: [
+        { type: "image", attrs: { src: "https://example.com/diagram.png" } },
+      ],
     };
     expect(ProseDocSchema.safeParse(valid).success).toBe(true);
-    expect(ProseDocSchema.safeParse({
-      type: "doc",
-      content: [{ type: "image", attrs: { src: "javascript:alert(1)" } }],
-    }).success).toBe(false);
+    expect(
+      ProseDocSchema.safeParse({
+        type: "doc",
+        content: [{ type: "image", attrs: { src: "javascript:alert(1)" } }],
+      }).success,
+    ).toBe(false);
   });
 
   it("rejects a mention without a target", () => {
@@ -131,34 +155,32 @@ describe("doc bodies", () => {
     ).toBe(false);
   });
 
-  it("reads legacy goals and drops invalid status or deadline", () => {
+  it("takes a goal's status and deadline from its columns, not its body", () => {
+    const stored = {
+      why: emptyDoc(),
+      successCriteria: [],
+      preconditions: [],
+    };
+
+    expect(readGoalDocBody(stored)).toMatchObject({
+      status: GoalStatus.ACTIVE,
+      deadline: null,
+    });
+
     expect(
-      readGoalDocBody({
-        why: emptyDoc(),
-        successCriteria: [],
-        preconditions: [],
-      }),
+      readGoalDocBody(stored, { status: "later", deadline: "next week" } as never),
     ).toMatchObject({ status: GoalStatus.ACTIVE, deadline: null });
 
     expect(
-      readGoalDocBody({
-        why: emptyDoc(),
-        successCriteria: [],
-        preconditions: [],
-        status: "later",
-        deadline: "next week",
-      }),
-    ).toMatchObject({ status: GoalStatus.ACTIVE, deadline: null });
-
-    expect(
-      readGoalDocBody({
-        why: emptyDoc(),
-        successCriteria: [],
-        preconditions: [],
+      readGoalDocBody(stored, {
         status: GoalStatus.PAUSED,
         deadline: "2026-12-01",
       }),
     ).toMatchObject({ status: GoalStatus.PAUSED, deadline: "2026-12-01" });
+
+    expect(
+      readGoalDocBody({ ...stored, status: GoalStatus.DONE, deadline: "2026-01-01" }),
+    ).toMatchObject({ status: GoalStatus.ACTIVE, deadline: null });
   });
 });
 

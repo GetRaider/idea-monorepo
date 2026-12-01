@@ -11,6 +11,7 @@ describe("PreferencesService", () => {
     await expect(service.get("user-1")).resolves.toEqual({
       calendarEnabled: false,
       countersEnabled: false,
+      timeZone: "UTC",
     });
   });
 
@@ -19,16 +20,29 @@ describe("PreferencesService", () => {
 
     await expect(
       service.update("user-1", { countersEnabled: true }),
-    ).resolves.toEqual({ calendarEnabled: false, countersEnabled: true });
+    ).resolves.toEqual({
+      calendarEnabled: false,
+      countersEnabled: true,
+      timeZone: "UTC",
+    });
     await expect(
       service.update("user-1", { calendarEnabled: true }),
-    ).resolves.toEqual({ calendarEnabled: true, countersEnabled: true });
+    ).resolves.toEqual({
+      calendarEnabled: true,
+      countersEnabled: true,
+      timeZone: "UTC",
+    });
     await expect(
       service.update("user-1", { countersEnabled: false }),
-    ).resolves.toEqual({ calendarEnabled: true, countersEnabled: false });
+    ).resolves.toEqual({
+      calendarEnabled: true,
+      countersEnabled: false,
+      timeZone: "UTC",
+    });
     await expect(service.get("user-1")).resolves.toEqual({
       calendarEnabled: true,
       countersEnabled: false,
+      timeZone: "UTC",
     });
   });
 
@@ -54,7 +68,12 @@ function fakeDatabase() {
           returning: async () => {
             row = row
               ? { ...row, ...set }
-              : { calendarEnabled: false, countersEnabled: false, ...values };
+              : {
+                  calendarEnabled: false,
+                  countersEnabled: false,
+                  timeZone: "UTC",
+                  ...values,
+                };
             return [row];
           },
         }),

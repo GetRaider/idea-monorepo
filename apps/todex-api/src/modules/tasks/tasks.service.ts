@@ -12,7 +12,6 @@ import {
   collectHtmlMentions,
   DocType,
   RelationEntityType,
-  readTaskRecurrence,
   sumIntervalSeconds,
   TaskPriority,
   TaskStatus,
@@ -29,8 +28,8 @@ import type {
 
 import { DRIZZLE_DB } from "../../db/tokens";
 import {
-  calendarEvents,
-  calendarEventTemplates,
+  calendarEventTasks,
+  calendarEventTemplateTasks,
   conversations,
   docs,
   docTasks,
@@ -45,7 +44,7 @@ import {
   type TaskRow,
 } from "../../db/schema";
 import { mapTask, parseIsoDate, toIso } from "../../db/mappers";
-import { lockWorkspaceTasks, withoutTaskId } from "../calendar/calendar-scope";
+import { lockWorkspaceTasks } from "../calendar/calendar-scope";
 import {
   formatTaskKey,
   hasParentCycle,
@@ -161,7 +160,7 @@ export class TasksService {
           priority: body.priority ?? TaskPriority.MEDIUM,
           complexity: body.complexity ?? null,
           dueDate: parseIsoDate(body.dueDate),
-          estimation: body.estimation,
+          estimationMinutes: body.estimation,
           acceptanceCriteria: body.acceptanceCriteria ?? [],
           recurrence: body.parentTaskId ? null : (body.recurrence ?? null),
           ownerId: userId,
@@ -276,7 +275,7 @@ export class TasksService {
             "Finish the execution before moving this task",
           );
         }
-        await this.detachTaskFromScopes(tx, workspaceId, existing.id);
+        await this.detachTaskFromScopes(tx, existing.id);
       }
       if (
         existing.parentTaskId &&
@@ -333,7 +332,12 @@ export class TasksService {
             ? { description: sanitizeTaskHtml(body.description) }
             : {}),
           ...(body.status !== undefined && !closing
-            ? { status: body.status }
+            ? {
+                status: body.status,
+                ...(body.status === existing.status
+                  ? {}
+                  : closureStamps(body.status, new Date())),
+              }
             : {}),
           ...(body.priority !== undefined ? { priority: body.priority } : {}),
           ...(body.complexity !== undefined
@@ -343,7 +347,7 @@ export class TasksService {
             ? { dueDate: parseIsoDate(body.dueDate) }
             : {}),
           ...(body.estimation !== undefined
-            ? { estimation: body.estimation }
+            ? { estimationMinutes: body.estimation }
             : {}),
           ...(body.acceptanceCriteria !== undefined
             ? { acceptanceCriteria: body.acceptanceCriteria }
@@ -473,6 +477,8 @@ export class TasksService {
       await this.writePositions(tx, destinationIds, {
         movedId: existing.id,
         status: body.status,
+        statusChanged:
+          body.status !== undefined && body.status !== existing.status,
       });
       if (sourceIds) {
         await this.writePositions(tx, sourceIds, {});
@@ -976,56 +982,17 @@ export class TasksService {
     }
   }
 
-  private async detachTaskFromScopes(
-    tx: NodePgDatabase,
-    workspaceId: string,
-    taskId: string,
-  ) {
-    const needle = JSON.stringify([taskId]);
-    const events = await tx
-      .select({
-        id: calendarEvents.id,
-        taskScope: calendarEvents.taskScope,
-      })
-      .from(calendarEvents)
-      .where(
-        and(
-          eq(calendarEvents.workspaceId, workspaceId),
-          sql`${calendarEvents.taskScope} @> cast(${needle} as jsonb)`,
-        ),
-      )
-      .for("update");
-    for (const event of events) {
-      await tx
-        .update(calendarEvents)
-        .set({
-          taskScope: withoutTaskId(event.taskScope ?? [], taskId),
-          updatedAt: new Date(),
-        })
-        .where(eq(calendarEvents.id, event.id));
-    }
-    const templates = await tx
-      .select({
-        id: calendarEventTemplates.id,
-        taskScope: calendarEventTemplates.taskScope,
-      })
-      .from(calendarEventTemplates)
-      .where(
-        and(
-          eq(calendarEventTemplates.workspaceId, workspaceId),
-          sql`${calendarEventTemplates.taskScope} @> cast(${needle} as jsonb)`,
-        ),
-      )
-      .for("update");
-    for (const template of templates) {
-      await tx
-        .update(calendarEventTemplates)
-        .set({
-          taskScope: withoutTaskId(template.taskScope ?? [], taskId),
-          updatedAt: new Date(),
-        })
-        .where(eq(calendarEventTemplates.id, template.id));
-    }
+  /**
+   * A Task that leaves its space leaves every event and template scope with it. The join tables
+   * make this two deletes, and a deleted Task is handled by `on delete cascade`.
+   */
+  private async detachTaskFromScopes(tx: NodePgDatabase, taskId: string) {
+    await tx
+      .delete(calendarEventTasks)
+      .where(eq(calendarEventTasks.taskId, taskId));
+    await tx
+      .delete(calendarEventTemplateTasks)
+      .where(eq(calendarEventTemplateTasks.taskId, taskId));
   }
 
   private async readTask(workspaceId: string, taskId: string) {
@@ -1305,6 +1272,7 @@ export class TasksService {
       .update(tasks)
       .set({
         status: input.action,
+        ...closureStamps(input.action, now),
         version: sql`${tasks.version} + 1`,
         updatedAt: now,
       })
@@ -1333,6 +1301,7 @@ export class TasksService {
         .update(tasks)
         .set({
           status: TaskStatus.CANCELLED,
+          ...closureStamps(TaskStatus.CANCELLED, now),
           version: sql`${tasks.version} + 1`,
           updatedAt: now,
         })
@@ -1404,7 +1373,12 @@ export class TasksService {
   private async writePositions(
     tx: NodePgDatabase,
     ids: string[],
-    options: { movedId?: string; status?: TaskRow["status"] },
+    options: {
+      movedId?: string;
+      status?: TaskRow["status"];
+      /** Only when the status actually changed, so a reorder keeps `completed_at`. */
+      statusChanged?: boolean;
+    },
   ) {
     const now = new Date();
     for (let position = 0; position < ids.length; position += 1) {
@@ -1415,7 +1389,13 @@ export class TasksService {
         .set({
           position,
           ...(options.movedId === id && options.status
-            ? { status: options.status, updatedAt: now }
+            ? {
+                status: options.status,
+                ...(options.statusChanged
+                  ? closureStamps(options.status, now)
+                  : {}),
+                updatedAt: now,
+              }
             : {}),
         })
         .where(eq(tasks.id, id));
@@ -1424,6 +1404,17 @@ export class TasksService {
 }
 
 /** Whether a Task stops being Done. */
+/**
+ * `tasks.completed_at` / `cancelled_at` are kept in step with `status` by a database check, so
+ * every status write goes through this.
+ */
+function closureStamps(status: TaskRow["status"], now: Date) {
+  return {
+    completedAt: status === TaskStatus.DONE ? now : null,
+    cancelledAt: status === TaskStatus.CANCELLED ? now : null,
+  };
+}
+
 function reopens(from: TaskRow["status"], to?: TaskRow["status"]): boolean {
   return from === TaskStatus.DONE && to !== undefined && to !== TaskStatus.DONE;
 }

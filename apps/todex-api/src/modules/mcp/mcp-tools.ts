@@ -18,7 +18,7 @@ import { proseFromText } from "../docs/prose-from-text";
 import type { DocsService } from "../docs/docs.service";
 import type { SpacesService } from "../spaces/spaces.service";
 import type { TasksService } from "../tasks/tasks.service";
-import type { ExecutionResultsService } from "./execution-results.service";
+import type { TaskAgentReportsService } from "./task-agent-reports.service";
 import { hasScope, type McpCaller } from "./mcp-auth";
 import { KnowledgeSearchError, type KnowledgeSearch } from "./knowledge-search";
 import { omitActualTime } from "./omit-actual-time";
@@ -41,7 +41,9 @@ export const searchKnowledgeSchema = z
   .object({ query: z.string().trim().min(1).max(500) })
   .strict();
 
-export const getDocumentSchema = z.object({ docId: z.string().min(1) }).strict();
+export const getDocumentSchema = z
+  .object({ docId: z.string().min(1) })
+  .strict();
 
 export const createDocumentSchema = z
   .object({
@@ -76,7 +78,7 @@ export const getTaskContextSchema = z
   .object({ taskId: z.string().min(1) })
   .strict();
 
-export const submitExecutionResultSchema = z
+export const submitTaskAgentReportSchema = z
   .object({
     taskId: z.string().min(1),
     summary: z.string().trim().min(1).max(8_000),
@@ -228,7 +230,9 @@ const TOOLS: McpTool[] = [
         if (neighbor.type === "doc") {
           try {
             related.push(
-              documentView(await deps.docs.get(caller.workspaceId, neighbor.id)),
+              documentView(
+                await deps.docs.get(caller.workspaceId, neighbor.id),
+              ),
             );
           } catch {
             continue;
@@ -370,9 +374,9 @@ const TOOLS: McpTool[] = [
     access: "write",
     description:
       "Attach an implementation summary to a task. Does not change task status.",
-    schema: submitExecutionResultSchema,
+    schema: submitTaskAgentReportSchema,
     handle: async (deps, caller, args) => {
-      const body = args as z.infer<typeof submitExecutionResultSchema>;
+      const body = args as z.infer<typeof submitTaskAgentReportSchema>;
       await deps.tasks.get(caller.workspaceId, body.taskId);
       return deps.results.insert({
         workspaceId: caller.workspaceId,
@@ -413,7 +417,7 @@ export interface McpToolDeps {
   spaces: SpacesService;
   knowledge: KnowledgeSearch;
   context: TaskContextService;
-  results: ExecutionResultsService;
+  results: TaskAgentReportsService;
 }
 
 export interface McpToolPayload {

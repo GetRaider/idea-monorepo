@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 import { IsoDateTimeSchema } from "./iso.ts";
+import { TEXT_LIMITS } from "./limits.ts";
 
 export const SpaceFolderSchema = z.object({
   id: z.string(),
@@ -14,15 +15,15 @@ export const SpaceFolderSchema = z.object({
 
 export const CreateSpaceFolderBodySchema = z
   .object({
-    name: z.string().min(1),
-    emoji: z.string().nullable().optional(),
+    name: z.string().min(1).max(TEXT_LIMITS.name),
+    emoji: z.string().max(TEXT_LIMITS.emoji).nullable().optional(),
   })
   .strict();
 
 export const UpdateSpaceFolderBodySchema = z
   .object({
-    name: z.string().min(1).optional(),
-    emoji: z.string().nullable().optional(),
+    name: z.string().min(1).max(TEXT_LIMITS.name).optional(),
+    emoji: z.string().max(TEXT_LIMITS.emoji).nullable().optional(),
     position: z.number().finite().optional(),
   })
   .strict()

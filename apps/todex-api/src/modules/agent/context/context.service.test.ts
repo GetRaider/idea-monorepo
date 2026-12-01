@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { AgentMemoryRow, ConversationMessageRow } from "../../../db/schema";
+import type {
+  MessageRole,
+  AgentMemoryRow,
+  ConversationMessageRow,
+} from "../../../db/schema";
 import type { RetrievedChunk } from "../chunks/chunks.repository";
 import type { ConversationsRepository } from "../conversations/conversations.repository";
 import type { MemoriesRepository } from "../memories/memories.repository";
@@ -13,7 +17,11 @@ describe("ContextService", () => {
       message("m2", "job-1", "tool", "x".repeat(400), 1),
       message("m3", "job-2", "user", "Second turn", 2),
     ]);
-    const assembled = await context.assemble("conversation-1", "workspace-1", 140);
+    const assembled = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      140,
+    );
 
     expect(listMessages).toHaveBeenCalledWith("conversation-1");
 
@@ -29,8 +37,14 @@ describe("ContextService", () => {
   });
 
   it("reports a token limit when the latest user message cannot fit", async () => {
-    const { context } = service([message("m1", "job-1", "user", "y".repeat(5000), 0)]);
-    const assembled = await context.assemble("conversation-1", "workspace-1", 10);
+    const { context } = service([
+      message("m1", "job-1", "user", "y".repeat(5000), 0),
+    ]);
+    const assembled = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      10,
+    );
     expect(assembled.ok).toBe(false);
   });
 
@@ -40,7 +54,11 @@ describe("ContextService", () => {
       [memory("User prefers Europe/Warsaw")],
     );
 
-    const assembled = await context.assemble("conversation-1", "workspace-1", 8000);
+    const assembled = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      8000,
+    );
 
     expect(assembled.ok).toBe(true);
     if (!assembled.ok) return;
@@ -49,31 +67,54 @@ describe("ContextService", () => {
       "system",
       "user",
     ]);
-    expect(assembled.messages[1]?.content).toContain("User prefers Europe/Warsaw");
+    expect(assembled.messages[1]?.content).toContain(
+      "User prefers Europe/Warsaw",
+    );
   });
 
   it("tells an ask run that it cannot change data", async () => {
     const { context } = service([message("m1", "job-1", "user", "Hi", 0)]);
-    const assembled = await context.assemble("conversation-1", "workspace-1", 8000, "ask");
+    const assembled = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      8000,
+      "ask",
+    );
     expect(assembled.ok).toBe(true);
     if (!assembled.ok) return;
-    expect(assembled.messages[0]?.content).toContain("This run cannot change workspace data");
+    expect(assembled.messages[0]?.content).toContain(
+      "This run cannot change workspace data",
+    );
     expect(assembled.messages[0]?.content).toContain("Do not search the web");
   });
 
   it("adds the search line for the stored capability without copying the whole prompt", async () => {
     const { context } = service([message("m1", "job-1", "user", "Hi", 0)]);
-    const native = await context.assemble("conversation-1", "workspace-1", 8000, "execute", {
-      webResearch: true,
-      capability: "native",
-    });
-    const tool = await context.assemble("conversation-1", "workspace-1", 8000, "execute", {
-      webResearch: true,
-      capability: "tool",
-    });
+    const native = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      8000,
+      "execute",
+      {
+        webResearch: true,
+        capability: "native",
+      },
+    );
+    const tool = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      8000,
+      "execute",
+      {
+        webResearch: true,
+        capability: "tool",
+      },
+    );
     expect(native.ok && tool.ok).toBe(true);
     if (!native.ok || !tool.ok) return;
-    expect(native.messages[0]?.content).toContain("Write tools pause until the user confirms");
+    expect(native.messages[0]?.content).toContain(
+      "Write tools pause until the user confirms",
+    );
     expect(native.messages[0]?.content).toContain("You may search the web");
     expect(tool.messages[0]?.content).toContain("You may call web_search");
   });
@@ -85,7 +126,11 @@ describe("ContextService", () => {
       [remembered],
     );
 
-    const assembled = await context.assemble("conversation-1", "workspace-1", 80);
+    const assembled = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      80,
+    );
 
     expect(listByWorkspace).toHaveBeenCalledWith("workspace-1");
     expect(assembled.ok).toBe(true);
@@ -106,7 +151,11 @@ describe("ContextService", () => {
       ],
     );
 
-    const assembled = await context.assemble("conversation-1", "workspace-1", 120);
+    const assembled = await context.assemble(
+      "conversation-1",
+      "workspace-1",
+      120,
+    );
 
     expect(embed).toHaveBeenCalledWith(["Hi"]);
     expect(search).toHaveBeenCalledWith("workspace-1", [0.2], 8);
@@ -142,7 +191,7 @@ function service(
 function message(
   id: string,
   jobId: string,
-  role: string,
+  role: MessageRole,
   content: string,
   position: number,
 ): ConversationMessageRow {
@@ -162,7 +211,11 @@ function message(
   };
 }
 
-function chunk(sourceId: string, title: string, content: string): RetrievedChunk {
+function chunk(
+  sourceId: string,
+  title: string,
+  content: string,
+): RetrievedChunk {
   return { sourceId, title, sourceType: "doc", content };
 }
 
@@ -173,6 +226,7 @@ function memory(content: string): AgentMemoryRow {
     userId: "user-1",
     conversationId: "conversation-1",
     content,
+    contentHash: "0".repeat(64),
     createdAt: new Date(),
   };
 }

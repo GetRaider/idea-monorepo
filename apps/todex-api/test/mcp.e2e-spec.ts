@@ -20,7 +20,7 @@ import {
 import { ChunksRepository } from "../src/modules/agent/chunks/chunks.repository";
 import { DocsService } from "../src/modules/docs/docs.service";
 import { EpicsService } from "../src/modules/epics/epics.service";
-import { ExecutionResultsService } from "../src/modules/mcp/execution-results.service";
+import { TaskAgentReportsService } from "../src/modules/mcp/task-agent-reports.service";
 import { KnowledgeSearch } from "../src/modules/mcp/knowledge-search";
 import { McpAuthService } from "../src/modules/mcp/mcp-auth";
 import { McpHttp } from "../src/modules/mcp/mcp-http";
@@ -69,7 +69,7 @@ describe("MCP server (e2e)", () => {
     );
     const chunks = new ChunksRepository(database);
     const embeddings = { embed: async () => [] as number[][] };
-    const results = new ExecutionResultsService(database);
+    const results = new TaskAgentReportsService(database);
     const mcp = new McpHttp(
       new McpAuthService(database),
       docs,
@@ -203,9 +203,10 @@ describe("MCP server (e2e)", () => {
       id: sessionId,
       workspaceId,
       spaceId,
+      title: "Space · 2026-10-28 10:00",
       startedAt: new Date("2026-10-28T10:00:00.000Z"),
       endedAt: new Date("2026-10-28T11:00:00.000Z"),
-      duration: 3600,
+      durationSeconds: 3600,
       executorType: "human",
     });
     await database.insert(executionSessionTasks).values({

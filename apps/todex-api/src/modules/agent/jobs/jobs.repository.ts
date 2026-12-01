@@ -33,8 +33,9 @@ export class JobsRepository {
         webResearch: input.webResearch ?? false,
         webSearchCapability: input.webSearchCapability ?? "none",
         idempotencyKey: input.idempotencyKey,
-        focalType: input.focalType ?? null,
-        focalId: input.focalId ?? null,
+        focalTaskId:
+          input.focalType === "task" ? (input.focalId ?? null) : null,
+        focalDocId: input.focalType === "doc" ? (input.focalId ?? null) : null,
         createdAt: now,
         updatedAt: now,
       })
@@ -79,7 +80,9 @@ export class JobsRepository {
     return row ?? null;
   }
 
-  async findAwaitingConfirmation(conversationId: string): Promise<JobRow | null> {
+  async findAwaitingConfirmation(
+    conversationId: string,
+  ): Promise<JobRow | null> {
     const [row] = await this.db
       .select()
       .from(jobs)
@@ -93,7 +96,10 @@ export class JobsRepository {
     return row ?? null;
   }
 
-  async markAwaitingConfirmation(id: string, pendingToolCalls: PendingToolCall[]): Promise<void> {
+  async markAwaitingConfirmation(
+    id: string,
+    pendingToolCalls: PendingToolCall[],
+  ): Promise<void> {
     await this.db
       .update(jobs)
       .set({
@@ -105,7 +111,10 @@ export class JobsRepository {
       .where(and(eq(jobs.id, id), eq(jobs.status, "running")));
   }
 
-  async resume(id: string, decision: ConfirmationDecision): Promise<JobRow | null> {
+  async resume(
+    id: string,
+    decision: ConfirmationDecision,
+  ): Promise<JobRow | null> {
     const [row] = await this.db
       .update(jobs)
       .set({
@@ -143,7 +152,11 @@ export class JobsRepository {
       .where(and(eq(jobs.id, id), eq(jobs.status, "running")));
   }
 
-  async markFailed(id: string, errorCode: string, errorMessage: string): Promise<void> {
+  async markFailed(
+    id: string,
+    errorCode: string,
+    errorMessage: string,
+  ): Promise<void> {
     const now = new Date();
     await this.db
       .update(jobs)

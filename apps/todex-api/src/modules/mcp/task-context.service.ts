@@ -18,9 +18,9 @@ import { RelationsService } from "../relations/relations.service";
 import { EpicsService } from "../epics/epics.service";
 import { TasksService } from "../tasks/tasks.service";
 import {
-  ExecutionResultsService,
-  type ExecutionResult,
-} from "./execution-results.service";
+  TaskAgentReportsService,
+  type TaskAgentReport,
+} from "./task-agent-reports.service";
 import { omitActualTime } from "./omit-actual-time";
 
 const DOC_TEXT_CAP = 8_000;
@@ -35,7 +35,7 @@ export class TaskContextService {
     private readonly docsService: DocsService,
     private readonly relations: RelationsService,
     private readonly epics: EpicsService,
-    private readonly results: ExecutionResultsService,
+    private readonly results: TaskAgentReportsService,
     private readonly chunks: ChunksRepository,
     @Inject(EMBEDDING_CLIENT) private readonly embeddings: EmbeddingClient,
   ) {}
@@ -44,11 +44,13 @@ export class TaskContextService {
     const task = omitActualTime(await this.tasks.get(workspaceId, taskId));
     const documents: ContextDocument[] = [];
     if (task.goalId) {
-      documents.push(
-        await this.document(workspaceId, task.goalId),
-      );
+      documents.push(await this.document(workspaceId, task.goalId));
     }
-    const mentioned = await this.mentionedDocs(workspaceId, taskId, task.goalId);
+    const mentioned = await this.mentionedDocs(
+      workspaceId,
+      taskId,
+      task.goalId,
+    );
     documents.push(...mentioned);
 
     let epic: ContextEpic | null = null;
@@ -80,7 +82,12 @@ export class TaskContextService {
     }
 
     const executionResults = await this.results.listRecent(workspaceId, taskId);
-    const retrieval = await this.retrieve(workspaceId, task.id, task.summary, task.description);
+    const retrieval = await this.retrieve(
+      workspaceId,
+      task.id,
+      task.summary,
+      task.description,
+    );
     return fitTaskContext({
       task,
       documents,
@@ -176,7 +183,10 @@ export function fitTaskContext(payload: TaskContext): TaskContext {
   ) {
     documents = documents.map((document) => ({
       ...document,
-      plainText: document.plainText.slice(0, Math.floor(document.plainText.length / 2)),
+      plainText: document.plainText.slice(
+        0,
+        Math.floor(document.plainText.length / 2),
+      ),
     }));
     truncated = true;
   }
@@ -247,7 +257,7 @@ export interface TaskContext {
   documents: ContextDocument[];
   epic: ContextEpic | null;
   parent: ContextParent | null;
-  executionResults: ExecutionResult[];
+  executionResults: TaskAgentReport[];
   chunks: ContextChunk[];
   retrievalError: string | null;
   truncated: boolean;

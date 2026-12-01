@@ -6,7 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { httpClient } from "@repo/api/helpers";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 
@@ -15,6 +15,7 @@ import { accounts, users } from "../../db/auth-schema";
 import { mapCalendarEvent } from "../../db/mappers";
 import {
   calendarEvents,
+  calendarEventTasks,
   googleCalendarIntegrations,
   tasks,
 } from "../../db/schema";
@@ -71,16 +72,31 @@ export class GoogleCalendarService {
     try {
       const token = await this.accessToken(account);
       const email = await this.userEmail(userId);
-      await this.pull(token, integration.calendarId, integration.syncToken, userId, workspaceId);
-      await this.pushUnlinked(token, integration.calendarId, email, workspaceId);
+      await this.pull(
+        token,
+        integration.calendarId,
+        integration.syncToken,
+        userId,
+        workspaceId,
+      );
+      await this.pushUnlinked(
+        token,
+        integration.calendarId,
+        email,
+        workspaceId,
+      );
       return this.status(userId);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Google sync failed";
+      const message =
+        error instanceof Error ? error.message : "Google sync failed";
       await this.db
         .update(googleCalendarIntegrations)
         .set({ lastError: message, updatedAt: new Date() })
         .where(eq(googleCalendarIntegrations.userId, userId));
-      if (error instanceof ForbiddenException || error instanceof BadRequestException) {
+      if (
+        error instanceof ForbiddenException ||
+        error instanceof BadRequestException
+      ) {
         throw error;
       }
       this.logger.error(message);
@@ -107,9 +123,16 @@ export class GoogleCalendarService {
       const token = await this.accessToken(account);
       const email = await this.userEmail(userId);
       const integration = await this.ensureIntegration(userId);
-      await this.pushRow(token, integration.calendarId, email, workspaceId, row);
+      await this.pushRow(
+        token,
+        integration.calendarId,
+        email,
+        workspaceId,
+        row,
+      );
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Google push failed";
+      const message =
+        error instanceof Error ? error.message : "Google push failed";
       this.logger.warn(message);
       await this.db
         .update(googleCalendarIntegrations)
@@ -151,11 +174,14 @@ export class GoogleCalendarService {
         return;
       }
       if (response.status >= 400) {
-        throw new BadRequestException(googleError(response.data, response.status));
+        throw new BadRequestException(
+          googleError(response.data, response.status),
+        );
       }
       collected.push(...(response.data.items ?? []));
       pageToken = response.data.nextPageToken;
-      if (response.data.nextSyncToken) nextSyncToken = response.data.nextSyncToken;
+      if (response.data.nextSyncToken)
+        nextSyncToken = response.data.nextSyncToken;
     } while (pageToken);
 
     const drafts = collected
@@ -167,7 +193,10 @@ export class GoogleCalendarService {
       await this.applyDraft(workspaceId, draft, null);
     }
     for (const draft of exceptions) {
-      const master = await this.findByGoogleId(workspaceId, draft.recurringEventId!);
+      const master = await this.findByGoogleId(
+        workspaceId,
+        draft.recurringEventId!,
+      );
       await this.applyDraft(workspaceId, draft, master?.id ?? null);
     }
     await this.db
@@ -213,14 +242,13 @@ export class GoogleCalendarService {
     const now = new Date();
     const values = {
       title: draft.title,
-      start: draft.start,
-      end: draft.end,
+      startAt: draft.start,
+      endAt: draft.end,
       allDay: draft.allDay,
       timeZone: draft.timeZone,
       recurrence: draft.recurringEventId ? null : draft.recurrence,
       rawRrule: draft.recurringEventId ? null : draft.rawRrule,
       description: draft.description,
-      taskScope,
       participants: draft.participants,
       rsvpStatus: draft.rsvpStatus,
       googleEventId: draft.googleEventId,
@@ -228,7 +256,7 @@ export class GoogleCalendarService {
       googleUpdatedAt: draft.updated,
       organizerSelf: draft.organizerSelf,
       seriesEventId,
-      originalStart: draft.originalStart,
+      originalStartAt: draft.originalStart,
       cancelled: false,
       updatedAt: now,
     };
@@ -237,14 +265,37 @@ export class GoogleCalendarService {
         .update(calendarEvents)
         .set(values)
         .where(eq(calendarEvents.id, existing.id));
+      await this.writeScope(existing.id, taskScope);
       return;
     }
+    const id = randomUUID();
     await this.db.insert(calendarEvents).values({
-      id: randomUUID(),
+      id,
       workspaceId,
       createdAt: now,
       ...values,
     });
+    await this.writeScope(id, taskScope);
+  }
+
+  /** The Task scope of an event lives in `calendar_event_tasks`. */
+  private async writeScope(eventId: string, taskIds: string[]) {
+    await this.db
+      .delete(calendarEventTasks)
+      .where(eq(calendarEventTasks.eventId, eventId));
+    if (taskIds.length === 0) return;
+    await this.db
+      .insert(calendarEventTasks)
+      .values(taskIds.map((taskId, position) => ({ eventId, taskId, position })));
+  }
+
+  private async scopeOf(eventId: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ taskId: calendarEventTasks.taskId })
+      .from(calendarEventTasks)
+      .where(eq(calendarEventTasks.eventId, eventId))
+      .orderBy(asc(calendarEventTasks.position));
+    return rows.map((row) => row.taskId);
   }
 
   private async pushUnlinked(
@@ -263,7 +314,9 @@ export class GoogleCalendarService {
           eq(calendarEvents.cancelled, false),
         ),
       );
-    const pending = rows.filter((row) => !row.googleEventId && !row.seriesEventId);
+    const pending = rows.filter(
+      (row) => !row.googleEventId && !row.seriesEventId,
+    );
     for (const row of pending) {
       await this.pushRow(accessToken, calendarId, email, workspaceId, row);
     }
@@ -285,7 +338,7 @@ export class GoogleCalendarService {
       await this.pushRsvp(accessToken, calendarId, email, row);
       return;
     }
-    const event = mapCalendarEvent(row);
+    const event = mapCalendarEvent(row, await this.scopeOf(row.id));
     const summaries = await this.taskSummaries(workspaceId, event.taskScope);
     const body = googleEventBody(event, summaries, email);
     const pathId = await this.googleIdForRow(workspaceId, row);
@@ -301,7 +354,12 @@ export class GoogleCalendarService {
       etag: pathId ? row.googleEtag : null,
     });
     if (response.status === 412 && pathId) {
-      await this.refreshFromGoogle(accessToken, calendarId, pathId, workspaceId);
+      await this.refreshFromGoogle(
+        accessToken,
+        calendarId,
+        pathId,
+        workspaceId,
+      );
       return;
     }
     if (response.status >= 400) {
@@ -312,7 +370,9 @@ export class GoogleCalendarService {
     await this.db
       .update(calendarEvents)
       .set({
-        googleEventId: row.seriesEventId ? row.googleEventId : draft.googleEventId,
+        googleEventId: row.seriesEventId
+          ? row.googleEventId
+          : draft.googleEventId,
         googleEtag: draft.etag ?? response.etag,
         googleUpdatedAt: draft.updated,
         updatedAt: new Date(),
@@ -344,7 +404,11 @@ export class GoogleCalendarService {
     });
   }
 
-  async removeEvent(userId: string, workspaceId: string, row: CalendarEventRow) {
+  async removeEvent(
+    userId: string,
+    workspaceId: string,
+    row: CalendarEventRow,
+  ) {
     const status = await this.status(userId);
     if (!status.enabled || status.needsConsent || !row.organizerSelf) return;
     const account = await this.googleAccount(userId);
@@ -396,10 +460,10 @@ export class GoogleCalendarService {
     if (!row.seriesEventId) return row.googleEventId;
     if (row.googleEventId) return row.googleEventId;
     const master = await this.findById(workspaceId, row.seriesEventId);
-    if (!master?.googleEventId || !row.originalStart) return null;
+    if (!master?.googleEventId || !row.originalStartAt) return null;
     return googleInstanceId(
       master.googleEventId,
-      row.originalStart,
+      row.originalStartAt,
       master.allDay,
       master.timeZone,
     );
@@ -503,7 +567,8 @@ export class GoogleCalendarService {
         updatedAt: now,
       })
       .returning();
-    if (!created) throw new BadRequestException("Could not store Google Calendar");
+    if (!created)
+      throw new BadRequestException("Could not store Google Calendar");
     return created;
   }
 
@@ -511,7 +576,9 @@ export class GoogleCalendarService {
     const [account] = await this.db
       .select()
       .from(accounts)
-      .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "google")));
+      .where(
+        and(eq(accounts.userId, userId), eq(accounts.providerId, "google")),
+      );
     return account;
   }
 
@@ -574,7 +641,9 @@ export class GoogleCalendarService {
 }
 
 function hasCalendarScope(scope: string | null): boolean {
-  return Boolean(scope?.includes(CALENDAR_SCOPE) || scope?.includes("calendar"));
+  return Boolean(
+    scope?.includes(CALENDAR_SCOPE) || scope?.includes("calendar"),
+  );
 }
 
 function googleError(data: unknown, status: number): string {

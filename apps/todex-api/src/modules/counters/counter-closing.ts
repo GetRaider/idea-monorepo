@@ -46,13 +46,14 @@ export async function closeEndedDays(
     if (!isScheduled(current.schedule, current.anchorDate, date)) continue;
     const day = { date, target: current.target, required: true };
     await saveDay(tx, current.id, day, now);
-    // A waiting change starts the day after the one it was made on.
-    if (current.pendingChange) {
-      current = applyRule(
-        current,
-        current.pendingChange,
-        addDaysToDate(date, 1),
-      );
+    // A waiting change starts on its own effective date.
+    const effective = current.pendingChangeEffectiveDate;
+    if (
+      current.pendingChange &&
+      effective &&
+      effective <= addDaysToDate(date, 1)
+    ) {
+      current = applyRule(current, current.pendingChange, effective);
     }
   }
   return saveCounter(tx, { ...current, closedThrough: yesterday }, now);

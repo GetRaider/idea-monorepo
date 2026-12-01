@@ -7,7 +7,7 @@ import {
   normalizeSessionTitle,
   resolveSessionDuration,
 } from "./execution.service";
-import { assertOneSpace, withoutTaskId } from "../calendar/calendar-scope";
+import { assertOneSpace } from "../calendar/calendar-scope";
 
 describe("resolveSessionDuration", () => {
   const startedAt = new Date("2026-10-07T10:00:00.000Z");
@@ -72,15 +72,11 @@ describe("execution intervals", () => {
 describe("session space and title", () => {
   it("rejects mixed spaces and strips a moved task from scope", () => {
     expect(() =>
-      assertOneSpace([
-        { spaceId: "space-a" },
-        { spaceId: "space-b" },
-      ]),
+      assertOneSpace([{ spaceId: "space-a" }, { spaceId: "space-b" }]),
     ).toThrow("Tasks must belong to one space");
-    expect(assertOneSpace([{ spaceId: "space-a" }, { spaceId: "space-a" }])).toBe(
-      "space-a",
-    );
-    expect(withoutTaskId(["task-1", "task-2"], "task-1")).toEqual(["task-2"]);
+    expect(
+      assertOneSpace([{ spaceId: "space-a" }, { spaceId: "space-a" }]),
+    ).toBe("space-a");
   });
 
   it("treats a title-only patch as leaving intervals alone", () => {

@@ -1,9 +1,7 @@
 import {
-  DEFAULT_SPACE_COLOR,
   DocType,
   readGoalDocBody,
   readTaskRecurrence,
-  SpaceColorSchema,
   type SpaceSection,
   type CalendarEvent,
   type CalendarEventTemplate,
@@ -99,7 +97,8 @@ export function mapSpace(row: SpaceRow): Space {
     isInbox: row.isInbox,
     name: row.name,
     emoji: row.emoji,
-    color: SpaceColorSchema.catch(DEFAULT_SPACE_COLOR).parse(row.color),
+    // `spaces_color_known` makes the stored value one of the list, so no coercion here.
+    color: row.color,
     position: row.position,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -154,11 +153,11 @@ export function mapDocSummary(
       progressPercent: null,
     };
   }
-  const body = readGoalDocBody(row.body);
   return {
     ...summary,
-    goalStatus: body.status,
-    goalDeadline: body.deadline,
+    // Columns, so a list can filter by status or sort by deadline in SQL.
+    goalStatus: row.goalStatus,
+    goalDeadline: row.goalDeadline,
     progressPercent: progressPercent ?? 0,
   };
 }
@@ -175,7 +174,10 @@ export function mapDoc(row: DocRow, linkedTaskIds: string[]): Doc {
   return {
     ...summary,
     type: DocType.GOAL,
-    body: readGoalDocBody(row.body),
+    body: readGoalDocBody(row.body, {
+      status: row.goalStatus,
+      deadline: row.goalDeadline,
+    }),
     linkedTaskIds: [...linkedTaskIds].sort(),
   };
 }
@@ -204,7 +206,7 @@ export function mapTask(
     priority: row.priority,
     complexity: row.complexity,
     dueDate: toIso(row.dueDate),
-    estimation: row.estimation,
+    estimation: row.estimationMinutes,
     actualTime,
     acceptanceCriteria: row.acceptanceCriteria ?? [],
     recurrence: readTaskRecurrence(row.recurrence),
@@ -233,27 +235,31 @@ export function mapTask(
   };
 }
 
-export function mapCalendarEvent(row: CalendarEventRow): CalendarEvent {
+/** `taskScope` comes from `calendar_event_tasks`, so the caller loads it. */
+export function mapCalendarEvent(
+  row: CalendarEventRow,
+  taskScope: string[] = [],
+): CalendarEvent {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
     seriesEventId: row.seriesEventId,
     title: row.title,
-    start: row.start.toISOString(),
-    end: row.end.toISOString(),
+    start: row.startAt.toISOString(),
+    end: row.endAt.toISOString(),
     allDay: row.allDay,
     timeZone: row.timeZone,
     recurrence: readTaskRecurrence(row.recurrence),
     rawRrule: row.rawRrule,
     description: row.description,
-    taskScope: row.taskScope ?? [],
+    taskScope,
     participants: row.participants ?? [],
     spaceId: row.spaceId,
     rsvpStatus: row.rsvpStatus,
     googleEventId: row.googleEventId,
     googleEtag: row.googleEtag,
     organizerSelf: row.organizerSelf,
-    originalStart: toIso(row.originalStart),
+    originalStart: toIso(row.originalStartAt),
     cancelled: row.cancelled,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -272,7 +278,7 @@ export function mapExecutionSession(
     tasks: sessionTasks,
     startedAt: row.startedAt.toISOString(),
     endedAt: toIso(row.endedAt),
-    duration: row.duration,
+    duration: row.durationSeconds,
     executorType: row.executorType,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -293,6 +299,7 @@ export function mapExecutionQueueItem(
 
 export function mapCalendarEventTemplate(
   row: CalendarEventTemplateRow,
+  taskScope: string[] = [],
 ): CalendarEventTemplate {
   return {
     id: row.id,
@@ -301,7 +308,7 @@ export function mapCalendarEventTemplate(
     title: row.title,
     durationMinutes: row.durationMinutes,
     description: row.description,
-    taskScope: row.taskScope ?? [],
+    taskScope,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -316,6 +323,8 @@ interface DocSummaryRow {
   docKey: string;
   title: string;
   body: unknown;
+  goalStatus: DocRow["goalStatus"];
+  goalDeadline: DocRow["goalDeadline"];
   createdAt: Date;
   updatedAt: Date;
 }

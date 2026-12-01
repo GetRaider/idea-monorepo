@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 import { SpaceSectionSchema } from "./section.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 import { SpaceProgressStageSchema } from "./progress-stage.ts";
@@ -23,16 +25,16 @@ export const ListSpacesQuerySchema = z.object({
 });
 
 export const CreateSpaceBodySchema = z.object({
-  name: z.string().min(1),
+  name: z.string().min(1).max(TEXT_LIMITS.name),
   folderId: z.string().nullable().optional(),
-  emoji: z.string().nullable().optional(),
+  emoji: z.string().max(TEXT_LIMITS.emoji).nullable().optional(),
   color: SpaceColorSchema.optional(),
 });
 
 export const UpdateSpaceBodySchema = z.object({
-  name: z.string().min(1).optional(),
+  name: z.string().min(1).max(TEXT_LIMITS.name).optional(),
   folderId: z.string().nullable().optional(),
-  emoji: z.string().nullable().optional(),
+  emoji: z.string().max(TEXT_LIMITS.emoji).nullable().optional(),
   color: SpaceColorSchema.optional(),
   position: z.number().finite().optional(),
 });

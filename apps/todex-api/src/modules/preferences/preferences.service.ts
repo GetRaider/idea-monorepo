@@ -1,5 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import type { UpdateUserPreferencesBody, UserPreferences } from "@repo/api/todex";
+import type {
+  UpdateUserPreferencesBody,
+  UserPreferences,
+} from "@repo/api/todex";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
@@ -39,11 +42,13 @@ export class PreferencesService {
 const DEFAULTS: UserPreferences = {
   calendarEnabled: false,
   countersEnabled: false,
+  timeZone: "UTC",
 };
 
 function toPreferences(row: UserPreferences): UserPreferences {
   return {
     calendarEnabled: row.calendarEnabled,
     countersEnabled: row.countersEnabled,
+    timeZone: row.timeZone,
   };
 }

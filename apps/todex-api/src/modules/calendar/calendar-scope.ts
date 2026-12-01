@@ -46,10 +46,6 @@ export function assertOneSpace(rows: { spaceId: string }[]) {
   return spaceId;
 }
 
-export function withoutTaskId(taskScope: string[], taskId: string) {
-  return taskScope.filter((id) => id !== taskId);
-}
-
 export async function lockWorkspaceTasks(
   db: Pick<NodePgDatabase, "select">,
   workspaceId: string,

@@ -18,15 +18,15 @@ import {
   CreateCalendarEventBodySchema,
   CreateCalendarEventTemplateBodySchema,
   CreateDocBodySchema,
-  KnowledgeDatabaseSchema,
-  KnowledgeDatabasePageSchema,
-  UpdateKnowledgeDatabasePageSchema,
-  CreateKnowledgeDatabaseSchema,
-  RenameKnowledgeDatabaseSchema,
-  CreateKnowledgePropertySchema,
-  UpdateKnowledgePropertySchema,
-  PatchKnowledgeCellSchema,
-  UpdateKnowledgeViewSchema,
+  DocDatabaseSchema,
+  DocDatabasePageSchema,
+  UpdateDocDatabasePageSchema,
+  CreateDocDatabaseSchema,
+  RenameDocDatabaseSchema,
+  CreateDocDatabasePropertySchema,
+  UpdateDocDatabasePropertySchema,
+  PatchDocDatabaseCellSchema,
+  UpdateDocDatabaseViewSchema,
   CreateDocFolderBodySchema,
   CreateEpicBodySchema,
   CreateRelationBodySchema,
@@ -641,43 +641,43 @@ export const todexClient = {
     complete: () =>
       call("post", "/v1/execution/complete", ExecutionStateSchema),
   },
-  knowledgeDatabases: {
+  docDatabases: {
     create: (body: unknown) =>
-      call("post", "/v1/knowledge-databases", KnowledgeDatabaseSchema,
-        CreateKnowledgeDatabaseSchema.parse(body)),
+      call("post", "/v1/doc-databases", DocDatabaseSchema,
+        CreateDocDatabaseSchema.parse(body)),
     get: (id: string) =>
-      call("get", `/v1/knowledge-databases/${encodeURIComponent(id)}`,
-        KnowledgeDatabaseSchema),
+      call("get", `/v1/doc-databases/${encodeURIComponent(id)}`,
+        DocDatabaseSchema),
     rename: (id: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}`,
-        KnowledgeDatabaseSchema, RenameKnowledgeDatabaseSchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}`,
+        DocDatabaseSchema, RenameDocDatabaseSchema.parse(body)),
     addProperty: (id: string, body: unknown) =>
-      call("post", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties`,
-        KnowledgeDatabaseSchema, CreateKnowledgePropertySchema.parse(body)),
+      call("post", `/v1/doc-databases/${encodeURIComponent(id)}/properties`,
+        DocDatabaseSchema, CreateDocDatabasePropertySchema.parse(body)),
     updateProperty: (id: string, propertyId: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
-        KnowledgeDatabaseSchema, UpdateKnowledgePropertySchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
+        DocDatabaseSchema, UpdateDocDatabasePropertySchema.parse(body)),
     deleteProperty: (id: string, propertyId: string) =>
-      call("delete", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
-        KnowledgeDatabaseSchema),
+      call("delete", `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
+        DocDatabaseSchema),
     addRow: (id: string) =>
-      call("post", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows`,
-        KnowledgeDatabaseSchema),
+      call("post", `/v1/doc-databases/${encodeURIComponent(id)}/rows`,
+        DocDatabaseSchema),
     getRowPage: (id: string, rowId: string) =>
-      call("get", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
-        KnowledgeDatabasePageSchema),
+      call("get", `/v1/doc-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
+        DocDatabasePageSchema),
     updateRowPage: (id: string, rowId: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}/page`,
-        KnowledgeDatabasePageSchema, UpdateKnowledgeDatabasePageSchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}/page`,
+        DocDatabasePageSchema, UpdateDocDatabasePageSchema.parse(body)),
     patchCell: (id: string, rowId: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
-        KnowledgeDatabaseSchema, PatchKnowledgeCellSchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
+        DocDatabaseSchema, PatchDocDatabaseCellSchema.parse(body)),
     deleteRow: (id: string, rowId: string) =>
-      call("delete", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
-        KnowledgeDatabaseSchema),
+      call("delete", `/v1/doc-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
+        DocDatabaseSchema),
     updateView: (id: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/view`,
-        KnowledgeDatabaseSchema, UpdateKnowledgeViewSchema.parse(body)),
+      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/view`,
+        DocDatabaseSchema, UpdateDocDatabaseViewSchema.parse(body)),
   },
   docs: {
     list: (query?: {

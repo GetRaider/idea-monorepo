@@ -201,6 +201,7 @@ export class CountersService {
         {
           ...counter,
           status: "archived",
+          archivedAt: now,
           closedThrough: laterDate(counter.closedThrough, today),
         },
         now,
@@ -226,6 +227,7 @@ export class CountersService {
         {
           ...resumed,
           status: "active",
+          archivedAt: null,
           closedThrough: laterDate(counter.closedThrough, today),
         },
         now,
@@ -642,13 +644,26 @@ function withRuleChange(
   const unchanged =
     isSameSchedule(requested.schedule, counter.schedule) &&
     requested.target === counter.target;
-  if (unchanged) return { ...counter, pendingChange: null };
+  if (unchanged) {
+    return {
+      ...counter,
+      pendingChange: null,
+      pendingChangeEffectiveDate: null,
+    };
+  }
   const today = localDate(now, counter.timeZone);
   const isTodayOpen =
     counter.status === "active" &&
     counter.closedThrough < today &&
     isScheduled(counter.schedule, counter.anchorDate, today);
-  if (isTodayOpen) return { ...counter, pendingChange: requested };
+  if (isTodayOpen) {
+    return {
+      ...counter,
+      pendingChange: requested,
+      // A waiting change starts the day after the one it was made on.
+      pendingChangeEffectiveDate: addDaysToDate(today, 1),
+    };
+  }
   return applyRule(counter, requested, today);
 }
 

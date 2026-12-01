@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 import { TaskPriority, TaskStatus } from "./enums.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 import { TaskSchema } from "./task.ts";
@@ -18,8 +20,8 @@ const taskPrioritySchema = z.enum([
   TaskPriority.CRITICAL,
 ]);
 
-const nameSchema = z.string().trim().min(1).max(80);
-const descriptionSchema = z.string().trim().max(4000);
+const nameSchema = z.string().trim().min(1).max(TEXT_LIMITS.shortName);
+const descriptionSchema = z.string().trim().max(TEXT_LIMITS.longText);
 
 export const PlanningProgressSchema = z.object({
   totalTasks: z.number().int().nonnegative(),

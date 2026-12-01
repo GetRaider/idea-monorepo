@@ -21,6 +21,7 @@ import { randomUUID } from "crypto";
 import {
   closeOpenIntervals,
   DocType,
+  formatOccurrenceLocalKey,
   hasOpenInterval,
   sumIntervalSeconds,
   TaskStatus,
@@ -52,6 +53,7 @@ import {
   executionSessionTasks,
   spaces,
   tasks,
+  userPreferences,
 } from "../../db/schema";
 import type {
   ExecutionSessionRow,
@@ -137,7 +139,7 @@ export class ExecutionService {
     );
   }
 
-  async execute(workspaceId: string, taskIds: string[]) {
+  async execute(workspaceId: string, userId: string, taskIds: string[]) {
     const uniqueIds = [...new Set(taskIds)];
     if (uniqueIds.length !== taskIds.length) {
       throw new BadRequestException("Duplicate task");
@@ -171,7 +173,7 @@ export class ExecutionService {
         id: sessionId,
         workspaceId,
         spaceId,
-        title: null,
+        title: await this.defaultSessionTitle(tx, userId, spaceId, now),
         startedAt: now,
         executorType: "human",
         createdAt: now,
@@ -266,12 +268,16 @@ export class ExecutionService {
       const links = await this.sessionLinks(tx, open.id, true);
       if (links.some((link) => hasOpenInterval(link.intervals))) return;
       const eligible = await this.openTasks(tx, links);
-      if (eligible.length === 0) throw new BadRequestException("No unfinished task to resume");
+      if (eligible.length === 0)
+        throw new BadRequestException("No unfinished task to resume");
       for (const link of eligible) {
         await tx
           .update(executionSessionTasks)
           .set({
-            intervals: [...link.intervals, { startedAt: now.toISOString(), endedAt: null }],
+            intervals: [
+              ...link.intervals,
+              { startedAt: now.toISOString(), endedAt: null },
+            ],
           })
           .where(eq(executionSessionTasks.id, link.id));
       }
@@ -455,7 +461,9 @@ export class ExecutionService {
       .orderBy(asc(executionSessionTasks.position));
     const sessions = rows.flatMap((row) => {
       const sessionLinks = links.filter((link) => link.sessionId === row.id);
-      const slices = mergeIntervals(sessionLinks.flatMap((link) => link.intervals ?? []));
+      const slices = mergeIntervals(
+        sessionLinks.flatMap((link) => link.intervals ?? []),
+      );
       if (!intervalsOverlapRange(slices, from, to)) return [];
       return [
         {
@@ -479,16 +487,19 @@ export class ExecutionService {
 
   async updateSession(
     workspaceId: string,
+    userId: string,
     sessionId: string,
     body: UpdateExecutionSessionBody,
   ) {
     if (isTitleOnlySessionUpdate(body) && body.title !== undefined) {
-      const title = normalizeSessionTitle(body.title);
       await this.db.transaction(async (tx) => {
         const row = await this.sessionRow(tx, workspaceId, sessionId);
         await tx
           .update(executionSessions)
-          .set({ title, updatedAt: new Date() })
+          .set({
+            title: await this.sessionTitle(tx, userId, row, body.title),
+            updatedAt: new Date(),
+          })
           .where(eq(executionSessions.id, row.id));
       });
       return this.sessions(workspaceId);
@@ -510,21 +521,28 @@ export class ExecutionService {
       const links = await this.sessionLinks(tx, row.id);
       const originalEndedAt = row.endedAt;
       const totalTaskSeconds = links.reduce(
-        (sum, link) => sum + sumIntervalSeconds(link.intervals ?? [], originalEndedAt),
+        (sum, link) =>
+          sum + sumIntervalSeconds(link.intervals ?? [], originalEndedAt),
         0,
       );
       const uniqueSeconds = uniqueIntervalSeconds(
         links.flatMap((link) => link.intervals ?? []),
         originalEndedAt,
       );
-      if (totalTaskSeconds > uniqueSeconds && originalEndedAt.getTime() > row.startedAt.getTime()) {
+      if (
+        totalTaskSeconds > uniqueSeconds &&
+        originalEndedAt.getTime() > row.startedAt.getTime()
+      ) {
         // Preserve parallel task-time overlap when adjusting a historical session.
         const oldStart = row.startedAt.getTime();
         const oldSpan = originalEndedAt.getTime() - oldStart;
         const newStart = started.getTime();
         const newSpan = ended.getTime() - newStart;
         const remap = (iso: string) => {
-          const ratio = Math.max(0, Math.min(1, (Date.parse(iso) - oldStart) / oldSpan));
+          const ratio = Math.max(
+            0,
+            Math.min(1, (Date.parse(iso) - oldStart) / oldSpan),
+          );
           return newStart + Math.round(ratio * newSpan);
         };
         for (const link of links) {
@@ -532,10 +550,17 @@ export class ExecutionService {
             const from = remap(interval.startedAt);
             const to = remap(interval.endedAt ?? originalEndedAt.toISOString());
             return to > from
-              ? [{ startedAt: new Date(from).toISOString(), endedAt: new Date(to).toISOString() }]
+              ? [
+                  {
+                    startedAt: new Date(from).toISOString(),
+                    endedAt: new Date(to).toISOString(),
+                  },
+                ]
               : [];
           });
-          await tx.update(executionSessionTasks).set({ intervals })
+          await tx
+            .update(executionSessionTasks)
+            .set({ intervals })
             .where(eq(executionSessionTasks.id, link.id));
         }
       } else {
@@ -567,9 +592,9 @@ export class ExecutionService {
         .set({
           startedAt: started,
           endedAt: ended,
-          duration,
+          durationSeconds: duration,
           ...(body.title !== undefined
-            ? { title: normalizeSessionTitle(body.title) }
+            ? { title: await this.sessionTitle(tx, userId, row, body.title) }
             : {}),
           updatedAt: new Date(),
         })
@@ -688,8 +713,21 @@ export class ExecutionService {
     const rows = await db
       .select({ id: tasks.id, status: tasks.status })
       .from(tasks)
-      .where(inArray(tasks.id, links.map((link) => link.taskId)));
-    const live = new Set(rows.filter((row) => row.status !== TaskStatus.DONE && row.status !== TaskStatus.CANCELLED).map((row) => row.id));
+      .where(
+        inArray(
+          tasks.id,
+          links.map((link) => link.taskId),
+        ),
+      );
+    const live = new Set(
+      rows
+        .filter(
+          (row) =>
+            row.status !== TaskStatus.DONE &&
+            row.status !== TaskStatus.CANCELLED,
+        )
+        .map((row) => row.id),
+    );
     return links.filter((link) => live.has(link.taskId));
   }
 
@@ -718,11 +756,58 @@ export class ExecutionService {
       ...link,
       intervals: closeOpenIntervals(link.intervals ?? [], endedAt),
     }));
-    const duration = uniqueIntervalSeconds(closed.flatMap((link) => link.intervals), endedAt);
+    const duration = uniqueIntervalSeconds(
+      closed.flatMap((link) => link.intervals),
+      endedAt,
+    );
     await db
       .update(executionSessions)
-      .set({ endedAt, duration, updatedAt: endedAt })
+      .set({ endedAt, durationSeconds: duration, updatedAt: endedAt })
       .where(eq(executionSessions.id, row.id));
+  }
+
+  /** An empty title is not stored; the session falls back to its derived one. */
+  private async sessionTitle(
+    db: ExecutionDb,
+    userId: string,
+    session: { spaceId: string; startedAt: Date },
+    requested: string,
+  ) {
+    const trimmed = requested.trim();
+    if (trimmed.length > 0) return trimmed;
+    return this.defaultSessionTitle(
+      db,
+      userId,
+      session.spaceId,
+      session.startedAt,
+    );
+  }
+
+  /**
+   * A session always has a title. The web app used to make one up per render, so two clients
+   * disagreed and nothing else could read it; it is derived once, here, in the user's own zone.
+   */
+  private async defaultSessionTitle(
+    db: ExecutionDb,
+    userId: string,
+    spaceId: string,
+    startedAt: Date,
+  ) {
+    const [space] = await db
+      .select({ name: spaces.name })
+      .from(spaces)
+      .where(eq(spaces.id, spaceId))
+      .limit(1);
+    const [preferences] = await db
+      .select({ timeZone: userPreferences.timeZone })
+      .from(userPreferences)
+      .where(eq(userPreferences.userId, userId))
+      .limit(1);
+    const when = formatOccurrenceLocalKey(
+      startedAt,
+      preferences?.timeZone ?? "UTC",
+    ).replace("T", " ");
+    return space ? `${space.name} · ${when}` : when;
   }
 
   private async queue(db: ExecutionDb, workspaceId: string) {
@@ -825,7 +910,7 @@ export class ExecutionService {
         summary: tasks.summary,
         status: tasks.status,
         priority: tasks.priority,
-        estimation: tasks.estimation,
+        estimation: tasks.estimationMinutes,
         dueDate: tasks.dueDate,
         spaceId: spaces.id,
         spaceName: spaces.name,
@@ -844,7 +929,12 @@ export class ExecutionService {
         and(
           eq(tasks.workspaceId, workspaceId),
           isNull(tasks.parentTaskId),
-          inArray(tasks.status, includeDone ? ["todo", "in_progress", "done"] : ["todo", "in_progress"]),
+          inArray(
+            tasks.status,
+            includeDone
+              ? ["todo", "in_progress", "done"]
+              : ["todo", "in_progress"],
+          ),
         ),
       )
       .orderBy(desc(tasks.updatedAt))
@@ -904,7 +994,7 @@ export class ExecutionService {
           summary: tasks.summary,
           status: tasks.status,
           priority: tasks.priority,
-          estimation: tasks.estimation,
+          estimation: tasks.estimationMinutes,
         })
         .from(tasks)
         .where(
@@ -964,18 +1054,28 @@ export class ExecutionService {
 
 function mergeIntervals(intervals: ExecutionInterval[]): ExecutionInterval[] {
   const sorted = intervals
-    .map((interval) => ({ start: Date.parse(interval.startedAt), end: interval.endedAt == null ? Infinity : Date.parse(interval.endedAt) }))
-    .filter((interval) => Number.isFinite(interval.start) && !Number.isNaN(interval.end) && interval.end > interval.start)
+    .map((interval) => ({
+      start: Date.parse(interval.startedAt),
+      end: interval.endedAt == null ? Infinity : Date.parse(interval.endedAt),
+    }))
+    .filter(
+      (interval) =>
+        Number.isFinite(interval.start) &&
+        !Number.isNaN(interval.end) &&
+        interval.end > interval.start,
+    )
     .sort((left, right) => left.start - right.start);
   const merged: Array<{ start: number; end: number }> = [];
   for (const interval of sorted) {
     const last = merged[merged.length - 1];
-    if (last && interval.start <= last.end) last.end = Math.max(last.end, interval.end);
+    if (last && interval.start <= last.end)
+      last.end = Math.max(last.end, interval.end);
     else merged.push({ ...interval });
   }
   return merged.map((interval) => ({
     startedAt: new Date(interval.start).toISOString(),
-    endedAt: interval.end === Infinity ? null : new Date(interval.end).toISOString(),
+    endedAt:
+      interval.end === Infinity ? null : new Date(interval.end).toISOString(),
   }));
 }
 
@@ -998,7 +1098,7 @@ function queueTask(
     summary: task.summary,
     status: task.status,
     priority: task.priority,
-    estimation: task.estimation,
+    estimation: task.estimationMinutes,
     actualTime,
     scheduleDate: null,
     scheduleSlots: [],

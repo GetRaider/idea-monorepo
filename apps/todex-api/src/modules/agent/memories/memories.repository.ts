@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { asc, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
@@ -30,6 +30,7 @@ export class MemoriesRepository {
           userId: input.userId,
           conversationId: input.conversationId,
           content: input.content,
+          contentHash: sha256(input.content),
           createdAt: now,
         })),
       )
@@ -42,4 +43,9 @@ interface NewMemory {
   userId: string;
   conversationId: string;
   content: string;
+}
+
+/** The uniqueness of a memory is enforced on this digest; see `agent_memories`. */
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
 }

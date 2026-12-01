@@ -1,8 +1,12 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 export const UserPreferencesSchema = z.object({
   calendarEnabled: z.boolean(),
   countersEnabled: z.boolean(),
+  /** IANA zone name. The API names local days and labels records with it. */
+  timeZone: z.string().trim().min(1).max(TEXT_LIMITS.timeZone),
 });
 
 /** Only the settings sent are changed. */

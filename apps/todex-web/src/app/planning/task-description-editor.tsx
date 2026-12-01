@@ -14,7 +14,7 @@ import { ProseDocSchema, type ProseDoc } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 import { toast } from "sonner";
 import { todexClient } from "@lib/todex-client";
-import { KnowledgeDatabaseNode } from "../knowledge/knowledge-database-node";
+import { DocDatabaseNode } from "../knowledge/doc-database-node";
 import { MarkdownHeadingShortcuts } from "./markdown-heading-shortcuts";
 import { Details, ToggleSummaryEnter } from "./details-open-sync";
 
@@ -238,7 +238,7 @@ export function TaskDescriptionEditor({
         ToggleSummaryEnter,
         Image,
         Callout,
-        KnowledgeDatabaseNode,
+        DocDatabaseNode,
       ] : []),
       Placeholder.configure({
         includeChildren: true,
@@ -290,7 +290,7 @@ export function TaskDescriptionEditor({
       shortcut: "Properties",
       aliases: ["database", "database table", "data table", "notion", "properties"],
       command: (currentEditor, range) => {
-        void todexClient.knowledgeDatabases.create({
+        void todexClient.docDatabases.create({
           spaceId: knowledgeSpaceId, name: "Untitled database",
         }).then((database) => {
           if (!currentEditor.isDestroyed) {

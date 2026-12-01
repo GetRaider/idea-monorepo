@@ -12,16 +12,18 @@ describe("mapDocSummary", () => {
     });
   });
 
-  it("reads goal status and deadline and uses the given progress", () => {
+  it("reads goal status and deadline from their columns, not the body", () => {
     expect(
       mapDocSummary(
-        row(DocType.GOAL, {
-          why: { type: "doc", content: [] },
-          successCriteria: [],
-          preconditions: [],
-          status: GoalStatus.DONE,
-          deadline: "2026-04-01",
-        }),
+        row(
+          DocType.GOAL,
+          {
+            why: { type: "doc", content: [] },
+            successCriteria: [],
+            preconditions: [],
+          },
+          { goalStatus: GoalStatus.DONE, goalDeadline: "2026-04-01" },
+        ),
         50,
       ),
     ).toMatchObject({
@@ -35,6 +37,10 @@ describe("mapDocSummary", () => {
 function row(
   type: typeof DocType.COMMON | typeof DocType.GOAL,
   body: unknown = {},
+  goal: {
+    goalStatus?: GoalStatus | null;
+    goalDeadline?: string | null;
+  } = {},
 ) {
   return {
     id: "doc-1",
@@ -45,6 +51,8 @@ function row(
     docKey: "D-1",
     title: "Notes",
     body,
+    goalStatus: goal.goalStatus ?? null,
+    goalDeadline: goal.goalDeadline ?? null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-02T00:00:00.000Z"),
   };

@@ -16,7 +16,7 @@ import {
 } from "./execution-panel";
 import { ExecutionSuggestionsPanel } from "./execution-suggestions-panel";
 import { writeSelectedTask } from "./execution-selection";
-import { executionSessionTitle, queuedStartIds } from "./execution-time";
+import { queuedStartIds } from "./execution-time";
 
 export default function ExecutionPage() {
   const {
@@ -199,11 +199,7 @@ export default function ExecutionPage() {
               {session ? (
                 <RunningExecutionPanel
                   tasks={tasks}
-                  sessionTitle={executionSessionTitle({
-                    startedAt: session.startedAt,
-                    spaceName: tasks[0]?.spaceName ?? null,
-                    title: session.title,
-                  })}
+                  sessionTitle={session.title}
                   tracking={tracking}
                   mode={mode}
                   goalMinutes={goalMinutes}

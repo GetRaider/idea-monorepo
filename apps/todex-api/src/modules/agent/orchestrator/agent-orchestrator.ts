@@ -1,7 +1,12 @@
 import { Inject, Injectable } from "@nestjs/common";
 import { UnrecoverableError } from "bullmq";
 
-import type { AgentRunRow, JobRow, MessageCitation, PendingToolCall } from "../../../db/schema";
+import type {
+  AgentRunRow,
+  JobRow,
+  MessageCitation,
+  PendingToolCall,
+} from "../../../db/schema";
 import { env } from "../../../env/env";
 import { ToolAllowsRepository } from "../allows/tool-allows.repository";
 import { isWriteTool, toolAllowKey } from "../allows/tool-allow-key";
@@ -10,11 +15,19 @@ import { ConversationsRepository } from "../conversations/conversations.reposito
 import { JobsRepository } from "../jobs/jobs.repository";
 import { estimateMicroUsd, hasPriceRow } from "../llm/ai-price";
 import { JobEventBus } from "../llm/job-event-bus";
-import { LLM_CLIENT, type LlmClient, type LlmCompletion, type LlmToolCall } from "../llm/llm-client";
+import {
+  LLM_CLIENT,
+  type LlmClient,
+  type LlmCompletion,
+  type LlmToolCall,
+} from "../llm/llm-client";
 import { ProviderStateMissingError } from "../llm/responses-input";
 import type { SearchResult } from "../search/search-provider";
 import { ResearchSourceCollector } from "../sources/research-source-collector";
-import { AgentRunsRepository, type NormalizedToolResult } from "../runs/agent-runs.repository";
+import {
+  AgentRunsRepository,
+  type NormalizedToolResult,
+} from "../runs/agent-runs.repository";
 import { ToolExecutionLayer } from "../tools/tool-execution-layer";
 import { ToolRegistry } from "../tools/tool-registry";
 
@@ -71,7 +84,15 @@ export class AgentOrchestrator {
         );
       }
 
-      const blocked = await this.blockOpenAi(job, run, iteration, promptTokens, completionTokens, webSearchCalls, searxngCalls);
+      const blocked = await this.blockOpenAi(
+        job,
+        run,
+        iteration,
+        promptTokens,
+        completionTokens,
+        webSearchCalls,
+        searxngCalls,
+      );
       if (blocked) return;
 
       const assembled = await this.context.assemble(
@@ -80,9 +101,7 @@ export class AgentOrchestrator {
         run.maxTokens,
         job.mode,
         { webResearch: job.webResearch, capability: job.webSearchCapability },
-        job.focalType && job.focalId
-          ? { type: job.focalType, id: job.focalId }
-          : null,
+        jobFocal(job),
       );
       if (!assembled.ok) {
         return this.failJob(
@@ -102,7 +121,8 @@ export class AgentOrchestrator {
         completion = await this.llm.complete({
           messages: assembled.messages,
           tools: this.registry.definitions(job.mode, {
-            webSearchTool: job.webResearch && job.webSearchCapability === "tool",
+            webSearchTool:
+              job.webResearch && job.webSearchCapability === "tool",
           }),
           webSearch: job.webResearch && job.webSearchCapability === "native",
           onDelta: (text) => {
@@ -125,9 +145,15 @@ export class AgentOrchestrator {
         throw error;
       }
       promptTokens = addCount(promptTokens, completion.promptTokens);
-      completionTokens = addCount(completionTokens, completion.completionTokens);
+      completionTokens = addCount(
+        completionTokens,
+        completion.completionTokens,
+      );
       if (env.ai.provider === "openai") {
-        webSearchCalls = addCount(webSearchCalls, completion.webSearchCalls ?? null);
+        webSearchCalls = addCount(
+          webSearchCalls,
+          completion.webSearchCalls ?? null,
+        );
       }
       if (
         env.ai.provider === "openai" &&
@@ -151,7 +177,9 @@ export class AgentOrchestrator {
         completion.content,
         env.ai.searxngMaxSnippetChars,
       );
-      const writes = completion.toolCalls.filter((toolCall) => isWriteTool(toolCall.name));
+      const writes = completion.toolCalls.filter((toolCall) =>
+        isWriteTool(toolCall.name),
+      );
       const snapshots = new Map(
         writes.map((toolCall) => [
           toolCall.id,
@@ -172,20 +200,38 @@ export class AgentOrchestrator {
         content: completion.content,
         toolCalls: completion.toolCalls,
         citations: answerCitations,
-        providerItems: env.ai.provider === "openai" ? completion.providerItems ?? [] : null,
+        providerItems:
+          env.ai.provider === "openai"
+            ? (completion.providerItems ?? [])
+            : null,
       });
 
-      const allowed = await this.allows.allowedKeys(job.workspaceId, job.userId, writes);
+      const allowed = await this.allows.allowedKeys(
+        job.workspaceId,
+        job.userId,
+        writes,
+      );
       const needsConfirmation = writes.some(
-        (toolCall) => !allowed.has(toolAllowKey(toolCall.name, toolCall.arguments)),
+        (toolCall) =>
+          !allowed.has(toolAllowKey(toolCall.name, toolCall.arguments)),
       );
       if (job.mode !== "ask" && needsConfirmation) {
-        await this.finishRun(run.id, completion.content, iteration, promptTokens, completionTokens, webSearchCalls, searxngCalls);
+        await this.finishRun(
+          run.id,
+          completion.content,
+          iteration,
+          promptTokens,
+          completionTokens,
+          webSearchCalls,
+          searxngCalls,
+        );
         await this.jobs.markAwaitingConfirmation(
           job.id,
           completion.toolCalls
             .filter((toolCall) => isWriteTool(toolCall.name))
-            .map((toolCall) => pendingCall(toolCall, snapshots.get(toolCall.id) ?? [])),
+            .map((toolCall) =>
+              pendingCall(toolCall, snapshots.get(toolCall.id) ?? []),
+            ),
         );
         await this.events.publish(job.id, {
           type: "status",
@@ -195,14 +241,28 @@ export class AgentOrchestrator {
       }
 
       if (completion.toolCalls.length === 0) {
-        await this.finishRun(run.id, completion.content, iteration, promptTokens, completionTokens, webSearchCalls, searxngCalls);
+        await this.finishRun(
+          run.id,
+          completion.content,
+          iteration,
+          promptTokens,
+          completionTokens,
+          webSearchCalls,
+          searxngCalls,
+        );
         await this.jobs.markCompleted(job.id);
-        await this.events.publish(job.id, { type: "status", status: "completed" });
+        await this.events.publish(job.id, {
+          type: "status",
+          status: "completed",
+        });
         return;
       }
 
       for (const toolCall of completion.toolCalls) {
-        if (job.mode === "ask" && this.registry.get(toolCall.name)?.access !== "read") {
+        if (
+          job.mode === "ask" &&
+          this.registry.get(toolCall.name)?.access !== "read"
+        ) {
           await this.conversations.appendMessage({
             conversationId: job.conversationId,
             jobId: job.id,
@@ -228,8 +288,10 @@ export class AgentOrchestrator {
           webResearch: job.webResearch,
           webSearchCapability: job.webSearchCapability,
         });
-        if (toolCall.name === "web_search" && countsAsSearchAttempt(result)) searxngCalls += 1;
-        const found = toolCall.name === "web_search" ? readSearchResults(result) : [];
+        if (toolCall.name === "web_search" && countsAsSearchAttempt(result))
+          searxngCalls += 1;
+        const found =
+          toolCall.name === "web_search" ? readSearchResults(result) : [];
         const citations = found.length
           ? collector.addResults(found, env.ai.searxngMaxSnippetChars)
           : undefined;
@@ -257,7 +319,10 @@ export class AgentOrchestrator {
     );
   }
 
-  private async flushConfirmation(job: JobRow, run: AgentRunRow): Promise<void> {
+  private async flushConfirmation(
+    job: JobRow,
+    run: AgentRunRow,
+  ): Promise<void> {
     const pending = job.pendingToolCalls ?? [];
     if (pending.length === 0 || !job.confirmationDecision) return;
     for (const toolCall of pending) {
@@ -311,7 +376,10 @@ export class AgentOrchestrator {
       );
       return true;
     }
-    const spend = await this.runs.openAiSpendMicroUsd(job.userId, job.workspaceId);
+    const spend = await this.runs.openAiSpendMicroUsd(
+      job.userId,
+      job.workspaceId,
+    );
     const userCap = Math.round(env.ai.userDailyUsd * 1_000_000);
     const workspaceCap = Math.round(env.ai.workspaceDailyUsd * 1_000_000);
     if (spend.user >= userCap || spend.workspace >= workspaceCap) {
@@ -384,7 +452,10 @@ export class AgentOrchestrator {
   }
 }
 
-function pendingCall(toolCall: LlmToolCall, sources: MessageCitation[]): PendingToolCall {
+function pendingCall(
+  toolCall: LlmToolCall,
+  sources: MessageCitation[],
+): PendingToolCall {
   return {
     id: toolCall.id,
     name: toolCall.name,
@@ -398,7 +469,10 @@ function addCount(current: number | null, next: number | null): number | null {
   return current + next;
 }
 
-function reportedWebSearchCalls(hosted: number | null, searxngCalls: number): number | null {
+function reportedWebSearchCalls(
+  hosted: number | null,
+  searxngCalls: number,
+): number | null {
   if (env.ai.provider === "openai") return hosted;
   return searxngCalls > 0 ? searxngCalls : null;
 }
@@ -414,14 +488,24 @@ function readSearchResults(result: NormalizedToolResult): SearchResult[] {
   return rows.flatMap((row) => {
     if (!row || typeof row !== "object") return [];
     const record = row as Record<string, unknown>;
-    if (typeof record.url !== "string" || typeof record.title !== "string") return [];
+    if (typeof record.url !== "string" || typeof record.title !== "string")
+      return [];
     return [
       {
         title: record.title,
         url: record.url,
         snippet: typeof record.snippet === "string" ? record.snippet : "",
-        ...(typeof record.publishedAt === "string" ? { publishedAt: record.publishedAt } : {}),
+        ...(typeof record.publishedAt === "string"
+          ? { publishedAt: record.publishedAt }
+          : {}),
       },
     ];
   });
+}
+
+/** The Task or doc the job is about, read back from whichever typed column is set. */
+function jobFocal(job: JobRow) {
+  if (job.focalTaskId) return { type: "task" as const, id: job.focalTaskId };
+  if (job.focalDocId) return { type: "doc" as const, id: job.focalDocId };
+  return null;
 }

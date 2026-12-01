@@ -56,7 +56,10 @@ export class ExecutionController {
     @Req() request: WorkspaceRequest,
     @Query("includeDone") includeDone?: string,
   ) {
-    return this.executionService.suggestions(request.workspaceId, includeDone === "true");
+    return this.executionService.suggestions(
+      request.workspaceId,
+      includeDone === "true",
+    );
   }
 
   @Get("activity")
@@ -84,6 +87,7 @@ export class ExecutionController {
   ) {
     return this.executionService.updateSession(
       request.workspaceId,
+      request.userId,
       sessionId,
       body,
     );
@@ -102,7 +106,11 @@ export class ExecutionController {
     @Req() request: WorkspaceRequest,
     @Body(zodPipe(ExecuteTaskBodySchema)) body: ExecuteTaskBody,
   ) {
-    return this.executionService.execute(request.workspaceId, body.taskIds);
+    return this.executionService.execute(
+      request.workspaceId,
+      request.userId,
+      body.taskIds,
+    );
   }
 
   @Post("preview")

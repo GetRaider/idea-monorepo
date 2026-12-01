@@ -1,11 +1,13 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 import { AcceptanceCriteriaSchema } from "./task.ts";
 import { DocType, GoalStatus } from "./enums.ts";
 import { EMPTY_PROSE_DOC, ProseDocSchema } from "./prose.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 
-const TitleSchema = z.string().trim().min(1).max(200);
+const TitleSchema = z.string().trim().min(1).max(TEXT_LIMITS.name);
 
 const GoalStatusSchema = z.enum([
   GoalStatus.ACTIVE,
@@ -156,13 +158,26 @@ export function emptyGoalDocBody(): GoalDocBody {
   };
 }
 
-export function readGoalDocBody(value: unknown): GoalDocBody {
+/** What `docs.body` holds for a goal: its prose. `status` and `deadline` are columns. */
+export const StoredGoalDocBodySchema = GoalDocBodySchema.omit({
+  status: true,
+  deadline: true,
+});
+
+/**
+ * Builds the wire body of a goal from the two halves it is stored as: the prose in `docs.body`
+ * and the state in `docs.goal_status` / `docs.goal_deadline`.
+ */
+export function readGoalDocBody(
+  value: unknown,
+  state: { status?: GoalStatus | null; deadline?: string | null } = {},
+): GoalDocBody {
   const record =
     value && typeof value === "object"
       ? (value as Record<string, unknown>)
       : {};
-  const status = GoalStatusSchema.safeParse(record.status);
-  const deadline = GoalDeadlineSchema.safeParse(record.deadline);
+  const status = GoalStatusSchema.safeParse(state.status);
+  const deadline = GoalDeadlineSchema.safeParse(state.deadline);
   const parsed = GoalDocBodySchema.safeParse({
     why: record.why ?? EMPTY_PROSE_DOC,
     successCriteria: record.successCriteria ?? [],
@@ -173,8 +188,18 @@ export function readGoalDocBody(value: unknown): GoalDocBody {
   return parsed.success ? parsed.data : emptyGoalDocBody();
 }
 
+/** The prose half, for writing `docs.body`. */
+export function storedGoalDocBody(body: GoalDocBody): StoredGoalDocBody {
+  return {
+    why: body.why,
+    successCriteria: body.successCriteria,
+    preconditions: body.preconditions,
+  };
+}
+
 export type CommonDocBody = z.infer<typeof CommonDocBodySchema>;
 export type GoalDocBody = z.infer<typeof GoalDocBodySchema>;
+export type StoredGoalDocBody = z.infer<typeof StoredGoalDocBodySchema>;
 export type DocBody = CommonDocBody | GoalDocBody;
 export type UpdateCommonDocBody = z.infer<typeof UpdateCommonDocBodySchema>;
 export type UpdateGoalDocBody = z.infer<typeof UpdateGoalDocBodySchema>;

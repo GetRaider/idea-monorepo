@@ -7,11 +7,13 @@ import {
 import { and, eq } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { RelationEntityType } from "@repo/api/todex";
 import type { CreateDocFolderBody, UpdateDocFolderBody } from "@repo/api/todex";
 
 import { DRIZZLE_DB } from "../../db/tokens";
 import { docFolders, spaces } from "../../db/schema";
 import { mapDocFolder } from "../../db/mappers";
+import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
 
 @Injectable()
@@ -19,6 +21,7 @@ export class DocFoldersService {
   constructor(
     @Inject(DRIZZLE_DB) private readonly db: NodePgDatabase,
     private readonly workspaceService: WorkspaceService,
+    private readonly relations: RelationsService,
   ) {}
 
   async list(workspaceId: string, spaceId?: string) {
@@ -73,7 +76,13 @@ export class DocFoldersService {
 
   async remove(workspaceId: string, folderId: string) {
     const existing = await this.requireInWorkspace(workspaceId, folderId);
-    await this.db.delete(docFolders).where(eq(docFolders.id, existing.id));
+    await this.db.transaction(async (tx) => {
+      // `entity_relations` has no foreign keys, so every delete path clears its own edges.
+      await this.relations.deleteTouching(tx, workspaceId, [
+        { type: RelationEntityType.DOC_FOLDER, ids: [existing.id] },
+      ]);
+      await tx.delete(docFolders).where(eq(docFolders.id, existing.id));
+    });
     await this.workspaceService.bumpUpdatedAt(workspaceId);
   }
 

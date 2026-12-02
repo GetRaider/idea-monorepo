@@ -16,18 +16,24 @@ export function McpAccessSettings() {
     queryKey: ["mcp-tokens"],
     queryFn: async () => {
       const result = await authClient.apiKey.list();
-      if (result.error) throw new Error(result.error.message ?? "Could not list tokens");
-      return result.data ?? [];
+      if (result.error)
+        throw new Error(result.error.message ?? "Could not list tokens");
+      const data = result.data;
+      if (!data) return [];
+      return Array.isArray(data) ? data : data.apiKeys;
     },
   });
   const createToken = useMutation({
     mutationFn: async () => {
-      const response = await fetch(`${env.api.baseUrl}/api/auth/mcp-token/create`, {
-        method: "POST",
-        credentials: "include",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name: name.trim(), write }),
-      });
+      const response = await fetch(
+        `${env.api.baseUrl}/api/auth/mcp-token/create`,
+        {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: name.trim(), write }),
+        },
+      );
       const body = (await response.json().catch(() => null)) as {
         key?: string;
         message?: string;
@@ -47,7 +53,8 @@ export function McpAccessSettings() {
   const revokeToken = useMutation({
     mutationFn: async (keyId: string) => {
       const result = await authClient.apiKey.delete({ keyId });
-      if (result.error) throw new Error(result.error.message ?? "Could not revoke token");
+      if (result.error)
+        throw new Error(result.error.message ?? "Could not revoke token");
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["mcp-tokens"] });
@@ -89,11 +96,17 @@ export function McpAccessSettings() {
           />
           Allow writes
         </label>
-        <Button type="submit" size="sm" disabled={createToken.isPending || name.trim().length === 0}>
+        <Button
+          type="submit"
+          size="sm"
+          disabled={createToken.isPending || name.trim().length === 0}
+        >
           Create token
         </Button>
         {createToken.error ? (
-          <p className="text-sm text-destructive">{createToken.error.message}</p>
+          <p className="text-sm text-destructive">
+            {createToken.error.message}
+          </p>
         ) : null}
       </form>
       {createdKey ? (
@@ -119,15 +132,21 @@ export function McpAccessSettings() {
         ) : tokens.isError ? (
           <p className="text-sm text-destructive">{tokens.error.message}</p>
         ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">You have no MCP tokens.</p>
+          <p className="text-sm text-muted-foreground">
+            You have no MCP tokens.
+          </p>
         ) : (
           <ul className="space-y-3">
             {rows.map((token) => (
-              <li key={token.id} className="flex items-start justify-between gap-3 text-sm">
+              <li
+                key={token.id}
+                className="flex items-start justify-between gap-3 text-sm"
+              >
                 <div>
                   <p className="font-medium">{token.name ?? "Token"}</p>
                   <p className="text-muted-foreground">
-                    {token.start ?? token.prefix ?? "tdx_"} · {scopeLabel(token.permissions)}
+                    {token.start ?? token.prefix ?? "tdx_"} ·{" "}
+                    {scopeLabel(token.permissions)}
                     {token.expiresAt
                       ? ` · expires ${new Date(token.expiresAt).toLocaleDateString()}`
                       : ""}
@@ -139,7 +158,9 @@ export function McpAccessSettings() {
                   variant="ghost"
                   disabled={revokeToken.isPending}
                   onClick={() => {
-                    if (window.confirm(`Revoke ${token.name ?? "this token"}?`)) {
+                    if (
+                      window.confirm(`Revoke ${token.name ?? "this token"}?`)
+                    ) {
                       revokeToken.mutate(token.id);
                     }
                   }}

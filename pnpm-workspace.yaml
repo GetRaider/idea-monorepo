@@ -47,9 +47,9 @@ catalog:
   "@nestjs/mongoose": ^11.0.1
   "@nestjs/schematics": ^11.0.1
   "@nestjs/testing": ^11.0.1
-  "auth": 1.6.35
+  "auth": 1.7.29
   "bcryptjs": ^2.4.3
-  "better-auth": 1.6.35
+  "better-auth": 1.7.29
   "cache-manager": ^5.7.6
   "cache-manager-ioredis-yet": ^2.1.1
   "class-transformer": ^0.5.1

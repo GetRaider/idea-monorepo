@@ -52,8 +52,18 @@ import {
 } from "./google-calendar-integration.mapper";
 
 async function readGoogleOAuthAccessToken(headers: Headers): Promise<string> {
+  const accounts = await auth.api.listUserAccounts({ headers });
+  const googleAccount = accounts.find(
+    (account) => account.providerId === "google",
+  );
+  if (!googleAccount) {
+    throw new HttpError(
+      400,
+      "Missing Google access token. Reconnect Google Calendar.",
+    );
+  }
   const tokenResult = await auth.api.getAccessToken({
-    body: { providerId: "google" },
+    body: { accountId: googleAccount.id },
     headers,
   });
   const accessToken = (tokenResult as { accessToken?: string } | null)

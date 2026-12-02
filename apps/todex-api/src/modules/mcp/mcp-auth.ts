@@ -7,12 +7,22 @@ import {
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-import { auth } from "../../auth";
-import { oauthAccessTokens } from "../../db/auth-schema";
+import { oauthProviderResourceClient } from "@better-auth/oauth-provider/resource-client";
+
+import { auth, MCP_RESOURCE } from "../../auth";
 import { ensureOwnerWorkspace } from "../../db/ensure-workspace";
 import { workspaceMembers } from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
 import { env } from "../../env/env";
+
+const apiKeyApi = auth.api as unknown as {
+  verifyApiKey(input: { body: { key: string } }): Promise<{
+    valid: boolean;
+    key: { referenceId: string; permissions?: unknown } | null;
+  }>;
+};
+
+const oauthResource = oauthProviderResourceClient(auth).getActions();
 
 export const WWW_AUTHENTICATE = `Bearer resource_metadata="${env.api.baseUrl}/.well-known/oauth-protected-resource"`;
 
@@ -33,28 +43,31 @@ export class McpAuthService {
   }
 
   private async oauthCaller(token: string): Promise<TokenCaller | null> {
-    const [row] = await this.db
-      .select()
-      .from(oauthAccessTokens)
-      .where(eq(oauthAccessTokens.accessToken, token))
-      .limit(1);
-    if (!row?.userId) return null;
-    if (row.accessTokenExpiresAt.getTime() <= Date.now()) {
+    if (token.split(".").length !== 3) return null;
+    try {
+      const payload = await oauthResource.verifyBearerToken(token, {
+        verifyOptions: { audience: MCP_RESOURCE },
+      });
+      if (!payload.sub) return null;
+      return {
+        userId: payload.sub,
+        scopes: parseScopes(typeof payload.scope === "string" ? payload.scope : ""),
+      };
+    } catch {
       throw new UnauthorizedException("Not authenticated");
     }
-    return { userId: row.userId, scopes: parseScopes(row.scopes) };
   }
 
   private async apiKeyCaller(token: string): Promise<TokenCaller | null> {
     try {
-      const result = await auth.api.verifyApiKey({ body: { key: token } });
+      const result = await apiKeyApi.verifyApiKey({ body: { key: token } });
       if (!result.valid || !result.key) return null;
       const permissions = readPermissions(result.key.permissions);
       const actions = permissions.mcp ?? [];
       const scopes = new Set<McpScope>();
       if (actions.includes("read") || actions.includes("write")) scopes.add("todex:read");
       if (actions.includes("write")) scopes.add("todex:write");
-      return { userId: result.key.userId, scopes };
+      return { userId: result.key.referenceId, scopes };
     } catch {
       return null;
     }

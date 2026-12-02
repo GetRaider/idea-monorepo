@@ -3,7 +3,6 @@ import { RequestMethod } from "@nestjs/common";
 import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { AppModule } from "./modules/app.module";
-import { promotePkceClients } from "./auth";
 import { env } from "./env/env";
 import { seedDevUsers } from "./dev-users";
 import {
@@ -24,17 +23,21 @@ async function bootstrap() {
     allowedHeaders: ["Content-Type", "Authorization"],
   });
 
-  app.use((req: IncomingMessage & { path?: string; url?: string }, res: ServerResponse, next: () => void) => {
+  app.use(async (req: IncomingMessage & { path?: string; url?: string }, res: ServerResponse, next: (error?: unknown) => void) => {
     const path = req.url?.split("?")[0] ?? "";
     if (req.method === "GET" && isDiscoveryPath(path)) {
-      const body =
-        path.endsWith("oauth-protected-resource")
-          ? protectedResourceMetadata()
-          : authorizationServerMetadata();
-      res.statusCode = 200;
-      res.setHeader("Content-Type", "application/json");
-      res.setHeader("Access-Control-Allow-Origin", "*");
-      res.end(JSON.stringify(body));
+      try {
+        const body =
+          path.endsWith("oauth-protected-resource")
+            ? protectedResourceMetadata()
+            : await authorizationServerMetadata();
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "application/json");
+        res.setHeader("Access-Control-Allow-Origin", "*");
+        res.end(JSON.stringify(body));
+      } catch (error) {
+        next(error);
+      }
       return;
     }
     if (req.method === "GET" && path === "/api/auth/oauth2/authorize" && req.url) {
@@ -66,7 +69,6 @@ async function bootstrap() {
   });
 
   const port = Number(env.port);
-  await promotePkceClients();
   if (env.auth.devLogin) await seedDevUsers();
   await app.listen(port);
 }

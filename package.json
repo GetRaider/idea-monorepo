@@ -141,7 +141,8 @@
       "happy-dom@>=20.0.0 <21.0.4": "^21.0.4",
       "@graphql-tools/utils@>=10.0.0 <12.0.1": "^12.0.1",
       "esbuild@>=0.26.0 <0.28.1": "^0.28.1",
-      "better-auth@<1.6.35": "1.6.35"
+      "better-auth@<1.7.29": "1.7.29",
+      "better-call@>=1.4.0 <1.4.6": "1.4.6"
     },
     "onlyBuiltDependencies": [
       "@nestjs/core",

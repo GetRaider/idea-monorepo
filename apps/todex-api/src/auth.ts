@@ -90,7 +90,7 @@ export const auth = betterAuth({
     apiKey({
       defaultPrefix: "tdx_",
       requireName: true,
-      disableSessionForAPIKeys: true,
+      enableSessionForAPIKeys: false,
       rateLimit: { enabled: false },
       keyExpiration: {
         defaultExpiresIn: 90 * 24 * 60 * 60,

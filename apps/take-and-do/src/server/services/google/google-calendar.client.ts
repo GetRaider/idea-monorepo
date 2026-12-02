@@ -49,8 +49,8 @@ const GoogleCalendarEventsListResponseSchema = z.object({
         colorId: z.union([z.string(), z.number()]).optional(),
         extendedProperties: z
           .object({
-            shared: z.record(z.string()).optional(),
-            private: z.record(z.string()).optional(),
+            shared: z.record(z.string(), z.string()).optional(),
+            private: z.record(z.string(), z.string()).optional(),
           })
           .optional(),
       }),
@@ -65,8 +65,8 @@ const GoogleCalendarColorDefinitionSchema = z.object({
 });
 
 const GoogleCalendarColorsResponseSchema = z.object({
-  event: z.record(GoogleCalendarColorDefinitionSchema).default({}),
-  calendar: z.record(GoogleCalendarColorDefinitionSchema).default({}),
+  event: z.record(z.string(), GoogleCalendarColorDefinitionSchema).default({}),
+  calendar: z.record(z.string(), GoogleCalendarColorDefinitionSchema).default({}),
 });
 
 export type GoogleCalendarColorPalettes = {

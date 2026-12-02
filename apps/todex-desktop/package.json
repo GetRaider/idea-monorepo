@@ -22,13 +22,13 @@
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
-    "electron": "^38.8.6",
+    "electron": "^42.11.18",
     "electron-builder": "^26.0.12",
     "electron-vite": "^4.0.1",
     "eslint": "catalog:",
     "globals": "catalog:",
     "typescript": "catalog:",
-    "vite": "^6.3.5",
+    "vite": "^6.4.6",
     "vitest": "catalog:"
   }
 }

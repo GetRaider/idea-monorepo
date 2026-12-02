@@ -46,12 +46,12 @@ export class BaseAIService {
   }
 
   private validateResult<T>(
-    result: z.SafeParseReturnType<unknown, T>,
-  ): asserts result is z.SafeParseSuccess<T> {
+    result: z.ZodSafeParseResult<T>,
+  ): asserts result is z.ZodSafeParseSuccess<T> {
     if (result.success) return;
 
-    const errors = result.error.errors
-      .map((error: AIError) => `${error.path.join(".")}: ${error.message}`)
+    const errors = result.error.issues
+      .map((error: AIError) => `${error.path.map(String).join(".")}: ${error.message}`)
       .join(", ");
     throw new BadRequestError(`AI response failed validation: ${errors}`);
   }
@@ -71,9 +71,9 @@ export class BaseAIService {
   }
 }
 
-type AIError = { path: (string | number)[]; message: string };
-type AIResult<OutputSchema extends z.ZodTypeAny> = z.SafeParseSuccess<
+type AIError = { path: PropertyKey[]; message: string };
+type AIResult<OutputSchema extends z.ZodTypeAny> = z.ZodSafeParseSuccess<
   z.output<OutputSchema>
 >;
 type ParsePromptResult<OutputSchema extends z.ZodTypeAny> =
-  z.SafeParseReturnType<unknown, z.output<OutputSchema>>;
+  z.ZodSafeParseResult<z.output<OutputSchema>>;

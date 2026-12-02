@@ -1,7 +1,8 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware } from "better-auth/api";
-import { apiKey, oidcProvider } from "better-auth/plugins";
+import { apiKey } from "@better-auth/api-key";
+import { oidcProvider } from "better-auth/plugins";
 import { eq } from "drizzle-orm";
 
 import { db } from "./db/client";

@@ -25,7 +25,7 @@ export default function OAuthConsentPage() {
 
 function OAuthConsent() {
   const searchParams = useSearchParams();
-  const consentCode = searchParams.get("consent_code");
+  const oauthQuery = searchParams.toString();
   const clientId = searchParams.get("client_id");
   const scopes = (searchParams.get("scope") ?? "")
     .split(" ")
@@ -37,7 +37,7 @@ function OAuthConsent() {
   useEffect(() => {
     if (!clientId) return;
     let cancelled = false;
-    void fetch(`${env.api.baseUrl}/api/auth/oauth2/client/${clientId}`, {
+    void fetch(`${env.api.baseUrl}/api/auth/oauth2/public-client?client_id=${encodeURIComponent(clientId)}`, {
       credentials: "include",
     })
       .then(async (response) => {
@@ -54,25 +54,25 @@ function OAuthConsent() {
   }, [clientId]);
 
   async function decide(accept: boolean) {
-    if (!consentCode) return;
+    if (!oauthQuery) return;
     setPending(true);
     setError(null);
     const response = await fetch(`${env.api.baseUrl}/api/auth/oauth2/consent`, {
       method: "POST",
       credentials: "include",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accept, consent_code: consentCode }),
+      body: JSON.stringify({ accept, oauth_query: oauthQuery }),
     });
     const body = (await response.json().catch(() => null)) as {
-      redirectURI?: string;
+      url?: string;
       message?: string;
     } | null;
-    if (!response.ok || !body?.redirectURI) {
+    if (!response.ok || !body?.url) {
       setPending(false);
       setError(body?.message ?? "Could not finish authorization");
       return;
     }
-    window.location.assign(body.redirectURI);
+    window.location.assign(body.url);
   }
 
   return (
@@ -91,7 +91,7 @@ function OAuthConsent() {
         <div className="mt-6 flex gap-2">
           <Button
             type="button"
-            disabled={pending || !consentCode}
+            disabled={pending || !oauthQuery}
             onClick={() => void decide(true)}
           >
             Allow
@@ -99,7 +99,7 @@ function OAuthConsent() {
           <Button
             type="button"
             variant="ghost"
-            disabled={pending || !consentCode}
+            disabled={pending || !oauthQuery}
             onClick={() => void decide(false)}
           >
             Deny

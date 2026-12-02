@@ -16,19 +16,20 @@
     "codeCheck": "pnpm typecheck && pnpm lint",
     "test": "vitest run",
     "clean": "rm -rf out .turbo release",
-    "clean:hard": "pnpm run clean && rm -rf node_modules"
+    "clean:hard": "pnpm run clean && rm -rf node_modules",
+    "postinstall": "node node_modules/electron/install.js"
   },
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@types/node": "catalog:",
-    "electron": "^37.3.1",
+    "electron": "^42.11.18",
     "electron-builder": "^26.0.12",
     "electron-vite": "^4.0.1",
     "eslint": "catalog:",
     "globals": "catalog:",
     "typescript": "catalog:",
-    "vite": "^6.3.5",
+    "vite": "^6.4.6",
     "vitest": "catalog:"
   }
 }

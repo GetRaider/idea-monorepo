@@ -18,7 +18,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rm -rf out .turbo release",
-    "clean:hard": "pnpm run clean && rm -rf node_modules"
+    "clean:hard": "pnpm run clean && rm -rf node_modules",
+    "postinstall": "node node_modules/electron/install.js"
   },
   "dependencies": {
     "@fontsource/bricolage-grotesque": "^5.3.0",
@@ -45,7 +46,7 @@
     "@types/sql.js": "^1.4.9",
     "@vitejs/plugin-react": "catalog:",
     "autoprefixer": "^10.4.27",
-    "electron": "^37.3.1",
+    "electron": "^42.11.18",
     "electron-builder": "^26.0.12",
     "electron-vite": "^4.0.1",
     "eslint": "catalog:",
@@ -53,7 +54,7 @@
     "postcss": "^8.5.8",
     "tailwindcss": "^3.4.17",
     "typescript": "catalog:",
-    "vite": "^6.3.5",
+    "vite": "^6.4.6",
     "vitest": "catalog:"
   }
 }

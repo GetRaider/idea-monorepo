@@ -21,6 +21,8 @@
     "docker:clean": "docker compose down -v"
   },
   "dependencies": {
+    "@better-auth/api-key": "1.7.29",
+    "@better-auth/oauth-provider": "1.7.29",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "@nestjs/common": "catalog:",
     "@nestjs/config": "catalog:",

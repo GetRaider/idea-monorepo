@@ -22,6 +22,8 @@ const apiKeyApi = auth.api as unknown as {
   }>;
 };
 
+const AUTH_ISSUER = `${env.api.baseUrl}/api/auth`;
+
 const oauthResource = oauthProviderResourceClient(auth).getActions();
 
 export const WWW_AUTHENTICATE = `Bearer resource_metadata="${env.api.baseUrl}/.well-known/oauth-protected-resource"`;
@@ -46,7 +48,8 @@ export class McpAuthService {
     if (token.split(".").length !== 3) return null;
     try {
       const payload = await oauthResource.verifyBearerToken(token, {
-        verifyOptions: { audience: MCP_RESOURCE },
+        verifyOptions: { audience: MCP_RESOURCE, issuer: AUTH_ISSUER },
+        jwksUrl: `${AUTH_ISSUER}/jwks`,
       });
       if (!payload.sub) return null;
       return {

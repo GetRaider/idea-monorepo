@@ -443,3 +443,17 @@ export type {
   CreateAutoscaleLockBody,
   ResolvedAutoscaleMode,
 } from "./autoscale.ts";
+export {
+  buildTimeOverview,
+  localDayStart,
+  plannedIntervals,
+  SpaceDayTimeSchema,
+  TimeOverviewQuerySchema,
+  TimeOverviewSchema,
+} from "./time-overview.ts";
+export type {
+  SpaceDayTime,
+  SpaceInterval,
+  TimeOverview,
+  TimeOverviewQuery,
+} from "./time-overview.ts";

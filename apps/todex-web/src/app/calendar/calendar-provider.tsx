@@ -38,7 +38,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [focusRequest, setFocusRequest] = useState<CalendarFocusRequest | null>(
     null,
   );
-  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpenState] = useState(false);
+  const [timeOpen, setTimeOpenState] = useState(false);
   const [composer, setComposer] = useState<CalendarComposer | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const routeEventId = eventIdFromPath(pathname);
@@ -126,7 +127,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
 
   const invalidateEvents = () =>
-    queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["calendar-overview"] }),
+    ]);
 
   const invalidateLocks = () =>
     queryClient.invalidateQueries({ queryKey: ["calendar-autoscale-locks"] });
@@ -238,6 +242,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         preferencesReady,
         focusRequest,
         scheduleOpen,
+        timeOpen,
         composer,
         selectedSessionId,
         selectedEvent,
@@ -278,7 +283,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         focusDay: (day) => {
           setFocusRequest({ date: day.toISOString(), id: Date.now() });
         },
-        setScheduleOpen,
+        setScheduleOpen: (open) => {
+          setScheduleOpenState(open);
+          if (open) setTimeOpenState(false);
+        },
+        setTimeOpen: (open) => {
+          setTimeOpenState(open);
+          if (open) setScheduleOpenState(false);
+        },
         openComposer: (next) => {
           setComposer(next);
           if (routeEventId || searchParams.get("task")) router.push(CALENDAR_HOME);
@@ -340,6 +352,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       preferencesReady,
       focusRequest,
       scheduleOpen,
+      timeOpen,
       composer,
       selectedSessionId,
       selectedEvent,
@@ -456,6 +469,8 @@ interface CalendarContextValue {
     preferencesReady: boolean;
     focusRequest: CalendarFocusRequest | null;
     scheduleOpen: boolean;
+    /** The Space time panel (allocated / planned / actual). */
+    timeOpen: boolean;
     composer: CalendarComposer | null;
     selectedSessionId: string | null;
     selectedEvent: CalendarEvent | null;
@@ -471,6 +486,7 @@ interface CalendarContextValue {
     setDayCount: (count: number) => void;
     focusDay: (day: Date) => void;
     setScheduleOpen: (open: boolean) => void;
+    setTimeOpen: (open: boolean) => void;
     openComposer: (draft: CalendarComposer) => void;
     closeComposer: () => void;
     openSession: (sessionId: string) => void;

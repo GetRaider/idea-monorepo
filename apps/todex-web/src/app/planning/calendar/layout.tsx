@@ -4,6 +4,7 @@ import { Suspense, useEffect, type ReactNode } from "react";
 import { usePathname, useRouter } from "next/navigation";
 
 import { useCalendarEnabled } from "../../settings/use-calendar-enabled";
+import { CalendarDayPanel } from "../../calendar/calendar-day-panel";
 import { CalendarEventView } from "../../calendar/calendar-event-view";
 import { CalendarSchedulePanel } from "../../calendar/calendar-schedule-panel";
 import { CalendarSessionView } from "../../calendar/calendar-session-view";
@@ -31,12 +32,20 @@ export default function PlanningCalendarLayout({
 
 function CalendarSideSlot() {
   const {
-    state: { composer, selectedEvent, selectedTaskId, selectedSessionId, scheduleOpen },
+    state: {
+      composer,
+      selectedEvent,
+      selectedTaskId,
+      selectedSessionId,
+      scheduleOpen,
+      timeOpen,
+    },
   } = useCalendar();
   if (composer || selectedEvent) return <CalendarEventView />;
   if (selectedTaskId) return <CalendarTaskView />;
   if (selectedSessionId) return <CalendarSessionView />;
   if (scheduleOpen) return <CalendarSchedulePanel />;
+  if (timeOpen) return <CalendarDayPanel />;
   return null;
 }
 

@@ -8,7 +8,13 @@ import {
   type Task,
 } from "@repo/api/todex";
 
-import { blocksForRange, eventBlocks, taskIdsCoveredByEvents } from "./calendar-blocks";
+import {
+  blockHint,
+  blocksForRange,
+  eventBlocks,
+  taskIdsCoveredByEvents,
+  type CalendarBlock,
+} from "./calendar-blocks";
 
 describe("event task scope", () => {
   it("ignores tasks on a cancelled event", () => {
@@ -206,5 +212,53 @@ describe("autoscale mode on event blocks", () => {
         }),
       ]),
     ).toEqual([{ mode: "locked", reason: "no_space" }]);
+  });
+});
+
+describe("block hover text", () => {
+  const spaces = [{ id: "growth", name: "Software Growth" }];
+  const allocations = [
+    { spaceId: "growth", allocations: [{ weekday: 4, minutes: 300 }] },
+  ];
+  const block = (overrides: Partial<CalendarBlock>) =>
+    ({
+      kind: "event",
+      spaceId: "growth",
+      start: new Date("2026-12-03T11:30:00.000Z"),
+      end: new Date("2026-12-03T14:00:00.000Z"),
+      autoscale: { mode: "flexible", reason: "default" },
+      ...overrides,
+    }) as CalendarBlock;
+
+  it("names the Space, the mode and the share of the day's allocation", () => {
+    expect(blockHint(block({}), spaces, allocations, "UTC")).toBe(
+      "Software Growth · Flexible · 2:30 of 5:00 (50%)",
+    );
+  });
+
+  it("says when the Space has no allocation that weekday", () => {
+    expect(
+      blockHint(
+        block({
+          start: new Date("2026-12-04T11:30:00.000Z"),
+          end: new Date("2026-12-04T12:00:00.000Z"),
+        }),
+        spaces,
+        allocations,
+        "UTC",
+      ),
+    ).toBe("Software Growth · Flexible · 0:30, nothing allocated");
+  });
+
+  it("explains a forced lock and skips anything but events", () => {
+    expect(
+      blockHint(
+        block({ spaceId: null, autoscale: { mode: "locked", reason: "no_space" } }),
+        spaces,
+        allocations,
+        "UTC",
+      ),
+    ).toBe("No Space · Locked");
+    expect(blockHint(block({ kind: "task" }), spaces, allocations, "UTC")).toBeNull();
   });
 });

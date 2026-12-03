@@ -31,7 +31,8 @@ Rejected alternatives:
   - `autoscale.service.ts`: preview / apply / undo, the `day_overrides` writes, and the transaction.
   - `autoscale.controller.ts`: routes (see Contracts).
   - `calendar-push.queue.ts` and `calendar-push.worker.ts`: follow the `content-index.queue.ts` / `chunk.worker.ts` pattern. They are disabled in `NODE_ENV=test`.
-- New `src/modules/calendar/time-distribution.service.ts` + controller: CRUD for allocations, tiers and day bounds, plus the overview (allocated / planned / actual per Space for a day or a week).
+- New `src/modules/calendar/time-distribution.service.ts` + controller: CRUD for allocations, tiers and day bounds.
+- New `src/modules/calendar/time-overview.service.ts` + `TimeOverviewController`: allocated / planned / actual per Space for each local day. The math is `buildTimeOverview` / `plannedIntervals` in `@repo/api/todex` (`time-overview.ts`). Planned = timed events with a Space (series expanded, moved and cancelled occurrences applied; all-day events and task slots not counted). Overlapping time in one Space counts once. Time is split at local midnight in `timeZone`.
 - `calendar-events.service.ts`: when an occurrence of a series is moved or resized (a new or existing exception whose `start`/`end` changes), set `autoscaleMode = "locked"` on the exception, unless the request sends its own `autoscaleMode`. A moved one-off event is not auto-locked. Accept `autoscaleMode` in create and update.
 - New `autoscale/autoscale-locks.service.ts` + `AutoscaleLocksController`: list, add and remove date locks on a series (see Contracts).
 - `GoogleCalendarService`: add `pushEvents(userId, workspaceId, ids[])`, used by the worker. It reuses `pushRow`, which already sends `sendUpdates: "none"` and skips `organizerSelf = false`.
@@ -39,7 +40,7 @@ Rejected alternatives:
 
 **`apps/todex-web/src/app/calendar/`**
 - New route `/planning/calendar/distribution` (`time-distribution-page.tsx`, linked from the calendar toolbar): Time Distribution grid (Spaces × Mon–Sun, tier, floor, cap, totals, unallocated of 168 h, planned-vs-allocation mismatch).
-- New `calendar-day-panel.tsx`: per-Space allocated / planned / actual / left for the selected day, plus a week mode. It sits next to `calendar-schedule-panel.tsx`.
+- New `calendar-day-panel.tsx`: per-Space allocated / planned / actual / left (left = allocated − actual) for a day, plus a Mon–Sun week mode with unallocated of 168 h. Planned over the allocation is amber, under it sky. It opens from a "Time" toolbar button and shares the side slot with the Schedule panel (opening one closes the other).
 - New `calendar-day-bounds.tsx`: edits today's start and end in the toolbar and offers a rescale.
 - New `calendar-rescale-preview.tsx`: ghost blocks on the grid, a moved/resized/dropped list, panel before → after, a deficit view, and Apply / Cancel / Undo.
 - `calendar-event-view.tsx` + new `calendar-autoscale.tsx`: mode selector (Locked / Fixed length / Flexible; "Same as series" on an edited occurrence), which sets the series mode when a series is open. "Lock this occurrence", a date-range lock and the series' lock list with Remove. The section shows the mode for the open date and why it is forced to Locked (no Space, someone else organizes the event).
@@ -96,7 +97,7 @@ Routes (all `WorkspaceGuard`, Zod-validated like `calendar.controller.ts`):
 | GET / PUT | `/calendar/distribution` | allocations, tiers and day bounds for the workspace; PUT replaces only the listed Spaces and weekdays |
 | GET | `/calendar/autoscale-locks` | the workspace's date locks |
 | POST / DELETE | `/calendar/autoscale-locks/:eventId` / `:id` | `{ fromDate, untilDate \| null }` adds a lock on a series (400 for a one-off event); DELETE removes one |
-| GET | `/calendar/overview?from&to&timeZone` | per Space and per day: allocated, planned, actual |
+| GET | `/calendar/overview?from&to&timeZone` | `from`/`to` are local dates, inclusive, at most 31 days → per day: `{ date, weekday, spaces: [{ spaceId, allocated, planned, actual }] }` (minutes; Spaces with no time that day are left out) |
 | PUT | `/calendar/days/:date` | `{ start, end }` saves the override (no rescale) |
 | POST | `/calendar/autoscale/preview` | `RescaleRequest` → `RescalePreview` |
 | POST | `/calendar/autoscale/apply` | `RescaleRequest & { planHash }` → `RescalePreview` (applied) or 409 |
@@ -157,7 +158,8 @@ Not verified / risky:
 - Depends on: 2, 3.
 - Acceptance: for the fixture day the overview returns Software Growth 5:00 allocated / 5:30 planned. Actual equals the sum of execution sessions clipped to the day in `timeZone`.
 - Verify: `pnpm --filter todex-api test -- overview` and `pnpm verify:affected`, plus a manual check.
-- Status: todo
+- Built as: the Distribution page shows a "Planned this week" line under each Space (this week's planned minutes per weekday, colored when it differs from the allocation being edited). Block hover is the chip's `title`: Space · mode · duration of the day's allocation (share).
+- Status: done
 
 ### Slice 5: Edit today's bounds → rescale preview
 

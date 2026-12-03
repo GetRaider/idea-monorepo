@@ -16,8 +16,38 @@ import {
   sessionDisplayTitle,
   splitIntervalAtLocalMidnight,
 } from "./calendar-actual";
+import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
+import { formatDuration } from "./time-distribution-helpers";
 
 export const NEUTRAL_BLOCK_COLOR = "#7c7c86";
+
+/**
+ * Hover text for an event block: its Space, autoscale mode and share of the
+ * Space's allocation for that weekday. null for anything but events.
+ */
+export function blockHint(
+  block: CalendarBlock,
+  spaces: { id: string; name: string }[],
+  distribution: { spaceId: string; allocations: { weekday: number; minutes: number }[] }[],
+  timeZone: string,
+): string | null {
+  if (block.kind !== "event" || !block.autoscale) return null;
+  const mode = AUTOSCALE_MODE_LABELS[block.autoscale.mode];
+  const space = spaces.find((item) => item.id === block.spaceId);
+  if (!block.spaceId) return `No Space · ${mode}`;
+  const name = space?.name ?? "Unknown Space";
+  const minutes = Math.round((block.end.getTime() - block.start.getTime()) / 60_000);
+  const weekday = new Date(`${formatWallDate(block.start, timeZone)}T00:00:00.000Z`).getUTCDay();
+  const allocated =
+    distribution
+      .find((item) => item.spaceId === block.spaceId)
+      ?.allocations.find((row) => row.weekday === weekday)?.minutes ?? 0;
+  if (allocated === 0) {
+    return `${name} · ${mode} · ${formatDuration(minutes)}, nothing allocated`;
+  }
+  const share = Math.round((minutes / allocated) * 100);
+  return `${name} · ${mode} · ${formatDuration(minutes)} of ${formatDuration(allocated)} (${share}%)`;
+}
 
 export function blocksForRange(
   events: CalendarEvent[],

@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 
+import { ExecutionModule } from "../execution/execution.module";
 import { RelationsModule } from "../relations/relations.module";
 import { WorkspaceModule } from "../workspace/workspace.module";
 import { CalendarEventsService } from "./calendar-events.service";
@@ -10,19 +11,22 @@ import {
   CalendarTemplatesController,
   GoogleCalendarController,
   TimeDistributionController,
+  TimeOverviewController,
 } from "./calendar.controller";
 import { CalendarTemplatesService } from "./calendar-templates.service";
 import { GoogleCalendarService } from "./google-calendar.service";
 import { TimeDistributionService } from "./time-distribution.service";
+import { TimeOverviewService } from "./time-overview.service";
 
 @Module({
-  imports: [WorkspaceModule, RelationsModule],
+  imports: [WorkspaceModule, RelationsModule, ExecutionModule],
   controllers: [
     AutoscaleLocksController,
     CalendarEventsController,
     CalendarTemplatesController,
     GoogleCalendarController,
     TimeDistributionController,
+    TimeOverviewController,
   ],
   providers: [
     AutoscaleLocksService,
@@ -30,6 +34,7 @@ import { TimeDistributionService } from "./time-distribution.service";
     CalendarTemplatesService,
     GoogleCalendarService,
     TimeDistributionService,
+    TimeOverviewService,
   ],
   exports: [CalendarEventsService],
 })

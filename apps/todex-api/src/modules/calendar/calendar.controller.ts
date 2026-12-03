@@ -20,6 +20,7 @@ import {
   UpdateCalendarEventBodySchema,
   UpdateCalendarEventTemplateBodySchema,
   UpdateTimeDistributionBodySchema,
+  TimeOverviewQuerySchema,
 } from "@repo/api/todex";
 import type {
   CreateAutoscaleLockBody,
@@ -30,6 +31,7 @@ import type {
   UpdateCalendarEventBody,
   UpdateCalendarEventTemplateBody,
   UpdateTimeDistributionBody,
+  TimeOverviewQuery,
 } from "@repo/api/todex";
 
 import {
@@ -42,6 +44,7 @@ import { CalendarEventsService } from "./calendar-events.service";
 import { CalendarTemplatesService } from "./calendar-templates.service";
 import { GoogleCalendarService } from "./google-calendar.service";
 import { TimeDistributionService } from "./time-distribution.service";
+import { TimeOverviewService } from "./time-overview.service";
 
 @Controller("calendar/events")
 @UseGuards(WorkspaceGuard)
@@ -204,5 +207,19 @@ export class TimeDistributionController {
     body: UpdateTimeDistributionBody,
   ) {
     return this.distribution.update(request.workspaceId, body);
+  }
+}
+
+@Controller("calendar/overview")
+@UseGuards(WorkspaceGuard)
+export class TimeOverviewController {
+  constructor(private readonly overview: TimeOverviewService) {}
+
+  @Get()
+  get(
+    @Req() request: WorkspaceRequest,
+    @Query(zodPipe(TimeOverviewQuerySchema)) query: TimeOverviewQuery,
+  ) {
+    return this.overview.overview(request.workspaceId, query);
   }
 }

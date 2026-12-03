@@ -6,6 +6,7 @@ import { Checkbox, Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui"
 
 import {
   ChevronIcon,
+  ClockIcon,
   PanelRightIcon,
   SlidersIcon,
 } from "@components/icons";
@@ -37,8 +38,15 @@ export function CalendarToolbar({
   onNew: () => void;
 }) {
   const {
-    state: { visibility, scheduleOpen, mode, dayCount },
-    actions: { focusDay, setVisibility, setScheduleOpen, setMode, setDayCount },
+    state: { visibility, scheduleOpen, timeOpen, mode, dayCount },
+    actions: {
+      focusDay,
+      setVisibility,
+      setScheduleOpen,
+      setTimeOpen,
+      setMode,
+      setDayCount,
+    },
   } = useCalendar();
   const [dateOpen, setDateOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -188,6 +196,18 @@ export function CalendarToolbar({
         >
           <PanelRightIcon size={14} />
           Schedule
+        </button>
+        <button
+          type="button"
+          aria-pressed={timeOpen}
+          className={cn(
+            "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm",
+            timeOpen ? "bg-accent" : "bg-surface",
+          )}
+          onClick={() => setTimeOpen(!timeOpen)}
+        >
+          <ClockIcon size={14} />
+          Time
         </button>
         <Link
           href="/planning/calendar/distribution"

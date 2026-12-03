@@ -77,6 +77,7 @@ import {
   UpdateTimeDistributionBodySchema,
   AutoscaleLockSchema,
   CreateAutoscaleLockBodySchema,
+  TimeOverviewSchema,
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
 } from "@repo/api/todex";
@@ -777,6 +778,12 @@ export const todexClient = {
           z.object({ ok: z.boolean() }),
         ),
     },
+    overview: (query: { from: string; to: string; timeZone: string }) =>
+      call(
+        "get",
+        `/v1/calendar/overview?${new URLSearchParams(query).toString()}`,
+        TimeOverviewSchema,
+      ),
     distribution: {
       get: () =>
         call("get", "/v1/calendar/distribution", TimeDistributionSchema),

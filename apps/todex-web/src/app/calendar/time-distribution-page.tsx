@@ -16,6 +16,7 @@ import {
 } from "@repo/ui";
 import {
   MINUTES_PER_DAY,
+  formatWallDate,
   type AllocationTier,
   type DayBounds,
   type Space,
@@ -27,7 +28,16 @@ import { ChevronIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import { SpaceDot } from "../planning/counters/space-dot";
+import { deviceTimeZone } from "./calendar-datetime";
 import {
+  planClass,
+  planHint,
+  plannedByWeekday,
+  planStatus,
+  weekRange,
+} from "./calendar-day-panel-helpers";
+import {
+  DISTRIBUTION_QUERY_KEY,
   WEEKDAY_LABELS,
   WEEK_ORDER,
   distributionTotals,
@@ -39,7 +49,6 @@ import {
   setAllocationMinutes,
 } from "./time-distribution-helpers";
 
-const DISTRIBUTION_KEY = ["calendar-distribution"];
 const NO_TIER = "none";
 const TIER_OPTIONS: { value: AllocationTier; label: string }[] = [
   { value: "foundation", label: "Foundation" },
@@ -53,12 +62,18 @@ const GRID_COLUMNS =
 export function TimeDistributionPage() {
   const queryClient = useQueryClient();
   const distributionQuery = useQuery({
-    queryKey: DISTRIBUTION_KEY,
+    queryKey: DISTRIBUTION_QUERY_KEY,
     queryFn: () => todexClient.calendar.distribution.get(),
   });
   const spacesQuery = useQuery({
     queryKey: ["boards"],
     queryFn: () => todexClient.spaces.list(),
+  });
+  const timeZone = deviceTimeZone();
+  const thisWeek = weekRange(formatWallDate(new Date(), timeZone));
+  const overviewQuery = useQuery({
+    queryKey: ["calendar-overview", thisWeek.from, thisWeek.to, timeZone],
+    queryFn: () => todexClient.calendar.overview({ ...thisWeek, timeZone }),
   });
   const [draft, setDraft] = useState<TimeDistribution | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -71,7 +86,8 @@ export function TimeDistributionPage() {
     mutationFn: (next: TimeDistribution) =>
       todexClient.calendar.distribution.update(next),
     onSuccess: (saved) => {
-      queryClient.setQueryData(DISTRIBUTION_KEY, saved);
+      queryClient.setQueryData(DISTRIBUTION_QUERY_KEY, saved);
+      void queryClient.invalidateQueries({ queryKey: ["calendar-overview"] });
       setDraft(saved);
       toast.success("Time distribution saved");
     },
@@ -208,6 +224,11 @@ export function TimeDistributionPage() {
               distribution={distribution}
               space={spacesById.get(distribution.spaceId)}
               weekTotal={totals.bySpace.get(distribution.spaceId) ?? 0}
+              planned={
+                overviewQuery.data
+                  ? plannedByWeekday(overviewQuery.data, distribution.spaceId)
+                  : null
+              }
               expanded={expanded.has(distribution.spaceId)}
               onToggle={() => toggle(distribution.spaceId)}
               onChange={(change) => updateSpace(distribution.spaceId, change)}
@@ -280,6 +301,7 @@ function SpaceRows({
   distribution,
   space,
   weekTotal,
+  planned,
   expanded,
   onToggle,
   onChange,
@@ -287,6 +309,8 @@ function SpaceRows({
   distribution: SpaceDistribution;
   space: Space | undefined;
   weekTotal: number;
+  /** This week's planned minutes per weekday; null while loading. */
+  planned: Map<number, number> | null;
   expanded: boolean;
   onToggle: () => void;
   onChange: (change: (space: SpaceDistribution) => SpaceDistribution) => void;
@@ -359,6 +383,29 @@ function SpaceRows({
           {formatDuration(weekTotal)}
         </span>
       </div>
+      {planned && (planned.size > 0 || weekTotal > 0) ? (
+        <div className={cn(GRID_COLUMNS, "text-xs text-muted-foreground")}>
+          <span className="pl-9">Planned this week</span>
+          <span />
+          {WEEK_ORDER.map((weekday) => {
+            const minutes = planned.get(weekday) ?? 0;
+            const plan = planStatus(minutes, allocationOf(weekday)?.minutes ?? 0);
+            return (
+              <span
+                key={weekday}
+                className={cn("text-center tabular-nums", planClass(plan))}
+                title={planHint(plan)}
+                aria-label={`${name} planned on ${WEEKDAY_LABELS[weekday]}: ${formatDuration(minutes)}`}
+              >
+                {formatDuration(minutes)}
+              </span>
+            );
+          })}
+          <span className="text-right tabular-nums">
+            {formatDuration([...planned.values()].reduce((sum, value) => sum + value, 0))}
+          </span>
+        </div>
+      ) : null}
       {expanded
         ? (["minMinutes", "maxMinutes"] as const).map((limit) => (
             <div

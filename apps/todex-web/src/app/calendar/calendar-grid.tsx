@@ -11,11 +11,14 @@ import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
+import { useQuery } from "@tanstack/react-query";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { CalendarIcon, LockIcon, TasksIcon } from "@components/icons";
+import { todexClient } from "@lib/todex-client";
 
 import { formatChipRange } from "./calendar-actual";
 import {
+  blockHint,
   blocksForRange,
   visibleBlocks,
   type CalendarBlock,
@@ -38,6 +41,7 @@ import {
 } from "./calendar-event-preview";
 import { useCalendar } from "./calendar-provider";
 import { CalendarToolbar } from "./calendar-toolbar";
+import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
 import "./calendar.css";
 
 export function CalendarGrid() {
@@ -97,6 +101,10 @@ export function CalendarGrid() {
     },
   } = useCalendar();
   const timeZone = deviceTimeZone();
+  const distribution = useQuery({
+    queryKey: DISTRIBUTION_QUERY_KEY,
+    queryFn: todexClient.calendar.distribution.get,
+  });
   const blocks = useMemo(
     () =>
       visibleBlocks(
@@ -259,7 +267,15 @@ export function CalendarGrid() {
             textColor: "var(--foreground)",
             editable: !block.readOnly,
             classNames: chipClassNames(block),
-            extendedProps: block,
+            extendedProps: {
+              ...block,
+              hint: blockHint(
+                block,
+                boards,
+                distribution.data?.spaces ?? [],
+                timeZone,
+              ),
+            },
           }))}
           dayHeaderContent={(arg) => (
             <DayHeader date={arg.date} isToday={arg.isToday} mode={mode} />
@@ -536,6 +552,7 @@ function CalendarChip({ arg }: { arg: EventContentArg }) {
   return (
     <div
       className="fc-event-main-frame todex-cal-event-inner"
+      title={(arg.event.extendedProps as { hint?: string | null }).hint ?? undefined}
       style={{ ["--todex-block-color" as string]: block.color }}
       {...overlapStamp(block)}
     >

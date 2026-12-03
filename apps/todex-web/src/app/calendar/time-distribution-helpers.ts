@@ -7,6 +7,9 @@ import {
 } from "@repo/api/todex";
 
 /** Monday first, as the page shows the week; values are `weekday` indexes (0 = Sunday). */
+/** React Query key for the workspace Time Distribution. */
+export const DISTRIBUTION_QUERY_KEY = ["calendar-distribution"];
+
 export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
 export const WEEKDAY_LABELS = [
   "Sun",

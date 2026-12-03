@@ -73,6 +73,29 @@ export const UpdateTimeDistributionBodySchema = z.object({
     .refine(uniqueWeekdays, { message: "One day bound per weekday" }),
 });
 
+/** Start and end of one local date, in minutes from its midnight. */
+export const UpdateDayOverrideBodySchema = z
+  .object({
+    startMinute: z
+      .number()
+      .int()
+      .min(0)
+      .max(MINUTES_PER_DAY - 1),
+    endMinute: z.number().int().min(1).max(LATEST_DAY_END_MINUTE),
+  })
+  .strict()
+  .refine((row) => row.endMinute > row.startMinute, {
+    message: "Day end must be after day start",
+  });
+
+export const DayForDateSchema = z.object({
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  startMinute: z.number().int(),
+  endMinute: z.number().int(),
+  /** false = the weekday's default bounds. */
+  overridden: z.boolean(),
+});
+
 /** The PRD default day: 08:30 → 00:00. */
 export const DEFAULT_DAY_BOUNDS = {
   startMinute: 510,
@@ -88,6 +111,8 @@ export type TimeAllocation = z.infer<typeof TimeAllocationSchema>;
 export type SpaceDistribution = z.infer<typeof SpaceDistributionSchema>;
 export type DayBounds = z.infer<typeof DayBoundsSchema>;
 export type TimeDistribution = z.infer<typeof TimeDistributionSchema>;
+export type UpdateDayOverrideBody = z.infer<typeof UpdateDayOverrideBodySchema>;
+export type DayForDate = z.infer<typeof DayForDateSchema>;
 export type UpdateTimeDistributionBody = z.infer<
   typeof UpdateTimeDistributionBodySchema
 >;

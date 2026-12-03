@@ -337,6 +337,13 @@
       "when": 1795878000000,
       "tag": "0047_calendar_autoscale_modes",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1795964400000,
+      "tag": "0048_calendar_day_overrides",
+      "breakpoints": true
     }
   ]
 }

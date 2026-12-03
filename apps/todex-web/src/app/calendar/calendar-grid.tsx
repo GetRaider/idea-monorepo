@@ -41,6 +41,7 @@ import {
 } from "./calendar-event-preview";
 import { useCalendar } from "./calendar-provider";
 import { CalendarToolbar } from "./calendar-toolbar";
+import { rescaleOverlay } from "./calendar-rescale-helpers";
 import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
 import "./calendar.css";
 
@@ -88,6 +89,7 @@ export function CalendarGrid() {
       dayCount,
       preferencesReady,
       previews,
+      rescale,
     },
     actions: {
       setRange,
@@ -105,7 +107,7 @@ export function CalendarGrid() {
     queryKey: DISTRIBUTION_QUERY_KEY,
     queryFn: todexClient.calendar.distribution.get,
   });
-  const blocks = useMemo(
+  const baseBlocks = useMemo(
     () =>
       visibleBlocks(
         blocksForRange(
@@ -136,6 +138,20 @@ export function CalendarGrid() {
       timeZone,
       previews,
     ],
+  );
+  const overlay = useMemo(
+    () =>
+      rescale
+        ? rescaleOverlay(
+            rescale,
+            new Map(baseBlocks.map((block) => [block.key, block.color])),
+          )
+        : null,
+    [rescale, baseBlocks],
+  );
+  const blocks = useMemo(
+    () => (overlay ? [...baseBlocks, ...overlay.ghosts] : baseBlocks),
+    [baseBlocks, overlay],
   );
 
   useEffect(() => {
@@ -266,7 +282,10 @@ export function CalendarGrid() {
             borderColor: "transparent",
             textColor: "var(--foreground)",
             editable: !block.readOnly,
-            classNames: chipClassNames(block),
+            classNames: [
+              ...chipClassNames(block),
+              overlay?.changedKeys.has(block.key) ? "todex-cal-rescale-from" : "",
+            ].filter(Boolean),
             extendedProps: {
               ...block,
               hint: blockHint(
@@ -594,7 +613,7 @@ function openBlock(
     originalStart?: string | null;
     seriesEventId?: string | null;
   };
-  if (block.kind === "preview") return;
+  if (block.kind === "preview" || block.kind === "rescale") return;
   if (block.kind === "task" && block.taskId) {
     openTask(block.taskId);
     return;
@@ -778,6 +797,7 @@ function chipClassNames(block: CalendarBlock) {
     "todex-cal-chip",
     block.kind === "task" || block.kind === "preview" ? "todex-cal-task" : "",
     block.kind === "preview" ? "opacity-50" : "",
+    block.kind === "rescale" ? "todex-cal-rescale" : "",
     block.kind === "session" ? "todex-cal-session" : "",
     block.rsvpStatus === "no" ? "todex-cal-rsvp-no" : "",
     block.rsvpStatus === "maybe" ? "todex-cal-rsvp-maybe" : "",

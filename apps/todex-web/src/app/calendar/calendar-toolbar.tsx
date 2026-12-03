@@ -12,6 +12,7 @@ import {
 } from "@components/icons";
 import { NewButton } from "@components/new-button";
 
+import { CalendarDayBounds } from "./calendar-day-bounds";
 import { useCalendar } from "./calendar-provider";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
@@ -209,6 +210,7 @@ export function CalendarToolbar({
           <ClockIcon size={14} />
           Time
         </button>
+        <CalendarDayBounds />
         <Link
           href="/planning/calendar/distribution"
           className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-sm"

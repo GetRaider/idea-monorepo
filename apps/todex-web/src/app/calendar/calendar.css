@@ -303,3 +303,14 @@
 .todex-calendar .todex-cal-rsvp-no .todex-cal-title {
   text-decoration: line-through;
 }
+
+/* Rescale preview: where events would go, and the blocks they leave. */
+.todex-calendar .fc-event.todex-cal-rescale {
+  box-shadow: none;
+  border: 1px dashed var(--todex-block-color, var(--foreground)) !important;
+  opacity: 0.9;
+}
+
+.todex-calendar .fc-event.todex-cal-rescale-from {
+  opacity: 0.35;
+}

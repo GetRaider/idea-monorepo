@@ -12,11 +12,15 @@ import {
   GoogleCalendarController,
   TimeDistributionController,
   TimeOverviewController,
+  DayOverridesController,
+  AutoscaleController,
 } from "./calendar.controller";
 import { CalendarTemplatesService } from "./calendar-templates.service";
 import { GoogleCalendarService } from "./google-calendar.service";
 import { TimeDistributionService } from "./time-distribution.service";
 import { TimeOverviewService } from "./time-overview.service";
+import { DayOverridesService } from "./day-overrides.service";
+import { AutoscaleService } from "./autoscale/autoscale.service";
 
 @Module({
   imports: [WorkspaceModule, RelationsModule, ExecutionModule],
@@ -27,6 +31,8 @@ import { TimeOverviewService } from "./time-overview.service";
     GoogleCalendarController,
     TimeDistributionController,
     TimeOverviewController,
+    DayOverridesController,
+    AutoscaleController,
   ],
   providers: [
     AutoscaleLocksService,
@@ -35,6 +41,8 @@ import { TimeOverviewService } from "./time-overview.service";
     GoogleCalendarService,
     TimeDistributionService,
     TimeOverviewService,
+    DayOverridesService,
+    AutoscaleService,
   ],
   exports: [CalendarEventsService],
 })

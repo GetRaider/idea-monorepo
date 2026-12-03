@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildTimeOverview,
+  expandEventOccurrences,
   plannedIntervals,
   TimeOverviewQuerySchema,
   type CalendarEvent,
@@ -209,3 +210,84 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     ...overrides,
   };
 }
+
+describe("expandEventOccurrences", () => {
+  const series = event({
+    id: "series",
+    spaceId: GROWTH,
+    start: "2026-12-01T11:30:00.000Z",
+    end: "2026-12-01T16:00:00.000Z",
+    recurrence: {
+      frequency: "daily",
+      interval: 1,
+      timeZone: "UTC",
+      end: { type: "never" },
+    },
+  });
+
+  it("keys occurrences like the calendar grid and keeps their series", () => {
+    const moved = event({
+      id: "moved",
+      seriesEventId: "series",
+      spaceId: GROWTH,
+      originalStart: "2026-12-02T11:30:00.000Z",
+      start: "2026-12-02T13:00:00.000Z",
+      end: "2026-12-02T14:00:00.000Z",
+    });
+    const single = event({
+      id: "single",
+      start: "2026-12-02T08:00:00.000Z",
+      end: "2026-12-02T09:00:00.000Z",
+    });
+
+    const occurrences = expandEventOccurrences(
+      [series, moved, single],
+      at("2026-12-01T00:00:00.000Z"),
+      at("2026-12-03T00:00:00.000Z"),
+    );
+
+    expect(
+      occurrences.map((occurrence) => ({
+        key: occurrence.key,
+        event: occurrence.event.id,
+        master: occurrence.master?.id ?? null,
+        originalStart: occurrence.originalStart,
+        start: occurrence.start.toISOString(),
+      })),
+    ).toEqual([
+      {
+        key: "series@2026-12-01T11:30:00.000Z",
+        event: "series",
+        master: "series",
+        originalStart: "2026-12-01T11:30:00.000Z",
+        start: "2026-12-01T11:30:00.000Z",
+      },
+      {
+        key: "moved@2026-12-02T11:30:00.000Z",
+        event: "moved",
+        master: "series",
+        originalStart: "2026-12-02T11:30:00.000Z",
+        start: "2026-12-02T13:00:00.000Z",
+      },
+      {
+        key: "single",
+        event: "single",
+        master: null,
+        originalStart: null,
+        start: "2026-12-02T08:00:00.000Z",
+      },
+    ]);
+  });
+
+  it("keeps an occurrence that started before the range and still runs into it", () => {
+    const occurrences = expandEventOccurrences(
+      [series],
+      at("2026-12-02T12:00:00.000Z"),
+      at("2026-12-02T13:00:00.000Z"),
+    );
+
+    expect(occurrences.map((occurrence) => occurrence.key)).toEqual([
+      "series@2026-12-02T11:30:00.000Z",
+    ]);
+  });
+});

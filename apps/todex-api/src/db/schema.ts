@@ -257,6 +257,31 @@ export const dayBounds = pgTable(
   ],
 );
 
+/** Today's start and end when they differ from the weekday default; also holds the last apply. */
+export const dayOverrides = pgTable(
+  "day_overrides",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** Local `YYYY-MM-DD`. */
+    date: date("date", { mode: "string" }).notNull(),
+    startMinute: integer("start_minute").notNull(),
+    /** May pass 1440 when the day ends after midnight. */
+    endMinute: integer("end_minute").notNull(),
+    /** Undo payload for the last apply on this date (Slice 6). */
+    appliedDiff: jsonb("applied_diff"),
+    appliedAt: timestamp("applied_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.date] }),
+    check(
+      "day_overrides_order",
+      sql`0 <= ${table.startMinute} and ${table.startMinute} < ${table.endMinute} and ${table.endMinute} <= 1800`,
+    ),
+  ],
+);
+
 export const docFolders = pgTable(
   "doc_folders",
   {

@@ -418,6 +418,8 @@ export {
   TimeAllocationSchema,
   TimeDistributionSchema,
   UpdateTimeDistributionBodySchema,
+  UpdateDayOverrideBodySchema,
+  DayForDateSchema,
   WeekdayIndexSchema,
 } from "./time-distribution.ts";
 export type {
@@ -427,6 +429,8 @@ export type {
   TimeAllocation,
   TimeDistribution,
   UpdateTimeDistributionBody,
+  UpdateDayOverrideBody,
+  DayForDate,
 } from "./time-distribution.ts";
 export {
   AUTOSCALE_MODES,
@@ -434,6 +438,10 @@ export {
   AutoscaleModeSchema,
   CreateAutoscaleLockBodySchema,
   lockCovers,
+  RescaleBlockSchema,
+  RescaleChangeSchema,
+  RescalePreviewSchema,
+  RescaleRequestSchema,
   resolveAutoscaleMode,
 } from "./autoscale.ts";
 export type {
@@ -441,10 +449,15 @@ export type {
   AutoscaleMode,
   AutoscaleModeSource,
   CreateAutoscaleLockBody,
+  RescaleBlock,
+  RescaleChange,
+  RescalePreview,
+  RescaleRequest,
   ResolvedAutoscaleMode,
 } from "./autoscale.ts";
 export {
   buildTimeOverview,
+  expandEventOccurrences,
   localDayStart,
   plannedIntervals,
   SpaceDayTimeSchema,
@@ -452,6 +465,7 @@ export {
   TimeOverviewSchema,
 } from "./time-overview.ts";
 export type {
+  EventOccurrence,
   SpaceDayTime,
   SpaceInterval,
   TimeOverview,

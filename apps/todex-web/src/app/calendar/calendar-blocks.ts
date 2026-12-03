@@ -171,7 +171,7 @@ export function visibleBlocks(
   return blocks.filter((block) => {
     if (mode === "planned" && block.lane === "actual") return false;
     if (mode === "actual" && block.lane === "planned") return false;
-    if (block.kind === "session") return true;
+    if (block.kind === "session" || block.kind === "rescale") return true;
     if (block.kind === "task" || block.kind === "preview") return visibility.tasks;
     return visibility.events;
   });
@@ -338,7 +338,8 @@ function spaceColor(spaceId: string | null, spaces: Space[]) {
 
 export interface CalendarBlock {
   key: string;
-  kind: "event" | "task" | "session" | "preview";
+  /** "rescale" = where a rescale preview would put an event. */
+  kind: "event" | "task" | "session" | "preview" | "rescale";
   lane: "planned" | "actual";
   eventId: string | null;
   taskId: string | null;

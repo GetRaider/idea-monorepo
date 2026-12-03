@@ -104,19 +104,37 @@ export function plannedIntervals(
   rangeStart: Date,
   rangeEnd: Date,
 ): SpaceInterval[] {
+  return expandEventOccurrences(events, rangeStart, rangeEnd).flatMap(
+    ({ event, start, end }) =>
+      event.allDay || !event.spaceId
+        ? []
+        : [{ spaceId: event.spaceId, start, end }],
+  );
+}
+
+/**
+ * Every occurrence that overlaps `rangeStart`–`rangeEnd`: one-off events,
+ * and each series expanded with its moved occurrences applied. Cancelled
+ * occurrences are left out. Keys match the calendar grid's event blocks.
+ */
+export function expandEventOccurrences(
+  events: CalendarEvent[],
+  rangeStart: Date,
+  rangeEnd: Date,
+): EventOccurrence[] {
   const exceptions = events.filter((event) => event.seriesEventId);
-  const intervals: SpaceInterval[] = [];
-  const add = (event: CalendarEvent, start: Date, end: Date) => {
-    if (event.cancelled || event.allDay || !event.spaceId) return;
-    if (start >= rangeEnd || end <= rangeStart) return;
-    intervals.push({ spaceId: event.spaceId, start, end });
+  const occurrences: EventOccurrence[] = [];
+  const add = (occurrence: EventOccurrence) => {
+    if (occurrence.event.cancelled) return;
+    if (occurrence.start >= rangeEnd || occurrence.end <= rangeStart) return;
+    occurrences.push(occurrence);
   };
   for (const event of events) {
     if (event.seriesEventId) continue;
     const start = new Date(event.start);
     const end = new Date(event.end);
     if (!event.recurrence) {
-      add(event, start, end);
+      add({ key: event.id, event, master: null, originalStart: null, start, end });
       continue;
     }
     const duration = end.getTime() - start.getTime();
@@ -126,21 +144,28 @@ export function plannedIntervals(
       rangeStart: new Date(rangeStart.getTime() - duration),
       rangeEnd,
     });
-    for (const occurrence of starts) {
+    for (const occurrenceStart of starts) {
+      const originalStart = occurrenceStart.toISOString();
       const exception = exceptions.find(
         (item) =>
           item.seriesEventId === event.id &&
           item.originalStart != null &&
-          new Date(item.originalStart).getTime() === occurrence.getTime(),
+          new Date(item.originalStart).getTime() === occurrenceStart.getTime(),
       );
-      if (exception) {
-        add(exception, new Date(exception.start), new Date(exception.end));
-      } else {
-        add(event, occurrence, new Date(occurrence.getTime() + duration));
-      }
+      const source = exception ?? event;
+      add({
+        key: `${source.id}@${originalStart}`,
+        event: source,
+        master: event,
+        originalStart,
+        start: exception ? new Date(exception.start) : occurrenceStart,
+        end: exception
+          ? new Date(exception.end)
+          : new Date(occurrenceStart.getTime() + duration),
+      });
     }
   }
-  return intervals;
+  return occurrences;
 }
 
 function unionMinutes(ranges: number[][]) {
@@ -182,6 +207,19 @@ function uniqueInOrder(values: string[]) {
 export type TimeOverviewQuery = z.infer<typeof TimeOverviewQuerySchema>;
 export type TimeOverview = z.infer<typeof TimeOverviewSchema>;
 export type SpaceDayTime = z.infer<typeof SpaceDayTimeSchema>;
+
+export interface EventOccurrence {
+  /** `${row id}@${original start}` for a series occurrence, else the event id. */
+  key: string;
+  /** The row that holds this occurrence: a moved occurrence, the series master or a one-off event. */
+  event: CalendarEvent;
+  /** The series master for a series occurrence, else null. */
+  master: CalendarEvent | null;
+  /** Where the series puts this occurrence; null for a one-off event. */
+  originalStart: string | null;
+  start: Date;
+  end: Date;
+}
 
 export interface SpaceInterval {
   spaceId: string;

@@ -78,6 +78,10 @@ import {
   AutoscaleLockSchema,
   CreateAutoscaleLockBodySchema,
   TimeOverviewSchema,
+  DayForDateSchema,
+  UpdateDayOverrideBodySchema,
+  RescalePreviewSchema,
+  RescaleRequestSchema,
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
 } from "@repo/api/todex";
@@ -776,6 +780,26 @@ export const todexClient = {
           "delete",
           `/v1/calendar/autoscale-locks/${lockId}`,
           z.object({ ok: z.boolean() }),
+        ),
+    },
+    days: {
+      get: (date: string) =>
+        call("get", `/v1/calendar/days/${date}`, DayForDateSchema),
+      update: (date: string, body: unknown) =>
+        call(
+          "put",
+          `/v1/calendar/days/${date}`,
+          DayForDateSchema,
+          UpdateDayOverrideBodySchema.parse(body),
+        ),
+    },
+    autoscale: {
+      preview: (body: unknown) =>
+        call(
+          "post",
+          "/v1/calendar/autoscale/preview",
+          RescalePreviewSchema,
+          RescaleRequestSchema.parse(body),
         ),
     },
     overview: (query: { from: string; to: string; timeZone: string }) =>

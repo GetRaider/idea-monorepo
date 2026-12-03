@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCalendarEnabled } from "../../settings/use-calendar-enabled";
 import { CalendarDayPanel } from "../../calendar/calendar-day-panel";
 import { CalendarEventView } from "../../calendar/calendar-event-view";
+import { CalendarRescalePanel } from "../../calendar/calendar-rescale-panel";
 import { CalendarSchedulePanel } from "../../calendar/calendar-schedule-panel";
 import { CalendarSessionView } from "../../calendar/calendar-session-view";
 import { CalendarTaskView } from "../../calendar/calendar-task-view";
@@ -39,8 +40,10 @@ function CalendarSideSlot() {
       selectedSessionId,
       scheduleOpen,
       timeOpen,
+      rescale,
     },
   } = useCalendar();
+  if (rescale) return <CalendarRescalePanel />;
   if (composer || selectedEvent) return <CalendarEventView />;
   if (selectedTaskId) return <CalendarTaskView />;
   if (selectedSessionId) return <CalendarSessionView />;

@@ -27,7 +27,7 @@ Rejected alternatives:
 - `src/db/schema.ts` and hand-written drizzle migrations (the repo's latest snapshot is 0033, so `drizzle-kit generate` is not usable): `0046_calendar_time_distribution.sql` for Slice 2, later ones per slice. See Data model.
 - New `src/modules/calendar/autoscale/`:
   - `autoscale-engine.ts`: the pure engine (cut order, proportional split, P1 extend, 15-minute placement, splitting).
-  - `autoscale-day.ts`: builds the engine input from the DB (expands today, resolves modes and locks, loads allocations).
+  - `autoscale-day.ts`: builds the engine input for one date (pure): every timed occurrence in the local calendar day (or up to the day's end when that is after midnight), in minutes, with its resolved mode. Expansion is the shared `expandEventOccurrences` (`@repo/api/todex`), whose keys match the grid's `eventBlocks()`. All-day events are left out; anything that began the day before is Locked. Blocks after an earlier end still count, so the engine moves, drops or reports them in the deficit.
   - `autoscale.service.ts`: preview / apply / undo, the `day_overrides` writes, and the transaction.
   - `autoscale.controller.ts`: routes (see Contracts).
   - `calendar-push.queue.ts` and `calendar-push.worker.ts`: follow the `content-index.queue.ts` / `chunk.worker.ts` pattern. They are disabled in `NODE_ENV=test`.
@@ -41,8 +41,8 @@ Rejected alternatives:
 **`apps/todex-web/src/app/calendar/`**
 - New route `/planning/calendar/distribution` (`time-distribution-page.tsx`, linked from the calendar toolbar): Time Distribution grid (Spaces × Mon–Sun, tier, floor, cap, totals, unallocated of 168 h, planned-vs-allocation mismatch).
 - New `calendar-day-panel.tsx`: per-Space allocated / planned / actual / left (left = allocated − actual) for a day, plus a Mon–Sun week mode with unallocated of 168 h. Planned over the allocation is amber, under it sky. It opens from a "Time" toolbar button and shares the side slot with the Schedule panel (opening one closes the other).
-- New `calendar-day-bounds.tsx`: edits today's start and end in the toolbar and offers a rescale.
-- New `calendar-rescale-preview.tsx`: ghost blocks on the grid, a moved/resized/dropped list, panel before → after, a deficit view, and Apply / Cancel / Undo.
+- New `calendar-day-bounds.tsx`: today's start and end in the toolbar (highlighted when changed from the weekday default). "Save & preview rescale" saves and opens the preview; "Save only" just saves.
+- New `calendar-rescale-panel.tsx` + `calendar-rescale-helpers.ts`: dashed ghost blocks where events would go (the blocks they leave are faded), a moved/resized/split/dropped list, Spaces before → after, a deficit view, and Cancel / Apply (Undo in Slice 6). The preview is cleared whenever an event changes.
 - `calendar-event-view.tsx` + new `calendar-autoscale.tsx`: mode selector (Locked / Fixed length / Flexible; "Same as series" on an edited occurrence), which sets the series mode when a series is open. "Lock this occurrence", a date-range lock and the series' lock list with Remove. The section shows the mode for the open date and why it is forced to Locked (no Space, someone else organizes the event).
 - `calendar-blocks.ts` / `calendar-grid.tsx`: a lock icon on Locked blocks, and a hover with Space, mode and share of the Space's day allocation.
 
@@ -98,8 +98,8 @@ Routes (all `WorkspaceGuard`, Zod-validated like `calendar.controller.ts`):
 | GET | `/calendar/autoscale-locks` | the workspace's date locks |
 | POST / DELETE | `/calendar/autoscale-locks/:eventId` / `:id` | `{ fromDate, untilDate \| null }` adds a lock on a series (400 for a one-off event); DELETE removes one |
 | GET | `/calendar/overview?from&to&timeZone` | `from`/`to` are local dates, inclusive, at most 31 days → per day: `{ date, weekday, spaces: [{ spaceId, allocated, planned, actual }] }` (minutes; Spaces with no time that day are left out) |
-| PUT | `/calendar/days/:date` | `{ start, end }` saves the override (no rescale) |
-| POST | `/calendar/autoscale/preview` | `RescaleRequest` → `RescalePreview` |
+| GET / PUT | `/calendar/days/:date` | `{ startMinute, endMinute }` → `{ date, startMinute, endMinute, overridden }`; GET falls back to the weekday default; PUT saves the override (no rescale) |
+| POST | `/calendar/autoscale/preview` | `{ date, timeZone, startMinute?, endMinute? }` (both bounds or neither; neither = the date's saved bounds) → `RescalePreview` plus `dayStart`, `window` and the input `blocks` (key, event ids, title, Space, mode, minutes). `planHash` covers blocks, Spaces and window but not `now`. Writes nothing. |
 | POST | `/calendar/autoscale/apply` | `RescaleRequest & { planHash }` → `RescalePreview` (applied) or 409 |
 | POST | `/calendar/autoscale/undo` | `{ date, timeZone }` → restores `applied_diff`, re-queues the Google push |
 
@@ -168,7 +168,8 @@ Not verified / risky:
 - Depends on: 1, 3, 4.
 - Acceptance: previewing touches no `calendar_events` rows (test). A recurring fixture series expands identically to the web's `eventBlocks()`. A deficit returns `deficit` and the Apply button is disabled.
 - Verify: `pnpm --filter todex-api test -- autoscale` and `pnpm verify:affected`, plus a manual check.
-- Status: todo
+- Built as: Apply is shown but disabled in this slice (with the reason: deficit, or not available yet); Slice 6 enables it.
+- Status: done
 
 ### Slice 6: Apply, undo, Google batch push
 

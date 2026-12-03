@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   TaskPriority,
   TaskStatus,
+  expandEventOccurrences,
   type AutoscaleLock,
   type CalendarEvent,
   type ScheduleSlot,
@@ -260,5 +261,58 @@ describe("block hover text", () => {
       ),
     ).toBe("No Space · Locked");
     expect(blockHint(block({ kind: "task" }), spaces, allocations, "UTC")).toBeNull();
+  });
+});
+
+describe("server and grid expansion", () => {
+  it("expands a recurring series exactly like the server's autoscale input", () => {
+    const series = event({
+      id: "series",
+      spaceId: "space",
+      start: "2026-11-30T11:30:00.000Z",
+      end: "2026-11-30T16:00:00.000Z",
+      recurrence: {
+        frequency: "weekly",
+        interval: 1,
+        weekdays: ["MO", "WE", "TH", "FR"],
+        timeZone: "UTC",
+        end: { type: "never" },
+      },
+    } as Partial<CalendarEvent>);
+    const moved = event({
+      id: "moved",
+      seriesEventId: "series",
+      spaceId: "space",
+      originalStart: "2026-12-03T11:30:00.000Z",
+      start: "2026-12-03T13:00:00.000Z",
+      end: "2026-12-03T15:00:00.000Z",
+    });
+    const cancelled = event({
+      id: "cancelled",
+      seriesEventId: "series",
+      originalStart: "2026-12-04T11:30:00.000Z",
+      start: "2026-12-04T11:30:00.000Z",
+      end: "2026-12-04T16:00:00.000Z",
+      cancelled: true,
+    });
+    const single = event({
+      id: "single",
+      start: "2026-12-02T08:00:00.000Z",
+      end: "2026-12-02T09:00:00.000Z",
+    });
+    const events = [series, moved, cancelled, single];
+    const rangeStart = new Date("2026-11-30T00:00:00.000Z");
+    const rangeEnd = new Date("2026-12-07T00:00:00.000Z");
+    const shape = (item: { key: string; start: Date; end: Date }) => ({
+      key: item.key,
+      start: item.start.toISOString(),
+      end: item.end.toISOString(),
+    });
+
+    const grid = eventBlocks(events, [], rangeStart, rangeEnd, "UTC").map(shape);
+    const server = expandEventOccurrences(events, rangeStart, rangeEnd).map(shape);
+
+    expect(grid).toHaveLength(4);
+    expect(server).toEqual(grid);
   });
 });

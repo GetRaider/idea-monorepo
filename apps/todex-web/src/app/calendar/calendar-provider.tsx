@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AutoscaleLock,
+  RescalePreview,
   CalendarEvent,
   CalendarEventTemplate,
   ExecutionCalendar,
@@ -40,6 +41,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   );
   const [scheduleOpen, setScheduleOpenState] = useState(false);
   const [timeOpen, setTimeOpenState] = useState(false);
+  const [rescale, setRescale] = useState<RescalePreview | null>(null);
   const [composer, setComposer] = useState<CalendarComposer | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const routeEventId = eventIdFromPath(pathname);
@@ -126,11 +128,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const selectedTask =
     tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
 
-  const invalidateEvents = () =>
-    Promise.all([
+  const invalidateEvents = () => {
+    // A rescale preview was built from the old events.
+    setRescale(null);
+    return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
       queryClient.invalidateQueries({ queryKey: ["calendar-overview"] }),
     ]);
+  };
 
   const invalidateLocks = () =>
     queryClient.invalidateQueries({ queryKey: ["calendar-autoscale-locks"] });
@@ -243,6 +248,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         focusRequest,
         scheduleOpen,
         timeOpen,
+        rescale,
         composer,
         selectedSessionId,
         selectedEvent,
@@ -287,6 +293,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           setScheduleOpenState(open);
           if (open) setTimeOpenState(false);
         },
+        previewRescale: async (request) => {
+          try {
+            const preview = await todexClient.calendar.autoscale.preview(request);
+            setRescale(preview);
+            return preview;
+          } catch (error) {
+            toast.error("Could not preview the rescale");
+            throw error;
+          }
+        },
+        clearRescale: () => setRescale(null),
         setTimeOpen: (open) => {
           setTimeOpenState(open);
           if (open) setScheduleOpenState(false);
@@ -353,6 +370,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       focusRequest,
       scheduleOpen,
       timeOpen,
+      rescale,
       composer,
       selectedSessionId,
       selectedEvent,
@@ -471,6 +489,8 @@ interface CalendarContextValue {
     scheduleOpen: boolean;
     /** The Space time panel (allocated / planned / actual). */
     timeOpen: boolean;
+    /** A rescale preview shown on the grid and in the side panel. */
+    rescale: RescalePreview | null;
     composer: CalendarComposer | null;
     selectedSessionId: string | null;
     selectedEvent: CalendarEvent | null;
@@ -487,6 +507,13 @@ interface CalendarContextValue {
     focusDay: (day: Date) => void;
     setScheduleOpen: (open: boolean) => void;
     setTimeOpen: (open: boolean) => void;
+    previewRescale: (request: {
+      date: string;
+      timeZone: string;
+      startMinute?: number;
+      endMinute?: number;
+    }) => Promise<RescalePreview>;
+    clearRescale: () => void;
     openComposer: (draft: CalendarComposer) => void;
     closeComposer: () => void;
     openSession: (sessionId: string) => void;

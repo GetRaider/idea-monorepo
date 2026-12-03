@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   Patch,
   Post,
@@ -21,6 +22,9 @@ import {
   UpdateCalendarEventTemplateBodySchema,
   UpdateTimeDistributionBodySchema,
   TimeOverviewQuerySchema,
+  DayForDateSchema,
+  UpdateDayOverrideBodySchema,
+  RescaleRequestSchema,
 } from "@repo/api/todex";
 import type {
   CreateAutoscaleLockBody,
@@ -32,6 +36,8 @@ import type {
   UpdateCalendarEventTemplateBody,
   UpdateTimeDistributionBody,
   TimeOverviewQuery,
+  UpdateDayOverrideBody,
+  RescaleRequest,
 } from "@repo/api/todex";
 
 import {
@@ -45,6 +51,8 @@ import { CalendarTemplatesService } from "./calendar-templates.service";
 import { GoogleCalendarService } from "./google-calendar.service";
 import { TimeDistributionService } from "./time-distribution.service";
 import { TimeOverviewService } from "./time-overview.service";
+import { DayOverridesService } from "./day-overrides.service";
+import { AutoscaleService } from "./autoscale/autoscale.service";
 
 @Controller("calendar/events")
 @UseGuards(WorkspaceGuard)
@@ -221,5 +229,47 @@ export class TimeOverviewController {
     @Query(zodPipe(TimeOverviewQuerySchema)) query: TimeOverviewQuery,
   ) {
     return this.overview.overview(request.workspaceId, query);
+  }
+}
+
+const DateParamPipe = zodPipe(DayForDateSchema.shape.date);
+
+@Controller("calendar/days")
+@UseGuards(WorkspaceGuard)
+export class DayOverridesController {
+  constructor(private readonly days: DayOverridesService) {}
+
+  @Get(":date")
+  get(
+    @Req() request: WorkspaceRequest,
+    @Param("date", DateParamPipe) date: string,
+  ) {
+    return this.days.get(request.workspaceId, date);
+  }
+
+  /** Saves the date's start and end; it doesn't rescale. */
+  @Put(":date")
+  update(
+    @Req() request: WorkspaceRequest,
+    @Param("date", DateParamPipe) date: string,
+    @Body(zodPipe(UpdateDayOverrideBodySchema)) body: UpdateDayOverrideBody,
+  ) {
+    return this.days.update(request.workspaceId, date, body);
+  }
+}
+
+@Controller("calendar/autoscale")
+@UseGuards(WorkspaceGuard)
+export class AutoscaleController {
+  constructor(private readonly autoscale: AutoscaleService) {}
+
+  /** What a rescale of the rest of the day would change; writes nothing. */
+  @Post("preview")
+  @HttpCode(200)
+  preview(
+    @Req() request: WorkspaceRequest,
+    @Body(zodPipe(RescaleRequestSchema)) body: RescaleRequest,
+  ) {
+    return this.autoscale.preview(request.workspaceId, body);
   }
 }

@@ -351,6 +351,13 @@
       "when": 1795968000000,
       "tag": "0049_calendar_autoscale_pieces",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1795971600000,
+      "tag": "0050_user_sleep_preferences",
+      "breakpoints": true
     }
   ]
 }

@@ -1,7 +1,9 @@
 import {
+  DEFAULT_DAY_BOUNDS,
   LATEST_DAY_END_MINUTE,
   MINUTES_PER_DAY,
   MINUTES_PER_WEEK,
+  type DayBounds,
   type SpaceDistribution,
   type TimeAllocation,
 } from "@repo/api/todex";
@@ -99,6 +101,35 @@ export function setAllocationMinutes(
 }
 
 /** Sets a floor or cap, clamped so it never crosses the allocation. */
+/** Derived sleep: from a day's end to the next day's start. */
+export function sleepMinutes(endMinute: number, nextStartMinute: number) {
+  return MINUTES_PER_DAY - endMinute + nextStartMinute;
+}
+
+/** A warning when the night after a day would be shorter than the minimum. */
+export function sleepWarning(
+  endMinute: number,
+  nextStartMinute: number,
+  minMinutes: number,
+) {
+  const minutes = sleepMinutes(endMinute, nextStartMinute);
+  if (minutes >= minMinutes) return null;
+  return `Sleep would be ${formatDuration(minutes)}, under your ${formatDuration(minMinutes)} minimum.`;
+}
+
+/** The weekday defaults' nights under the minimum, keyed by the evening's weekday. */
+export function shortNights(dayBounds: DayBounds[], minMinutes: number) {
+  const boundsOf = (weekday: number) =>
+    dayBounds.find((entry) => entry.weekday === weekday) ?? DEFAULT_DAY_BOUNDS;
+  return WEEK_ORDER.flatMap((weekday) => {
+    const minutes = sleepMinutes(
+      boundsOf(weekday).endMinute,
+      boundsOf((weekday + 1) % 7).startMinute,
+    );
+    return minutes < minMinutes ? [{ weekday, minutes }] : [];
+  });
+}
+
 export function setAllocationLimit(
   allocations: TimeAllocation[],
   weekday: number,

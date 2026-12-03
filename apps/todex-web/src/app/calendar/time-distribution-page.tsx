@@ -28,6 +28,7 @@ import { ChevronIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import { SpaceDot } from "../planning/counters/space-dot";
+import { useUserPreferences } from "../settings/use-calendar-enabled";
 import { deviceTimeZone } from "./calendar-datetime";
 import {
   planClass,
@@ -47,6 +48,7 @@ import {
   parseDuration,
   setAllocationLimit,
   setAllocationMinutes,
+  shortNights,
 } from "./time-distribution-helpers";
 
 const NO_TIER = "none";
@@ -71,6 +73,7 @@ export function TimeDistributionPage() {
   });
   const timeZone = deviceTimeZone();
   const thisWeek = weekRange(formatWallDate(new Date(), timeZone));
+  const preferences = useUserPreferences();
   const overviewQuery = useQuery({
     queryKey: ["calendar-overview", thisWeek.from, thisWeek.to, timeZone],
     queryFn: () => todexClient.calendar.overview({ ...thisWeek, timeZone }),
@@ -117,6 +120,9 @@ export function TimeDistributionPage() {
   const dirty =
     JSON.stringify(draft) !== JSON.stringify(distributionQuery.data);
   const totals = distributionTotals(draft.spaces);
+  const sleepMin = preferences.data?.sleepMinMinutes ?? null;
+  const nights =
+    sleepMin === null ? [] : shortNights(draft.dayBounds, sleepMin);
 
   function updateSpace(
     spaceId: string,
@@ -215,6 +221,17 @@ export function TimeDistributionPage() {
               bounds.endMinute > MINUTES_PER_DAY ? "+1" : null
             }
           />
+          {nights.length > 0 && sleepMin !== null ? (
+            <p role="status" className="px-1 py-1 text-xs text-amber-500">
+              Sleep under your {formatDuration(sleepMin)} minimum:{" "}
+              {nights
+                .map(
+                  (night) =>
+                    `${WEEKDAY_LABELS[night.weekday]} → ${WEEKDAY_LABELS[(night.weekday + 1) % 7]} ${formatDuration(night.minutes)}`,
+                )
+                .join(", ")}
+            </p>
+          ) : null}
 
           <div className="my-2 border-t border-border" />
 

@@ -8,6 +8,8 @@ import {
   parseClock,
   parseDuration,
   setAllocationLimit,
+  shortNights,
+  sleepWarning,
   setAllocationMinutes,
 } from "./time-distribution-helpers";
 
@@ -115,5 +117,32 @@ describe("setAllocationLimit", () => {
   it("never lets a floor rise above or a cap fall below the allocation", () => {
     expect(setAllocationLimit(start, 4, "minMinutes", 400)[0]?.minMinutes).toBe(300);
     expect(setAllocationLimit(start, 4, "maxMinutes", 60)[0]?.maxMinutes).toBe(300);
+  });
+});
+
+describe("sleepWarning", () => {
+  it("warns when today's end to tomorrow's start is under the minimum", () => {
+    // 00:00 end, 07:30 start: 7:30 of sleep.
+    expect(sleepWarning(1440, 450, 480)).toBe(
+      "Sleep would be 7:30, under your 8:00 minimum.",
+    );
+    expect(sleepWarning(1380, 450, 480)).toBeNull();
+    expect(sleepWarning(1440, 480, 480)).toBeNull();
+  });
+});
+
+describe("shortNights", () => {
+  it("lists each night under the minimum, wrapping Saturday to Sunday", () => {
+    const nights = shortNights(
+      [
+        { weekday: 1, startMinute: 510, endMinute: 1470 },
+        { weekday: 6, startMinute: 510, endMinute: 1500 },
+        { weekday: 0, startMinute: 420, endMinute: 1380 },
+      ],
+      480,
+    );
+    // Mon ends 00:30, Tue starts at the 08:30 default: 8:00, not short.
+    // Sat ends 01:00, Sun starts 07:00: 6:00.
+    expect(nights).toEqual([{ weekday: 6, minutes: 360 }]);
   });
 });

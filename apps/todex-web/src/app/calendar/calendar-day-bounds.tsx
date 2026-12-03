@@ -17,7 +17,8 @@ import { todexClient } from "@lib/todex-client";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import { useCalendar } from "./calendar-provider";
-import { formatClock, parseClock } from "./time-distribution-helpers";
+import { useUserPreferences } from "../settings/use-calendar-enabled";
+import { formatClock, parseClock, sleepWarning } from "./time-distribution-helpers";
 
 /** Today's start and end in the toolbar; saving can open a rescale preview. */
 export function CalendarDayBounds() {
@@ -32,12 +33,29 @@ export function CalendarDayBounds() {
     queryKey: dayKey,
     queryFn: () => todexClient.calendar.days.get(today),
   });
+  const tomorrow = formatWallDate(
+    new Date(Date.now() + 24 * 60 * 60 * 1000),
+    timeZone,
+  );
+  const nextDay = useQuery({
+    queryKey: ["calendar-day", tomorrow],
+    queryFn: () => todexClient.calendar.days.get(tomorrow),
+  });
+  const preferences = useUserPreferences();
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
   const startMinute = parseClock(start);
   const endMinute = startMinute === null ? null : parseClock(end, startMinute);
   const valid = startMinute !== null && endMinute !== null;
+  const sleep =
+    endMinute !== null && nextDay.data && preferences.data
+      ? sleepWarning(
+          endMinute,
+          nextDay.data.startMinute,
+          preferences.data.sleepMinMinutes,
+        )
+      : null;
   const save = useMutation({
     mutationFn: (body: { startMinute: number; endMinute: number }) =>
       todexClient.calendar.days.update(today, body),
@@ -117,6 +135,11 @@ export function CalendarDayBounds() {
               Use HH:MM. The end may be after midnight, up to 06:00.
             </p>
           )}
+          {sleep ? (
+            <p role="status" className="text-xs text-amber-500">
+              {sleep}
+            </p>
+          ) : null}
           {save.isError ? (
             <p className="text-xs text-destructive">
               Could not save today&apos;s day.

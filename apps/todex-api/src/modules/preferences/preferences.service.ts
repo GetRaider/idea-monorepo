@@ -1,4 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
+import { DEFAULT_SLEEP_MIN_MINUTES } from "@repo/api/todex";
 import type { UpdateUserPreferencesBody, UserPreferences } from "@repo/api/todex";
 import { eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -39,11 +40,15 @@ export class PreferencesService {
 const DEFAULTS: UserPreferences = {
   calendarEnabled: false,
   countersEnabled: false,
+  sleepMode: "derived",
+  sleepMinMinutes: DEFAULT_SLEEP_MIN_MINUTES,
 };
 
 function toPreferences(row: UserPreferences): UserPreferences {
   return {
     calendarEnabled: row.calendarEnabled,
     countersEnabled: row.countersEnabled,
+    sleepMode: row.sleepMode,
+    sleepMinMinutes: row.sleepMinMinutes,
   };
 }

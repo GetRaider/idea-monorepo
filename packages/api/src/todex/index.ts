@@ -340,10 +340,13 @@ export {
 export {
   UpdateUserPreferencesBodySchema,
   UserPreferencesSchema,
+  SLEEP_MODES,
+  DEFAULT_SLEEP_MIN_MINUTES,
 } from "./user-preferences.ts";
 export type {
   UpdateUserPreferencesBody,
   UserPreferences,
+  SleepMode,
 } from "./user-preferences.ts";
 export {
   WorkspaceMemberProfileSchema,

@@ -18,6 +18,8 @@ import {
   AUTOSCALE_MODES,
   type SeriesTemplate,
   type TaskRecurrence,
+  DEFAULT_SLEEP_MIN_MINUTES,
+  SLEEP_MODES,
 } from "@repo/api/todex";
 import { sql } from "drizzle-orm";
 import {
@@ -138,12 +140,18 @@ export const workspaceMembers = pgTable(
   ],
 );
 
+export const sleepModeEnum = pgEnum("sleep_mode", SLEEP_MODES);
+
 export const userPreferences = pgTable("user_preferences", {
   userId: text("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   calendarEnabled: boolean("calendar_enabled").notNull().default(false),
   countersEnabled: boolean("counters_enabled").notNull().default(false),
+  sleepMode: sleepModeEnum("sleep_mode").notNull().default("derived"),
+  sleepMinMinutes: integer("sleep_min_minutes")
+    .notNull()
+    .default(DEFAULT_SLEEP_MIN_MINUTES),
 });
 
 export const spaceFolders = pgTable(

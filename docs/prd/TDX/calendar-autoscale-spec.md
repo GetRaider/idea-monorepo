@@ -192,7 +192,11 @@ Not verified / risky:
 - Depends on: 2, 5.
 - Acceptance: setting tomorrow's start so that sleep is 7:30 with an 8:00 minimum shows the warning; `blocks` mode is stored (see Open questions).
 - Verify: `pnpm --filter todex-api test -- preferences` and `pnpm verify:affected`
-- Status: todo
+- Status: done. Notes:
+  - `user_preferences.sleep_mode` (`derived` | `blocks`, default `derived`) and `sleep_min_minutes` (0–960, default 480), migration 0050. `blocks` is stored only.
+  - `sleepWarning` / `shortNights` in `time-distribution-helpers.ts` compute derived sleep (a day's end → the next day's start; missing weekdays use the default bounds).
+  - The toolbar bounds editor warns as you type, using tomorrow's bounds. The Distribution page lists each weekday night under the minimum below the Day end row.
+  - No settings UI yet for the minimum or the mode; both can be set through `PATCH /v1/preferences`.
 
 ## PRD deviations
 

@@ -11,7 +11,29 @@ describe("PreferencesService", () => {
     await expect(service.get("user-1")).resolves.toEqual({
       calendarEnabled: false,
       countersEnabled: false,
+      sleepMode: "derived",
+      sleepMinMinutes: 480,
     });
+  });
+
+  it("stores the sleep mode and minimum", async () => {
+    const service = new PreferencesService(fakeDatabase() as never);
+
+    await expect(
+      service.update("user-1", { sleepMode: "blocks", sleepMinMinutes: 450 }),
+    ).resolves.toMatchObject({ sleepMode: "blocks", sleepMinMinutes: 450 });
+    await expect(service.get("user-1")).resolves.toMatchObject({
+      sleepMode: "blocks",
+      sleepMinMinutes: 450,
+    });
+  });
+
+  it("rejects a sleep minimum outside 0-16 hours", () => {
+    const parse = (sleepMinMinutes: number) =>
+      UpdateUserPreferencesBodySchema.safeParse({ sleepMinMinutes }).success;
+    expect(parse(480)).toBe(true);
+    expect(parse(-1)).toBe(false);
+    expect(parse(16 * 60 + 1)).toBe(false);
   });
 
   it("changes only the setting it is sent", async () => {
@@ -19,14 +41,14 @@ describe("PreferencesService", () => {
 
     await expect(
       service.update("user-1", { countersEnabled: true }),
-    ).resolves.toEqual({ calendarEnabled: false, countersEnabled: true });
+    ).resolves.toMatchObject({ calendarEnabled: false, countersEnabled: true });
     await expect(
       service.update("user-1", { calendarEnabled: true }),
-    ).resolves.toEqual({ calendarEnabled: true, countersEnabled: true });
+    ).resolves.toMatchObject({ calendarEnabled: true, countersEnabled: true });
     await expect(
       service.update("user-1", { countersEnabled: false }),
-    ).resolves.toEqual({ calendarEnabled: true, countersEnabled: false });
-    await expect(service.get("user-1")).resolves.toEqual({
+    ).resolves.toMatchObject({ calendarEnabled: true, countersEnabled: false });
+    await expect(service.get("user-1")).resolves.toMatchObject({
       calendarEnabled: true,
       countersEnabled: false,
     });
@@ -54,7 +76,13 @@ function fakeDatabase() {
           returning: async () => {
             row = row
               ? { ...row, ...set }
-              : { calendarEnabled: false, countersEnabled: false, ...values };
+              : {
+                  calendarEnabled: false,
+                  countersEnabled: false,
+                  sleepMode: "derived",
+                  sleepMinMinutes: 480,
+                  ...values,
+                };
             return [row];
           },
         }),

@@ -1,26 +1,26 @@
 "use client";
 
+import { useState } from "react";
 import { Button, cn } from "@repo/ui";
 
 import { CloseIcon } from "@components/icons";
 
 import { formatSignedDuration } from "./calendar-day-panel-helpers";
 import { useCalendar } from "./calendar-provider";
-import { describeChange } from "./calendar-rescale-helpers";
+import { applyBlockedReason, describeChange } from "./calendar-rescale-helpers";
 import { formatClock, formatDuration } from "./time-distribution-helpers";
 
 /** What a rescale of the rest of the day would change; nothing is written. */
 export function CalendarRescalePanel() {
   const {
     state: { rescale, boards },
-    actions: { clearRescale },
+    actions: { clearRescale, applyRescale },
   } = useCalendar();
+  const [applying, setApplying] = useState(false);
   if (!rescale) return null;
   const spaceName = (spaceId: string) =>
     boards.find((board) => board.id === spaceId)?.name ?? "Unknown Space";
-  const applyBlocked = rescale.deficit
-    ? "The day doesn't fit, so nothing can be applied."
-    : "Applying a rescale isn't available yet.";
+  const applyBlocked = applyBlockedReason(rescale);
 
   return (
     <aside
@@ -138,15 +138,24 @@ export function CalendarRescalePanel() {
           type="button"
           size="sm"
           variant="solid"
-          disabled
-          title={applyBlocked}
-          aria-describedby="rescale-apply-note"
+          disabled={applyBlocked !== null || applying}
+          title={applyBlocked ?? undefined}
+          aria-describedby={applyBlocked ? "rescale-apply-note" : undefined}
+          onClick={() => {
+            setApplying(true);
+            void applyRescale().finally(() => setApplying(false));
+          }}
         >
-          Apply
+          {applying ? "Applying…" : "Apply"}
         </Button>
-        <span id="rescale-apply-note" className="text-xs text-muted-foreground">
-          {applyBlocked}
-        </span>
+        {applyBlocked ? (
+          <span
+            id="rescale-apply-note"
+            className="text-xs text-muted-foreground"
+          >
+            {applyBlocked}
+          </span>
+        ) : null}
       </div>
     </aside>
   );

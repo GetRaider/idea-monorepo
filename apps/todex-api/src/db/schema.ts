@@ -829,6 +829,26 @@ export const calendarEvents = pgTable(
   ],
 );
 
+/** A one-off event a rescale split off another block; undo and repeat rescales find it here. */
+export const autoscalePieces = pgTable(
+  "autoscale_pieces",
+  {
+    eventId: text("event_id")
+      .primaryKey()
+      .references(() => calendarEvents.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** The row the piece was cut from (series master or one-off). */
+    sourceEventId: text("source_event_id").notNull(),
+    /** Local `YYYY-MM-DD` of the rescaled day. */
+    date: date("date", { mode: "string" }).notNull(),
+  },
+  (table) => [
+    index("autoscale_pieces_workspace_date_idx").on(table.workspaceId, table.date),
+  ],
+);
+
 /** Locks a series' occurrences on a range of local dates (one date = one occurrence). */
 export const autoscaleLocks = pgTable(
   "autoscale_locks",

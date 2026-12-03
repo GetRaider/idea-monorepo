@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { RescalePreview } from "@repo/api/todex";
 
-import { describeChange, rescaleOverlay } from "./calendar-rescale-helpers";
+import {
+  applyBlockedReason,
+  describeChange,
+  rescaleOverlay,
+} from "./calendar-rescale-helpers";
 
 const preview: RescalePreview = {
   date: "2026-12-03",
@@ -127,6 +131,21 @@ describe("describeChange", () => {
         preview,
       ).detail,
     ).toBe("Grows 15:00–17:00 → 15:00–18:00");
+  });
+});
+
+describe("applyBlockedReason", () => {
+  it("allows apply only when there are changes and the day fits", () => {
+    expect(applyBlockedReason(preview)).toBeNull();
+    expect(applyBlockedReason({ ...preview, changes: [] })).toBe(
+      "Nothing to change.",
+    );
+    expect(
+      applyBlockedReason({
+        ...preview,
+        deficit: { minutes: 30, bySpace: [] },
+      }),
+    ).toBe("The day doesn't fit, so nothing can be applied.");
   });
 });
 

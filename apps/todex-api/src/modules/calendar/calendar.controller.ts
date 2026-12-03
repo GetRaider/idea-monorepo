@@ -25,6 +25,8 @@ import {
   DayForDateSchema,
   UpdateDayOverrideBodySchema,
   RescaleRequestSchema,
+  RescaleApplyRequestSchema,
+  RescaleUndoRequestSchema,
 } from "@repo/api/todex";
 import type {
   CreateAutoscaleLockBody,
@@ -38,6 +40,8 @@ import type {
   TimeOverviewQuery,
   UpdateDayOverrideBody,
   RescaleRequest,
+  RescaleApplyRequest,
+  RescaleUndoRequest,
 } from "@repo/api/todex";
 
 import {
@@ -52,6 +56,7 @@ import { GoogleCalendarService } from "./google-calendar.service";
 import { TimeDistributionService } from "./time-distribution.service";
 import { TimeOverviewService } from "./time-overview.service";
 import { DayOverridesService } from "./day-overrides.service";
+import { AutoscaleApplyService } from "./autoscale/autoscale-apply.service";
 import { AutoscaleService } from "./autoscale/autoscale.service";
 
 @Controller("calendar/events")
@@ -261,7 +266,10 @@ export class DayOverridesController {
 @Controller("calendar/autoscale")
 @UseGuards(WorkspaceGuard)
 export class AutoscaleController {
-  constructor(private readonly autoscale: AutoscaleService) {}
+  constructor(
+    private readonly autoscale: AutoscaleService,
+    private readonly autoscaleApply: AutoscaleApplyService,
+  ) {}
 
   /** What a rescale of the rest of the day would change; writes nothing. */
   @Post("preview")
@@ -271,5 +279,25 @@ export class AutoscaleController {
     @Body(zodPipe(RescaleRequestSchema)) body: RescaleRequest,
   ) {
     return this.autoscale.preview(request.workspaceId, body);
+  }
+
+  /** Writes the previewed rescale; 409 when the day changed since the preview. */
+  @Post("apply")
+  @HttpCode(200)
+  apply(
+    @Req() request: WorkspaceRequest,
+    @Body(zodPipe(RescaleApplyRequestSchema)) body: RescaleApplyRequest,
+  ) {
+    return this.autoscaleApply.apply(request.workspaceId, request.userId, body);
+  }
+
+  /** Reverts the last apply on the date. */
+  @Post("undo")
+  @HttpCode(204)
+  async undo(
+    @Req() request: WorkspaceRequest,
+    @Body(zodPipe(RescaleUndoRequestSchema)) body: RescaleUndoRequest,
+  ) {
+    await this.autoscaleApply.undo(request.workspaceId, request.userId, body);
   }
 }

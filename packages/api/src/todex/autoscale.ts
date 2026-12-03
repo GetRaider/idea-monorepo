@@ -99,24 +99,48 @@ const MinuteIntervalSchema = z.object({
 });
 
 /** Rescale one local date; omitted bounds use the date's override or weekday default. */
-export const RescaleRequestSchema = z
+const RescaleTargetSchema = z
   .object({
     date: LocalDateSchema,
     timeZone: z.string().trim().min(1).max(100),
-    startMinute: z.number().int().min(0).max(1439).optional(),
-    endMinute: z.number().int().min(1).max(1800).optional(),
   })
-  .strict()
-  .refine((body) => (body.startMinute === undefined) === (body.endMinute === undefined), {
-    message: "Send both startMinute and endMinute, or neither",
-  })
-  .refine(
-    (body) =>
-      body.startMinute === undefined ||
-      body.endMinute === undefined ||
-      body.endMinute > body.startMinute,
-    { message: "Day end must be after day start" },
-  );
+  .strict();
+
+const RescaleBoundsShape = {
+  startMinute: z.number().int().min(0).max(1439).optional(),
+  endMinute: z.number().int().min(1).max(1800).optional(),
+};
+
+function withBoundsRules<T extends { startMinute?: number; endMinute?: number }>(
+  schema: z.ZodType<T>,
+) {
+  return schema
+    .refine((body) => (body.startMinute === undefined) === (body.endMinute === undefined), {
+      message: "Send both startMinute and endMinute, or neither",
+    })
+    .refine(
+      (body) =>
+        body.startMinute === undefined ||
+        body.endMinute === undefined ||
+        body.endMinute > body.startMinute,
+      { message: "Day end must be after day start" },
+    );
+}
+
+export const RescaleRequestSchema = withBoundsRules(
+  RescaleTargetSchema.extend(RescaleBoundsShape),
+);
+
+/** Apply runs the same rescale again and refuses it (409) when the plan no longer matches the preview. */
+export const RescaleApplyRequestSchema = withBoundsRules(
+  RescaleTargetSchema.extend({
+    ...RescaleBoundsShape,
+    planHash: z.string().regex(/^[0-9a-f]{64}$/),
+  }),
+);
+
+/** Undo restores the rows the last apply on this date changed. */
+export const RescaleUndoRequestSchema = RescaleTargetSchema;
 
 export const RescaleChangeSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -177,6 +201,8 @@ export const RescalePreviewSchema = z.object({
 });
 
 export type RescaleRequest = z.infer<typeof RescaleRequestSchema>;
+export type RescaleApplyRequest = z.infer<typeof RescaleApplyRequestSchema>;
+export type RescaleUndoRequest = z.infer<typeof RescaleUndoRequestSchema>;
 export type RescaleChange = z.infer<typeof RescaleChangeSchema>;
 export type RescaleBlock = z.infer<typeof RescaleBlockSchema>;
 export type RescalePreview = z.infer<typeof RescalePreviewSchema>;

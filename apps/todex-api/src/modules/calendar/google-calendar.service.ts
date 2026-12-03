@@ -88,6 +88,13 @@ export class GoogleCalendarService {
     }
   }
 
+  /** Pushes several events in order; one failure fails the batch so the queue retries it. */
+  async pushEvents(userId: string, workspaceId: string, eventIds: string[]) {
+    for (const eventId of eventIds) {
+      await this.pushEvent(userId, workspaceId, eventId);
+    }
+  }
+
   async pushEvent(userId: string, workspaceId: string, eventId: string) {
     const status = await this.status(userId);
     if (!status.enabled || status.needsConsent) return;

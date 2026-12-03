@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
@@ -42,6 +50,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [scheduleOpen, setScheduleOpenState] = useState(false);
   const [timeOpen, setTimeOpenState] = useState(false);
   const [rescale, setRescale] = useState<RescalePreview | null>(null);
+  const [rescaleRequest, setRescaleRequest] = useState<RescaleTarget | null>(
+    null,
+  );
   const [composer, setComposer] = useState<CalendarComposer | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const routeEventId = eventIdFromPath(pathname);
@@ -128,14 +139,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const selectedTask =
     tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
 
-  const invalidateEvents = () => {
+  const invalidateEvents = useCallback(() => {
     // A rescale preview was built from the old events.
     setRescale(null);
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
       queryClient.invalidateQueries({ queryKey: ["calendar-overview"] }),
     ]);
-  };
+  }, [queryClient]);
 
   const invalidateLocks = () =>
     queryClient.invalidateQueries({ queryKey: ["calendar-autoscale-locks"] });
@@ -297,6 +308,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           try {
             const preview = await todexClient.calendar.autoscale.preview(request);
             setRescale(preview);
+            setRescaleRequest(request);
             return preview;
           } catch (error) {
             toast.error("Could not preview the rescale");
@@ -304,6 +316,44 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           }
         },
         clearRescale: () => setRescale(null),
+        applyRescale: async () => {
+          if (!rescale || !rescaleRequest) return;
+          const target = { date: rescale.date, timeZone: rescale.timeZone };
+          try {
+            await todexClient.calendar.autoscale.apply({
+              ...rescaleRequest,
+              planHash: rescale.planHash,
+            });
+          } catch (error) {
+            toast.error(
+              error instanceof Error ? error.message : "Could not apply the rescale",
+            );
+            // The day may have changed since the preview; show the current plan.
+            const fresh = await todexClient.calendar.autoscale
+              .preview(rescaleRequest)
+              .catch(() => null);
+            setRescale(fresh);
+            return;
+          }
+          await Promise.all([
+            invalidateEvents(),
+            queryClient.invalidateQueries({ queryKey: ["calendar-day"] }),
+          ]);
+          toast.success("Rescale applied", {
+            action: {
+              label: "Undo",
+              onClick: () => {
+                void todexClient.calendar.autoscale
+                  .undo(target)
+                  .then(() => {
+                    toast.success("Rescale undone");
+                    return invalidateEvents();
+                  })
+                  .catch(() => toast.error("Could not undo the rescale"));
+              },
+            },
+          });
+        },
         setTimeOpen: (open) => {
           setTimeOpenState(open);
           if (open) setScheduleOpenState(false);
@@ -371,6 +421,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       scheduleOpen,
       timeOpen,
       rescale,
+      rescaleRequest,
+      invalidateEvents,
       composer,
       selectedSessionId,
       selectedEvent,
@@ -514,6 +566,8 @@ interface CalendarContextValue {
       endMinute?: number;
     }) => Promise<RescalePreview>;
     clearRescale: () => void;
+    /** Writes the shown preview; on failure the preview is refreshed. */
+    applyRescale: () => Promise<void>;
     openComposer: (draft: CalendarComposer) => void;
     closeComposer: () => void;
     openSession: (sessionId: string) => void;
@@ -567,3 +621,10 @@ export interface CalendarComposer {
   kind: "event" | "task";
   taskId: string;
 }
+
+type RescaleTarget = {
+  date: string;
+  timeZone: string;
+  startMinute?: number;
+  endMinute?: number;
+};

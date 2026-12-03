@@ -177,7 +177,14 @@ Not verified / risky:
 - Depends on: 5.
 - Acceptance: tests show that apply then undo restores the exact pre-apply rows; an apply with a stale hash returns 409; one job per apply lists only changed ids; nothing before `now` and no `organizerSelf = false` event is written; a second apply builds on the first.
 - Verify: `pnpm --filter todex-api test -- autoscale` and `pnpm verify:affected --build`, plus a manual check with Google connected.
-- Status: todo
+- Status: done. Notes:
+  - `autoscale-apply.service.ts` re-runs the preview, compares `planHash` (409 on mismatch, 400 on a deficit), writes everything in one transaction, and saves `applied_diff = { before: rows, created: ids }` on the date's `day_overrides` row (created from the previewed bounds if missing). Undo deletes `created` and writes `before` back as it was.
+  - Rows the engine should have pinned (someone else organizes the event, or it started the day before) are refused with 409 instead of written.
+  - A dropped one-off is marked `cancelled` (the grid and overview already skip cancelled rows).
+  - `calendar-push` queue + worker call `GoogleCalendarService.pushEvents`. In tests the queue is null, like the other queues.
+  - Undo removes split pieces from Google but not removed exceptions (deleting one in Google would delete the occurrence); it re-pushes the restored rows instead. Google may keep a moved instance until the series is pushed again; this needs the manual check with Google connected.
+  - The web panel's Apply is enabled when the day fits and something changes. A failed apply shows the server message and refreshes the preview. Success shows a toast with Undo.
+  - Not done yet: the manual check with Google connected.
 
 ### Slice 7: Sleep minimum warning
 

@@ -20,7 +20,10 @@ import { GoogleCalendarService } from "./google-calendar.service";
 import { TimeDistributionService } from "./time-distribution.service";
 import { TimeOverviewService } from "./time-overview.service";
 import { DayOverridesService } from "./day-overrides.service";
+import { AutoscaleApplyService } from "./autoscale/autoscale-apply.service";
 import { AutoscaleService } from "./autoscale/autoscale.service";
+import { CalendarPushQueue } from "./autoscale/calendar-push.queue";
+import { CalendarPushWorker } from "./autoscale/calendar-push.worker";
 
 @Module({
   imports: [WorkspaceModule, RelationsModule, ExecutionModule],
@@ -43,6 +46,9 @@ import { AutoscaleService } from "./autoscale/autoscale.service";
     TimeOverviewService,
     DayOverridesService,
     AutoscaleService,
+    AutoscaleApplyService,
+    CalendarPushQueue,
+    CalendarPushWorker,
   ],
   exports: [CalendarEventsService],
 })

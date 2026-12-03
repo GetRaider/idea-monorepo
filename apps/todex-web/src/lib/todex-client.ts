@@ -82,6 +82,8 @@ import {
   UpdateDayOverrideBodySchema,
   RescalePreviewSchema,
   RescaleRequestSchema,
+  RescaleApplyRequestSchema,
+  RescaleUndoRequestSchema,
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
 } from "@repo/api/todex";
@@ -800,6 +802,20 @@ export const todexClient = {
           "/v1/calendar/autoscale/preview",
           RescalePreviewSchema,
           RescaleRequestSchema.parse(body),
+        ),
+      apply: (body: unknown) =>
+        call(
+          "post",
+          "/v1/calendar/autoscale/apply",
+          RescalePreviewSchema,
+          RescaleApplyRequestSchema.parse(body),
+        ),
+      undo: (body: unknown) =>
+        call(
+          "post",
+          "/v1/calendar/autoscale/undo",
+          z.unknown(),
+          RescaleUndoRequestSchema.parse(body),
         ),
     },
     overview: (query: { from: string; to: string; timeZone: string }) =>

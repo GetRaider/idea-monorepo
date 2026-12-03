@@ -75,3 +75,10 @@ function changeVerb(change: Extract<RescaleChange, { kind: "moved" | "resized" }
 function formatRange(range: { start: number; end: number }) {
   return `${formatClock(range.start)}–${formatClock(range.end)}`;
 }
+
+/** Why Apply can't run for this preview, or null when it can. */
+export function applyBlockedReason(preview: RescalePreview) {
+  if (preview.deficit) return "The day doesn't fit, so nothing can be applied.";
+  if (preview.changes.length === 0) return "Nothing to change.";
+  return null;
+}

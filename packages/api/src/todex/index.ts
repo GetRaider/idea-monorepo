@@ -442,6 +442,8 @@ export {
   RescaleChangeSchema,
   RescalePreviewSchema,
   RescaleRequestSchema,
+  RescaleApplyRequestSchema,
+  RescaleUndoRequestSchema,
   resolveAutoscaleMode,
 } from "./autoscale.ts";
 export type {
@@ -453,6 +455,8 @@ export type {
   RescaleChange,
   RescalePreview,
   RescaleRequest,
+  RescaleApplyRequest,
+  RescaleUndoRequest,
   ResolvedAutoscaleMode,
 } from "./autoscale.ts";
 export {

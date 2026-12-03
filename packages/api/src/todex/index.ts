@@ -406,3 +406,25 @@ export type {
   SetCounterDayBody,
   UpdateCounterBody,
 } from "./counters.ts";
+export {
+  ALLOCATION_TIERS,
+  AllocationTierSchema,
+  DEFAULT_DAY_BOUNDS,
+  DayBoundsSchema,
+  LATEST_DAY_END_MINUTE,
+  MINUTES_PER_DAY,
+  MINUTES_PER_WEEK,
+  SpaceDistributionSchema,
+  TimeAllocationSchema,
+  TimeDistributionSchema,
+  UpdateTimeDistributionBodySchema,
+  WeekdayIndexSchema,
+} from "./time-distribution.ts";
+export type {
+  AllocationTier,
+  DayBounds,
+  SpaceDistribution,
+  TimeAllocation,
+  TimeDistribution,
+  UpdateTimeDistributionBody,
+} from "./time-distribution.ts";

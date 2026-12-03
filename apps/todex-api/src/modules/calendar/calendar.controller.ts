@@ -6,6 +6,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   UseGuards,
@@ -17,6 +18,7 @@ import {
   ListCalendarEventsQuerySchema,
   UpdateCalendarEventBodySchema,
   UpdateCalendarEventTemplateBodySchema,
+  UpdateTimeDistributionBodySchema,
 } from "@repo/api/todex";
 import type {
   CreateCalendarEventBody,
@@ -25,6 +27,7 @@ import type {
   ListCalendarEventsQuery,
   UpdateCalendarEventBody,
   UpdateCalendarEventTemplateBody,
+  UpdateTimeDistributionBody,
 } from "@repo/api/todex";
 
 import {
@@ -35,6 +38,7 @@ import { zodPipe } from "../../pipes/zod-validation.pipe";
 import { CalendarEventsService } from "./calendar-events.service";
 import { CalendarTemplatesService } from "./calendar-templates.service";
 import { GoogleCalendarService } from "./google-calendar.service";
+import { TimeDistributionService } from "./time-distribution.service";
 
 @Controller("calendar/events")
 @UseGuards(WorkspaceGuard)
@@ -150,5 +154,25 @@ export class GoogleCalendarController {
   @Delete()
   disconnect(@Req() request: WorkspaceRequest) {
     return this.googleCalendar.disconnect(request.userId);
+  }
+}
+
+@Controller("calendar/distribution")
+@UseGuards(WorkspaceGuard)
+export class TimeDistributionController {
+  constructor(private readonly distribution: TimeDistributionService) {}
+
+  @Get()
+  get(@Req() request: WorkspaceRequest) {
+    return this.distribution.get(request.workspaceId);
+  }
+
+  @Put()
+  update(
+    @Req() request: WorkspaceRequest,
+    @Body(zodPipe(UpdateTimeDistributionBodySchema))
+    body: UpdateTimeDistributionBody,
+  ) {
+    return this.distribution.update(request.workspaceId, body);
   }
 }

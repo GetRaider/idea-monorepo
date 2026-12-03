@@ -20,11 +20,11 @@ Rejected alternatives:
 **`packages/api/src/todex/`** (shared contracts)
 - New `autoscale.ts`: Zod schemas and types for tiers, modes, allocations, day bounds, preview/apply/undo bodies and responses. Exported from `index.ts`.
 - `calendar.ts`: `CalendarEventSchema` gains `autoscaleMode`. `UpdateCalendarEventBodySchema` accepts `autoscaleMode`.
-- `space.ts`: `SpaceSchema` gains `allocationTier`.
+- New `time-distribution.ts`: tiers, allocations, day bounds and the distribution GET/PUT contract. The tier travels in this contract; `SpaceSchema` is unchanged.
 - `user-preferences.ts`: adds `sleepMode` and `sleepMinMinutes`.
 
 **`apps/todex-api`**
-- `src/db/schema.ts` and a new drizzle migration `0046_calendar_autoscale.sql`: see Data model.
+- `src/db/schema.ts` and hand-written drizzle migrations (the repo's latest snapshot is 0033, so `drizzle-kit generate` is not usable): `0046_calendar_time_distribution.sql` for Slice 2, later ones per slice. See Data model.
 - New `src/modules/calendar/autoscale/`:
   - `autoscale-engine.ts`: the pure engine (cut order, proportional split, P1 extend, 15-minute placement, splitting).
   - `autoscale-day.ts`: builds the engine input from the DB (expands today, resolves modes and locks, loads allocations).
@@ -37,7 +37,7 @@ Rejected alternatives:
 - Actual time comes from `execution_sessions` (it already has `spaceId`) through the existing `ExecutionService.calendar` query logic.
 
 **`apps/todex-web/src/app/calendar/`**
-- New route `calendar/distribution/page.tsx`: Time Distribution grid (Spaces × Mon–Sun, tier, floor, cap, totals, unallocated of 168 h, planned-vs-allocation mismatch).
+- New route `/planning/calendar/distribution` (`time-distribution-page.tsx`, linked from the calendar toolbar): Time Distribution grid (Spaces × Mon–Sun, tier, floor, cap, totals, unallocated of 168 h, planned-vs-allocation mismatch).
 - New `calendar-day-panel.tsx`: per-Space allocated / planned / actual / left for the selected day, plus a week mode. It sits next to `calendar-schedule-panel.tsx`.
 - New `calendar-day-bounds.tsx`: edits today's start and end in the toolbar and offers a rescale.
 - New `calendar-rescale-preview.tsx`: ghost blocks on the grid, a moved/resized/dropped list, panel before → after, a deficit view, and Apply / Cancel / Undo.
@@ -92,7 +92,7 @@ Routes (all `WorkspaceGuard`, Zod-validated like `calendar.controller.ts`):
 
 | Method | Path | Body / query → result |
 | --- | --- | --- |
-| GET / PUT | `/calendar/distribution` | allocations, tiers and day bounds for the workspace |
+| GET / PUT | `/calendar/distribution` | allocations, tiers and day bounds for the workspace; PUT replaces only the listed Spaces and weekdays |
 | GET | `/calendar/overview?from&to&timeZone` | per Space and per day: allocated, planned, actual |
 | PUT | `/calendar/days/:date` | `{ start, end }` saves the override (no rescale) |
 | POST | `/calendar/autoscale/preview` | `RescaleRequest` → `RescalePreview` |
@@ -137,7 +137,7 @@ Not verified / risky:
 - Depends on: none (can run in parallel with Slice 1).
 - Acceptance: edits persist after reload. Invalid floor/cap (`min > minutes` or `minutes > max`) is rejected with 400. The 168 h total is correct. The service has an API test.
 - Verify: `pnpm --filter todex-api db:generate`, `pnpm --filter todex-api test`, `pnpm --filter todex-web test`, `pnpm verify:affected`, plus a manual check in the browser.
-- Status: todo
+- Status: done
 
 ### Slice 3: Event modes and locks
 

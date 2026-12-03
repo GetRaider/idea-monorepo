@@ -14,6 +14,7 @@ import {
   type SpaceColor,
   type ProseDoc,
   type ExecutionInterval,
+  ALLOCATION_TIERS,
   type SeriesTemplate,
   type TaskRecurrence,
 } from "@repo/api/todex";
@@ -30,6 +31,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -95,6 +97,8 @@ export const seriesExceptionKindEnum = pgEnum("series_exception_kind", [
   "skipped",
   "deleted",
 ]);
+
+export const allocationTierEnum = pgEnum("allocation_tier", ALLOCATION_TIERS);
 
 export const workspaces = pgTable("workspaces", {
   id: text("id").primaryKey(),
@@ -176,6 +180,8 @@ export const spaces = pgTable(
     emoji: text("emoji"),
     color: text("color").notNull().default("#B8A4D1"),
     position: doublePrecision("position").notNull().default(0),
+    /** Calendar autoscale priority; null = no tier (cut as P3). */
+    allocationTier: allocationTierEnum("allocation_tier"),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
       .notNull(),
@@ -191,6 +197,62 @@ export const spaces = pgTable(
     uniqueIndex("spaces_workspace_inbox_unique")
       .on(table.workspaceId)
       .where(sql`${table.isInbox} = true`),
+  ],
+);
+
+/** Planned minutes per Space per weekday, with the floor and cap autoscale may scale it to. */
+export const timeAllocations = pgTable(
+  "time_allocations",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    spaceId: text("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    /** 0 = Sunday … 6 = Saturday. */
+    weekday: smallint("weekday").notNull(),
+    minutes: integer("minutes").notNull(),
+    minMinutes: integer("min_minutes").notNull(),
+    maxMinutes: integer("max_minutes").notNull(),
+  },
+  (table) => [
+    uniqueIndex("time_allocations_space_weekday_unique").on(
+      table.spaceId,
+      table.weekday,
+    ),
+    index("time_allocations_workspace_id_idx").on(table.workspaceId),
+    check(
+      "time_allocations_weekday_range",
+      sql`${table.weekday} between 0 and 6`,
+    ),
+    check(
+      "time_allocations_floor_cap",
+      sql`0 <= ${table.minMinutes} and ${table.minMinutes} <= ${table.minutes} and ${table.minutes} <= ${table.maxMinutes} and ${table.maxMinutes} <= 1440`,
+    ),
+  ],
+);
+
+/** Default day start and end per weekday, in minutes from local midnight. */
+export const dayBounds = pgTable(
+  "day_bounds",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    weekday: smallint("weekday").notNull(),
+    defaultStartMinute: integer("default_start_minute").notNull(),
+    /** May pass 1440 when the day ends after midnight. */
+    defaultEndMinute: integer("default_end_minute").notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.weekday] }),
+    check("day_bounds_weekday_range", sql`${table.weekday} between 0 and 6`),
+    check(
+      "day_bounds_order",
+      sql`0 <= ${table.defaultStartMinute} and ${table.defaultStartMinute} < ${table.defaultEndMinute} and ${table.defaultEndMinute} <= 1800`,
+    ),
   ],
 );
 

@@ -7,9 +7,11 @@ import {
   CalendarEventsController,
   CalendarTemplatesController,
   GoogleCalendarController,
+  TimeDistributionController,
 } from "./calendar.controller";
 import { CalendarTemplatesService } from "./calendar-templates.service";
 import { GoogleCalendarService } from "./google-calendar.service";
+import { TimeDistributionService } from "./time-distribution.service";
 
 @Module({
   imports: [WorkspaceModule, RelationsModule],
@@ -17,11 +19,13 @@ import { GoogleCalendarService } from "./google-calendar.service";
     CalendarEventsController,
     CalendarTemplatesController,
     GoogleCalendarController,
+    TimeDistributionController,
   ],
   providers: [
     CalendarEventsService,
     CalendarTemplatesService,
     GoogleCalendarService,
+    TimeDistributionService,
   ],
   exports: [CalendarEventsService],
 })

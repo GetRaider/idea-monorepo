@@ -1,0 +1,113 @@
+import {
+  LATEST_DAY_END_MINUTE,
+  MINUTES_PER_DAY,
+  MINUTES_PER_WEEK,
+  type SpaceDistribution,
+  type TimeAllocation,
+} from "@repo/api/todex";
+
+/** Monday first, as the page shows the week; values are `weekday` indexes (0 = Sunday). */
+export const WEEK_ORDER = [1, 2, 3, 4, 5, 6, 0] as const;
+export const WEEKDAY_LABELS = [
+  "Sun",
+  "Mon",
+  "Tue",
+  "Wed",
+  "Thu",
+  "Fri",
+  "Sat",
+] as const;
+
+/** 300 → "5:00". */
+export function formatDuration(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  return `${hours}:${String(minutes % 60).padStart(2, "0")}`;
+}
+
+/** "5:00" or "5" → 300; blank → 0; anything else (or over 24 h) → null. */
+export function parseDuration(text: string): number | null {
+  const value = text.trim();
+  if (!value) return 0;
+  const match = /^(\d{1,2})(?::([0-5]\d))?$/.exec(value);
+  if (!match) return null;
+  const minutes = Number(match[1]) * 60 + Number(match[2] ?? 0);
+  return minutes <= MINUTES_PER_DAY ? minutes : null;
+}
+
+/** Minutes from midnight → "HH:MM"; times past midnight wrap (1530 → "01:30"). */
+export function formatClock(minutes: number) {
+  const wrapped = minutes % MINUTES_PER_DAY;
+  const hours = String(Math.floor(wrapped / 60)).padStart(2, "0");
+  return `${hours}:${String(wrapped % 60).padStart(2, "0")}`;
+}
+
+/**
+ * "HH:MM" → minutes from midnight. With `after` (a day start), a time at or
+ * before it means the next morning, up to the latest allowed day end.
+ */
+export function parseClock(text: string, after?: number): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
+  if (!match) return null;
+  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  if (after === undefined || minutes > after) return minutes;
+  const nextMorning = minutes + MINUTES_PER_DAY;
+  return nextMorning <= LATEST_DAY_END_MINUTE ? nextMorning : null;
+}
+
+export function distributionTotals(spaces: SpaceDistribution[]) {
+  const bySpace = new Map<string, number>();
+  const byWeekday = [0, 0, 0, 0, 0, 0, 0];
+  for (const space of spaces) {
+    let total = 0;
+    for (const allocation of space.allocations) {
+      total += allocation.minutes;
+      byWeekday[allocation.weekday] =
+        (byWeekday[allocation.weekday] ?? 0) + allocation.minutes;
+    }
+    bySpace.set(space.spaceId, total);
+  }
+  const week = byWeekday.reduce((sum, minutes) => sum + minutes, 0);
+  return { bySpace, byWeekday, week, unallocated: MINUTES_PER_WEEK - week };
+}
+
+/**
+ * Sets one weekday's allocation. A new weekday starts with no floor and the
+ * allocation as its cap; floor and cap follow so floor ≤ allocation ≤ cap.
+ */
+export function setAllocationMinutes(
+  allocations: TimeAllocation[],
+  weekday: number,
+  minutes: number,
+): TimeAllocation[] {
+  const rest = allocations.filter(
+    (allocation) => allocation.weekday !== weekday,
+  );
+  if (minutes <= 0) return rest;
+  const current = allocations.find(
+    (allocation) => allocation.weekday === weekday,
+  );
+  const next: TimeAllocation = {
+    weekday,
+    minutes,
+    minMinutes: Math.min(current?.minMinutes ?? 0, minutes),
+    maxMinutes: Math.max(current?.maxMinutes ?? minutes, minutes),
+  };
+  return [...rest, next].sort((a, b) => a.weekday - b.weekday);
+}
+
+/** Sets a floor or cap, clamped so it never crosses the allocation. */
+export function setAllocationLimit(
+  allocations: TimeAllocation[],
+  weekday: number,
+  limit: "minMinutes" | "maxMinutes",
+  minutes: number,
+): TimeAllocation[] {
+  return allocations.map((allocation) => {
+    if (allocation.weekday !== weekday) return allocation;
+    const value =
+      limit === "minMinutes"
+        ? Math.min(minutes, allocation.minutes)
+        : Math.max(minutes, allocation.minutes);
+    return { ...allocation, [limit]: value };
+  });
+}

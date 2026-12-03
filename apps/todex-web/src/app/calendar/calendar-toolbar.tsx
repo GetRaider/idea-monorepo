@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
 
 import {
@@ -188,6 +189,13 @@ export function CalendarToolbar({
           <PanelRightIcon size={14} />
           Schedule
         </button>
+        <Link
+          href="/planning/calendar/distribution"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-sm"
+        >
+          <SlidersIcon size={14} />
+          Distribution
+        </Link>
         <NewButton onClick={onNew} />
       </div>
     </div>

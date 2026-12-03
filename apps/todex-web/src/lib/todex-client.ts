@@ -73,6 +73,8 @@ import {
   UpdateTaskBodySchema,
   UpdateUserPreferencesBodySchema,
   UserPreferencesSchema,
+  TimeDistributionSchema,
+  UpdateTimeDistributionBodySchema,
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
 } from "@repo/api/todex";
@@ -756,6 +758,17 @@ export const todexClient = {
     },
   },
   calendar: {
+    distribution: {
+      get: () =>
+        call("get", "/v1/calendar/distribution", TimeDistributionSchema),
+      update: (body: unknown) =>
+        call(
+          "put",
+          "/v1/calendar/distribution",
+          TimeDistributionSchema,
+          UpdateTimeDistributionBodySchema.parse(body),
+        ),
+    },
     events: {
       list: (query: { from: string; to: string; spaceIds?: string[] }) => {
         const search = new URLSearchParams({

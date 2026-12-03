@@ -1,0 +1,198 @@
+# Todex Calendar Autoscale: Tech Spec
+
+PRD: [Todex Calendar Autoscale — PRD v1](https://claude.ai/artifact/4GDcfPkGdC5M7ofxPEMmns) | Research: none | UX Design: none | System Design: none (not needed: same service, same DB, one new queue)
+Status: approved
+
+## Approach
+
+The autoscale engine is a **pure TypeScript function in `todex-api`**:
+`rescaleDay(input) → { diff, perSpace, deficit }`. It has no DB or clock access, and it gets the PRD's Thursday examples as fixture tests before any UI exists. The server owns every computation. The web calls `POST /calendar/autoscale/preview` and renders the result. `POST /calendar/autoscale/apply` recomputes on the server, refuses the call if the plan changed since the preview (it compares `planHash`), writes everything in one transaction, then enqueues one BullMQ job that pushes the changed events to Google.
+
+Recurring events are expanded **on the server** with the existing `expandRecurrenceStarts` from `@repo/api/todex`, the same helper the web's `eventBlocks()` uses. Masters and exceptions are merged the same way. A moved or resized occurrence becomes a normal series exception (`seriesEventId` + `originalStart`). A dropped occurrence becomes a `cancelled` exception. The exception path already exists in `CalendarEventsService.upsertException`.
+
+Rejected alternatives:
+- Running the engine on the client: preview and apply could disagree, and the v3 AI agent needs it on the server anyway.
+- Pushing to Google in the request (today's `pushEvent` per call): an apply touches 5–20 instances, so it would be slow and fail halfway.
+- Storing the lock scope only in `autoscaleMode` on exception rows: an "unchanged" exception would get pushed to Google as a modified instance.
+
+## Changes by area
+
+**`packages/api/src/todex/`** (shared contracts)
+- New `autoscale.ts`: Zod schemas and types for tiers, modes, allocations, day bounds, preview/apply/undo bodies and responses. Exported from `index.ts`.
+- `calendar.ts`: `CalendarEventSchema` gains `autoscaleMode`. `UpdateCalendarEventBodySchema` accepts `autoscaleMode`.
+- `space.ts`: `SpaceSchema` gains `allocationTier`.
+- `user-preferences.ts`: adds `sleepMode` and `sleepMinMinutes`.
+
+**`apps/todex-api`**
+- `src/db/schema.ts` and a new drizzle migration `0046_calendar_autoscale.sql`: see Data model.
+- New `src/modules/calendar/autoscale/`:
+  - `autoscale-engine.ts`: the pure engine (cut order, proportional split, P1 extend, 15-minute placement, splitting).
+  - `autoscale-day.ts`: builds the engine input from the DB (expands today, resolves modes and locks, loads allocations).
+  - `autoscale.service.ts`: preview / apply / undo, the `day_overrides` writes, and the transaction.
+  - `autoscale.controller.ts`: routes (see Contracts).
+  - `calendar-push.queue.ts` and `calendar-push.worker.ts`: follow the `content-index.queue.ts` / `chunk.worker.ts` pattern. They are disabled in `NODE_ENV=test`.
+- New `src/modules/calendar/time-distribution.service.ts` + controller: CRUD for allocations, tiers and day bounds, plus the overview (allocated / planned / actual per Space for a day or a week).
+- `calendar-events.service.ts`: on `update` with `scope: "instance"` that changes `start`/`end`, set `autoscaleMode = "locked"` on the exception (hand-moved occurrences auto-lock). Accept `autoscaleMode` in create and update.
+- `GoogleCalendarService`: add `pushEvents(userId, workspaceId, ids[])`, used by the worker. It reuses `pushRow`, which already sends `sendUpdates: "none"` and skips `organizerSelf = false`.
+- Actual time comes from `execution_sessions` (it already has `spaceId`) through the existing `ExecutionService.calendar` query logic.
+
+**`apps/todex-web/src/app/calendar/`**
+- New route `calendar/distribution/page.tsx`: Time Distribution grid (Spaces × Mon–Sun, tier, floor, cap, totals, unallocated of 168 h, planned-vs-allocation mismatch).
+- New `calendar-day-panel.tsx`: per-Space allocated / planned / actual / left for the selected day, plus a week mode. It sits next to `calendar-schedule-panel.tsx`.
+- New `calendar-day-bounds.tsx`: edits today's start and end in the toolbar and offers a rescale.
+- New `calendar-rescale-preview.tsx`: ghost blocks on the grid, a moved/resized/dropped list, panel before → after, a deficit view, and Apply / Cancel / Undo.
+- `calendar-event-view.tsx`: mode selector (Locked / Fixed length / Flexible) and lock scope (this occurrence / series / date range).
+- `calendar-blocks.ts` / `calendar-grid.tsx`: a lock icon on Locked blocks, and a hover with Space, mode and share of the Space's day allocation.
+
+## Data model
+
+| Change | Fields |
+| --- | --- |
+| `spaces` | `allocation_tier` enum `foundation \| p1 \| p2 \| p3`, nullable (null = no tier; engine treats it as P3) |
+| new `time_allocations` | `id`, `workspace_id`, `space_id` (FK cascade), `weekday` smallint 0–6 (0 = Sun, matches `TASK_WEEKDAYS`), `minutes`, `min_minutes`, `max_minutes`; unique `(space_id, weekday)`; checks `min ≤ minutes ≤ max` |
+| `calendar_events` | `autoscale_mode` enum `locked \| fixed_length \| flexible`, not null, default `flexible` (on a master it applies to the series, on an exception to that occurrence) |
+| new `autoscale_locks` | `id`, `workspace_id`, `event_id` (series master, FK cascade), `from_date` date, `until_date` date null (null = open-ended). One occurrence = `from = until`. |
+| new `day_bounds` | `workspace_id`, `weekday`, `default_start_minute`, `default_end_minute` (minutes from local midnight; end may be up to 1800 so a day can end after midnight, for example 24:00 or 01:30); PK `(workspace_id, weekday)` |
+| new `day_overrides` | `workspace_id`, `date` (local `YYYY-MM-DD`), `start_minute`, `end_minute`, `applied_diff` jsonb null (undo payload for the last apply), `applied_at`; PK `(workspace_id, date)` |
+| new `autoscale_pieces` | `event_id` (new one-off event created by a split, FK cascade), `source_event_id`, `date`; lets undo and repeat rescale find split pieces |
+| `user_preferences` | `sleep_mode` enum `derived \| blocks` default `derived`, `sleep_min_minutes` default 480 |
+
+Effective mode for an occurrence, first match wins: event has no Space → `locked`; `organizerSelf = false` → `locked`; an `autoscale_locks` row covers the date → `locked`; the exception's `autoscale_mode`; the master's `autoscale_mode`.
+
+## Contracts
+
+```ts
+// packages/api/src/todex/autoscale.ts (shape, not final code)
+type AllocationTier = "foundation" | "p1" | "p2" | "p3";
+type AutoscaleMode = "locked" | "fixed_length" | "flexible";
+
+type AutoscaleBlock = {
+  key: string;               // `${eventId}@${originalStartIso}` or eventId
+  eventId: string; seriesEventId: string | null; originalStart: string | null;
+  spaceId: string | null; mode: AutoscaleMode;
+  start: string; end: string; // ISO
+};
+
+type RescaleRequest = { date: string; timeZone: string; start?: number; end?: number }; // minutes; omitted = current override/default
+
+type RescaleChange =
+  | { kind: "moved" | "resized"; key: string; from: Interval; to: Interval }
+  | { kind: "split"; key: string; from: Interval; to: Interval[] }
+  | { kind: "dropped"; key: string; from: Interval };
+
+type RescalePreview = {
+  planHash: string;          // hash of input blocks + bounds; apply rejects on mismatch (409)
+  changes: RescaleChange[];
+  perSpace: { spaceId: string; allocated: number; before: number; after: number }[];
+  deficit: null | { minutes: number; bySpace: { spaceId: string; minutes: number }[] };
+};
+```
+
+Routes (all `WorkspaceGuard`, Zod-validated like `calendar.controller.ts`):
+
+| Method | Path | Body / query → result |
+| --- | --- | --- |
+| GET / PUT | `/calendar/distribution` | allocations, tiers and day bounds for the workspace |
+| GET | `/calendar/overview?from&to&timeZone` | per Space and per day: allocated, planned, actual |
+| PUT | `/calendar/days/:date` | `{ start, end }` saves the override (no rescale) |
+| POST | `/calendar/autoscale/preview` | `RescaleRequest` → `RescalePreview` |
+| POST | `/calendar/autoscale/apply` | `RescaleRequest & { planHash }` → `RescalePreview` (applied) or 409 |
+| POST | `/calendar/autoscale/undo` | `{ date, timeZone }` → restores `applied_diff`, re-queues the Google push |
+
+Queue job `calendar-push`: `{ userId, workspaceId, eventIds: string[] }`, `jobId = autoscale-${workspaceId}-${date}-${appliedAt}`, 3 attempts with exponential backoff.
+
+## Risks & unknowns
+
+Verified in code:
+- Exceptions (`seriesEventId` + `originalStart`, `cancelled`) and `upsertException` exist.
+- `pushRow` uses `sendUpdates: "none"` and refuses `organizerSelf = false`.
+- BullMQ queue/worker pattern exists.
+- `execution_sessions.spaceId` exists.
+- `expandRecurrenceStarts` lives in `@repo/api/todex`.
+- The minimum timed event of 15 minutes is already enforced (`MIN_TIMED_EVENT_MS`).
+
+Not verified / risky:
+- **Split pieces of a recurring occurrence.** One occurrence can hold only one exception row, so a second piece has to be a new one-off event, and a new event gets pushed to Google as a separate event. Slice 6 owns this and tracks it in `autoscale_pieces`.
+- **Events with only `rawRrule`** (Google rules that `rruleToRecurrence` can't parse) are not expanded today, not even on the web. The engine treats them as Locked and only sees their first instance. That is acceptable for v1.
+- **Timezone.** The server stores no user timezone, and the web sends `deviceTimeZone()`. Autoscale requests carry `timeZone`, and `date` / `weekday` are resolved in it.
+- **Gaps.** The PRD examples count gaps between blocks as free time (the 10:30 start example cuts only 0:15 although there were 1:45 of gaps). So a rescale packs blocks together and removes breaks. That matches the PRD, but users may notice it.
+- **Google push failure** after commit leaves Google behind Todex. The worker retries, and `lastError` is already set on the integration and shown in the calendar status.
+- Concurrent edit between preview and apply is handled by `planHash` → 409 → the web re-runs the preview.
+
+## Slices
+
+### Slice 1: Engine reproduces the PRD Thursday examples
+
+- Scope: `autoscale-engine.ts` (pure) and its types; tests for all engine rules 1–9 and both PRD examples (start 10:30 → Software Growth −0:15; start 11:30 → Software Growth −0:30, Side Product −0:45), proportional same-tier cuts (5:1), P1 extend to cap, deficit with nothing applied, splitting around a Locked block with no piece under 15 minutes, blocks before `now` left untouched.
+- Out of scope: DB, routes, UI.
+- Depends on: none.
+- Acceptance: `autoscale-engine.test.ts` passes. The fixtures are the PRD default day, with Work Warm Up given the Personal Space so it matches the examples' numbers.
+- Verify: `pnpm --filter todex-api test -- autoscale-engine` and `pnpm --filter todex-api lint`
+- Status: done
+
+### Slice 2: Time Distribution page
+
+- Scope: migration (`spaces.allocation_tier`, `time_allocations`, `day_bounds`), `GET/PUT /calendar/distribution`, `/calendar/distribution` page: Spaces × Mon–Sun minutes, tier, floor, cap, totals per Space and week, unallocated of 168 h, default day start/end per weekday. (R1, R5 defaults)
+- Out of scope: planned-vs-allocation mismatch (Slice 4).
+- Depends on: none (can run in parallel with Slice 1).
+- Acceptance: edits persist after reload. Invalid floor/cap (`min > minutes` or `minutes > max`) is rejected with 400. The 168 h total is correct. The service has an API test.
+- Verify: `pnpm --filter todex-api db:generate`, `pnpm --filter todex-api test`, `pnpm --filter todex-web test`, `pnpm verify:affected`, plus a manual check in the browser.
+- Status: todo
+
+### Slice 3: Event modes and locks
+
+- Scope: `calendar_events.autoscale_mode`, `autoscale_locks`, mode and lock-scope selector in the event view, lock icon, hand-moved instance auto-locks, effective-mode resolver (no Space or `organizerSelf = false` → Locked). (R3, R4)
+- Out of scope: `task_schedule_slots.autoscaleMode` (see PRD deviations).
+- Depends on: none.
+- Acceptance: tests for the resolver order; dragging an occurrence sets Locked on its exception; a date-range lock covers exactly those dates; existing events read as Flexible.
+- Verify: `pnpm --filter todex-api test -- calendar` and `pnpm verify:affected`
+- Status: todo
+
+### Slice 4: Time overview (day panel, week totals, hover)
+
+- Scope: `GET /calendar/overview`, day panel (allocated / planned / actual / left, over/under highlighted), week mode with unallocated of 168 h, block hover (Space, mode, share of the day allocation), planned-vs-allocation mismatch on the Distribution page. (R2, R10, R11)
+- Depends on: 2, 3.
+- Acceptance: for the fixture day the overview returns Software Growth 5:00 allocated / 5:30 planned. Actual equals the sum of execution sessions clipped to the day in `timeZone`.
+- Verify: `pnpm --filter todex-api test -- overview` and `pnpm verify:affected`, plus a manual check.
+- Status: todo
+
+### Slice 5: Edit today's bounds → rescale preview
+
+- Scope: `day_overrides`, `PUT /calendar/days/:date`, `autoscale-day.ts` (server-side expansion → engine input), `POST /calendar/autoscale/preview`, toolbar start/end editor, rescale prompt, ghost blocks, change list, panel before → after, deficit by Space. (R5, R6, R12, R14)
+- Out of scope: writing changes.
+- Depends on: 1, 3, 4.
+- Acceptance: previewing touches no `calendar_events` rows (test). A recurring fixture series expands identically to the web's `eventBlocks()`. A deficit returns `deficit` and the Apply button is disabled.
+- Verify: `pnpm --filter todex-api test -- autoscale` and `pnpm verify:affected`, plus a manual check.
+- Status: todo
+
+### Slice 6: Apply, undo, Google batch push
+
+- Scope: `apply` (one transaction: exceptions for moved/resized, cancelled exceptions for dropped, one-off events + `autoscale_pieces` for splits, `day_overrides.applied_diff`), `planHash` 409, `undo`, `calendar-push` queue + worker + `GoogleCalendarService.pushEvents`, repeat rescale starting from the current plan. (R8 persistence, R13, R15, Google sync rules)
+- Depends on: 5.
+- Acceptance: tests show that apply then undo restores the exact pre-apply rows; an apply with a stale hash returns 409; one job per apply lists only changed ids; nothing before `now` and no `organizerSelf = false` event is written; a second apply builds on the first.
+- Verify: `pnpm --filter todex-api test -- autoscale` and `pnpm verify:affected --build`, plus a manual check with Google connected.
+- Status: todo
+
+### Slice 7: Sleep minimum warning
+
+- Scope: `user_preferences.sleep_mode`, `sleep_min_minutes`; derived sleep = today's end → tomorrow's start; a warning in the bounds editor and on the Distribution page when an edit drops below the minimum. (R7)
+- Depends on: 2, 5.
+- Acceptance: setting tomorrow's start so that sleep is 7:30 with an 8:00 minimum shows the warning; `blocks` mode is stored (see Open questions).
+- Verify: `pnpm --filter todex-api test -- preferences` and `pnpm verify:affected`
+- Status: todo
+
+## PRD deviations
+
+1. **`task_schedule_slots.autoscaleMode` and `autoscale_locks.targetType = task_slot` are dropped from v1.** The PRD's own Scope Out excludes standalone task slots, so nothing would read them. Proposed PRD edit: move both to v2.
+2. **`day_bounds` / `day_overrides` store minutes from local midnight, not times, and `end` may pass 24:00.** "00:00" as the default end really means the next midnight. Proposed PRD edit: note that day end may be after midnight.
+3. **`autoscale_locks` holds occurrence and date-range locks, and the series lock is `autoscaleMode = locked` on the master.** This avoids creating no-op exceptions that would get pushed to Google.
+4. **New `autoscale_pieces` table**, which the PRD doesn't list. It is needed for split blocks (R8) and undo (R15).
+5. **Phasing says "anchors, Start day".** v1 here has no anchors and no detected start, which matches the PRD's Decisions. Proposed PRD edit: reword Phasing v1.
+
+## Open questions (proposed default in brackets)
+
+1. **A block in progress at `now`**: can it shrink or move? [Treat it as Locked until its end.]
+2. **Sleep `blocks` mode**: how should the engine use explicit sleep blocks? [v1 stores the preference and warns from derived sleep only; the engine ignores `blocks` mode until v2.]
+3. **Spaces without a tier** that have Flexible events: [cut them as P3.]
+4. **Earlier start than default**: the extra time goes to P1 up to the cap. Is a P1 block extended in place, or does a new block get created? [Extend the last P1 block of the day in place.]
+5. **Split pieces in Google**: is a second one-off event in Google acceptable for a split occurrence? [Yes; it is deleted on undo.]

@@ -12,7 +12,7 @@ import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import { CalendarIcon, TasksIcon } from "@components/icons";
+import { CalendarIcon, LockIcon, TasksIcon } from "@components/icons";
 
 import { formatChipRange } from "./calendar-actual";
 import {
@@ -73,6 +73,7 @@ export function CalendarGrid() {
   const {
     state: {
       events,
+      locks,
       tasks,
       sessions,
       boards,
@@ -109,6 +110,7 @@ export function CalendarGrid() {
           new Date(),
           timeZone,
           previews,
+          locks,
         ),
         visibility,
         mode,
@@ -118,6 +120,7 @@ export function CalendarGrid() {
       tasks,
       sessions,
       boards,
+      locks,
       range.from,
       range.to,
       visibility,
@@ -529,7 +532,7 @@ function CalendarChip({ arg }: { arg: EventContentArg }) {
   const end = arg.event.end;
   const time =
     !arg.event.allDay && start && end ? formatChipRange(start, end) : null;
-  const Icon = block.kind === "event" ? CalendarIcon : TasksIcon;
+  const Icon = chipIcon(block);
   return (
     <div
       className="fc-event-main-frame todex-cal-event-inner"
@@ -537,7 +540,11 @@ function CalendarChip({ arg }: { arg: EventContentArg }) {
       {...overlapStamp(block)}
     >
       <span className="inline-flex h-3 w-3 shrink-0 items-center justify-center">
-        <Icon size={10} className="todex-cal-secondary" />
+        <Icon
+          size={10}
+          className="todex-cal-secondary"
+          aria-label={Icon === LockIcon ? "Locked for autoscale" : undefined}
+        />
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="todex-cal-title text-[10px] font-medium leading-3">
@@ -551,6 +558,11 @@ function CalendarChip({ arg }: { arg: EventContentArg }) {
       </span>
     </div>
   );
+}
+
+function chipIcon(block: CalendarBlock) {
+  if (block.kind !== "event") return TasksIcon;
+  return block.autoscale?.mode === "locked" ? LockIcon : CalendarIcon;
 }
 
 function openBlock(

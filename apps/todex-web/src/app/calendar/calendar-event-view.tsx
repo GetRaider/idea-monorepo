@@ -12,6 +12,7 @@ import {
 import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
 import { deviceTimeZone, withAllDay } from "./calendar-datetime";
 import { useCalendar, type CalendarComposer } from "./calendar-provider";
+import { CalendarAutoscaleSection } from "./calendar-autoscale";
 import { TaskScopePicker } from "./calendar-task-scope";
 import { CalendarWhenFields } from "./calendar-when";
 
@@ -161,6 +162,7 @@ function EventEditor({ event }: { event: CalendarEvent }) {
             />
           )}
         </Field>
+        <CalendarAutoscaleSection event={event} />
         <div className="flex gap-1">
           {RSVP_OPTIONS.map((option) => (
             <Button

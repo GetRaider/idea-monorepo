@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import { AutoscaleModeSchema } from "./autoscale.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 import { TaskRecurrenceSchema } from "./recurrence.ts";
 
@@ -28,6 +29,8 @@ export const CalendarEventSchema = z.object({
   organizerSelf: z.boolean(),
   originalStart: IsoDateTimeSchema.nullable(),
   cancelled: z.boolean(),
+  /** null = inherit: the series mode for an exception, Flexible otherwise. */
+  autoscaleMode: AutoscaleModeSchema.nullable(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });
@@ -67,6 +70,7 @@ const eventFields = {
   participants: z.array(z.string().trim().email()).max(50).optional(),
   rsvpStatus: CalendarRsvpStatusSchema.nullable().optional(),
   spaceId: z.string().min(1).nullable().optional(),
+  autoscaleMode: AutoscaleModeSchema.nullable().optional(),
 };
 
 export const CreateCalendarEventBodySchema = z

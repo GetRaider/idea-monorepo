@@ -428,3 +428,18 @@ export type {
   TimeDistribution,
   UpdateTimeDistributionBody,
 } from "./time-distribution.ts";
+export {
+  AUTOSCALE_MODES,
+  AutoscaleLockSchema,
+  AutoscaleModeSchema,
+  CreateAutoscaleLockBodySchema,
+  lockCovers,
+  resolveAutoscaleMode,
+} from "./autoscale.ts";
+export type {
+  AutoscaleLock,
+  AutoscaleMode,
+  AutoscaleModeSource,
+  CreateAutoscaleLockBody,
+  ResolvedAutoscaleMode,
+} from "./autoscale.ts";

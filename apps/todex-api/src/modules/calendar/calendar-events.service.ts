@@ -9,6 +9,7 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 import { RelationEntityType } from "@repo/api/todex";
 import type {
+  AutoscaleMode,
   CreateCalendarEventBody,
   DeleteCalendarEventQuery,
   ListCalendarEventsQuery,
@@ -106,6 +107,7 @@ export class CalendarEventsService {
         taskScope,
         participants: body.participants ?? [],
         rsvpStatus: body.rsvpStatus ?? null,
+        autoscaleMode: body.autoscaleMode ?? null,
         organizerSelf: true,
         createdAt: now,
         updatedAt: now,
@@ -199,6 +201,7 @@ export class CalendarEventsService {
             ? { rsvpStatus: body.rsvpStatus }
             : {}),
           ...(body.spaceId !== undefined ? { spaceId: body.spaceId } : {}),
+          ...modeChange(body, existing.seriesEventId !== null && movedFrom(existing, nextStart, nextEnd)),
           updatedAt: now,
         })
         .where(eq(calendarEvents.id, existing.id));
@@ -271,6 +274,10 @@ export class CalendarEventsService {
     const end = body.end
       ? new Date(body.end)
       : new Date(start.getTime() + duration);
+    const current = existing ?? {
+      start: originalStart,
+      end: new Date(originalStart.getTime() + duration),
+    };
     const now = new Date();
     const values = {
       title: body.title ?? existing?.title ?? master.title,
@@ -290,6 +297,8 @@ export class CalendarEventsService {
           ? (existing?.rsvpStatus ?? master.rsvpStatus)
           : body.rsvpStatus,
       originalStart,
+      autoscaleMode: existing?.autoscaleMode ?? null,
+      ...modeChange(body, movedFrom(current, start, end)),
       updatedAt: now,
     };
     if (existing) {
@@ -363,6 +372,19 @@ export class CalendarEventsService {
       .limit(1);
     if (!space) throw new NotFoundException("Space");
   }
+}
+
+/** A hand-moved occurrence locks itself, unless the edit sets a mode of its own. */
+function modeChange(
+  body: UpdateCalendarEventBody,
+  moved: boolean,
+): { autoscaleMode?: AutoscaleMode | null } {
+  if (body.autoscaleMode !== undefined) return { autoscaleMode: body.autoscaleMode };
+  return moved ? { autoscaleMode: "locked" } : {};
+}
+
+function movedFrom(current: { start: Date; end: Date }, start: Date, end: Date) {
+  return current.start.getTime() !== start.getTime() || current.end.getTime() !== end.getTime();
 }
 
 function isSeriesMaster(row: CalendarEventRow): boolean {

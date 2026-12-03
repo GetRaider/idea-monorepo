@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import {
   TaskPriority,
   TaskStatus,
+  type AutoscaleLock,
   type CalendarEvent,
   type ScheduleSlot,
   type Task,
 } from "@repo/api/todex";
 
-import { blocksForRange, taskIdsCoveredByEvents } from "./calendar-blocks";
+import { blocksForRange, eventBlocks, taskIdsCoveredByEvents } from "./calendar-blocks";
 
 describe("event task scope", () => {
   it("ignores tasks on a cancelled event", () => {
@@ -73,6 +74,7 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     organizerSelf: true,
     originalStart: null,
     cancelled: false,
+    autoscaleMode: null,
     createdAt: "2026-10-07T00:00:00.000Z",
     updatedAt: "2026-10-07T00:00:00.000Z",
     ...overrides,
@@ -120,3 +122,89 @@ function task(overrides: Partial<Task>): Task {
     ...overrides,
   };
 }
+
+describe("autoscale mode on event blocks", () => {
+  const rangeStart = new Date("2026-12-01T00:00:00.000Z");
+  const rangeEnd = new Date("2026-12-04T00:00:00.000Z");
+  const daily = {
+    frequency: "daily" as const,
+    interval: 1,
+    timeZone: "UTC",
+    end: { type: "never" as const },
+  };
+  const series = event({
+    id: "series",
+    spaceId: "space",
+    start: "2026-12-01T11:30:00.000Z",
+    end: "2026-12-01T16:00:00.000Z",
+    recurrence: daily,
+    autoscaleMode: "fixed_length",
+  });
+  const modes = (events: CalendarEvent[], locks: AutoscaleLock[] = []) =>
+    eventBlocks(events, [], rangeStart, rangeEnd, "UTC", locks).map(
+      (block) => block.autoscale,
+    );
+
+  it("gives each occurrence the series mode, a lock on its date winning", () => {
+    expect(
+      modes(
+        [series],
+        [
+          {
+            id: "lock",
+            eventId: "series",
+            fromDate: "2026-12-02",
+            untilDate: "2026-12-02",
+          },
+        ],
+      ),
+    ).toEqual([
+      { mode: "fixed_length", reason: "series" },
+      { mode: "locked", reason: "lock" },
+      { mode: "fixed_length", reason: "series" },
+    ]);
+  });
+
+  it("ignores a lock on another series", () => {
+    expect(
+      modes(
+        [series],
+        [
+          {
+            id: "lock",
+            eventId: "other",
+            fromDate: "2026-12-01",
+            untilDate: null,
+          },
+        ],
+      ).map((resolved) => resolved?.mode),
+    ).toEqual(["fixed_length", "fixed_length", "fixed_length"]);
+  });
+
+  it("uses an edited occurrence's own mode over the series mode", () => {
+    const moved = event({
+      id: "moved",
+      seriesEventId: "series",
+      spaceId: "space",
+      originalStart: "2026-12-03T11:30:00.000Z",
+      start: "2026-12-03T13:00:00.000Z",
+      end: "2026-12-03T17:30:00.000Z",
+      autoscaleMode: "locked",
+    });
+    expect(modes([series, moved])[2]).toEqual({
+      mode: "locked",
+      reason: "occurrence",
+    });
+  });
+
+  it("locks a one-off event without a Space", () => {
+    expect(
+      modes([
+        event({
+          start: "2026-12-02T10:00:00.000Z",
+          end: "2026-12-02T11:00:00.000Z",
+        }),
+      ]),
+    ).toEqual([{ mode: "locked", reason: "no_space" }]);
+  });
+});

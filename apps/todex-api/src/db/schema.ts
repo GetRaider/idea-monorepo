@@ -15,6 +15,7 @@ import {
   type ProseDoc,
   type ExecutionInterval,
   ALLOCATION_TIERS,
+  AUTOSCALE_MODES,
   type SeriesTemplate,
   type TaskRecurrence,
 } from "@repo/api/todex";
@@ -735,6 +736,8 @@ export type SpaceSectionRow = typeof spaceSections.$inferSelect;
 export type SpaceProgressStageRow = typeof spaceProgressStages.$inferSelect;
 export type EpicRow = typeof epics.$inferSelect;
 export type TaskRow = typeof tasks.$inferSelect;
+export const autoscaleModeEnum = pgEnum("autoscale_mode", AUTOSCALE_MODES);
+
 export const calendarRsvpStatusEnum = pgEnum("calendar_rsvp_status", [
   "yes",
   "no",
@@ -775,6 +778,8 @@ export const calendarEvents = pgTable(
     organizerSelf: boolean("organizer_self").notNull().default(true),
     originalStart: timestamp("original_start"),
     cancelled: boolean("cancelled").notNull().default(false),
+    /** null = inherit: the series mode for an exception, Flexible otherwise. */
+    autoscaleMode: autoscaleModeEnum("autoscale_mode"),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
       .notNull(),
@@ -796,6 +801,34 @@ export const calendarEvents = pgTable(
       columns: [table.seriesEventId],
       foreignColumns: [table.id],
     }).onDelete("cascade"),
+  ],
+);
+
+/** Locks a series' occurrences on a range of local dates (one date = one occurrence). */
+export const autoscaleLocks = pgTable(
+  "autoscale_locks",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => calendarEvents.id, { onDelete: "cascade" }),
+    fromDate: date("from_date", { mode: "string" }).notNull(),
+    /** null = open-ended. */
+    untilDate: date("until_date", { mode: "string" }),
+    createdAt: timestamp("created_at")
+      .$defaultFn(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("autoscale_locks_workspace_id_idx").on(table.workspaceId),
+    index("autoscale_locks_event_id_idx").on(table.eventId),
+    check(
+      "autoscale_locks_range",
+      sql`${table.untilDate} is null or ${table.untilDate} >= ${table.fromDate}`,
+    ),
   ],
 );
 

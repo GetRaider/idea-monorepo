@@ -255,6 +255,7 @@ export function mapCalendarEvent(row: CalendarEventRow): CalendarEvent {
     organizerSelf: row.organizerSelf,
     originalStart: toIso(row.originalStart),
     cancelled: row.cancelled,
+    autoscaleMode: row.autoscaleMode,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

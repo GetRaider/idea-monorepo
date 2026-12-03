@@ -1,9 +1,13 @@
 import {
   expandRecurrenceStarts,
+  formatWallDate,
+  resolveAutoscaleMode,
+  type AutoscaleLock,
   type CalendarEvent,
   type CalendarRsvpStatus,
   type ExecutionCalendar,
   type Space,
+  type ResolvedAutoscaleMode,
   type Task,
   type TaskCalendarPreview,
 } from "@repo/api/todex";
@@ -25,9 +29,10 @@ export function blocksForRange(
   now: Date,
   timeZone: string,
   previews: TaskCalendarPreview[] = [],
+  locks: AutoscaleLock[] = [],
 ): CalendarBlock[] {
   return [
-    ...eventBlocks(events, spaces, rangeStart, rangeEnd),
+    ...eventBlocks(events, spaces, rangeStart, rangeEnd, timeZone, locks),
     ...taskBlocks(tasks, events, spaces, rangeStart, rangeEnd),
     ...previewBlocks(previews, rangeStart, rangeEnd),
     ...sessionBlocks(sessions, rangeStart, rangeEnd, now, timeZone),
@@ -39,6 +44,8 @@ export function eventBlocks(
   spaces: Space[],
   rangeStart: Date,
   rangeEnd: Date,
+  timeZone: string,
+  locks: AutoscaleLock[] = [],
 ): CalendarBlock[] {
   const exceptions = events.filter((event) => event.seriesEventId);
   const blocks: CalendarBlock[] = [];
@@ -61,6 +68,7 @@ export function eventBlocks(
         );
         if (exception?.cancelled) continue;
         const source = exception ?? event;
+        const seriesLocks = locks.filter((lock) => lock.eventId === event.id);
         blocks.push(
           plannedBlock({
             key: `${source.id}@${start.toISOString()}`,
@@ -81,6 +89,12 @@ export function eventBlocks(
             series: true,
             seriesEventId: event.id,
             spaceId: source.spaceId,
+            autoscale: resolveAutoscaleMode({
+              event: source,
+              master: exception ? event : null,
+              date: formatWallDate(start, timeZone),
+              locks: seriesLocks,
+            }),
           }),
         );
       }
@@ -107,6 +121,11 @@ export function eventBlocks(
           series: Boolean(event.rawRrule),
           seriesEventId: event.id,
           spaceId: event.spaceId,
+          autoscale: resolveAutoscaleMode({
+            event,
+            date: formatWallDate(start, timeZone),
+            locks: [],
+          }),
         }),
       );
     }
@@ -253,6 +272,7 @@ function sessionBlocks(
           series: false,
           seriesEventId: null,
           spaceId: session.spaceId,
+          autoscale: null,
         });
       });
     });
@@ -261,13 +281,15 @@ function sessionBlocks(
 }
 
 function plannedBlock(
-  block: Omit<CalendarBlock, "lane" | "sessionId" | "description"> & {
+  block: Omit<CalendarBlock, "lane" | "sessionId" | "description" | "autoscale"> & {
     description?: string;
+    autoscale?: ResolvedAutoscaleMode | null;
   },
 ): CalendarBlock {
   return {
     ...block,
     description: block.description ?? "",
+    autoscale: block.autoscale ?? null,
     lane: "planned",
     sessionId: null,
   };
@@ -304,6 +326,8 @@ export interface CalendarBlock {
   series: boolean;
   seriesEventId: string | null;
   spaceId: string | null;
+  /** How autoscale treats this event occurrence; null for anything but events. */
+  autoscale: ResolvedAutoscaleMode | null;
 }
 
 export interface CalendarVisibility {

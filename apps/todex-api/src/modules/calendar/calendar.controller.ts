@@ -12,6 +12,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import {
+  CreateAutoscaleLockBodySchema,
   CreateCalendarEventBodySchema,
   CreateCalendarEventTemplateBodySchema,
   DeleteCalendarEventQuerySchema,
@@ -21,6 +22,7 @@ import {
   UpdateTimeDistributionBodySchema,
 } from "@repo/api/todex";
 import type {
+  CreateAutoscaleLockBody,
   CreateCalendarEventBody,
   CreateCalendarEventTemplateBody,
   DeleteCalendarEventQuery,
@@ -35,6 +37,7 @@ import {
   type WorkspaceRequest,
 } from "../../guards/workspace.guard";
 import { zodPipe } from "../../pipes/zod-validation.pipe";
+import { AutoscaleLocksService } from "./autoscale/autoscale-locks.service";
 import { CalendarEventsService } from "./calendar-events.service";
 import { CalendarTemplatesService } from "./calendar-templates.service";
 import { GoogleCalendarService } from "./google-calendar.service";
@@ -93,6 +96,33 @@ export class CalendarEventsController {
       eventId,
       query,
     );
+    return { ok: true };
+  }
+}
+
+@Controller("calendar/autoscale-locks")
+@UseGuards(WorkspaceGuard)
+export class AutoscaleLocksController {
+  constructor(private readonly locks: AutoscaleLocksService) {}
+
+  @Get()
+  list(@Req() request: WorkspaceRequest) {
+    return this.locks.list(request.workspaceId);
+  }
+
+  /** Locks a series' occurrences on a date range. */
+  @Post(":eventId")
+  create(
+    @Req() request: WorkspaceRequest,
+    @Param("eventId") eventId: string,
+    @Body(zodPipe(CreateAutoscaleLockBodySchema)) body: CreateAutoscaleLockBody,
+  ) {
+    return this.locks.create(request.workspaceId, eventId, body);
+  }
+
+  @Delete(":id")
+  async remove(@Req() request: WorkspaceRequest, @Param("id") lockId: string) {
+    await this.locks.remove(request.workspaceId, lockId);
     return { ok: true };
   }
 }

@@ -4,6 +4,7 @@ import { createContext, use, useEffect, useMemo, useState, type ReactNode } from
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AutoscaleLock,
   CalendarEvent,
   CalendarEventTemplate,
   ExecutionCalendar,
@@ -47,6 +48,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.from, range.to],
     queryFn: () => todexClient.calendar.events.list(range),
+  });
+  const locksQuery = useQuery({
+    queryKey: ["calendar-autoscale-locks"],
+    queryFn: todexClient.calendar.autoscaleLocks.list,
   });
   const templatesQuery = useQuery({
     queryKey: ["calendar-templates"],
@@ -122,6 +127,23 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
 
   const invalidateEvents = () =>
     queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
+
+  const invalidateLocks = () =>
+    queryClient.invalidateQueries({ queryKey: ["calendar-autoscale-locks"] });
+  const createLock = useMutation({
+    mutationFn: (input: { eventId: string; fromDate: string; untilDate: string | null }) =>
+      todexClient.calendar.autoscaleLocks.create(input.eventId, {
+        fromDate: input.fromDate,
+        untilDate: input.untilDate,
+      }),
+    onSuccess: invalidateLocks,
+    onError: () => toast.error("Could not lock the event"),
+  });
+  const removeLock = useMutation({
+    mutationFn: todexClient.calendar.autoscaleLocks.remove,
+    onSuccess: invalidateLocks,
+    onError: () => toast.error("Could not remove the lock"),
+  });
 
   const createEvent = useMutation({
     mutationFn: todexClient.calendar.events.create,
@@ -204,6 +226,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       state: {
         range,
         events: eventsQuery.data ?? [],
+        locks: locksQuery.data ?? [],
         templates: templatesQuery.data ?? [],
         tasks: tasksQuery.data ?? [],
         sessions: sessionsQuery.data?.sessions ?? [],
@@ -289,6 +312,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         updateTemplate: (templateId, body) =>
           updateTemplate.mutateAsync({ templateId, body }),
         removeTemplate: (templateId) => removeTemplate.mutateAsync(templateId),
+        createLock: (eventId, fromDate, untilDate) =>
+          createLock.mutateAsync({ eventId, fromDate, untilDate }),
+        removeLock: (lockId) => removeLock.mutateAsync(lockId),
         updateTask: (taskId, patch) =>
           updateTask.mutateAsync({ taskId, ...patch }),
         updateSessionTitle: (sessionId, title) =>
@@ -302,6 +328,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       range,
       eventsQuery.data,
       eventsQuery.isLoading,
+      locksQuery.data,
       templatesQuery.data,
       tasksQuery.data,
       sessionsQuery.data,
@@ -328,6 +355,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       createTemplate,
       updateTemplate,
       removeTemplate,
+      createLock,
+      removeLock,
       updateTask,
       queryClient,
     ],
@@ -415,6 +444,7 @@ interface CalendarContextValue {
   state: {
     range: { from: string; to: string };
     events: CalendarEvent[];
+    locks: AutoscaleLock[];
     templates: CalendarEventTemplate[];
     tasks: Task[];
     sessions: ExecutionCalendar["sessions"];
@@ -462,6 +492,12 @@ interface CalendarContextValue {
       body: unknown,
     ) => Promise<CalendarEventTemplate>;
     removeTemplate: (templateId: string) => Promise<{ ok: boolean }>;
+    createLock: (
+      eventId: string,
+      fromDate: string,
+      untilDate: string | null,
+    ) => Promise<AutoscaleLock>;
+    removeLock: (lockId: string) => Promise<{ ok: boolean }>;
     updateTask: (
       taskId: string,
       patch: {

@@ -75,6 +75,8 @@ import {
   UserPreferencesSchema,
   TimeDistributionSchema,
   UpdateTimeDistributionBodySchema,
+  AutoscaleLockSchema,
+  CreateAutoscaleLockBodySchema,
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
 } from "@repo/api/todex";
@@ -758,6 +760,23 @@ export const todexClient = {
     },
   },
   calendar: {
+    autoscaleLocks: {
+      list: () =>
+        call("get", "/v1/calendar/autoscale-locks", z.array(AutoscaleLockSchema)),
+      create: (eventId: string, body: unknown) =>
+        call(
+          "post",
+          `/v1/calendar/autoscale-locks/${eventId}`,
+          AutoscaleLockSchema,
+          CreateAutoscaleLockBodySchema.parse(body),
+        ),
+      remove: (lockId: string) =>
+        call(
+          "delete",
+          `/v1/calendar/autoscale-locks/${lockId}`,
+          z.object({ ok: z.boolean() }),
+        ),
+    },
     distribution: {
       get: () =>
         call("get", "/v1/calendar/distribution", TimeDistributionSchema),

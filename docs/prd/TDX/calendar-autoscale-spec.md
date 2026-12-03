@@ -32,7 +32,8 @@ Rejected alternatives:
   - `autoscale.controller.ts`: routes (see Contracts).
   - `calendar-push.queue.ts` and `calendar-push.worker.ts`: follow the `content-index.queue.ts` / `chunk.worker.ts` pattern. They are disabled in `NODE_ENV=test`.
 - New `src/modules/calendar/time-distribution.service.ts` + controller: CRUD for allocations, tiers and day bounds, plus the overview (allocated / planned / actual per Space for a day or a week).
-- `calendar-events.service.ts`: on `update` with `scope: "instance"` that changes `start`/`end`, set `autoscaleMode = "locked"` on the exception (hand-moved occurrences auto-lock). Accept `autoscaleMode` in create and update.
+- `calendar-events.service.ts`: when an occurrence of a series is moved or resized (a new or existing exception whose `start`/`end` changes), set `autoscaleMode = "locked"` on the exception, unless the request sends its own `autoscaleMode`. A moved one-off event is not auto-locked. Accept `autoscaleMode` in create and update.
+- New `autoscale/autoscale-locks.service.ts` + `AutoscaleLocksController`: list, add and remove date locks on a series (see Contracts).
 - `GoogleCalendarService`: add `pushEvents(userId, workspaceId, ids[])`, used by the worker. It reuses `pushRow`, which already sends `sendUpdates: "none"` and skips `organizerSelf = false`.
 - Actual time comes from `execution_sessions` (it already has `spaceId`) through the existing `ExecutionService.calendar` query logic.
 
@@ -41,7 +42,7 @@ Rejected alternatives:
 - New `calendar-day-panel.tsx`: per-Space allocated / planned / actual / left for the selected day, plus a week mode. It sits next to `calendar-schedule-panel.tsx`.
 - New `calendar-day-bounds.tsx`: edits today's start and end in the toolbar and offers a rescale.
 - New `calendar-rescale-preview.tsx`: ghost blocks on the grid, a moved/resized/dropped list, panel before → after, a deficit view, and Apply / Cancel / Undo.
-- `calendar-event-view.tsx`: mode selector (Locked / Fixed length / Flexible) and lock scope (this occurrence / series / date range).
+- `calendar-event-view.tsx` + new `calendar-autoscale.tsx`: mode selector (Locked / Fixed length / Flexible; "Same as series" on an edited occurrence), which sets the series mode when a series is open. "Lock this occurrence", a date-range lock and the series' lock list with Remove. The section shows the mode for the open date and why it is forced to Locked (no Space, someone else organizes the event).
 - `calendar-blocks.ts` / `calendar-grid.tsx`: a lock icon on Locked blocks, and a hover with Space, mode and share of the Space's day allocation.
 
 ## Data model
@@ -50,14 +51,14 @@ Rejected alternatives:
 | --- | --- |
 | `spaces` | `allocation_tier` enum `foundation \| p1 \| p2 \| p3`, nullable (null = no tier; engine treats it as P3) |
 | new `time_allocations` | `id`, `workspace_id`, `space_id` (FK cascade), `weekday` smallint 0–6 (0 = Sun, matches `TASK_WEEKDAYS`), `minutes`, `min_minutes`, `max_minutes`; unique `(space_id, weekday)`; checks `min ≤ minutes ≤ max` |
-| `calendar_events` | `autoscale_mode` enum `locked \| fixed_length \| flexible`, not null, default `flexible` (on a master it applies to the series, on an exception to that occurrence) |
+| `calendar_events` | `autoscale_mode` enum `locked \| fixed_length \| flexible`, nullable, no default. null = inherit: the series mode for an exception, Flexible otherwise. On a master it applies to the series, on an exception to that occurrence. Nullable so exceptions pulled from Google inherit the series mode. |
 | new `autoscale_locks` | `id`, `workspace_id`, `event_id` (series master, FK cascade), `from_date` date, `until_date` date null (null = open-ended). One occurrence = `from = until`. |
 | new `day_bounds` | `workspace_id`, `weekday`, `default_start_minute`, `default_end_minute` (minutes from local midnight; end may be up to 1800 so a day can end after midnight, for example 24:00 or 01:30); PK `(workspace_id, weekday)` |
 | new `day_overrides` | `workspace_id`, `date` (local `YYYY-MM-DD`), `start_minute`, `end_minute`, `applied_diff` jsonb null (undo payload for the last apply), `applied_at`; PK `(workspace_id, date)` |
 | new `autoscale_pieces` | `event_id` (new one-off event created by a split, FK cascade), `source_event_id`, `date`; lets undo and repeat rescale find split pieces |
 | `user_preferences` | `sleep_mode` enum `derived \| blocks` default `derived`, `sleep_min_minutes` default 480 |
 
-Effective mode for an occurrence, first match wins: event has no Space → `locked`; `organizerSelf = false` → `locked`; an `autoscale_locks` row covers the date → `locked`; the exception's `autoscale_mode`; the master's `autoscale_mode`.
+Effective mode for an occurrence, first match wins: event has no Space → `locked`; `organizerSelf = false` → `locked`; an `autoscale_locks` row covers the date → `locked`; the exception's `autoscale_mode`; the master's `autoscale_mode`; Flexible. The resolver is `resolveAutoscaleMode` in `@repo/api/todex` (`autoscale.ts`), shared by the API and the web. The lock date is the occurrence's original local date.
 
 ## Contracts
 
@@ -93,6 +94,8 @@ Routes (all `WorkspaceGuard`, Zod-validated like `calendar.controller.ts`):
 | Method | Path | Body / query → result |
 | --- | --- | --- |
 | GET / PUT | `/calendar/distribution` | allocations, tiers and day bounds for the workspace; PUT replaces only the listed Spaces and weekdays |
+| GET | `/calendar/autoscale-locks` | the workspace's date locks |
+| POST / DELETE | `/calendar/autoscale-locks/:eventId` / `:id` | `{ fromDate, untilDate \| null }` adds a lock on a series (400 for a one-off event); DELETE removes one |
 | GET | `/calendar/overview?from&to&timeZone` | per Space and per day: allocated, planned, actual |
 | PUT | `/calendar/days/:date` | `{ start, end }` saves the override (no rescale) |
 | POST | `/calendar/autoscale/preview` | `RescaleRequest` → `RescalePreview` |
@@ -146,7 +149,7 @@ Not verified / risky:
 - Depends on: none.
 - Acceptance: tests for the resolver order; dragging an occurrence sets Locked on its exception; a date-range lock covers exactly those dates; existing events read as Flexible.
 - Verify: `pnpm --filter todex-api test -- calendar` and `pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 4: Time overview (day panel, week totals, hover)
 

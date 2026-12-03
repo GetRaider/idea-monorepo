@@ -3,7 +3,9 @@ import { Module } from "@nestjs/common";
 import { RelationsModule } from "../relations/relations.module";
 import { WorkspaceModule } from "../workspace/workspace.module";
 import { CalendarEventsService } from "./calendar-events.service";
+import { AutoscaleLocksService } from "./autoscale/autoscale-locks.service";
 import {
+  AutoscaleLocksController,
   CalendarEventsController,
   CalendarTemplatesController,
   GoogleCalendarController,
@@ -16,12 +18,14 @@ import { TimeDistributionService } from "./time-distribution.service";
 @Module({
   imports: [WorkspaceModule, RelationsModule],
   controllers: [
+    AutoscaleLocksController,
     CalendarEventsController,
     CalendarTemplatesController,
     GoogleCalendarController,
     TimeDistributionController,
   ],
   providers: [
+    AutoscaleLocksService,
     CalendarEventsService,
     CalendarTemplatesService,
     GoogleCalendarService,

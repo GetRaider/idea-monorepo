@@ -492,6 +492,8 @@ export function CalendarGrid() {
                   start: body.start,
                   end: body.end,
                   allDay: body.allDay,
+                  spaceId: body.spaceId,
+                  recurrence: body.recurrence,
                   timeZone,
                 });
               }

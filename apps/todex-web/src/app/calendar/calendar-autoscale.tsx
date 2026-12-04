@@ -81,7 +81,7 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
   }
 
   return (
-    <section className="flex flex-col gap-2 rounded-md border border-border p-2">
+    <section className="flex flex-col gap-2">
       <Label className="text-xs text-muted-foreground" htmlFor="autoscale-mode">
         {modeLabel(view.editsOccurrence, view.seriesId)}
       </Label>

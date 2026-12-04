@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, cn } from "@repo/ui";
 
-import { CloseIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import { formatSignedDuration } from "./calendar-day-panel-helpers";
@@ -17,6 +16,7 @@ import {
   spaceRowNote,
 } from "./calendar-rescale-helpers";
 import { formatClock, formatDuration } from "./time-distribution-helpers";
+import { PANEL_ASIDE, PanelHeader } from "./calendar-panel-ui";
 
 /** What a rescale of the rest of the day would change; nothing is written. */
 export function CalendarRescalePanel() {
@@ -48,24 +48,15 @@ export function CalendarRescalePanel() {
 
   return (
     <aside
-      className="flex w-80 shrink-0 flex-col border-l border-border"
+      className={PANEL_ASIDE}
       aria-label="Rescale preview"
     >
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-sm font-medium">
-          Rescale {formatClock(rescaleWindowStart(rescale, new Date()))}–
-          {formatClock(rescale.window.end)}
-        </span>
-        <button
-          type="button"
-          aria-label="Close rescale preview"
-          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
-          onClick={clearRescale}
-        >
-          <CloseIcon size={14} />
-        </button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-3">
+      <PanelHeader
+        title={`Rescale ${formatClock(rescaleWindowStart(rescale, new Date()))}–${formatClock(rescale.window.end)}`}
+        closeLabel="Close rescale preview"
+        onClose={clearRescale}
+      />
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
         {rescale.deficit ? (
           <section
             className="rounded-md border border-destructive/40 p-2 text-sm"

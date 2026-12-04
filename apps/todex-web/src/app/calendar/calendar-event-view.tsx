@@ -1,7 +1,24 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Checkbox, Input, Label, Textarea } from "@repo/ui";
+import {
+  AlignLeft,
+  Clock,
+  Gauge,
+  Layers,
+  ListChecks,
+  Repeat,
+  Trash2,
+  Users,
+} from "lucide-react";
+import {
+  Button,
+  Checkbox,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  cn,
+} from "@repo/ui";
 import {
   formatTaskRecurrence,
   type CalendarEvent,
@@ -13,6 +30,18 @@ import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
 import { deviceTimeZone, withAllDay } from "./calendar-datetime";
 import { useCalendar, type CalendarComposer } from "./calendar-provider";
 import { CalendarAutoscaleSection } from "./calendar-autoscale";
+import {
+  DetailRow,
+  GHOST_FIELD,
+  PanelIconButton,
+  PanelSection,
+  RsvpField,
+  SegmentedTabs,
+  SidePanel,
+  SpaceField,
+  TitleField,
+  WhenEditor,
+} from "./calendar-panel-ui";
 import { TaskScopePicker } from "./calendar-task-scope";
 import { CalendarWhenFields } from "./calendar-when";
 
@@ -20,7 +49,8 @@ export function CalendarEventView() {
   const {
     state: { selectedEvent, composer },
   } = useCalendar();
-  if (composer) return <CreateEventEditor key={composerKey(composer)} draft={composer} />;
+  if (composer)
+    return <CreateEventEditor key={composerKey(composer)} draft={composer} />;
   if (!selectedEvent) return null;
   return <EventEditor key={selectedEvent.id} event={selectedEvent} />;
 }
@@ -31,228 +61,143 @@ function EventEditor({ event }: { event: CalendarEvent }) {
     actions: { closeEvent, updateEvent, editEvent, removeEvent },
   } = useCalendar();
   const locked = !event.organizerSelf;
-  const [title, setTitle] = useState(event.title);
-  const [allDay, setAllDay] = useState(event.allDay);
-  const [start, setStart] = useState(event.start);
-  const [end, setEnd] = useState(event.end);
-  const [spaceId, setSpaceId] = useState<string | null>(event.spaceId);
-  const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(event.recurrence);
-  const [participants, setParticipants] = useState(event.participants.join(", "));
-  const [description, setDescription] = useState(event.description);
-  const [taskScope, setTaskScope] = useState(event.taskScope);
+  const repeating = Boolean(event.recurrence || event.rawRrule);
+  const [fields, setFields] = useState<EventFields>(() => ({
+    title: event.title,
+    allDay: event.allDay,
+    start: event.start,
+    end: event.end,
+    spaceId: event.spaceId,
+    recurrence: event.recurrence,
+    participants: event.participants.join(", "),
+    description: event.description,
+    taskScope: event.taskScope,
+  }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timeZone = event.timeZone || deviceTimeZone();
-  const emails = participants
-    .split(",")
-    .map((email) => email.trim())
-    .filter(Boolean);
+  const emails = parseEmails(fields.participants);
   const emailsValid = emails.every((email) => email.includes("@"));
   const dirty =
-    title.trim() !== event.title ||
-    allDay !== event.allDay ||
-    start !== event.start ||
-    end !== event.end ||
-    spaceId !== event.spaceId ||
-    JSON.stringify(recurrence) !== JSON.stringify(event.recurrence) ||
-    description !== event.description ||
-    JSON.stringify(taskScope) !== JSON.stringify(event.taskScope) ||
+    fields.title.trim() !== event.title ||
+    fields.allDay !== event.allDay ||
+    fields.start !== event.start ||
+    fields.end !== event.end ||
+    fields.spaceId !== event.spaceId ||
+    JSON.stringify(fields.recurrence) !== JSON.stringify(event.recurrence) ||
+    fields.description !== event.description ||
+    JSON.stringify(fields.taskScope) !== JSON.stringify(event.taskScope) ||
     emails.join(",") !== event.participants.join(",");
   const canSave = Boolean(
     !locked &&
       dirty &&
-      title.trim() &&
-      Date.parse(start) < Date.parse(end) &&
+      fields.title.trim() &&
+      Date.parse(fields.start) < Date.parse(fields.end) &&
       emailsValid,
   );
 
-  function changeAllDay(next: boolean) {
-    const range = withAllDay(start, end, next);
-    setAllDay(next);
-    setStart(range.start);
-    setEnd(range.end);
+  function save() {
+    if (!canSave) return;
+    setError(null);
+    setPending(true);
+    void editEvent(event.id, occurrence ?? null, {
+      title: fields.title.trim(),
+      start: fields.start,
+      end: fields.end,
+      allDay: fields.allDay,
+      spaceId: fields.spaceId,
+      timeZone,
+      ...(event.rawRrule ? {} : { recurrence: fields.recurrence }),
+      description: fields.description,
+      taskScope: fields.taskScope,
+      participants: emails,
+    })
+      .catch(() => setError("Could not save the event"))
+      .finally(() => setPending(false));
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-xs text-muted-foreground">Event</span>
-        <Button type="button" size="sm" variant="ghost" onClick={closeEvent}>
-          Close
-        </Button>
-      </div>
-      <form
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
-        onSubmit={(submitEvent) => {
-          submitEvent.preventDefault();
-          if (!canSave) return;
-          setError(null);
-          setPending(true);
-          void editEvent(event.id, occurrence ?? null, {
-            title: title.trim(),
-            start,
-            end,
-            allDay,
-            spaceId,
-            timeZone,
-            ...(event.rawRrule ? {} : { recurrence }),
-            description,
-            taskScope,
-            participants: emails,
-          })
-            .catch(() => setError("Could not save the event"))
-            .finally(() => setPending(false));
-        }}
-      >
-        <Input
-          value={title}
-          disabled={locked}
-          aria-label="Title"
-          onChange={(input) => setTitle(input.target.value)}
-        />
-        <SpaceSelect
-          boards={boards}
-          spaceId={spaceId}
-          disabled={locked}
-          tasksSelected={taskScope.length > 0}
-          onChange={(next) => {
-            if (taskScope.length > 0 && next !== spaceId) {
-              if (!window.confirm("Changing space clears the selected tasks.")) return;
-              setTaskScope([]);
+    <SidePanel
+      title={repeating ? "Repeating event" : "Event"}
+      onClose={closeEvent}
+      actions={
+        locked ? null : (
+          <DeleteButton
+            repeating={repeating}
+            canDeleteOne={Boolean(occurrence && repeating)}
+            onDelete={(scope) =>
+              void (scope === "instance"
+                ? removeEvent(event.id, "instance", occurrence ?? undefined)
+                : removeEvent(event.id, repeating ? "series" : undefined))
             }
-            setSpaceId(next);
-          }}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={allDay}
-            disabled={locked}
-            onCheckedChange={(checked) => changeAllDay(checked === true)}
           />
-          All day
-        </label>
-        <CalendarWhenFields
-          allDay={allDay}
-          start={start}
-          end={end}
-          disabled={locked}
-          onStart={setStart}
-          onEnd={setEnd}
-        />
-        <Field label="Repeat">
-          {locked || event.rawRrule ? (
-            <p className="text-sm">
-              {event.rawRrule
-                ? "Custom repeat from Google Calendar"
-                : event.recurrence
-                  ? formatTaskRecurrence(event.recurrence)
-                  : "Doesn't repeat"}
-            </p>
-          ) : (
-            <TaskRecurrencePicker
-              recurrence={recurrence}
-              scheduleDate={start}
-              dueDate={null}
-              detail=""
-              onChange={setRecurrence}
-            />
-          )}
-        </Field>
-        <CalendarAutoscaleSection event={event} />
-        <div className="flex gap-1">
-          {RSVP_OPTIONS.map((option) => (
+        )
+      }
+      footer={
+        locked ? (
+          <p className="text-xs text-muted-foreground">
+            Only the organizer can edit this event.
+          </p>
+        ) : (
+          <>
+            {error ? (
+              <p className="mr-auto text-xs text-destructive">{error}</p>
+            ) : (
+              <span className="mr-auto" />
+            )}
             <Button
-              key={option.status}
               type="button"
               size="sm"
-              variant={event.rsvpStatus === option.status ? "solid" : "ghost"}
-              onClick={() => saveRsvp(option.status)}
+              variant="ghost"
+              onClick={closeEvent}
             >
-              {option.label}
-            </Button>
-          ))}
-        </div>
-        <Field label="Participants">
-          <Input
-            value={participants}
-            disabled={locked}
-            placeholder="name@email.com, …"
-            onChange={(input) => setParticipants(input.target.value)}
-          />
-        </Field>
-        <Field label="Task scope">
-          <TaskScopePicker
-            boards={boards}
-            tasks={tasks}
-            value={taskScope}
-            selection="multiple"
-            spaceId={spaceId}
-            disabled={locked}
-            onChange={setTaskScope}
-          />
-        </Field>
-        <Field label="Description">
-          <Textarea
-            value={description}
-            disabled={locked}
-            rows={5}
-            onChange={(input) => setDescription(input.target.value)}
-          />
-        </Field>
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
-        {emailsValid ? null : (
-          <p className="text-xs text-destructive">Participants need an email address.</p>
-        )}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pb-8 pt-4">
-          {locked ? null : (
-            <Button type="button" size="sm" variant="ghost" onClick={closeEvent}>
               Cancel
             </Button>
-          )}
-          {locked ? null : (
             <Button
-              type="submit"
+              type="button"
               size="sm"
               variant="solid"
               disabled={!canSave || pending}
+              onClick={save}
             >
               Save
             </Button>
-          )}
-          {locked ? null : occurrence && (event.recurrence || event.rawRrule) ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => void removeEvent(event.id, "instance", occurrence)}
-            >
-              Delete this
-            </Button>
-          ) : null}
-          {locked ? null : (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                void removeEvent(
-                  event.id,
-                  event.recurrence || event.rawRrule ? "series" : undefined,
-                )
-              }
-            >
-              {event.recurrence || event.rawRrule ? "Delete series" : "Delete"}
-            </Button>
-          )}
-        </div>
+          </>
+        )
+      }
+    >
+      <form
+        className="flex flex-col"
+        onSubmit={(submitEvent) => {
+          submitEvent.preventDefault();
+          save();
+        }}
+      >
+        <EventFieldsBody
+          fields={fields}
+          locked={locked}
+          rawRrule={event.rawRrule}
+          boards={boards}
+          tasks={tasks}
+          emailsValid={emailsValid}
+          rsvp={
+            locked || event.rsvpStatus ? (
+              <RsvpField value={event.rsvpStatus} onChange={saveRsvp} />
+            ) : null
+          }
+          onChange={setFields}
+        />
       </form>
-    </aside>
+      <PanelSection icon={Gauge} title="Autoscale">
+        <CalendarAutoscaleSection event={event} />
+      </PanelSection>
+    </SidePanel>
   );
 
   function saveRsvp(status: CalendarRsvpStatus) {
     void updateEvent(event.id, {
       rsvpStatus: event.rsvpStatus === status ? null : status,
-      ...(occurrence && (event.recurrence || event.rawRrule)
+      ...(occurrence && repeating
         ? { scope: "instance", originalStart: occurrence }
         : {}),
     });
@@ -265,239 +210,387 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
     actions: { closeComposer, createEvent, updateTask },
   } = useCalendar();
   const [kind, setKind] = useState(draft.kind);
-  const [title, setTitle] = useState(draft.title);
   const [taskId, setTaskId] = useState(draft.taskId);
-  const [allDay, setAllDay] = useState(draft.allDay);
-  const [start, setStart] = useState(draft.start);
-  const [end, setEnd] = useState(draft.end);
-  const [spaceId, setSpaceId] = useState<string | null>(null);
-  const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(null);
-  const [participants, setParticipants] = useState("");
-  const [description, setDescription] = useState("");
-  const [taskScope, setTaskScope] = useState<string[]>([]);
+  const [fields, setFields] = useState<EventFields>({
+    title: draft.title,
+    allDay: draft.allDay,
+    start: draft.start,
+    end: draft.end,
+    spaceId: null,
+    recurrence: null,
+    participants: "",
+    description: "",
+    taskScope: [],
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timeZone = deviceTimeZone();
-  const emails = participants
-    .split(",")
-    .map((email) => email.trim())
-    .filter(Boolean);
+  const emails = parseEmails(fields.participants);
   const emailsValid = emails.every((email) => email.includes("@"));
   const canCreate =
-    Date.parse(start) < Date.parse(end) &&
+    Date.parse(fields.start) < Date.parse(fields.end) &&
     emailsValid &&
-    (kind === "event" ? title.trim().length > 0 : Boolean(taskId));
+    (kind === "event" ? fields.title.trim().length > 0 : Boolean(taskId));
 
-  function changeAllDay(next: boolean) {
-    const range = withAllDay(start, end, next);
-    setAllDay(next);
-    setStart(range.start);
-    setEnd(range.end);
+  function create() {
+    if (!canCreate) return;
+    setError(null);
+    setPending(true);
+    const request =
+      kind === "task"
+        ? updateTask(taskId, { startAt: fields.start, endAt: fields.end })
+        : createEvent({
+            title: fields.title.trim(),
+            start: fields.start,
+            end: fields.end,
+            allDay: fields.allDay,
+            spaceId: fields.spaceId,
+            timeZone,
+            recurrence: fields.recurrence,
+            description: fields.description,
+            taskScope: fields.taskScope,
+            participants: emails,
+          });
+    void request
+      .then(() => closeComposer())
+      .catch(() => setError("Could not create the event"))
+      .finally(() => setPending(false));
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-xs text-muted-foreground">
-          {kind === "task" ? "New task" : "New event"}
-        </span>
-        <Button type="button" size="sm" variant="ghost" onClick={closeComposer}>
-          Close
-        </Button>
-      </div>
+    <SidePanel
+      header={
+        <SegmentedTabs
+          value={kind}
+          options={[
+            { value: "event", label: "Event" },
+            { value: "task", label: "Task" },
+          ]}
+          onChange={setKind}
+        />
+      }
+      onClose={closeComposer}
+      footer={
+        <>
+          {error ? (
+            <p className="mr-auto text-xs text-destructive">{error}</p>
+          ) : (
+            <span className="mr-auto" />
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={closeComposer}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="solid"
+            disabled={!canCreate || pending}
+            onClick={create}
+          >
+            {kind === "task" ? "Schedule" : "Create"}
+          </Button>
+        </>
+      }
+    >
       <form
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
+        className="flex flex-col"
         onSubmit={(submitEvent) => {
           submitEvent.preventDefault();
-          if (!canCreate) return;
-          setError(null);
-          setPending(true);
-          const request =
-            kind === "task"
-              ? updateTask(taskId, {
-                  startAt: start,
-                  endAt: end,
-                })
-              : createEvent({
-                  title: title.trim(),
-                  start,
-                  end,
-                  allDay,
-                  spaceId,
-                  timeZone,
-                  recurrence,
-                  description,
-                  taskScope,
-                  participants: emails,
-                });
-          void request
-            .then(() => closeComposer())
-            .catch(() => setError("Could not create the event"))
-            .finally(() => setPending(false));
+          create();
         }}
       >
-        <Field label="Type">
-          <select
-            aria-label="Type"
-            value={kind}
-            className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm"
-            onChange={(event) => setKind(event.target.value === "task" ? "task" : "event")}
-          >
-            <option value="event">Event</option>
-            <option value="task">Task</option>
-          </select>
-        </Field>
         {kind === "event" ? (
-          <>
-            <Input
-              value={title}
-              aria-label="Title"
-              placeholder="Event title"
-              onChange={(input) => setTitle(input.target.value)}
-            />
-            <SpaceSelect
-              boards={boards}
-              spaceId={spaceId}
-              tasksSelected={taskScope.length > 0}
-              onChange={(next) => {
-                if (taskScope.length > 0 && next !== spaceId) {
-                  if (!window.confirm("Changing space clears the selected tasks.")) return;
-                  setTaskScope([]);
-                }
-                setSpaceId(next);
-              }}
-            />
-          </>
-        ) : (
-          <Field label="Task">
-            <TaskScopePicker
-              boards={boards}
-              tasks={tasks}
-              value={taskId ? [taskId] : []}
-              selection="single"
-              onChange={(taskIds) => setTaskId(taskIds[0] ?? "")}
-            />
-          </Field>
-        )}
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={allDay}
-            onCheckedChange={(checked) => changeAllDay(checked === true)}
+          <EventFieldsBody
+            autoFocus
+            fields={fields}
+            locked={false}
+            rawRrule={null}
+            boards={boards}
+            tasks={tasks}
+            emailsValid={emailsValid}
+            onChange={setFields}
           />
-          All day
-        </label>
-        <CalendarWhenFields
-          allDay={allDay}
-          start={start}
-          end={end}
-          onStart={setStart}
-          onEnd={setEnd}
-        />
-        {kind === "event" ? (
-          <>
-            <Field label="Repeat">
-              <TaskRecurrencePicker
-                recurrence={recurrence}
-                scheduleDate={start}
-                dueDate={null}
-                detail=""
-                onChange={setRecurrence}
-              />
-            </Field>
-            <Field label="Participants">
-              <Input
-                value={participants}
-                placeholder="name@email.com, …"
-                onChange={(input) => setParticipants(input.target.value)}
-              />
-            </Field>
-            <Field label="Task scope">
+        ) : (
+          <div className="flex flex-col gap-3 px-4 py-4">
+            <DetailRow icon={ListChecks} label="Task">
               <TaskScopePicker
                 boards={boards}
                 tasks={tasks}
-                value={taskScope}
-                selection="multiple"
-                spaceId={spaceId}
-                onChange={setTaskScope}
+                value={taskId ? [taskId] : []}
+                selection="single"
+                onChange={(taskIds) => setTaskId(taskIds[0] ?? "")}
               />
-            </Field>
-            <Field label="Description">
-              <Textarea
-                value={description}
-                rows={5}
-                onChange={(input) => setDescription(input.target.value)}
-              />
-            </Field>
-          </>
-        ) : null}
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
-        {emailsValid ? null : (
-          <p className="text-xs text-destructive">Participants need an email address.</p>
+            </DetailRow>
+            <WhenRow
+              fields={fields}
+              locked={false}
+              onChange={(change) =>
+                setFields((current) => ({ ...current, ...change }))
+              }
+            />
+          </div>
         )}
-        <div className="mt-auto flex items-center gap-2 pb-8 pt-4">
-          <Button type="button" size="sm" variant="ghost" onClick={closeComposer}>
-            Cancel
-          </Button>
-          <Button type="submit" size="sm" variant="solid" disabled={!canCreate || pending}>
-            Create
-          </Button>
-        </div>
       </form>
-    </aside>
+    </SidePanel>
   );
+}
+
+/** Title and icon rows shared by the new-event and event panels. */
+function EventFieldsBody({
+  fields,
+  locked,
+  rawRrule,
+  boards,
+  tasks,
+  emailsValid,
+  rsvp,
+  autoFocus,
+  onChange,
+}: {
+  fields: EventFields;
+  locked: boolean;
+  rawRrule: string | null;
+  boards: Parameters<typeof TaskScopePicker>[0]["boards"];
+  tasks: Parameters<typeof TaskScopePicker>[0]["tasks"];
+  emailsValid: boolean;
+  rsvp?: ReactNode;
+  autoFocus?: boolean;
+  onChange: (update: (current: EventFields) => EventFields) => void;
+}) {
+  function set(change: Partial<EventFields>) {
+    onChange((current) => ({ ...current, ...change }));
+  }
+
+  return (
+    <div className="flex flex-col gap-3 px-4 py-4">
+      <div className="-mx-2">
+        <TitleField
+          value={fields.title}
+          disabled={locked}
+          autoFocus={autoFocus}
+          onChange={(title) => set({ title })}
+        />
+      </div>
+      {rsvp}
+      <WhenRow fields={fields} locked={locked} onChange={set} />
+      <DetailRow icon={Repeat} label="Repeat">
+        {locked || rawRrule ? (
+          <span className="px-2 py-1.5 text-sm text-muted-foreground">
+            {rawRrule
+              ? "Custom repeat from Google Calendar"
+              : fields.recurrence
+                ? formatTaskRecurrence(fields.recurrence)
+                : "Doesn't repeat"}
+          </span>
+        ) : (
+          <div className="px-2">
+            <TaskRecurrencePicker
+              recurrence={fields.recurrence}
+              scheduleDate={fields.start}
+              dueDate={null}
+              detail=""
+              onChange={(recurrence) => set({ recurrence })}
+            />
+          </div>
+        )}
+      </DetailRow>
+      <DetailRow icon={Layers} label="Space">
+        <SpaceField
+          boards={boards}
+          spaceId={fields.spaceId}
+          disabled={locked}
+          requireSpace={fields.taskScope.length > 0}
+          onChange={(spaceId) => {
+            if (fields.taskScope.length > 0 && spaceId !== fields.spaceId) {
+              if (!window.confirm("Changing space clears the selected tasks."))
+                return;
+              set({ spaceId, taskScope: [] });
+              return;
+            }
+            set({ spaceId });
+          }}
+        />
+      </DetailRow>
+      <DetailRow icon={Users} label="Guests">
+        <input
+          value={fields.participants}
+          disabled={locked}
+          aria-label="Guests"
+          placeholder="Add guests by email"
+          className={cn(GHOST_FIELD, !emailsValid && "text-destructive")}
+          onChange={(input) => set({ participants: input.target.value })}
+        />
+        {emailsValid ? null : (
+          <p className="px-2 text-xs text-destructive">
+            Separate guest emails with commas.
+          </p>
+        )}
+      </DetailRow>
+      <DetailRow icon={ListChecks} label="Tasks">
+        <TaskScopePicker
+          boards={boards}
+          tasks={tasks}
+          value={fields.taskScope}
+          selection="multiple"
+          spaceId={fields.spaceId}
+          disabled={locked}
+          onChange={(taskScope) => set({ taskScope })}
+        />
+      </DetailRow>
+      <DetailRow icon={AlignLeft} label="Description">
+        <textarea
+          value={fields.description}
+          disabled={locked}
+          aria-label="Description"
+          placeholder="Add description"
+          rows={3}
+          className={cn(GHOST_FIELD, "h-auto min-h-16 resize-y py-1.5")}
+          onChange={(input) => set({ description: input.target.value })}
+        />
+      </DetailRow>
+    </div>
+  );
+}
+
+/** Date and times; multi-day ranges get separate start and end pickers. */
+function WhenRow({
+  fields,
+  locked,
+  onChange,
+}: {
+  fields: EventFields;
+  locked: boolean;
+  onChange: (change: Partial<EventFields>) => void;
+}) {
+  const spansDays =
+    fields.allDay ||
+    Date.parse(fields.end) - Date.parse(fields.start) >= 24 * 60 * 60_000;
+
+  return (
+    <DetailRow icon={Clock} label="When">
+      {spansDays ? (
+        <div className="flex flex-col gap-2 px-2">
+          <CalendarWhenFields
+            allDay={fields.allDay}
+            start={fields.start}
+            end={fields.end}
+            disabled={locked}
+            onStart={(start) => onChange({ start })}
+            onEnd={(end) => onChange({ end })}
+          />
+        </div>
+      ) : (
+        <WhenEditor
+          start={fields.start}
+          end={fields.end}
+          allDay={false}
+          disabled={locked}
+          onChange={onChange}
+        />
+      )}
+      <label className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
+        <Checkbox
+          checked={fields.allDay}
+          disabled={locked}
+          onCheckedChange={(checked) =>
+            onChange({
+              allDay: checked === true,
+              ...withAllDay(fields.start, fields.end, checked === true),
+            })
+          }
+        />
+        All day
+      </label>
+    </DetailRow>
+  );
+}
+
+/** Trash icon; for a repeating event it asks whether to delete one or all. */
+function DeleteButton({
+  repeating,
+  canDeleteOne,
+  onDelete,
+}: {
+  repeating: boolean;
+  canDeleteOne: boolean;
+  onDelete: (scope: "instance" | "all") => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!repeating) {
+    return (
+      <PanelIconButton
+        label="Delete event"
+        tone="danger"
+        onClick={() => onDelete("all")}
+      >
+        <Trash2 size={16} />
+      </PanelIconButton>
+    );
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Delete event"
+          title="Delete event"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-destructive"
+        >
+          <Trash2 size={16} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-52 flex-col gap-1 p-1">
+        {canDeleteOne ? (
+          <button
+            type="button"
+            className="rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
+            onClick={() => {
+              setOpen(false);
+              onDelete("instance");
+            }}
+          >
+            Delete this event
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-accent"
+          onClick={() => {
+            setOpen(false);
+            onDelete("all");
+          }}
+        >
+          Delete all events
+        </button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function parseEmails(text: string) {
+  return text
+    .split(",")
+    .map((email) => email.trim())
+    .filter(Boolean);
 }
 
 function composerKey(draft: CalendarComposer) {
   return `${draft.kind}:${draft.start}:${draft.end}:${draft.taskId}:${draft.title}`;
 }
 
-function SpaceSelect({
-  boards,
-  spaceId,
-  disabled,
-  tasksSelected,
-  onChange,
-}: {
-  boards: { id: string; name: string }[];
+interface EventFields {
+  title: string;
+  allDay: boolean;
+  start: string;
+  end: string;
   spaceId: string | null;
-  disabled?: boolean;
-  tasksSelected: boolean;
-  onChange: (spaceId: string | null) => void;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm">
-      Space
-      <select
-        aria-label="Space"
-        disabled={disabled}
-        value={spaceId ?? ""}
-        className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm"
-        onChange={(event) => onChange(event.target.value || null)}
-      >
-        <option value="" disabled={tasksSelected}>
-          No space
-        </option>
-        {boards.map((board) => (
-          <option key={board.id} value={board.id}>
-            {board.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  recurrence: TaskRecurrence | null;
+  participants: string;
+  description: string;
+  taskScope: string[];
 }
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-const RSVP_OPTIONS: { status: CalendarRsvpStatus; label: string }[] = [
-  { status: "yes", label: "Yes" },
-  { status: "no", label: "No" },
-  { status: "maybe", label: "Maybe" },
-];

@@ -7,6 +7,7 @@ import { Button, cn } from "@repo/ui";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { useCalendar } from "./calendar-provider";
+import { PANEL_ASIDE, PanelHeader } from "./calendar-panel-ui";
 
 export function CalendarTaskView() {
   const {
@@ -38,14 +39,9 @@ export function CalendarTaskView() {
   );
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-xs text-muted-foreground">Task</span>
-        <Button type="button" size="sm" variant="ghost" onClick={closeTask}>
-          Close
-        </Button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-10">
+    <aside className={PANEL_ASIDE}>
+      <PanelHeader title="Task" onClose={closeTask} />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4 pb-10">
         <select
           aria-label="Space"
           value={activeSpaceId}

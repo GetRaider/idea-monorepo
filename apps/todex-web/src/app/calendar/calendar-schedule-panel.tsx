@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { Draggable } from "@fullcalendar/interaction";
-import { Button, cn } from "@repo/ui";
+import { Button } from "@repo/ui";
 import type { CalendarEventTemplate } from "@repo/api/todex";
 
-import { CloseIcon, PlusIcon } from "@components/icons";
+import { PlusIcon } from "@components/icons";
 
 import { useCalendar } from "./calendar-provider";
+import { PANEL_ASIDE, PanelHeader, SegmentedTabs } from "./calendar-panel-ui";
 
 export function CalendarSchedulePanel() {
   const {
@@ -70,27 +71,21 @@ export function CalendarSchedulePanel() {
   }, [tab, templates, tasks, needle]);
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 flex-1 rounded-lg bg-surface p-0.5">
-          <TabButton active={tab === "events"} onClick={() => setTab("events")}>
-            Events
-          </TabButton>
-          <TabButton active={tab === "tasks"} onClick={() => setTab("tasks")}>
-            Tasks
-          </TabButton>
-        </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-7 w-7 shrink-0"
-          aria-label="Close schedule"
-          onClick={() => setScheduleOpen(false)}
-        >
-          <CloseIcon size={14} />
-        </Button>
-      </div>
+    <aside className={PANEL_ASIDE}>
+      <PanelHeader
+        title={
+          <SegmentedTabs
+            value={tab}
+            options={[
+              { value: "events", label: "Events" },
+              { value: "tasks", label: "Tasks" },
+            ]}
+            onChange={setTab}
+          />
+        }
+        closeLabel="Close schedule"
+        onClose={() => setScheduleOpen(false)}
+      />
       <div className="flex items-center gap-2 px-3 pt-3">
         <input
           value={query}
@@ -221,29 +216,6 @@ function SpaceSelect({
         </option>
       ))}
     </select>
-  );
-}
-
-function TabButton({
-  active,
-  children,
-  onClick,
-}: {
-  active: boolean;
-  children: string;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        "flex-1 rounded-md py-1 text-xs font-medium",
-        active ? "bg-accent text-foreground" : "text-muted-foreground",
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </button>
   );
 }
 

@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { Button, cn } from "@repo/ui";
 import { addDaysToDate, formatWallDate } from "@repo/api/todex";
 
-import { CloseIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import { deviceTimeZone } from "./calendar-datetime";
@@ -19,6 +18,7 @@ import {
 } from "./calendar-day-panel-helpers";
 import { useCalendar } from "./calendar-provider";
 import { formatDuration } from "./time-distribution-helpers";
+import { PANEL_ASIDE, PanelHeader, SegmentedTabs } from "./calendar-panel-ui";
 
 /** Allocated / planned / actual / left per Space for one day or one week. */
 export function CalendarDayPanel() {
@@ -42,25 +42,21 @@ export function CalendarDayPanel() {
   const step = span === "day" ? 1 : 7;
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-2">
-        <div className="flex min-w-0 flex-1 rounded-lg bg-surface p-0.5">
-          <SpanButton active={span === "day"} onClick={() => setSpan("day")}>
-            Day
-          </SpanButton>
-          <SpanButton active={span === "week"} onClick={() => setSpan("week")}>
-            Week
-          </SpanButton>
-        </div>
-        <button
-          type="button"
-          aria-label="Close time panel"
-          className="inline-flex size-7 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
-          onClick={() => setTimeOpen(false)}
-        >
-          <CloseIcon size={14} />
-        </button>
-      </div>
+    <aside className={PANEL_ASIDE}>
+      <PanelHeader
+        title={
+          <SegmentedTabs
+            value={span}
+            options={[
+              { value: "day", label: "Day" },
+              { value: "week", label: "Week" },
+            ]}
+            onChange={setSpan}
+          />
+        }
+        closeLabel="Close time panel"
+        onClose={() => setTimeOpen(false)}
+      />
       <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
         <Button
           type="button"
@@ -174,30 +170,6 @@ function Stat({
         {value}
       </dd>
     </div>
-  );
-}
-
-function SpanButton({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      className={cn(
-        "flex-1 rounded-md px-2 py-1 text-xs",
-        active ? "bg-background font-medium" : "text-muted-foreground",
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </button>
   );
 }
 

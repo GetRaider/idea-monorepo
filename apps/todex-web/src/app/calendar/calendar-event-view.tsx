@@ -2,17 +2,20 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  Bus,
+  CalendarDays,
+  Hourglass,
   Clock,
   Layers,
   Link2,
+  Plus,
   MoveHorizontal,
   RefreshCw,
   Sun,
   Trash2,
   Users,
+  X,
 } from "lucide-react";
-import { Button, Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 import type {
   AutoscaleMode,
   CalendarEvent,
@@ -126,7 +129,6 @@ function EventEditor({ event }: { event: CalendarEvent }) {
   return (
     <SidePanel
       className={EVENT_PANEL_ASIDE}
-      title={repeating ? "Repeating event" : "Event"}
       onClose={closeEvent}
       actions={
         locked ? null : (
@@ -382,7 +384,7 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
                 onChange={setAutoscaleMode}
               />
             </LabelRow>
-            <LabelRow icon={Bus} label="Travel">
+            <LabelRow icon={Hourglass} label="Buffer">
               <TravelValue
                 before={buffers.bufferBeforeMinutes}
                 after={buffers.bufferAfterMinutes}
@@ -494,7 +496,7 @@ function SpaceRow({
   );
 }
 
-/** Time on one line ("Sat 5 Dec ⌄ 19:00 – 20:30"), plus the All day switch. */
+/** Date and Time rows (like the quick card), plus the All day switch. */
 function TimeRows({
   fields,
   locked,
@@ -512,6 +514,20 @@ function TimeRows({
 
   return (
     <>
+      {spansDays ? null : (
+        <LabelRow icon={CalendarDays} label="Date">
+          <DateTimeValue
+            part="date"
+            start={fields.start}
+            end={fields.end}
+            allDay={false}
+            disabled={locked}
+            onChange={(range) =>
+              onChange((current) => ({ ...current, ...range }))
+            }
+          />
+        </LabelRow>
+      )}
       <LabelRow icon={Clock} label="Time">
         {spansDays ? (
           <div className="flex flex-col gap-1 px-1.5 py-1">
@@ -528,6 +544,8 @@ function TimeRows({
           </div>
         ) : (
           <DateTimeValue
+            part="time"
+            showDuration
             start={fields.start}
             end={fields.end}
             allDay={false}
@@ -573,7 +591,6 @@ function EventPeopleRows({
   emailsValid: boolean;
   onChange: FieldsSetter;
 }) {
-  const linked = fields.taskScope.length;
   return (
     <>
       <LabelRow icon={Users} label="Participants">
@@ -589,34 +606,98 @@ function EventPeopleRows({
         />
       </LabelRow>
       <LabelRow icon={Link2} label="Task scope">
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              disabled={locked}
-              className={cn(
-                "inline-flex h-8 items-center rounded-md px-1.5 text-sm hover:bg-accent disabled:opacity-60 disabled:hover:bg-transparent",
-                linked ? "text-foreground" : "text-muted-foreground",
-              )}
-            >
-              {linkedLabel(linked)}
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="start" className="w-80 p-2">
-            <TaskScopePicker
-              boards={boards}
-              tasks={tasks}
-              value={fields.taskScope}
-              selection="multiple"
-              spaceId={fields.spaceId}
-              onChange={(taskScope) =>
-                onChange((current) => ({ ...current, taskScope }))
-              }
-            />
-          </PopoverContent>
-        </Popover>
+        <LinkedTasks
+          taskIds={fields.taskScope}
+          tasks={tasks}
+          locked={locked}
+          onRemove={(taskId) =>
+            onChange((current) => ({
+              ...current,
+              taskScope: current.taskScope.filter((id) => id !== taskId),
+            }))
+          }
+        />
+        {locked ? null : (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+              >
+                {fields.taskScope.length ? (
+                  <>
+                    <Plus size={14} /> Add
+                  </>
+                ) : (
+                  "Link tasks"
+                )}
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-80 p-2">
+              <TaskScopePicker
+                boards={boards}
+                tasks={tasks}
+                value={fields.taskScope}
+                selection="multiple"
+                spaceId={fields.spaceId}
+                onChange={(taskScope) =>
+                  onChange((current) => ({ ...current, taskScope }))
+                }
+              />
+            </PopoverContent>
+          </Popover>
+        )}
       </LabelRow>
     </>
+  );
+}
+
+/** The linked tasks by name, each removable; unknown ids are counted. */
+function LinkedTasks({
+  taskIds,
+  tasks,
+  locked,
+  onRemove,
+}: {
+  taskIds: string[];
+  tasks: Parameters<typeof TaskScopePicker>[0]["tasks"];
+  locked: boolean;
+  onRemove: (taskId: string) => void;
+}) {
+  if (taskIds.length === 0) return null;
+  const known = tasks.filter((task) => taskIds.includes(task.id));
+  const hidden = taskIds.length - known.length;
+  return (
+    <ul className="flex w-full flex-col gap-1 py-1" aria-label="Linked tasks">
+      {known.map((task) => (
+        <li
+          key={task.id}
+          className="group flex min-w-0 items-center gap-2 rounded-md bg-accent/50 px-2 py-1 text-sm"
+        >
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {task.taskKey}
+          </span>
+          <span className="min-w-0 flex-1 truncate" title={task.summary}>
+            {task.summary}
+          </span>
+          {locked ? null : (
+            <button
+              type="button"
+              aria-label={`Unlink ${task.summary}`}
+              className="shrink-0 rounded text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+              onClick={() => onRemove(task.id)}
+            >
+              <X size={14} />
+            </button>
+          )}
+        </li>
+      ))}
+      {hidden > 0 ? (
+        <li className="px-2 text-xs text-muted-foreground">
+          {hidden === 1 ? "1 more task" : `${hidden} more tasks`}
+        </li>
+      ) : null}
+    </ul>
   );
 }
 
@@ -680,11 +761,6 @@ function DeleteButton({
       </PopoverContent>
     </Popover>
   );
-}
-
-function linkedLabel(count: number) {
-  if (count === 0) return "Link tasks";
-  return count === 1 ? "1 task" : `${count} tasks`;
 }
 
 function parseEmails(text: string) {

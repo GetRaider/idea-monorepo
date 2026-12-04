@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bus, LockKeyhole, MoveHorizontal } from "lucide-react";
+import { Hourglass, LockKeyhole, MoveHorizontal } from "lucide-react";
 import { Button, Input } from "@repo/ui";
 import type { AutoscaleMode, CalendarEvent } from "@repo/api/todex";
 
@@ -96,11 +96,16 @@ export function CalendarAutoscaleRows({
           inheritLabel={view.editsOccurrence ? "Same as series" : undefined}
           onChange={changeMode}
         />
-        <span className="truncate px-1.5 text-xs text-muted-foreground" title={status}>
-          {view.editsOccurrence ? "this occurrence" : status}
-        </span>
+        {forced || view.editsOccurrence ? (
+          <span
+            className="truncate px-1.5 text-xs text-muted-foreground"
+            title={status}
+          >
+            {forced ?? "this occurrence"}
+          </span>
+        ) : null}
       </LabelRow>
-      <LabelRow icon={Bus} label="Travel">
+      <LabelRow icon={Hourglass} label="Buffer">
         <TravelValue
           before={bufferSource.bufferBeforeMinutes}
           after={bufferSource.bufferAfterMinutes}

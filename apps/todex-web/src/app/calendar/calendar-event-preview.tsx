@@ -1,6 +1,13 @@
 "use client";
 
 import { useState } from "react";
+import {
+  CalendarDays,
+  Clock,
+  Layers,
+  MoveHorizontal,
+  RefreshCw,
+} from "lucide-react";
 import { Button } from "@repo/ui";
 import type {
   AutoscaleMode,
@@ -126,7 +133,7 @@ export function CalendarEventPreview({
         )
       }
     >
-      <LabelRow label="Date">
+      <LabelRow icon={CalendarDays} label="Date">
         <DateTimeValue
           part="date"
           start={range.start}
@@ -137,7 +144,7 @@ export function CalendarEventPreview({
         />
       </LabelRow>
       {block.allDay ? null : (
-        <LabelRow label="Time">
+        <LabelRow icon={Clock} label="Time">
           <DateTimeValue
             part="time"
             showDuration
@@ -149,7 +156,7 @@ export function CalendarEventPreview({
           />
         </LabelRow>
       )}
-      <LabelRow label="Repeat">
+      <LabelRow icon={RefreshCw} label="Repeat">
         <RepeatValue
           recurrence={recurrence}
           start={range.start}
@@ -158,7 +165,7 @@ export function CalendarEventPreview({
           onChange={setRecurrence}
         />
       </LabelRow>
-      <LabelRow label="Space">
+      <LabelRow icon={Layers} label="Space">
         <SpaceSelect
           boards={boards}
           spaceId={spaceId}
@@ -166,7 +173,7 @@ export function CalendarEventPreview({
           onChange={setSpaceId}
         />
       </LabelRow>
-      <LabelRow label="Autoscale">
+      <LabelRow icon={MoveHorizontal} label="Autoscale">
         <AutoscaleSelect
           value={autoscaleMode}
           disabled={locked}

@@ -35,7 +35,8 @@ export const PANEL_ASIDE =
   "flex w-[22rem] shrink-0 flex-col border-l border-border bg-background";
 
 /** Wider panel for event details, so labels and values sit on one line. */
-export const EVENT_PANEL_ASIDE = "w-[26rem]";
+export const EVENT_PANEL_ASIDE =
+  "m-2 w-[26rem] overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl";
 
 const TRAVEL_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
 const AUTOSCALE_ORDER: AutoscaleMode[] = ["flexible", "fixed_length", "locked"];
@@ -152,8 +153,8 @@ export function LabelRow({
       className={cn(
         "grid min-h-9 items-center gap-x-3",
         Icon
-          ? "grid-cols-[1rem_6rem_minmax(0,1fr)]"
-          : "grid-cols-[6rem_minmax(0,1fr)]",
+          ? "grid-cols-[1rem_5.5rem_minmax(0,1fr)]"
+          : "grid-cols-[5.5rem_minmax(0,1fr)]",
       )}
     >
       {Icon ? <Icon size={16} className="text-muted-foreground" /> : null}
@@ -199,6 +200,7 @@ export function InlineSelect({
   disabled,
   options,
   leading,
+  hideChevron,
   onChange,
 }: {
   label: string;
@@ -206,6 +208,7 @@ export function InlineSelect({
   disabled?: boolean;
   options: { value: string; label: string; disabled?: boolean }[];
   leading?: ReactNode;
+  hideChevron?: boolean;
   onChange: (value: string) => void;
 }) {
   return (
@@ -219,7 +222,7 @@ export function InlineSelect({
       <span className="truncate">
         {options.find((option) => option.value === value)?.label ?? ""}
       </span>
-      {disabled ? null : (
+      {disabled || hideChevron ? null : (
         <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
       )}
       <select
@@ -522,7 +525,7 @@ export function AutoscaleSelect({
   );
 }
 
-/** "Before None  After 15m": travel time around the event. */
+/** "Before None  After 15m": buffer time around the event (travel, setup). */
 export function TravelValue({
   before,
   after,
@@ -539,20 +542,22 @@ export function TravelValue({
 }) {
   return (
     <>
+      <span className="inline-flex flex-nowrap items-center">
       <span className="pl-1.5 text-sm text-muted-foreground">Before</span>
       <TravelSelect
-        label="Travel before"
+        label="Buffer before"
         value={before}
         disabled={disabled}
         onChange={(minutes) => onChange({ bufferBeforeMinutes: minutes })}
       />
       <span className="pl-2 text-sm text-muted-foreground">After</span>
       <TravelSelect
-        label="Travel after"
+        label="Buffer after"
         value={after}
         disabled={disabled}
         onChange={(minutes) => onChange({ bufferAfterMinutes: minutes })}
       />
+      </span>
     </>
   );
 }
@@ -573,6 +578,7 @@ function TravelSelect({
     : [value, ...TRAVEL_OPTIONS].sort((left, right) => left - right);
   return (
     <InlineSelect
+      hideChevron
       label={label}
       value={String(value)}
       disabled={disabled}

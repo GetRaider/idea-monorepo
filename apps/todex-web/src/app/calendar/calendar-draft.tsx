@@ -1,6 +1,13 @@
 "use client";
 
 import { useState, type Ref } from "react";
+import {
+  CalendarDays,
+  Clock,
+  Layers,
+  MoveHorizontal,
+  RefreshCw,
+} from "lucide-react";
 import { Button } from "@repo/ui";
 import type { AutoscaleMode, Space, TaskRecurrence } from "@repo/api/todex";
 
@@ -122,7 +129,7 @@ export function CalendarDraft({
         </Button>
       }
     >
-      <LabelRow label="Date">
+      <LabelRow icon={CalendarDays} label="Date">
         <DateTimeValue
           part="date"
           start={startIso}
@@ -132,7 +139,7 @@ export function CalendarDraft({
         />
       </LabelRow>
       {draft.allDay ? null : (
-        <LabelRow label="Time">
+        <LabelRow icon={Clock} label="Time">
           <DateTimeValue
             part="time"
             showDuration
@@ -143,14 +150,14 @@ export function CalendarDraft({
           />
         </LabelRow>
       )}
-      <LabelRow label="Repeat">
+      <LabelRow icon={RefreshCw} label="Repeat">
         <RepeatValue
           recurrence={recurrence}
           start={startIso}
           onChange={setRecurrence}
         />
       </LabelRow>
-      <LabelRow label="Space">
+      <LabelRow icon={Layers} label="Space">
         <SpaceSelect
           boards={boards}
           spaceId={spaceId}
@@ -159,7 +166,7 @@ export function CalendarDraft({
         />
       </LabelRow>
       {isTask ? null : (
-        <LabelRow label="Autoscale">
+        <LabelRow icon={MoveHorizontal} label="Autoscale">
           <AutoscaleSelect value={autoscaleMode} onChange={setAutoscaleMode} />
         </LabelRow>
       )}

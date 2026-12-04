@@ -343,9 +343,9 @@ function sum(values: number[]) {
   return values.reduce((total, value) => total + value, 0);
 }
 
-export type AllocationTier = "foundation" | "p1" | "p2" | "p3";
+export type AllocationTier = "p0" | "p1" | "p2" | "p3";
 export type AutoscaleMode = "locked" | "fixed_length" | "flexible";
-type CuttableTier = Exclude<AllocationTier, "foundation">;
+type CuttableTier = Exclude<AllocationTier, "p0">;
 
 export interface Interval {
   start: number;

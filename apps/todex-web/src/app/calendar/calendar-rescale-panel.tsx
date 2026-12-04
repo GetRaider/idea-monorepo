@@ -1,26 +1,50 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button, cn } from "@repo/ui";
 
 import { CloseIcon } from "@components/icons";
+import { todexClient } from "@lib/todex-client";
 
 import { formatSignedDuration } from "./calendar-day-panel-helpers";
 import { useCalendar } from "./calendar-provider";
-import { applyBlockedReason, describeChange } from "./calendar-rescale-helpers";
+import {
+  applyBlockedReason,
+  deficitEndMinute,
+  describeChange,
+  rescaleWindowStart,
+  spaceRowNote,
+} from "./calendar-rescale-helpers";
 import { formatClock, formatDuration } from "./time-distribution-helpers";
 
 /** What a rescale of the rest of the day would change; nothing is written. */
 export function CalendarRescalePanel() {
   const {
     state: { rescale, boards },
-    actions: { clearRescale, applyRescale },
+    actions: { clearRescale, applyRescale, previewRescale },
   } = useCalendar();
+  const queryClient = useQueryClient();
   const [applying, setApplying] = useState(false);
   if (!rescale) return null;
   const spaceName = (spaceId: string) =>
     boards.find((board) => board.id === spaceId)?.name ?? "Unknown Space";
   const applyBlocked = applyBlockedReason(rescale);
+  const fitEnd = deficitEndMinute(rescale);
+
+  /** Saves the later end for the date and previews again. */
+  async function extendDay(endMinute: number) {
+    if (!rescale) return;
+    const saved = await todexClient.calendar.days.update(rescale.date, {
+      startMinute: rescale.window.start,
+      endMinute,
+    });
+    queryClient.setQueryData(["calendar-day", rescale.date], saved);
+    await previewRescale({
+      date: rescale.date,
+      timeZone: rescale.timeZone,
+    }).catch(() => undefined);
+  }
 
   return (
     <aside
@@ -29,7 +53,7 @@ export function CalendarRescalePanel() {
     >
       <div className="flex items-center justify-between border-b border-border px-3 py-2">
         <span className="text-sm font-medium">
-          Rescale {formatClock(rescale.window.start)}–
+          Rescale {formatClock(rescaleWindowStart(rescale, new Date()))}–
           {formatClock(rescale.window.end)}
         </span>
         <button
@@ -64,6 +88,17 @@ export function CalendarRescalePanel() {
                 </li>
               ))}
             </ul>
+            {fitEnd !== null ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                className="mt-2"
+                onClick={() => void extendDay(fitEnd)}
+              >
+                End at {formatClock(fitEnd)} instead
+              </Button>
+            ) : null}
           </section>
         ) : null}
 
@@ -97,32 +132,40 @@ export function CalendarRescalePanel() {
           aria-label="Spaces before and after"
         >
           <h3 className="text-xs text-muted-foreground">
-            Spaces: before → after (allocated)
+            Planned today: before → after
           </h3>
           <ul className="flex flex-col gap-1">
             {rescale.perSpace.map((row) => {
               const delta = row.after - row.before;
               return (
-                <li
-                  key={row.spaceId}
-                  className="flex items-baseline justify-between gap-2 text-sm"
-                >
-                  <span className="truncate">{spaceName(row.spaceId)}</span>
-                  <span className="shrink-0 tabular-nums">
-                    {formatDuration(row.before)} → {formatDuration(row.after)}
-                    <span
-                      className={cn(
-                        "ml-1 text-xs",
-                        delta < 0 ? "text-amber-500" : "text-muted-foreground",
-                      )}
-                    >
-                      {delta === 0
-                        ? ""
-                        : `${delta > 0 ? "+" : ""}${formatSignedDuration(delta)}`}
+                <li key={row.spaceId} className="text-sm">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="truncate">{spaceName(row.spaceId)}</span>
+                    <span className="shrink-0 tabular-nums">
+                      {formatDuration(row.before)} → {formatDuration(row.after)}
+                      <span
+                        className={cn(
+                          "ml-1 text-xs",
+                          delta < 0
+                            ? "text-amber-500"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {delta === 0
+                          ? ""
+                          : `${delta > 0 ? "+" : ""}${formatSignedDuration(delta)}`}
+                      </span>
                     </span>
-                    <span className="ml-1 text-xs text-muted-foreground">
-                      ({formatDuration(row.allocated)})
-                    </span>
+                  </div>
+                  <span
+                    className={cn(
+                      "block text-xs",
+                      row.after > row.allocated && row.allocated > 0
+                        ? "text-amber-500"
+                        : "text-muted-foreground",
+                    )}
+                  >
+                    {spaceRowNote(row)}
                   </span>
                 </li>
               );
@@ -130,32 +173,36 @@ export function CalendarRescalePanel() {
           </ul>
         </section>
       </div>
-      <div className="flex items-center gap-2 border-t border-border px-3 py-2">
-        <Button type="button" size="sm" variant="ghost" onClick={clearRescale}>
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          variant="solid"
-          disabled={applyBlocked !== null || applying}
-          title={applyBlocked ?? undefined}
-          aria-describedby={applyBlocked ? "rescale-apply-note" : undefined}
-          onClick={() => {
-            setApplying(true);
-            void applyRescale().finally(() => setApplying(false));
-          }}
-        >
-          {applying ? "Applying…" : "Apply"}
-        </Button>
+      <div className="flex flex-col gap-1.5 border-t border-border px-3 py-2">
         {applyBlocked ? (
-          <span
-            id="rescale-apply-note"
-            className="text-xs text-muted-foreground"
-          >
+          <p id="rescale-apply-note" className="text-xs text-muted-foreground">
             {applyBlocked}
-          </span>
+          </p>
         ) : null}
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={clearRescale}
+          >
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="solid"
+            disabled={applyBlocked !== null || applying}
+            title={applyBlocked ?? undefined}
+            aria-describedby={applyBlocked ? "rescale-apply-note" : undefined}
+            onClick={() => {
+              setApplying(true);
+              void applyRescale().finally(() => setApplying(false));
+            }}
+          >
+            {applying ? "Applying…" : "Apply"}
+          </Button>
+        </div>
       </div>
     </aside>
   );

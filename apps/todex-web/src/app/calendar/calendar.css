@@ -170,8 +170,9 @@
 }
 
 .todex-calendar .fc-highlight {
-  background: color-mix(in srgb, #7c6bf2 28%, transparent);
-  border: 1px dashed #9b8cff;
+  /* Foreground-based: white on dark, near-black on light. */
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--foreground) 70%, transparent);
   border-radius: 6px;
   pointer-events: none;
 }

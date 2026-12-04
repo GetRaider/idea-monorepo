@@ -50,7 +50,7 @@ Rejected alternatives:
 
 | Change | Fields |
 | --- | --- |
-| `spaces` | `allocation_tier` enum `foundation \| p1 \| p2 \| p3`, nullable (null = no tier; engine treats it as P3) |
+| `spaces` | `allocation_tier` enum `p0 \| p1 \| p2 \| p3`, nullable (null = no tier; engine treats it as P3) |
 | new `time_allocations` | `id`, `workspace_id`, `space_id` (FK cascade), `weekday` smallint 0–6 (0 = Sun, matches `TASK_WEEKDAYS`), `minutes`, `min_minutes`, `max_minutes`; unique `(space_id, weekday)`; checks `min ≤ minutes ≤ max` |
 | `calendar_events` | `autoscale_mode` enum `locked \| fixed_length \| flexible`, nullable, no default. null = inherit: the series mode for an exception, Flexible otherwise. On a master it applies to the series, on an exception to that occurrence. Nullable so exceptions pulled from Google inherit the series mode. |
 | new `autoscale_locks` | `id`, `workspace_id`, `event_id` (series master, FK cascade), `from_date` date, `until_date` date null (null = open-ended). One occurrence = `from = until`. |
@@ -197,6 +197,40 @@ Not verified / risky:
   - `sleepWarning` / `shortNights` in `time-distribution-helpers.ts` compute derived sleep (a day's end → the next day's start; missing weekdays use the default bounds).
   - The toolbar bounds editor warns as you type, using tomorrow's bounds. The Distribution page lists each weekday night under the minimum below the Day end row.
   - No settings UI yet for the minimum or the mode; both can be set through `PATCH /v1/preferences`.
+
+### Follow-up slices (agreed 2026-12-04, after a UX review)
+
+**Slice 8: Quick UX fixes and toolbar**
+- Status: done (not yet checked in the browser). During a preview the grid shows one day, derived from state, so the saved day count is kept. Undo stays available as an "Undo rescale" button next to the day-bounds chip until any event changes.
+- Rename the Foundation tier to P0: enum value `foundation` → `p0` (migration `ALTER TYPE ... RENAME VALUE`), plus labels.
+- The drag-selection on the grid uses the foreground colour (dashed border, faint fill) instead of purple.
+- Toolbar regrouped so it fits on one line on a 14″ screen:
+  - `‹ Today ›` sits next to the date title.
+  - A `View ▾` menu holds Planned/Actual/Both and the number of days.
+  - Schedule | Time become one two-button switch.
+  - The day-bounds chip becomes the rescale entry: the bounds editor plus "Rescale rest of today".
+  - Distribution moves into a `⚙` menu.
+  - Buttons become icons with tooltips below ~1280px.
+- The rescale panel:
+  - The header shows now–end.
+  - Undo for the last apply stays available until the next change, not just in a toast.
+  - The grid switches to the day view while a preview is open.
+  - Before → after values are labelled (allocated, over-allocation, the tier that was cut).
+  - A deficit offers "End at HH:MM instead".
+  - The Apply note is no longer hidden by the floating button.
+
+**Slice 9: Day anchored to events**
+- `day_bounds` per weekday can use a series as its start (e.g. Wake Up) and, optionally, its end (e.g. Sleep) instead of a fixed time.
+- That day's occurrence sets the bound; without one, the fixed time is used. The anchor events are always Locked.
+- Moving today's anchor offers "Your day starts H:MM later — preview rescale?" and never applies anything by itself.
+- Derived sleep uses the anchor events when there are any.
+
+**Slice 10: Event buffers**
+- `calendar_events.buffer_before_minutes` / `buffer_after_minutes` (default 0), set on the series and inherited by occurrences.
+- The engine treats buffer + event + buffer as one block that never shrinks its buffers.
+- Only the event itself counts toward its Space; travel counts toward none.
+- The grid draws buffers as faint striped extensions.
+- No global buffer between blocks: work blocks already include their pauses.
 
 ## PRD deviations
 

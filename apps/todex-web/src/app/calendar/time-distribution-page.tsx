@@ -53,7 +53,7 @@ import {
 
 const NO_TIER = "none";
 const TIER_OPTIONS: { value: AllocationTier; label: string }[] = [
-  { value: "foundation", label: "Foundation" },
+  { value: "p0", label: "P0" },
   { value: "p1", label: "P1" },
   { value: "p2", label: "P2" },
   { value: "p3", label: "P3" },

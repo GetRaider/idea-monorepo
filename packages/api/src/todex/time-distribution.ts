@@ -5,8 +5,8 @@ export const MINUTES_PER_DAY = 1440;
 export const LATEST_DAY_END_MINUTE = 1800;
 export const MINUTES_PER_WEEK = 7 * MINUTES_PER_DAY;
 
-/** Cut order: P3 first, then P2, then P1; Foundation is never cut. */
-export const ALLOCATION_TIERS = ["foundation", "p1", "p2", "p3"] as const;
+/** Cut order: P3 first, then P2, then P1; P0 is never cut. */
+export const ALLOCATION_TIERS = ["p0", "p1", "p2", "p3"] as const;
 export const AllocationTierSchema = z.enum(ALLOCATION_TIERS);
 
 /** 0 = Sunday … 6 = Saturday, the same order as `TASK_WEEKDAYS`. */

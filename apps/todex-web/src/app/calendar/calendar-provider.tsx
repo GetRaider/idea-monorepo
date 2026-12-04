@@ -50,6 +50,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [scheduleOpen, setScheduleOpenState] = useState(false);
   const [timeOpen, setTimeOpenState] = useState(false);
   const [rescale, setRescale] = useState<RescalePreview | null>(null);
+  const [lastApplied, setLastApplied] = useState<{
+    date: string;
+    timeZone: string;
+  } | null>(null);
   const [rescaleRequest, setRescaleRequest] = useState<RescaleTarget | null>(
     null,
   );
@@ -140,13 +144,29 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
 
   const invalidateEvents = useCallback(() => {
-    // A rescale preview was built from the old events.
+    // A rescale preview was built from the old events, and undo only covers
+    // the last apply until something else changes.
     setRescale(null);
+    setLastApplied(null);
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
       queryClient.invalidateQueries({ queryKey: ["calendar-overview"] }),
     ]);
   }, [queryClient]);
+
+  const undoRescale = useCallback(
+    async (target: { date: string; timeZone: string }) => {
+      try {
+        await todexClient.calendar.autoscale.undo(target);
+      } catch {
+        toast.error("Could not undo the rescale");
+        return;
+      }
+      toast.success("Rescale undone");
+      await invalidateEvents();
+    },
+    [invalidateEvents],
+  );
 
   const invalidateLocks = () =>
     queryClient.invalidateQueries({ queryKey: ["calendar-autoscale-locks"] });
@@ -254,12 +274,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         boards: boardsQuery.data ?? [],
         visibility,
         mode,
-        dayCount: mode === "both" ? Math.min(dayCount, 2) : dayCount,
+        // A rescale preview is read in the day view; the saved count is kept.
+        dayCount: visibleDayCount(mode, dayCount, rescale !== null),
         preferencesReady,
         focusRequest,
         scheduleOpen,
         timeOpen,
         rescale,
+        lastApplied,
         composer,
         selectedSessionId,
         selectedEvent,
@@ -309,6 +331,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
             const preview = await todexClient.calendar.autoscale.preview(request);
             setRescale(preview);
             setRescaleRequest(request);
+            setFocusRequest({ date: preview.dayStart, id: Date.now() });
             return preview;
           } catch (error) {
             toast.error("Could not preview the rescale");
@@ -339,20 +362,13 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
             invalidateEvents(),
             queryClient.invalidateQueries({ queryKey: ["calendar-day"] }),
           ]);
+          setLastApplied(target);
           toast.success("Rescale applied", {
-            action: {
-              label: "Undo",
-              onClick: () => {
-                void todexClient.calendar.autoscale
-                  .undo(target)
-                  .then(() => {
-                    toast.success("Rescale undone");
-                    return invalidateEvents();
-                  })
-                  .catch(() => toast.error("Could not undo the rescale"));
-              },
-            },
+            action: { label: "Undo", onClick: () => void undoRescale(target) },
           });
+        },
+        undoRescale: async () => {
+          if (lastApplied) await undoRescale(lastApplied);
         },
         setTimeOpen: (open) => {
           setTimeOpenState(open);
@@ -423,6 +439,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       rescale,
       rescaleRequest,
       invalidateEvents,
+      lastApplied,
+      undoRescale,
       composer,
       selectedSessionId,
       selectedEvent,
@@ -543,6 +561,8 @@ interface CalendarContextValue {
     timeOpen: boolean;
     /** A rescale preview shown on the grid and in the side panel. */
     rescale: RescalePreview | null;
+    /** The last applied rescale, undoable until something else changes. */
+    lastApplied: { date: string; timeZone: string } | null;
     composer: CalendarComposer | null;
     selectedSessionId: string | null;
     selectedEvent: CalendarEvent | null;
@@ -568,6 +588,7 @@ interface CalendarContextValue {
     clearRescale: () => void;
     /** Writes the shown preview; on failure the preview is refreshed. */
     applyRescale: () => Promise<void>;
+    undoRescale: () => Promise<void>;
     openComposer: (draft: CalendarComposer) => void;
     closeComposer: () => void;
     openSession: (sessionId: string) => void;
@@ -628,3 +649,12 @@ type RescaleTarget = {
   startMinute?: number;
   endMinute?: number;
 };
+
+function visibleDayCount(
+  mode: CalendarMode,
+  dayCount: number,
+  previewing: boolean,
+) {
+  if (previewing) return 1;
+  return mode === "both" ? Math.min(dayCount, 2) : dayCount;
+}

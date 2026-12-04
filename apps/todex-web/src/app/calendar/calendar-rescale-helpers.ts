@@ -1,7 +1,8 @@
+import { LATEST_DAY_END_MINUTE } from "@repo/api/todex";
 import type { RescaleChange, RescalePreview } from "@repo/api/todex";
 
 import { NEUTRAL_BLOCK_COLOR, type CalendarBlock } from "./calendar-blocks";
-import { formatClock } from "./time-distribution-helpers";
+import { formatClock, formatDuration } from "./time-distribution-helpers";
 
 const MINUTE = 60_000;
 
@@ -62,10 +63,15 @@ export function describeChange(change: RescaleChange, preview: RescalePreview) {
       detail: `Splits ${from} → ${change.to.map(formatRange).join(", ")}`,
     };
   }
-  return { title, detail: `${changeVerb(change)} ${from} → ${formatRange(change.to)}` };
+  return {
+    title,
+    detail: `${changeVerb(change)} ${from} → ${formatRange(change.to)}`,
+  };
 }
 
-function changeVerb(change: Extract<RescaleChange, { kind: "moved" | "resized" }>) {
+function changeVerb(
+  change: Extract<RescaleChange, { kind: "moved" | "resized" }>,
+) {
   if (change.kind === "moved") return "Moves";
   const before = change.from.end - change.from.start;
   const after = change.to.end - change.to.start;
@@ -81,4 +87,31 @@ export function applyBlockedReason(preview: RescalePreview) {
   if (preview.deficit) return "The day doesn't fit, so nothing can be applied.";
   if (preview.changes.length === 0) return "Nothing to change.";
   return null;
+}
+
+const GRID_MINUTES = 15;
+
+/** Where the rescale really starts: now on the engine's 15-minute grid, or the day's start if later. */
+export function rescaleWindowStart(preview: RescalePreview, now: Date) {
+  const elapsed =
+    (now.getTime() - new Date(preview.dayStart).getTime()) / 60_000;
+  const nowOnGrid = Math.ceil(elapsed / GRID_MINUTES) * GRID_MINUTES;
+  return Math.max(preview.window.start, nowOnGrid);
+}
+
+/** The day end that would cover the deficit, or null when the day fits. */
+export function deficitEndMinute(preview: RescalePreview) {
+  if (!preview.deficit) return null;
+  return Math.min(
+    preview.window.end + preview.deficit.minutes,
+    LATEST_DAY_END_MINUTE,
+  );
+}
+
+/** The small line under a Space in the panel: its allocation and any overrun. */
+export function spaceRowNote(row: RescalePreview["perSpace"][number]) {
+  if (row.allocated === 0) return "not allocated";
+  const over = row.after - row.allocated;
+  const allocated = `allocated ${formatDuration(row.allocated)}`;
+  return over > 0 ? `${allocated} · ${formatDuration(over)} over` : allocated;
 }

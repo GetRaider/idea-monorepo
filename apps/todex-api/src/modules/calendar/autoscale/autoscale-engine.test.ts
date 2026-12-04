@@ -65,14 +65,14 @@ const SPACES: EngineSpace[] = [
   },
   {
     spaceId: "sport",
-    tier: "foundation",
+    tier: "p0",
     allocated: t("01:45"),
     min: t("01:45"),
     max: t("01:45"),
   },
   {
     spaceId: "personal",
-    tier: "foundation",
+    tier: "p0",
     allocated: t("03:00"),
     min: t("03:00"),
     max: t("03:00"),
@@ -268,7 +268,7 @@ describe("rescaleDay — cut rules", () => {
       spaces: [
         {
           spaceId: "keep",
-          tier: "foundation",
+          tier: "p0",
           allocated: 60,
           min: 60,
           max: 60,
@@ -287,7 +287,7 @@ describe("rescaleDay — cut rules", () => {
     });
   });
 
-  it("never shrinks Fixed length or Foundation time and reports the deficit", () => {
+  it("never shrinks Fixed length or P0 time and reports the deficit", () => {
     const input: RescaleInput = {
       blocks: [
         block("fixed", "09:00", "10:00", "personal", "fixed_length"),
@@ -295,7 +295,7 @@ describe("rescaleDay — cut rules", () => {
       ],
       spaces: [
         { spaceId: "personal", tier: "p3", allocated: 0, min: 0, max: 0 },
-        { spaceId: "sport", tier: "foundation", allocated: 0, min: 0, max: 0 },
+        { spaceId: "sport", tier: "p0", allocated: 0, min: 0, max: 0 },
       ],
       window: { start: t("09:30"), end: t("11:00") },
       now: 0,
@@ -388,7 +388,7 @@ describe("rescaleDay — placement", () => {
       spaces: [
         {
           spaceId: "personal",
-          tier: "foundation",
+          tier: "p0",
           allocated: 60,
           min: 60,
           max: 60,

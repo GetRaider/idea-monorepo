@@ -18,12 +18,17 @@ import { todexClient } from "@lib/todex-client";
 import { deviceTimeZone } from "./calendar-datetime";
 import { useCalendar } from "./calendar-provider";
 import { useUserPreferences } from "../settings/use-calendar-enabled";
-import { formatClock, parseClock, sleepWarning } from "./time-distribution-helpers";
+import {
+  formatClock,
+  parseClock,
+  sleepWarning,
+} from "./time-distribution-helpers";
 
 /** Today's start and end in the toolbar; saving can open a rescale preview. */
 export function CalendarDayBounds() {
   const {
-    actions: { previewRescale },
+    state: { lastApplied },
+    actions: { previewRescale, undoRescale },
   } = useCalendar();
   const queryClient = useQueryClient();
   const timeZone = deviceTimeZone();
@@ -75,97 +80,121 @@ export function CalendarDayBounds() {
     : "Today";
 
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next && day.data) {
-          setStart(formatClock(day.data.startMinute));
-          setEnd(formatClock(day.data.endMinute));
-        }
-      }}
-    >
-      <PopoverTrigger asChild>
+    <>
+      {lastApplied ? (
         <button
           type="button"
-          aria-label={`Today's day: ${label}`}
-          className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm tabular-nums",
-            day.data?.overridden ? "bg-accent" : "bg-surface",
-          )}
+          className="inline-flex h-8 items-center rounded-lg border border-border bg-surface px-2.5 text-sm"
+          onClick={() => void undoRescale()}
         >
-          <ClockIcon size={14} />
-          {label}
+          Undo rescale
         </button>
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-64 p-3">
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void submit(true);
-          }}
-        >
-          <p className="text-xs text-muted-foreground">
-            Today&apos;s day
-            {day.data?.overridden ? " (changed)" : " (weekday default)"}
-          </p>
-          <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Start
-              <Input
-                aria-label="Today's start"
-                value={start}
-                placeholder="08:30"
-                onChange={(input) => setStart(input.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              End
-              <Input
-                aria-label="Today's end"
-                value={end}
-                placeholder="00:00"
-                onChange={(input) => setEnd(input.target.value)}
-              />
-            </label>
-          </div>
-          {valid ? null : (
-            <p className="text-xs text-destructive">
-              Use HH:MM. The end may be after midnight, up to 06:00.
+      ) : null}
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setOpen(next);
+          if (next && day.data) {
+            setStart(formatClock(day.data.startMinute));
+            setEnd(formatClock(day.data.endMinute));
+          }
+        }}
+      >
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={`Today's day: ${label}`}
+            className={cn(
+              "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm tabular-nums",
+              day.data?.overridden ? "bg-accent" : "bg-surface",
+            )}
+          >
+            <ClockIcon size={14} />
+            {label}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="end" className="w-64 p-3">
+          <form
+            className="flex flex-col gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void submit(true);
+            }}
+          >
+            <p className="text-xs text-muted-foreground">
+              Today&apos;s day
+              {day.data?.overridden ? " (changed)" : " (weekday default)"}
             </p>
-          )}
-          {sleep ? (
-            <p role="status" className="text-xs text-amber-500">
-              {sleep}
-            </p>
-          ) : null}
-          {save.isError ? (
-            <p className="text-xs text-destructive">
-              Could not save today&apos;s day.
-            </p>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
-            <Button
-              type="submit"
-              size="sm"
-              variant="solid"
-              disabled={!valid || save.isPending}
-            >
-              Save &amp; preview rescale
-            </Button>
+            <div className="grid grid-cols-2 gap-2">
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                Start
+                <Input
+                  aria-label="Today's start"
+                  value={start}
+                  placeholder="08:30"
+                  onChange={(input) => setStart(input.target.value)}
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+                End
+                <Input
+                  aria-label="Today's end"
+                  value={end}
+                  placeholder="00:00"
+                  onChange={(input) => setEnd(input.target.value)}
+                />
+              </label>
+            </div>
+            {valid ? null : (
+              <p className="text-xs text-destructive">
+                Use HH:MM. The end may be after midnight, up to 06:00.
+              </p>
+            )}
+            {sleep ? (
+              <p role="status" className="text-xs text-amber-500">
+                {sleep}
+              </p>
+            ) : null}
+            {save.isError ? (
+              <p className="text-xs text-destructive">
+                Could not save today&apos;s day.
+              </p>
+            ) : null}
             <Button
               type="button"
               size="sm"
-              variant="ghost"
-              disabled={!valid || save.isPending}
-              onClick={() => void submit(false)}
+              variant="outline"
+              onClick={() => {
+                setOpen(false);
+                void previewRescale({ date: today, timeZone }).catch(
+                  () => undefined,
+                );
+              }}
             >
-              Save only
+              Rescale rest of today
             </Button>
-          </div>
-        </form>
-      </PopoverContent>
-    </Popover>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="submit"
+                size="sm"
+                variant="solid"
+                disabled={!valid || save.isPending}
+              >
+                Save &amp; preview rescale
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                disabled={!valid || save.isPending}
+                onClick={() => void submit(false)}
+              >
+                Save only
+              </Button>
+            </div>
+          </form>
+        </PopoverContent>
+      </Popover>
+    </>
   );
 }

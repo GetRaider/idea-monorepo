@@ -3,6 +3,9 @@ import type { RescalePreview } from "@repo/api/todex";
 
 import {
   applyBlockedReason,
+  deficitEndMinute,
+  rescaleWindowStart,
+  spaceRowNote,
   describeChange,
   rescaleOverlay,
 } from "./calendar-rescale-helpers";
@@ -146,6 +149,51 @@ describe("applyBlockedReason", () => {
         deficit: { minutes: 30, bySpace: [] },
       }),
     ).toBe("The day doesn't fit, so nothing can be applied.");
+  });
+});
+
+describe("rescaleWindowStart", () => {
+  it("starts at now, rounded up to the 15-minute grid, once the day has begun", () => {
+    // dayStart is midnight UTC; window starts 11:30.
+    expect(
+      rescaleWindowStart(preview, new Date("2026-12-03T09:00:00.000Z")),
+    ).toBe(690);
+    expect(
+      rescaleWindowStart(preview, new Date("2026-12-03T19:02:00.000Z")),
+    ).toBe(1155);
+    expect(
+      rescaleWindowStart(preview, new Date("2026-12-03T19:15:00.000Z")),
+    ).toBe(1155);
+  });
+});
+
+describe("deficitEndMinute", () => {
+  it("moves the end by the deficit, never past 06:00 the next day", () => {
+    expect(deficitEndMinute(preview)).toBeNull();
+    expect(
+      deficitEndMinute({ ...preview, deficit: { minutes: 30, bySpace: [] } }),
+    ).toBe(1470);
+    expect(
+      deficitEndMinute({
+        ...preview,
+        window: { start: 690, end: 1790 },
+        deficit: { minutes: 30, bySpace: [] },
+      }),
+    ).toBe(1800);
+  });
+});
+
+describe("spaceRowNote", () => {
+  it("labels the allocation and says how far over it the day is", () => {
+    expect(
+      spaceRowNote({ spaceId: "s", allocated: 300, before: 420, after: 390 }),
+    ).toBe("allocated 5:00 · 1:30 over");
+    expect(
+      spaceRowNote({ spaceId: "s", allocated: 120, before: 120, after: 60 }),
+    ).toBe("allocated 2:00");
+    expect(
+      spaceRowNote({ spaceId: "s", allocated: 0, before: 60, after: 60 }),
+    ).toBe("not allocated");
   });
 });
 

@@ -254,6 +254,15 @@ export const dayBounds = pgTable(
     defaultStartMinute: integer("default_start_minute").notNull(),
     /** May pass 1440 when the day ends after midnight. */
     defaultEndMinute: integer("default_end_minute").notNull(),
+    /** Repeating events whose occurrence that day sets the start / end instead. */
+    startAnchorEventId: text("start_anchor_event_id").references(
+      () => calendarEvents.id,
+      { onDelete: "set null" },
+    ),
+    endAnchorEventId: text("end_anchor_event_id").references(
+      () => calendarEvents.id,
+      { onDelete: "set null" },
+    ),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.weekday] }),

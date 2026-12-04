@@ -45,6 +45,10 @@ export const DayBoundsSchema = z
       .min(0)
       .max(MINUTES_PER_DAY - 1),
     endMinute: z.number().int().min(1).max(LATEST_DAY_END_MINUTE),
+    /** A repeating event whose occurrence that day sets the start (e.g. Wake Up); the fixed time is the fallback. */
+    startAnchorEventId: z.string().min(1).nullable().optional(),
+    /** A repeating event whose occurrence that night sets the end (e.g. Sleep). */
+    endAnchorEventId: z.string().min(1).nullable().optional(),
   })
   .refine((row) => row.endMinute > row.startMinute, {
     message: "Day end must be after day start",
@@ -88,6 +92,11 @@ export const UpdateDayOverrideBodySchema = z
     message: "Day end must be after day start",
   });
 
+/** With a time zone, days anchored to events read that day's occurrence times. */
+export const DayQuerySchema = z
+  .object({ timeZone: z.string().trim().min(1).max(100).optional() })
+  .strict();
+
 export const DayForDateSchema = z.object({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   startMinute: z.number().int(),
@@ -116,3 +125,4 @@ export type DayForDate = z.infer<typeof DayForDateSchema>;
 export type UpdateTimeDistributionBody = z.infer<
   typeof UpdateTimeDistributionBodySchema
 >;
+export type DayQuery = z.infer<typeof DayQuerySchema>;

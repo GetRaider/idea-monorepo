@@ -25,6 +25,7 @@ import {
   DayForDateSchema,
   UpdateDayOverrideBodySchema,
   RescaleRequestSchema,
+  DayQuerySchema,
   RescaleApplyRequestSchema,
   RescaleUndoRequestSchema,
 } from "@repo/api/todex";
@@ -40,6 +41,7 @@ import type {
   TimeOverviewQuery,
   UpdateDayOverrideBody,
   RescaleRequest,
+  DayQuery,
   RescaleApplyRequest,
   RescaleUndoRequest,
 } from "@repo/api/todex";
@@ -248,8 +250,9 @@ export class DayOverridesController {
   get(
     @Req() request: WorkspaceRequest,
     @Param("date", DateParamPipe) date: string,
+    @Query(zodPipe(DayQuerySchema)) query: DayQuery,
   ) {
-    return this.days.get(request.workspaceId, date);
+    return this.days.get(request.workspaceId, date, query.timeZone);
   }
 
   /** Saves the date's start and end; it doesn't rescale. */

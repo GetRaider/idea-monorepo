@@ -26,6 +26,8 @@ export function buildDayInput(input: {
   now: Date;
   events: CalendarEvent[];
   locks: AutoscaleLock[];
+  /** The day's anchor events (Wake Up, Sleep): always Locked. */
+  anchorEventIds?: string[];
   spaces: {
     spaceId: string;
     tier: AllocationTier | null;
@@ -37,6 +39,7 @@ export function buildDayInput(input: {
   }[];
 }): DayInput {
   const dayStart = localDayStart(input.date, input.timeZone);
+  const anchors = new Set(input.anchorEventIds ?? []);
   const minutesOf = (instant: Date) =>
     Math.round((instant.getTime() - dayStart.getTime()) / MINUTE);
   const rangeEnd = new Date(
@@ -66,8 +69,11 @@ export function buildDayInput(input: {
         originalStart: occurrence.originalStart,
         title: occurrence.event.title,
         spaceId: occurrence.event.spaceId,
-        // Something that began the day before stays where it is.
-        mode: start < 0 ? "locked" : resolved.mode,
+        // Something that began the day before, or an anchor of the day, stays where it is.
+        mode:
+          start < 0 || anchors.has(seriesId ?? occurrence.event.id)
+            ? "locked"
+            : resolved.mode,
         start,
         end: minutesOf(occurrence.end),
       };

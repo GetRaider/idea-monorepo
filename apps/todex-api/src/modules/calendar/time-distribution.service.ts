@@ -1,5 +1,10 @@
-import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import {
+  BadRequestException,
+  Inject,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 import { DEFAULT_DAY_BOUNDS } from "@repo/api/todex";
@@ -9,7 +14,12 @@ import type {
   UpdateTimeDistributionBody,
 } from "@repo/api/todex";
 
-import { dayBounds, spaces, timeAllocations } from "../../db/schema";
+import {
+  calendarEvents,
+  dayBounds,
+  spaces,
+  timeAllocations,
+} from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
 
 const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -100,10 +110,13 @@ export class TimeDistributionService {
       if (allocations.length > 0) {
         await tx.insert(timeAllocations).values(allocations);
       }
+      await assertAnchors(tx, workspaceId, body.dayBounds);
       for (const bounds of body.dayBounds) {
         const values = {
           defaultStartMinute: bounds.startMinute,
           defaultEndMinute: bounds.endMinute,
+          startAnchorEventId: bounds.startAnchorEventId ?? null,
+          endAnchorEventId: bounds.endAnchorEventId ?? null,
         };
         await tx
           .insert(dayBounds)
@@ -128,5 +141,43 @@ function readBounds(
     weekday,
     startMinute: row.defaultStartMinute,
     endMinute: row.defaultEndMinute,
+    ...(row.startAnchorEventId
+      ? { startAnchorEventId: row.startAnchorEventId }
+      : {}),
+    ...(row.endAnchorEventId ? { endAnchorEventId: row.endAnchorEventId } : {}),
   };
+}
+
+/** An anchor must be a repeating event (series master) of the workspace. */
+async function assertAnchors(
+  db: Pick<NodePgDatabase, "select">,
+  workspaceId: string,
+  rows: DayBounds[],
+) {
+  const ids = [
+    ...new Set(
+      rows.flatMap((row) =>
+        [row.startAnchorEventId, row.endAnchorEventId].filter(
+          (id): id is string => Boolean(id),
+        ),
+      ),
+    ),
+  ];
+  if (ids.length === 0) return;
+  const found = await db
+    .select({ id: calendarEvents.id })
+    .from(calendarEvents)
+    .where(
+      and(
+        eq(calendarEvents.workspaceId, workspaceId),
+        inArray(calendarEvents.id, ids),
+        isNull(calendarEvents.seriesEventId),
+        isNotNull(calendarEvents.recurrence),
+      ),
+    );
+  if (found.length !== ids.length) {
+    throw new BadRequestException(
+      "A day can only start or end with a repeating event",
+    );
+  }
 }

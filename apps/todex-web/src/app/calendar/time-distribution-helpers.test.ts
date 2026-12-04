@@ -8,6 +8,7 @@ import {
   parseClock,
   parseDuration,
   setAllocationLimit,
+  anchorMovedToday,
   shortNights,
   sleepWarning,
   setAllocationMinutes,
@@ -144,5 +145,24 @@ describe("shortNights", () => {
     // Mon ends 00:30, Tue starts at the 08:30 default: 8:00, not short.
     // Sat ends 01:00, Sun starts 07:00: 6:00.
     expect(nights).toEqual([{ weekday: 6, minutes: 360 }]);
+  });
+});
+
+describe("anchorMovedToday", () => {
+  const bounds = [
+    { weekday: 4, startMinute: 480, endMinute: 1410, startAnchorEventId: "wake" },
+  ];
+
+  it("is true when today's occurrence of an anchor series changed", () => {
+    const moved = { id: "exception", seriesEventId: "wake", start: "2026-12-03T07:45:00.000Z" };
+    expect(anchorMovedToday(moved, bounds, "2026-12-03", "UTC")).toBe(true);
+  });
+
+  it("is false for another day, another event, or a weekday without anchors", () => {
+    const tomorrow = { id: "x", seriesEventId: "wake", start: "2026-12-04T07:45:00.000Z" };
+    const other = { id: "gym", seriesEventId: null, start: "2026-12-03T08:00:00.000Z" };
+    expect(anchorMovedToday(tomorrow, bounds, "2026-12-03", "UTC")).toBe(false);
+    expect(anchorMovedToday(other, bounds, "2026-12-03", "UTC")).toBe(false);
+    expect(anchorMovedToday(tomorrow, bounds, "2026-12-04", "UTC")).toBe(false);
   });
 });

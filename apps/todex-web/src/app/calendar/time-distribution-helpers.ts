@@ -1,5 +1,6 @@
 import {
   DEFAULT_DAY_BOUNDS,
+  formatWallDate,
   LATEST_DAY_END_MINUTE,
   MINUTES_PER_DAY,
   MINUTES_PER_WEEK,
@@ -128,6 +129,21 @@ export function shortNights(dayBounds: DayBounds[], minMinutes: number) {
     );
     return minutes < minMinutes ? [{ weekday, minutes }] : [];
   });
+}
+
+/** True when the changed event is today's occurrence of one of today's anchors (Wake Up, Sleep). */
+export function anchorMovedToday(
+  event: { id: string; seriesEventId: string | null; start: string },
+  dayBounds: DayBounds[],
+  today: string,
+  timeZone: string,
+) {
+  const weekday = new Date(`${today}T00:00:00.000Z`).getUTCDay();
+  const bounds = dayBounds.find((entry) => entry.weekday === weekday);
+  const anchors = [bounds?.startAnchorEventId, bounds?.endAnchorEventId];
+  const seriesId = event.seriesEventId ?? event.id;
+  if (!anchors.includes(seriesId)) return false;
+  return formatWallDate(new Date(event.start), timeZone) === today;
 }
 
 export function setAllocationLimit(

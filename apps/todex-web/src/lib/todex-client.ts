@@ -785,8 +785,12 @@ export const todexClient = {
         ),
     },
     days: {
-      get: (date: string) =>
-        call("get", `/v1/calendar/days/${date}`, DayForDateSchema),
+      get: (date: string, timeZone?: string) =>
+        call(
+          "get",
+          `/v1/calendar/days/${date}${timeZone ? `?${new URLSearchParams({ timeZone })}` : ""}`,
+          DayForDateSchema,
+        ),
       update: (date: string, body: unknown) =>
         call(
           "put",

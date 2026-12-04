@@ -32,13 +32,13 @@ export class AutoscaleService {
     const bounds =
       request.startMinute !== undefined && request.endMinute !== undefined
         ? { startMinute: request.startMinute, endMinute: request.endMinute }
-        : await this.days.get(workspaceId, request.date);
+        : await this.days.get(workspaceId, request.date, request.timeZone);
     const dayStart = localDayStart(request.date, request.timeZone);
     const rangeEnd = new Date(
       dayStart.getTime() + dayRangeMinutes(bounds) * MINUTE,
     );
     const weekday = new Date(`${request.date}T00:00:00.000Z`).getUTCDay();
-    const [events, locks, spaceRows] = await Promise.all([
+    const [events, locks, spaceRows, anchorEventIds] = await Promise.all([
       this.events.list(workspaceId, {
         from: dayStart.toISOString(),
         to: rangeEnd.toISOString(),
@@ -61,6 +61,7 @@ export class AutoscaleService {
           ),
         )
         .where(eq(spaces.workspaceId, workspaceId)),
+      this.days.anchorEventIds(workspaceId, request.date),
     ]);
     const day = buildDayInput({
       date: request.date,
@@ -69,6 +70,7 @@ export class AutoscaleService {
       now: new Date(),
       events,
       locks,
+      anchorEventIds,
       spaces: spaceRows.map((row) => ({
         spaceId: row.spaceId,
         tier: row.tier,

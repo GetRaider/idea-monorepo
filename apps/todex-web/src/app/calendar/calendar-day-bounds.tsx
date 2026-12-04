@@ -36,7 +36,7 @@ export function CalendarDayBounds() {
   const dayKey = ["calendar-day", today];
   const day = useQuery({
     queryKey: dayKey,
-    queryFn: () => todexClient.calendar.days.get(today),
+    queryFn: () => todexClient.calendar.days.get(today, timeZone),
   });
   const tomorrow = formatWallDate(
     new Date(Date.now() + 24 * 60 * 60 * 1000),
@@ -44,7 +44,7 @@ export function CalendarDayBounds() {
   );
   const nextDay = useQuery({
     queryKey: ["calendar-day", tomorrow],
-    queryFn: () => todexClient.calendar.days.get(tomorrow),
+    queryFn: () => todexClient.calendar.days.get(tomorrow, timeZone),
   });
   const preferences = useUserPreferences();
   const [open, setOpen] = useState(false);

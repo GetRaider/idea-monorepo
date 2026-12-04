@@ -74,6 +74,20 @@ export function TimeDistributionPage() {
   const timeZone = deviceTimeZone();
   const thisWeek = weekRange(formatWallDate(new Date(), timeZone));
   const preferences = useUserPreferences();
+  const seriesQuery = useQuery({
+    queryKey: ["calendar-series-for-anchors"],
+    queryFn: async () => {
+      const from = new Date();
+      const to = new Date(from.getTime() + 7 * 24 * 60 * 60 * 1000);
+      const events = await todexClient.calendar.events.list({
+        from: from.toISOString(),
+        to: to.toISOString(),
+      });
+      return events.filter(
+        (event) => event.recurrence !== null && event.seriesEventId === null,
+      );
+    },
+  });
   const overviewQuery = useQuery({
     queryKey: ["calendar-overview", thisWeek.from, thisWeek.to, timeZone],
     queryFn: () => todexClient.calendar.overview({ ...thisWeek, timeZone }),
@@ -135,6 +149,23 @@ export function TimeDistributionPage() {
           spaces: current.spaces.map((space) =>
             space.spaceId === spaceId ? change(space) : space,
           ),
+        },
+    );
+  }
+
+  /** Anchors apply to every weekday; the fixed times stay the fallback. */
+  function setAnchor(
+    field: "startAnchorEventId" | "endAnchorEventId",
+    eventId: string | null,
+  ) {
+    setDraft(
+      (current) =>
+        current && {
+          ...current,
+          dayBounds: current.dayBounds.map((bounds) => ({
+            ...bounds,
+            [field]: eventId,
+          })),
         },
     );
   }
@@ -221,6 +252,20 @@ export function TimeDistributionPage() {
               bounds.endMinute > MINUTES_PER_DAY ? "+1" : null
             }
           />
+          <div className="flex flex-wrap items-center gap-3 px-1 py-1 text-xs text-muted-foreground">
+            <AnchorSelect
+              label="Day starts with"
+              value={draft.dayBounds[0]?.startAnchorEventId ?? null}
+              series={seriesQuery.data ?? []}
+              onChange={(eventId) => setAnchor("startAnchorEventId", eventId)}
+            />
+            <AnchorSelect
+              label="Day ends with"
+              value={draft.dayBounds[0]?.endAnchorEventId ?? null}
+              series={seriesQuery.data ?? []}
+              onChange={(eventId) => setAnchor("endAnchorEventId", eventId)}
+            />
+          </div>
           {nights.length > 0 && sleepMin !== null ? (
             <p role="status" className="px-1 py-1 text-xs text-amber-500">
               Sleep under your {formatDuration(sleepMin)} minimum:{" "}
@@ -617,5 +662,42 @@ function SignedDuration({
     >
       {over ? `−${formatDuration(-minutes)}` : formatDuration(minutes)}
     </span>
+  );
+}
+
+const FIXED_TIME = "fixed";
+
+/** Picks a repeating event that sets the day's start or end; "Fixed time" uses the rows above. */
+function AnchorSelect({
+  label,
+  value,
+  series,
+  onChange,
+}: {
+  label: string;
+  value: string | null;
+  series: { id: string; title: string }[];
+  onChange: (eventId: string | null) => void;
+}) {
+  return (
+    <label className="flex items-center gap-2">
+      {label}
+      <Select
+        value={value ?? FIXED_TIME}
+        onValueChange={(next) => onChange(next === FIXED_TIME ? null : next)}
+      >
+        <SelectTrigger aria-label={label} className="h-8 w-44">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value={FIXED_TIME}>Fixed time</SelectItem>
+          {series.map((event) => (
+            <SelectItem key={event.id} value={event.id}>
+              {event.title}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </label>
   );
 }

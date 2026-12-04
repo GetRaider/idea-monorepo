@@ -25,7 +25,13 @@ import type {
 } from "@repo/api/todex";
 
 import type { CalendarMode, CalendarVisibility } from "./calendar-blocks";
+import { formatWallDate } from "@repo/api/todex";
+
 import { deviceTimeZone } from "./calendar-datetime";
+import {
+  DISTRIBUTION_QUERY_KEY,
+  anchorMovedToday,
+} from "./time-distribution-helpers";
 import { toast } from "sonner";
 
 import { todexClient } from "@lib/todex-client";
@@ -154,6 +160,19 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     ]);
   }, [queryClient]);
 
+  const runPreview = useCallback(async (request: RescaleTarget) => {
+    try {
+      const preview = await todexClient.calendar.autoscale.preview(request);
+      setRescale(preview);
+      setRescaleRequest(request);
+      setFocusRequest({ date: preview.dayStart, id: Date.now() });
+      return preview;
+    } catch (error) {
+      toast.error("Could not preview the rescale");
+      throw error;
+    }
+  }, []);
+
   const undoRescale = useCallback(
     async (target: { date: string; timeZone: string }) => {
       try {
@@ -190,10 +209,34 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     onSuccess: invalidateEvents,
     onError: () => toast.error("Could not create the event"),
   });
+  const distributionQuery = useQuery({
+    queryKey: DISTRIBUTION_QUERY_KEY,
+    queryFn: () => todexClient.calendar.distribution.get(),
+  });
   const updateEvent = useMutation({
     mutationFn: (input: { eventId: string; body: unknown }) =>
       todexClient.calendar.events.update(input.eventId, input.body),
-    onSuccess: invalidateEvents,
+    onSuccess: (event) => {
+      const timeZone = deviceTimeZone();
+      const today = formatWallDate(new Date(), timeZone);
+      if (
+        anchorMovedToday(
+          event,
+          distributionQuery.data?.dayBounds ?? [],
+          today,
+          timeZone,
+        )
+      ) {
+        toast("Your day's start or end moved", {
+          action: {
+            label: "Preview rescale",
+            onClick: () =>
+              void runPreview({ date: today, timeZone }).catch(() => undefined),
+          },
+        });
+      }
+      return invalidateEvents();
+    },
     onError: () => toast.error("Could not update the event"),
   });
   const removeEvent = useMutation({
@@ -326,18 +369,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           setScheduleOpenState(open);
           if (open) setTimeOpenState(false);
         },
-        previewRescale: async (request) => {
-          try {
-            const preview = await todexClient.calendar.autoscale.preview(request);
-            setRescale(preview);
-            setRescaleRequest(request);
-            setFocusRequest({ date: preview.dayStart, id: Date.now() });
-            return preview;
-          } catch (error) {
-            toast.error("Could not preview the rescale");
-            throw error;
-          }
-        },
+        previewRescale: runPreview,
         clearRescale: () => setRescale(null),
         applyRescale: async () => {
           if (!rescale || !rescaleRequest) return;
@@ -441,6 +473,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       invalidateEvents,
       lastApplied,
       undoRescale,
+      runPreview,
       composer,
       selectedSessionId,
       selectedEvent,

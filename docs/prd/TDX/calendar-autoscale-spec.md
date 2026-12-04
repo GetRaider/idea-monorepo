@@ -220,6 +220,10 @@ Not verified / risky:
   - The Apply note is no longer hidden by the floating button.
 
 **Slice 9: Day anchored to events**
+- Status: done.
+  - `day_bounds.start_anchor_event_id` / `end_anchor_event_id` (migration 0052) must be series masters; `GET /calendar/days/:date?timeZone=` resolves them. The start is the first occurrence of the start anchor that day; the end is the first occurrence of the end anchor between 12:00 and 06:00 next day. An override still wins, and without a time zone the fixed times are used.
+  - The Distribution page sets one anchor for every weekday.
+  - Changing today's anchor occurrence shows a "Preview rescale" toast.
 - `day_bounds` per weekday can use a series as its start (e.g. Wake Up) and, optionally, its end (e.g. Sleep) instead of a fixed time.
 - That day's occurrence sets the bound; without one, the fixed time is used. The anchor events are always Locked.
 - Moving today's anchor offers "Your day starts H:MM later — preview rescale?" and never applies anything by itself.

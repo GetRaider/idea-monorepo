@@ -423,6 +423,7 @@ export {
   UpdateTimeDistributionBodySchema,
   UpdateDayOverrideBodySchema,
   DayForDateSchema,
+  DayQuerySchema,
   WeekdayIndexSchema,
 } from "./time-distribution.ts";
 export type {
@@ -434,6 +435,7 @@ export type {
   UpdateTimeDistributionBody,
   UpdateDayOverrideBody,
   DayForDate,
+  DayQuery,
 } from "./time-distribution.ts";
 export {
   AUTOSCALE_MODES,

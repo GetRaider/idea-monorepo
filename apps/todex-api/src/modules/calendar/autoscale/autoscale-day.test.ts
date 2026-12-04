@@ -73,6 +73,25 @@ describe("buildDayInput", () => {
     );
   });
 
+  it("locks the day's anchor events whatever their mode", () => {
+    const wake = event({
+      id: "wake",
+      spaceId: "personal",
+      start: "2026-12-01T06:00:00.000Z",
+      end: "2026-12-01T06:15:00.000Z",
+      recurrence: DAILY,
+      autoscaleMode: "flexible",
+    });
+
+    const day = buildDayInput({
+      ...base,
+      events: [wake],
+      anchorEventIds: ["wake"],
+    });
+
+    expect(day.blocks.map((block) => block.mode)).toEqual(["locked"]);
+  });
+
   it("keeps blocks after an earlier end, but not the next day's early blocks", () => {
     const late = event({
       id: "late",

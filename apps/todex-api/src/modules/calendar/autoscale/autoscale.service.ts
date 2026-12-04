@@ -9,7 +9,11 @@ import { spaces, timeAllocations } from "../../../db/schema";
 import { DRIZZLE_DB } from "../../../db/tokens";
 import { CalendarEventsService } from "../calendar-events.service";
 import { DayOverridesService } from "../day-overrides.service";
-import { buildDayInput, dayRangeMinutes } from "./autoscale-day";
+import {
+  buildDayInput,
+  dayRangeMinutes,
+  toEventChanges,
+} from "./autoscale-day";
 import { rescaleDay } from "./autoscale-engine";
 import { AutoscaleLocksService } from "./autoscale-locks.service";
 
@@ -92,7 +96,7 @@ export class AutoscaleService {
       window: day.engine.window,
       planHash: planHash(day.engine),
       blocks: day.blocks,
-      changes: result.changes,
+      changes: toEventChanges(result.changes, day.buffers),
       perSpace: result.perSpace,
       deficit: result.deficit,
     };

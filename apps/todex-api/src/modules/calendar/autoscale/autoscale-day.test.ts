@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { CalendarEvent } from "@repo/api/todex";
 
-import { buildDayInput } from "./autoscale-day";
+import { buildDayInput, toEventChanges } from "./autoscale-day";
 
 const DAILY = {
   frequency: "daily" as const,
@@ -44,17 +44,6 @@ describe("buildDayInput", () => {
     expect(day.dayStart.toISOString()).toBe("2026-12-02T23:00:00.000Z");
     expect(day.blocks).toEqual([
       {
-        key: "series@2026-12-03T10:30:00.000Z",
-        eventId: "series",
-        seriesEventId: "series",
-        originalStart: "2026-12-03T10:30:00.000Z",
-        title: "Software Growth",
-        spaceId: "growth",
-        mode: "fixed_length",
-        start: 690,
-        end: 960,
-      },
-      {
         key: "single",
         eventId: "single",
         seriesEventId: null,
@@ -65,12 +54,71 @@ describe("buildDayInput", () => {
         start: 480,
         end: 540,
       },
+      {
+        key: "series@2026-12-03T10:30:00.000Z",
+        eventId: "series",
+        seriesEventId: "series",
+        originalStart: "2026-12-03T10:30:00.000Z",
+        title: "Software Growth",
+        spaceId: "growth",
+        mode: "fixed_length",
+        start: 690,
+        end: 960,
+      },
     ]);
     expect(day.engine.window).toEqual({ start: 630, end: 1440 });
     expect(day.engine.now).toBe(540);
     expect(day.engine.blocks.map((block) => block.key)).toEqual(
       day.blocks.map((block) => block.key),
     );
+  });
+
+  it("widens a buffered event for the engine and keeps its buffers fixed", () => {
+    const gym = event({
+      id: "gym",
+      spaceId: "personal",
+      // 18:00-19:00 Berlin.
+      start: "2026-12-03T17:00:00.000Z",
+      end: "2026-12-03T18:00:00.000Z",
+      bufferBeforeMinutes: 30,
+      bufferAfterMinutes: 30,
+    });
+
+    const day = buildDayInput({ ...base, events: [gym] });
+
+    expect(day.blocks.map((block) => [block.start, block.end])).toEqual([
+      [1080, 1140],
+    ]);
+    expect(day.engine.blocks).toEqual([
+      {
+        key: "gym",
+        spaceId: "personal",
+        mode: "fixed_length",
+        start: 1050,
+        end: 1170,
+        buffer: 60,
+      },
+    ]);
+    expect(
+      toEventChanges(
+        [
+          {
+            kind: "moved",
+            key: "gym",
+            from: { start: 1050, end: 1170 },
+            to: { start: 1110, end: 1230 },
+          },
+        ],
+        day.buffers,
+      ),
+    ).toEqual([
+      {
+        kind: "moved",
+        key: "gym",
+        from: { start: 1080, end: 1140 },
+        to: { start: 1140, end: 1200 },
+      },
+    ]);
   });
 
   it("locks the day's anchor events whatever their mode", () => {
@@ -150,8 +198,8 @@ describe("buildDayInput", () => {
     expect(
       day.blocks.map((block) => [block.key, block.mode, block.start]),
     ).toEqual([
-      ["series@2026-12-03T10:30:00.000Z", "locked", 690],
       ["overnight", "locked", -60],
+      ["series@2026-12-03T10:30:00.000Z", "locked", 690],
     ]);
   });
 
@@ -208,6 +256,8 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     start: "2026-12-03T10:00:00.000Z",
     end: "2026-12-03T11:00:00.000Z",
     allDay: false,
+    bufferBeforeMinutes: 0,
+    bufferAfterMinutes: 0,
     timeZone: "Europe/Berlin",
     recurrence: null,
     rawRrule: null,

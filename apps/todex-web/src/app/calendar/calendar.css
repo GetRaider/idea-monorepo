@@ -315,3 +315,19 @@
 .todex-calendar .fc-event.todex-cal-rescale-from {
   opacity: 0.35;
 }
+
+/* Travel buffers around an event: faint stripes in the event's colour, no text. */
+.todex-calendar .fc-event.todex-cal-buffer {
+  box-shadow: none;
+  border: none !important;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--todex-block-color, var(--foreground)) 22%, transparent) 0 4px,
+    transparent 4px 8px
+  ) !important;
+}
+
+.todex-calendar .fc-event.todex-cal-buffer .fc-event-main {
+  visibility: hidden;
+}

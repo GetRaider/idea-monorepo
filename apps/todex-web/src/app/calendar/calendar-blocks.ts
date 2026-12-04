@@ -119,6 +119,7 @@ export function eventBlocks(
             series: true,
             seriesEventId: event.id,
             spaceId: source.spaceId,
+            buffer: bufferOf(source),
             autoscale: resolveAutoscaleMode({
               event: source,
               master: exception ? event : null,
@@ -151,6 +152,7 @@ export function eventBlocks(
           series: Boolean(event.rawRrule),
           seriesEventId: event.id,
           spaceId: event.spaceId,
+          buffer: bufferOf(event),
           autoscale: resolveAutoscaleMode({
             event,
             date: formatWallDate(start, timeZone),
@@ -336,10 +338,45 @@ function spaceColor(spaceId: string | null, spaces: Space[]) {
   return spaces.find((space) => space.id === spaceId)?.color ?? NEUTRAL_BLOCK_COLOR;
 }
 
+/** Read-only striped blocks for the travel time before and after buffered events. */
+export function bufferBlocks(blocks: CalendarBlock[]): CalendarBlock[] {
+  const minute = 60_000;
+  return blocks.flatMap((block) => {
+    if (block.kind !== "event" || block.allDay || !block.buffer) return [];
+    const edge = (side: "before" | "after", start: Date, end: Date) => ({
+      ...block,
+      key: `buffer:${block.key}:${side}`,
+      kind: "buffer" as const,
+      title: "",
+      description: "",
+      start,
+      end,
+      readOnly: true,
+      autoscale: null,
+      buffer: undefined,
+    });
+    const { before, after } = block.buffer;
+    return [
+      ...(before > 0
+        ? [edge("before", new Date(block.start.getTime() - before * minute), block.start)]
+        : []),
+      ...(after > 0
+        ? [edge("after", block.end, new Date(block.end.getTime() + after * minute))]
+        : []),
+    ];
+  });
+}
+
+function bufferOf(event: CalendarEvent) {
+  const before = event.bufferBeforeMinutes ?? 0;
+  const after = event.bufferAfterMinutes ?? 0;
+  return before > 0 || after > 0 ? { before, after } : undefined;
+}
+
 export interface CalendarBlock {
   key: string;
   /** "rescale" = where a rescale preview would put an event. */
-  kind: "event" | "task" | "session" | "preview" | "rescale";
+  kind: "event" | "task" | "session" | "preview" | "rescale" | "buffer";
   lane: "planned" | "actual";
   eventId: string | null;
   taskId: string | null;
@@ -359,6 +396,8 @@ export interface CalendarBlock {
   spaceId: string | null;
   /** How autoscale treats this event occurrence; null for anything but events. */
   autoscale: ResolvedAutoscaleMode | null;
+  /** Travel minutes around an event, drawn as striped edges. */
+  buffer?: { before: number; after: number };
 }
 
 export interface CalendarVisibility {

@@ -230,6 +230,12 @@ Not verified / risky:
 - Derived sleep uses the anchor events when there are any.
 
 **Slice 10: Event buffers**
+- Status: done (not yet checked in the browser).
+  - Migration 0053.
+  - The engine block carries `buffer` minutes, and Space totals leave them out.
+  - A buffered Flexible event is planned as Fixed length; `toEventChanges` maps changes back to the event's own times.
+  - Day blocks are now sorted by start, so the plan hash doesn't depend on row order.
+  - The editor sets travel before/after on the series. Exceptions created earlier keep the buffers they were copied with.
 - `calendar_events.buffer_before_minutes` / `buffer_after_minutes` (default 0), set on the series and inherited by occurrences.
 - The engine treats buffer + event + buffer as one block that never shrinks its buffers.
 - Only the event itself counts toward its Space; travel counts toward none.

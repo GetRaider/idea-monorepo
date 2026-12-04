@@ -108,6 +108,8 @@ export class CalendarEventsService {
         participants: body.participants ?? [],
         rsvpStatus: body.rsvpStatus ?? null,
         autoscaleMode: body.autoscaleMode ?? null,
+        bufferBeforeMinutes: body.bufferBeforeMinutes ?? 0,
+        bufferAfterMinutes: body.bufferAfterMinutes ?? 0,
         organizerSelf: true,
         createdAt: now,
         updatedAt: now,
@@ -201,6 +203,12 @@ export class CalendarEventsService {
             ? { rsvpStatus: body.rsvpStatus }
             : {}),
           ...(body.spaceId !== undefined ? { spaceId: body.spaceId } : {}),
+          ...(body.bufferBeforeMinutes !== undefined
+            ? { bufferBeforeMinutes: body.bufferBeforeMinutes }
+            : {}),
+          ...(body.bufferAfterMinutes !== undefined
+            ? { bufferAfterMinutes: body.bufferAfterMinutes }
+            : {}),
           ...modeChange(body, existing.seriesEventId !== null && movedFrom(existing, nextStart, nextEnd)),
           updatedAt: now,
         })
@@ -298,6 +306,14 @@ export class CalendarEventsService {
           : body.rsvpStatus,
       originalStart,
       autoscaleMode: existing?.autoscaleMode ?? null,
+      bufferBeforeMinutes:
+        body.bufferBeforeMinutes ??
+        existing?.bufferBeforeMinutes ??
+        master.bufferBeforeMinutes,
+      bufferAfterMinutes:
+        body.bufferAfterMinutes ??
+        existing?.bufferAfterMinutes ??
+        master.bufferAfterMinutes,
       ...modeChange(body, movedFrom(current, start, end)),
       updatedAt: now,
     };

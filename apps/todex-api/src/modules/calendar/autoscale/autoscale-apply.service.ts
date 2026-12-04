@@ -310,6 +310,8 @@ function copyableFields(row: EventRow) {
     participants: row.participants,
     rsvpStatus: row.rsvpStatus,
     organizerSelf: row.organizerSelf,
+    bufferBeforeMinutes: row.bufferBeforeMinutes,
+    bufferAfterMinutes: row.bufferAfterMinutes,
   };
 }
 

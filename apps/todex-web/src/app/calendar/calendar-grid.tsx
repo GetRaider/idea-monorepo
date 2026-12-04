@@ -20,6 +20,7 @@ import { formatChipRange } from "./calendar-actual";
 import {
   blockHint,
   blocksForRange,
+  bufferBlocks,
   visibleBlocks,
   type CalendarBlock,
 } from "./calendar-blocks";
@@ -150,7 +151,11 @@ export function CalendarGrid() {
     [rescale, baseBlocks],
   );
   const blocks = useMemo(
-    () => (overlay ? [...baseBlocks, ...overlay.ghosts] : baseBlocks),
+    () => [
+      ...baseBlocks,
+      ...bufferBlocks(baseBlocks),
+      ...(overlay ? overlay.ghosts : []),
+    ],
     [baseBlocks, overlay],
   );
 
@@ -613,7 +618,12 @@ function openBlock(
     originalStart?: string | null;
     seriesEventId?: string | null;
   };
-  if (block.kind === "preview" || block.kind === "rescale") return;
+  if (
+    block.kind === "preview" ||
+    block.kind === "rescale" ||
+    block.kind === "buffer"
+  )
+    return;
   if (block.kind === "task" && block.taskId) {
     openTask(block.taskId);
     return;
@@ -798,6 +808,7 @@ function chipClassNames(block: CalendarBlock) {
     block.kind === "task" || block.kind === "preview" ? "todex-cal-task" : "",
     block.kind === "preview" ? "opacity-50" : "",
     block.kind === "rescale" ? "todex-cal-rescale" : "",
+    block.kind === "buffer" ? "todex-cal-buffer" : "",
     block.kind === "session" ? "todex-cal-session" : "",
     block.rsvpStatus === "no" ? "todex-cal-rsvp-no" : "",
     block.rsvpStatus === "maybe" ? "todex-cal-rsvp-maybe" : "",

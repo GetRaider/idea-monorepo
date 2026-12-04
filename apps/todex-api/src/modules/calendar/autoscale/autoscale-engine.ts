@@ -77,7 +77,7 @@ function spaceTotals(
   const totals = new Map<string, number>();
   for (const block of blocks) {
     if (!block.spaceId) continue;
-    const minutes = override(block.key) ?? block.end - block.start;
+    const minutes = counted(block, override(block.key));
     totals.set(block.spaceId, (totals.get(block.spaceId) ?? 0) + minutes);
   }
   return totals;
@@ -221,9 +221,14 @@ function spaceMinutes(
   let minutes = 0;
   for (const block of plan.input.blocks) {
     if (block.spaceId !== spaceId || !include(block)) continue;
-    minutes += plan.duration.get(block.key) ?? block.end - block.start;
+    minutes += counted(block, plan.duration.get(block.key));
   }
   return minutes;
+}
+
+/** Minutes a block gives its Space: its length without travel buffers. */
+function counted(block: EngineBlock, duration?: number) {
+  return (duration ?? block.end - block.start) - (block.buffer ?? 0);
 }
 
 function isFlexible(block: EngineBlock) {
@@ -303,7 +308,7 @@ function deficitResult(
     if (!block.spaceId) continue;
     stuck.set(
       block.spaceId,
-      (stuck.get(block.spaceId) ?? 0) + block.end - block.start,
+      (stuck.get(block.spaceId) ?? 0) + counted(block),
     );
   }
   return {
@@ -358,6 +363,8 @@ export interface EngineBlock extends Interval {
   spaceId: string | null;
   /** Effective mode, already resolved (organizer-others and lock ranges → "locked"). */
   mode: AutoscaleMode;
+  /** Travel minutes included in the interval; they never count toward the Space. */
+  buffer?: number;
 }
 
 export interface EngineSpace {

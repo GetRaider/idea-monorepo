@@ -14,6 +14,7 @@ import {
   editorAutoscale,
   forcedLockMessage,
   formatLocalDate,
+  parseBufferMinutes,
 } from "./calendar-autoscale-helpers";
 import { deviceTimeZone } from "./calendar-datetime";
 import { useCalendar } from "./calendar-provider";
@@ -54,6 +55,21 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
     run(() => updateEvent(event.id, { autoscaleMode, scope: "series" }));
   }
 
+  /** Buffers belong to the series, like the mode. */
+  const bufferSource =
+    events.find((candidate) => candidate.id === view.seriesId) ?? event;
+
+  function saveBuffer(
+    field: "bufferBeforeMinutes" | "bufferAfterMinutes",
+    text: string,
+  ) {
+    const minutes = parseBufferMinutes(text);
+    if (minutes === null || minutes === bufferSource[field]) return;
+    run(() =>
+      updateEvent(bufferSource.id, { [field]: minutes, scope: "series" }),
+    );
+  }
+
   function addRange() {
     if (!view.seriesId || !rangeValid) return;
     const seriesId = view.seriesId;
@@ -87,6 +103,36 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
           </option>
         ))}
       </select>
+      <div className="grid grid-cols-2 gap-2">
+        <Label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          Travel before (min)
+          <Input
+            key={`before-${bufferSource.id}-${bufferSource.bufferBeforeMinutes}`}
+            inputMode="numeric"
+            aria-label="Travel before in minutes"
+            defaultValue={String(bufferSource.bufferBeforeMinutes || "")}
+            placeholder="0"
+            disabled={busy}
+            onBlur={(input) =>
+              saveBuffer("bufferBeforeMinutes", input.target.value)
+            }
+          />
+        </Label>
+        <Label className="flex flex-col gap-1 text-xs text-muted-foreground">
+          Travel after (min)
+          <Input
+            key={`after-${bufferSource.id}-${bufferSource.bufferAfterMinutes}`}
+            inputMode="numeric"
+            aria-label="Travel after in minutes"
+            defaultValue={String(bufferSource.bufferAfterMinutes || "")}
+            placeholder="0"
+            disabled={busy}
+            onBlur={(input) =>
+              saveBuffer("bufferAfterMinutes", input.target.value)
+            }
+          />
+        </Label>
+      </div>
       <p className="text-xs text-muted-foreground">
         {forced ??
           `On ${formatLocalDate(view.date)}: ${AUTOSCALE_MODE_LABELS[view.resolved.mode]}${

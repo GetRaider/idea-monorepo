@@ -8,6 +8,7 @@ import {
   type AutoscaleMode,
   type AutoscaleModeSource,
   type CalendarEvent,
+  type RescaleChange,
 } from "@repo/api/todex";
 
 import type { RescaleInput } from "./autoscale-engine";
@@ -45,9 +46,19 @@ export function buildDayInput(input: {
   const rangeEnd = new Date(
     dayStart.getTime() + dayRangeMinutes(input.bounds) * MINUTE,
   );
-  const blocks = expandEventOccurrences(input.events, dayStart, rangeEnd)
+  const occurrences = expandEventOccurrences(
+    input.events,
+    dayStart,
+    rangeEnd,
+  )
     .filter((occurrence) => !occurrence.event.allDay)
-    .map((occurrence): DayBlock => {
+    // Stable order whatever order the rows came in, so the plan hash is too.
+    .sort(
+      (left, right) =>
+        left.start.getTime() - right.start.getTime() ||
+        left.key.localeCompare(right.key),
+    );
+  const blocks = occurrences.map((occurrence): DayBlock => {
       const start = minutesOf(occurrence.start);
       const seriesId = occurrence.master?.id ?? null;
       const resolved = resolveAutoscaleMode({
@@ -78,17 +89,38 @@ export function buildDayInput(input: {
         end: minutesOf(occurrence.end),
       };
     });
+  const buffers = new Map<string, { before: number; after: number }>();
+  for (const occurrence of occurrences) {
+    const before = occurrence.event.bufferBeforeMinutes ?? 0;
+    const after = occurrence.event.bufferAfterMinutes ?? 0;
+    if (before > 0 || after > 0) buffers.set(occurrence.key, { before, after });
+  }
   return {
     dayStart,
     blocks,
+    buffers,
     engine: {
-      blocks: blocks.map((block) => ({
-        key: block.key,
-        spaceId: block.spaceId,
-        mode: block.mode,
-        start: block.start,
-        end: block.end,
-      })),
+      blocks: blocks.map((block) => {
+        const buffer = buffers.get(block.key);
+        if (!buffer) {
+          return {
+            key: block.key,
+            spaceId: block.spaceId,
+            mode: block.mode,
+            start: block.start,
+            end: block.end,
+          };
+        }
+        // Travel can't shrink, so a buffered Flexible event keeps its length.
+        return {
+          key: block.key,
+          spaceId: block.spaceId,
+          mode: block.mode === "flexible" ? "fixed_length" : block.mode,
+          start: block.start - buffer.before,
+          end: block.end + buffer.after,
+          buffer: buffer.before + buffer.after,
+        };
+      }),
       spaces: input.spaces.map((space) => ({
         spaceId: space.spaceId,
         tier: space.tier,
@@ -109,6 +141,26 @@ export function buildDayInput(input: {
  */
 export function dayRangeMinutes(bounds: { endMinute: number }) {
   return Math.max(bounds.endMinute, 24 * 60);
+}
+
+/** Engine changes cover buffers; the events themselves sit inside them. */
+export function toEventChanges(
+  changes: RescaleChange[],
+  buffers: Map<string, { before: number; after: number }>,
+): RescaleChange[] {
+  return changes.map((change) => {
+    const buffer = buffers.get(change.key);
+    if (!buffer) return change;
+    const inner = (interval: { start: number; end: number }) => ({
+      start: interval.start + buffer.before,
+      end: interval.end - buffer.after,
+    });
+    if (change.kind === "dropped") return { ...change, from: inner(change.from) };
+    if (change.kind === "split") {
+      return { ...change, from: inner(change.from), to: change.to.map(inner) };
+    }
+    return { ...change, from: inner(change.from), to: inner(change.to) };
+  });
 }
 
 function modeSource(event: CalendarEvent): AutoscaleModeSource {
@@ -137,5 +189,7 @@ export interface DayBlock {
 export interface DayInput {
   dayStart: Date;
   blocks: DayBlock[];
+  /** Travel minutes around buffered blocks, by key. */
+  buffers: Map<string, { before: number; after: number }>;
   engine: RescaleInput;
 }

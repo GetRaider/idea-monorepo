@@ -372,6 +372,13 @@
       "when": 1795978800000,
       "tag": "0052_day_bounds_anchors",
       "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1795982400000,
+      "tag": "0053_calendar_event_buffers",
+      "breakpoints": true
     }
   ]
 }

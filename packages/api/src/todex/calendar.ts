@@ -31,6 +31,9 @@ export const CalendarEventSchema = z.object({
   cancelled: z.boolean(),
   /** null = inherit: the series mode for an exception, Flexible otherwise. */
   autoscaleMode: AutoscaleModeSchema.nullable(),
+  /** Travel time around the event (e.g. to the gym and back); it moves with the event and counts toward no Space. */
+  bufferBeforeMinutes: z.number().int(),
+  bufferAfterMinutes: z.number().int(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });
@@ -71,6 +74,8 @@ const eventFields = {
   rsvpStatus: CalendarRsvpStatusSchema.nullable().optional(),
   spaceId: z.string().min(1).nullable().optional(),
   autoscaleMode: AutoscaleModeSchema.nullable().optional(),
+  bufferBeforeMinutes: z.number().int().min(0).max(240).optional(),
+  bufferAfterMinutes: z.number().int().min(0).max(240).optional(),
 };
 
 export const CreateCalendarEventBodySchema = z

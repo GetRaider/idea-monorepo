@@ -460,3 +460,34 @@ describe("rescaleDay — placement", () => {
     expect(rescaleDay(input).changes).toEqual([]);
   });
 });
+
+describe("rescaleDay — buffers", () => {
+  it("moves a buffered block whole and counts only the event toward its Space", () => {
+    // Gym 18:00-19:00 with 30m travel each side, so it holds 17:30-19:30.
+    const gym = { ...block("gym", "17:30", "19:30", "personal", "fixed_length"), buffer: 60 };
+    const input: RescaleInput = {
+      blocks: [block("call", "17:00", "18:00", null, "locked"), gym],
+      spaces: [
+        { spaceId: "personal", tier: "p2", allocated: 60, min: 60, max: 60 },
+      ],
+      window: { start: t("08:30"), end: t("24:00") },
+      now: t("08:00"),
+    };
+
+    const result = rescaleDay(input);
+
+    expect(result.deficit).toBeNull();
+    expect(result.perSpace).toEqual([
+      { spaceId: "personal", allocated: 60, before: 60, after: 60 },
+    ]);
+    expect(result.changes).toEqual([
+      {
+        kind: "moved",
+        key: "gym",
+        from: { start: t("17:30"), end: t("19:30") },
+        // Blocks are packed from the window start; the buffers keep their length.
+        to: { start: t("08:30"), end: t("10:30") },
+      },
+    ]);
+  });
+});

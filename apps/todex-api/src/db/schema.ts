@@ -822,6 +822,9 @@ export const calendarEvents = pgTable(
     cancelled: boolean("cancelled").notNull().default(false),
     /** null = inherit: the series mode for an exception, Flexible otherwise. */
     autoscaleMode: autoscaleModeEnum("autoscale_mode"),
+    /** Travel minutes around the event; they move with it and count toward no Space. */
+    bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
+    bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
       .notNull(),

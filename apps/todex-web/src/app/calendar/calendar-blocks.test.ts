@@ -12,6 +12,7 @@ import {
 import {
   blockHint,
   blocksForRange,
+  bufferBlocks,
   eventBlocks,
   taskIdsCoveredByEvents,
   type CalendarBlock,
@@ -59,6 +60,40 @@ describe("event task scope", () => {
   });
 });
 
+describe("bufferBlocks", () => {
+  it("adds read-only travel blocks before and after a buffered event", () => {
+    const [gym] = eventBlocks(
+      [
+        event({
+          id: "gym",
+          start: "2026-12-03T17:00:00.000Z",
+          end: "2026-12-03T18:00:00.000Z",
+          bufferBeforeMinutes: 30,
+          bufferAfterMinutes: 15,
+        }),
+      ],
+      [],
+      new Date("2026-12-03T00:00:00.000Z"),
+      new Date("2026-12-04T00:00:00.000Z"),
+      "UTC",
+    );
+    if (!gym) throw new Error("no block");
+
+    expect(
+      bufferBlocks([gym]).map((block) => [
+        block.key,
+        block.kind,
+        block.start.toISOString(),
+        block.end.toISOString(),
+        block.readOnly,
+      ]),
+    ).toEqual([
+      ["buffer:gym:before", "buffer", "2026-12-03T16:30:00.000Z", "2026-12-03T17:00:00.000Z", true],
+      ["buffer:gym:after", "buffer", "2026-12-03T18:00:00.000Z", "2026-12-03T18:15:00.000Z", true],
+    ]);
+  });
+});
+
 function event(overrides: Partial<CalendarEvent>): CalendarEvent {
   return {
     id: "event",
@@ -82,6 +117,8 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     originalStart: null,
     cancelled: false,
     autoscaleMode: null,
+    bufferBeforeMinutes: 0,
+    bufferAfterMinutes: 0,
     createdAt: "2026-10-07T00:00:00.000Z",
     updatedAt: "2026-10-07T00:00:00.000Z",
     ...overrides,

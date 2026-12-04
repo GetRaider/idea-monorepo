@@ -340,10 +340,13 @@ export {
 export {
   UpdateUserPreferencesBodySchema,
   UserPreferencesSchema,
+  SLEEP_MODES,
+  DEFAULT_SLEEP_MIN_MINUTES,
 } from "./user-preferences.ts";
 export type {
   UpdateUserPreferencesBody,
   UserPreferences,
+  SleepMode,
 } from "./user-preferences.ts";
 export {
   WorkspaceMemberProfileSchema,
@@ -406,3 +409,74 @@ export type {
   SetCounterDayBody,
   UpdateCounterBody,
 } from "./counters.ts";
+export {
+  ALLOCATION_TIERS,
+  AllocationTierSchema,
+  DEFAULT_DAY_BOUNDS,
+  DayBoundsSchema,
+  LATEST_DAY_END_MINUTE,
+  MINUTES_PER_DAY,
+  MINUTES_PER_WEEK,
+  SpaceDistributionSchema,
+  TimeAllocationSchema,
+  TimeDistributionSchema,
+  UpdateTimeDistributionBodySchema,
+  UpdateDayOverrideBodySchema,
+  DayForDateSchema,
+  DayQuerySchema,
+  WeekdayIndexSchema,
+} from "./time-distribution.ts";
+export type {
+  AllocationTier,
+  DayBounds,
+  SpaceDistribution,
+  TimeAllocation,
+  TimeDistribution,
+  UpdateTimeDistributionBody,
+  UpdateDayOverrideBody,
+  DayForDate,
+  DayQuery,
+} from "./time-distribution.ts";
+export {
+  AUTOSCALE_MODES,
+  AutoscaleLockSchema,
+  AutoscaleModeSchema,
+  CreateAutoscaleLockBodySchema,
+  lockCovers,
+  RescaleBlockSchema,
+  RescaleChangeSchema,
+  RescalePreviewSchema,
+  RescaleRequestSchema,
+  RescaleApplyRequestSchema,
+  RescaleUndoRequestSchema,
+  resolveAutoscaleMode,
+} from "./autoscale.ts";
+export type {
+  AutoscaleLock,
+  AutoscaleMode,
+  AutoscaleModeSource,
+  CreateAutoscaleLockBody,
+  RescaleBlock,
+  RescaleChange,
+  RescalePreview,
+  RescaleRequest,
+  RescaleApplyRequest,
+  RescaleUndoRequest,
+  ResolvedAutoscaleMode,
+} from "./autoscale.ts";
+export {
+  buildTimeOverview,
+  expandEventOccurrences,
+  localDayStart,
+  plannedIntervals,
+  SpaceDayTimeSchema,
+  TimeOverviewQuerySchema,
+  TimeOverviewSchema,
+} from "./time-overview.ts";
+export type {
+  EventOccurrence,
+  SpaceDayTime,
+  SpaceInterval,
+  TimeOverview,
+  TimeOverviewQuery,
+} from "./time-overview.ts";

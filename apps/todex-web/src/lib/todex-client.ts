@@ -73,6 +73,17 @@ import {
   UpdateTaskBodySchema,
   UpdateUserPreferencesBodySchema,
   UserPreferencesSchema,
+  TimeDistributionSchema,
+  UpdateTimeDistributionBodySchema,
+  AutoscaleLockSchema,
+  CreateAutoscaleLockBodySchema,
+  TimeOverviewSchema,
+  DayForDateSchema,
+  UpdateDayOverrideBodySchema,
+  RescalePreviewSchema,
+  RescaleRequestSchema,
+  RescaleApplyRequestSchema,
+  RescaleUndoRequestSchema,
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
 } from "@repo/api/todex";
@@ -756,6 +767,79 @@ export const todexClient = {
     },
   },
   calendar: {
+    autoscaleLocks: {
+      list: () =>
+        call("get", "/v1/calendar/autoscale-locks", z.array(AutoscaleLockSchema)),
+      create: (eventId: string, body: unknown) =>
+        call(
+          "post",
+          `/v1/calendar/autoscale-locks/${eventId}`,
+          AutoscaleLockSchema,
+          CreateAutoscaleLockBodySchema.parse(body),
+        ),
+      remove: (lockId: string) =>
+        call(
+          "delete",
+          `/v1/calendar/autoscale-locks/${lockId}`,
+          z.object({ ok: z.boolean() }),
+        ),
+    },
+    days: {
+      get: (date: string, timeZone?: string) =>
+        call(
+          "get",
+          `/v1/calendar/days/${date}${timeZone ? `?${new URLSearchParams({ timeZone })}` : ""}`,
+          DayForDateSchema,
+        ),
+      /** With a time zone, that day's anchor events move to the new start and end. */
+      update: (date: string, body: unknown, timeZone?: string) =>
+        call(
+          "put",
+          `/v1/calendar/days/${date}${timeZone ? `?${new URLSearchParams({ timeZone })}` : ""}`,
+          DayForDateSchema,
+          UpdateDayOverrideBodySchema.parse(body),
+        ),
+    },
+    autoscale: {
+      preview: (body: unknown) =>
+        call(
+          "post",
+          "/v1/calendar/autoscale/preview",
+          RescalePreviewSchema,
+          RescaleRequestSchema.parse(body),
+        ),
+      apply: (body: unknown) =>
+        call(
+          "post",
+          "/v1/calendar/autoscale/apply",
+          RescalePreviewSchema,
+          RescaleApplyRequestSchema.parse(body),
+        ),
+      undo: (body: unknown) =>
+        call(
+          "post",
+          "/v1/calendar/autoscale/undo",
+          z.unknown(),
+          RescaleUndoRequestSchema.parse(body),
+        ),
+    },
+    overview: (query: { from: string; to: string; timeZone: string }) =>
+      call(
+        "get",
+        `/v1/calendar/overview?${new URLSearchParams(query).toString()}`,
+        TimeOverviewSchema,
+      ),
+    distribution: {
+      get: () =>
+        call("get", "/v1/calendar/distribution", TimeDistributionSchema),
+      update: (body: unknown) =>
+        call(
+          "put",
+          "/v1/calendar/distribution",
+          TimeDistributionSchema,
+          UpdateTimeDistributionBodySchema.parse(body),
+        ),
+    },
     events: {
       list: (query: { from: string; to: string; spaceIds?: string[] }) => {
         const search = new URLSearchParams({

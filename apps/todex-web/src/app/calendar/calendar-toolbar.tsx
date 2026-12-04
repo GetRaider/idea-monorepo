@@ -1,15 +1,21 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
 
 import {
   ChevronIcon,
+  ClockIcon,
+  LayersIcon,
   PanelRightIcon,
+  SettingsIcon,
   SlidersIcon,
 } from "@components/icons";
 import { NewButton } from "@components/new-button";
 
+import { CalendarDayBounds } from "./calendar-day-bounds";
+import { useElementWidth } from "./calendar-resize";
 import { useCalendar } from "./calendar-provider";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
@@ -36,17 +42,31 @@ export function CalendarToolbar({
   onNew: () => void;
 }) {
   const {
-    state: { visibility, scheduleOpen, mode, dayCount },
-    actions: { focusDay, setVisibility, setScheduleOpen, setMode, setDayCount },
+    state: { visibility, scheduleOpen, timeOpen, mode, dayCount },
+    actions: {
+      focusDay,
+      setVisibility,
+      setScheduleOpen,
+      setTimeOpen,
+      setMode,
+      setDayCount,
+    },
   } = useCalendar();
   const [dateOpen, setDateOpen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [daysOpen, setDaysOpen] = useState(false);
+  const [viewOpen, setViewOpen] = useState(false);
   const anchor = new Date(rangeFrom);
   const [pickerMonth, setPickerMonth] = useState(() => monthStart(anchor));
 
+  const toolbar = useElementWidth<HTMLDivElement>();
+
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-2">
+    <div
+      ref={toolbar.ref}
+      className="todex-cal-toolbar flex min-w-0 items-center gap-2 overflow-hidden border-b border-border px-3 py-2"
+      data-compact={toolbar.width > 0 && toolbar.width < 960 ? "" : undefined}
+      data-tight={toolbar.width > 0 && toolbar.width < 720 ? "" : undefined}
+    >
       <TodayMark onClick={onToday} />
       <Popover
         open={dateOpen}
@@ -58,7 +78,7 @@ export function CalendarToolbar({
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-accent"
+            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-accent"
           >
             {rangeTitle(rangeFrom, rangeTo)}
             <ChevronIcon
@@ -82,62 +102,7 @@ export function CalendarToolbar({
           />
         </PopoverContent>
       </Popover>
-      <div className="ml-auto flex flex-wrap items-center gap-1.5">
-        <div className="inline-flex h-8 overflow-hidden rounded-lg border border-border">
-          {MODES.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              aria-pressed={mode === option.id}
-              className={cn(
-                "px-2.5 text-sm",
-                mode === option.id ? "bg-accent text-foreground" : "bg-surface text-muted-foreground",
-              )}
-              onClick={() => setMode(option.id)}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
-        <Popover open={daysOpen} onOpenChange={setDaysOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-sm"
-              aria-label="Days"
-            >
-              {dayCount} {dayCount === 1 ? "day" : "days"}
-              <ChevronIcon size={14} className="text-muted-foreground" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-36 p-1">
-            <ul className="flex flex-col">
-              {DAY_OPTIONS.map((count) => {
-                const disabled = mode === "both" && count > 2;
-                return (
-                  <li key={count}>
-                    <button
-                      type="button"
-                      disabled={disabled}
-                      className={cn(
-                        "flex h-8 w-full items-center gap-2 rounded-md px-2 text-sm",
-                        count === dayCount && "bg-accent",
-                        disabled && "cursor-not-allowed text-muted-foreground",
-                      )}
-                      onClick={() => {
-                        setDayCount(count);
-                        setDaysOpen(false);
-                      }}
-                    >
-                      <span className="w-3 text-xs">{count === dayCount ? "✓" : ""}</span>
-                      {count} {count === 1 ? "day" : "days"}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          </PopoverContent>
-        </Popover>
+      <div className="flex shrink-0 items-center gap-1">
         <ToolbarButton label="Previous" onClick={onPrevious}>
           <ChevronIcon size={14} className="rotate-180" />
         </ToolbarButton>
@@ -147,16 +112,82 @@ export function CalendarToolbar({
         <ToolbarButton label="Next" onClick={onNext}>
           <ChevronIcon size={14} />
         </ToolbarButton>
+      </div>
+
+      <div className="ml-auto flex shrink-0 items-center gap-1.5">
+        <Popover open={viewOpen} onOpenChange={setViewOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="View"
+              title="View"
+              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-sm"
+            >
+              <LayersIcon size={14} />
+              <span className="todex-cal-label">
+                {MODES.find((option) => option.id === mode)?.label} ·{" "}
+              </span>
+              {dayCount}d
+              <ChevronIcon size={14} className="text-muted-foreground" />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-48 p-2">
+            <p className="px-1 pb-1 text-xs text-muted-foreground">Show</p>
+            <div className="mb-2 grid grid-cols-3 overflow-hidden rounded-lg border border-border">
+              {MODES.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  aria-pressed={mode === option.id}
+                  className={cn(
+                    "h-7 text-xs",
+                    mode === option.id
+                      ? "bg-accent text-foreground"
+                      : "bg-surface text-muted-foreground",
+                  )}
+                  onClick={() => setMode(option.id)}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <p className="px-1 pb-1 text-xs text-muted-foreground">Days</p>
+            <div className="grid grid-cols-7 gap-0.5">
+              {DAY_OPTIONS.map((count) => {
+                const disabled = mode === "both" && count > 2;
+                return (
+                  <button
+                    key={count}
+                    type="button"
+                    disabled={disabled}
+                    aria-pressed={count === dayCount}
+                    aria-label={`${count} ${count === 1 ? "day" : "days"}`}
+                    className={cn(
+                      "h-7 rounded-md text-xs tabular-nums",
+                      count === dayCount ? "bg-accent" : "hover:bg-accent",
+                      disabled && "cursor-not-allowed text-muted-foreground/50",
+                    )}
+                    onClick={() => setDayCount(count)}
+                  >
+                    {count}
+                  </button>
+                );
+              })}
+            </div>
+          </PopoverContent>
+        </Popover>
         <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
           <PopoverTrigger asChild>
             <button
               type="button"
               disabled={mode === "actual"}
+              aria-label="Filters"
+              title="Filters"
               className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
               aria-expanded={filtersOpen}
             >
               <SlidersIcon size={14} />
-              Filters
+              <span className="todex-cal-label">Filters</span>
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-44 p-2">
@@ -176,21 +207,81 @@ export function CalendarToolbar({
             </ul>
           </PopoverContent>
         </Popover>
-        <button
-          type="button"
-          aria-pressed={scheduleOpen}
-          className={cn(
-            "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm",
-            scheduleOpen ? "bg-accent" : "bg-surface",
-          )}
-          onClick={() => setScheduleOpen(!scheduleOpen)}
+        <div
+          role="group"
+          aria-label="Side panel"
+          className="inline-flex h-8 overflow-hidden rounded-lg border border-border"
         >
-          <PanelRightIcon size={14} />
-          Schedule
-        </button>
+          <PanelToggle
+            label="Backlog"
+            pressed={scheduleOpen}
+            onClick={() => setScheduleOpen(!scheduleOpen)}
+          >
+            <PanelRightIcon size={14} />
+          </PanelToggle>
+          <PanelToggle
+            label="Time"
+            pressed={timeOpen}
+            onClick={() => setTimeOpen(!timeOpen)}
+          >
+            <ClockIcon size={14} />
+          </PanelToggle>
+        </div>
+        <CalendarDayBounds />
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              aria-label="Calendar settings"
+              title="Calendar settings"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface"
+            >
+              <SettingsIcon size={14} />
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-48 p-1">
+            <Link
+              href="/planning/calendar/distribution"
+              className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent"
+            >
+              <SlidersIcon size={14} />
+              Time distribution
+            </Link>
+          </PopoverContent>
+        </Popover>
         <NewButton onClick={onNew} />
       </div>
     </div>
+  );
+}
+
+/** One half of the Schedule | Time switch; the label hides below 1280px. */
+function PanelToggle({
+  label,
+  pressed,
+  onClick,
+  children,
+}: {
+  label: string;
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={pressed}
+      aria-label={label}
+      title={label}
+      className={cn(
+        "inline-flex items-center gap-1.5 px-2.5 text-sm",
+        pressed ? "bg-accent text-foreground" : "bg-surface text-muted-foreground",
+      )}
+      onClick={onClick}
+    >
+      {children}
+      <span className="todex-cal-label">{label}</span>
+    </button>
   );
 }
 

@@ -1,11 +1,13 @@
 import { z } from "zod";
 
+import { AutoscaleModeSchema } from "./autoscale.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 import { TaskRecurrenceSchema } from "./recurrence.ts";
 
 export const CalendarRsvpStatusSchema = z.enum(["yes", "no", "maybe"]);
 
-export const CalendarEventScopeSchema = z.enum(["instance", "series"]);
+/** "following" ends the series before `originalStart` and starts a new one there with the change. */
+export const CalendarEventScopeSchema = z.enum(["instance", "following", "series"]);
 
 export const CalendarEventSchema = z.object({
   id: z.string(),
@@ -28,6 +30,11 @@ export const CalendarEventSchema = z.object({
   organizerSelf: z.boolean(),
   originalStart: IsoDateTimeSchema.nullable(),
   cancelled: z.boolean(),
+  /** null = inherit: the series mode for an exception, Flexible otherwise. */
+  autoscaleMode: AutoscaleModeSchema.nullable(),
+  /** Travel time around the event (e.g. to the gym and back); it moves with the event and counts toward no Space. */
+  bufferBeforeMinutes: z.number().int(),
+  bufferAfterMinutes: z.number().int(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });
@@ -67,6 +74,9 @@ const eventFields = {
   participants: z.array(z.string().trim().email()).max(50).optional(),
   rsvpStatus: CalendarRsvpStatusSchema.nullable().optional(),
   spaceId: z.string().min(1).nullable().optional(),
+  autoscaleMode: AutoscaleModeSchema.nullable().optional(),
+  bufferBeforeMinutes: z.number().int().min(0).max(240).optional(),
+  bufferAfterMinutes: z.number().int().min(0).max(240).optional(),
 };
 
 export const CreateCalendarEventBodySchema = z

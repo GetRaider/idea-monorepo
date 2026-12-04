@@ -120,6 +120,9 @@ describe("calendar event rules", () => {
       organizerSelf: false,
       originalStart: null,
       cancelled: false,
+      autoscaleMode: null,
+      bufferBeforeMinutes: 0,
+      bufferAfterMinutes: 0,
       createdAt: new Date(start),
       updatedAt: new Date(start),
     });

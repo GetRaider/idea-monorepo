@@ -85,7 +85,9 @@ export function stampHarnessEvent(element: HTMLElement, eventId: string) {
 }
 
 export function overlapStamp(block: CalendarBlock): Record<string, string> {
-  if (block.allDay) return {};
+  // Chips dragged in from the backlog carry only their drop payload.
+  if (block.allDay || !(block.start instanceof Date) || !(block.end instanceof Date))
+    return {};
   return {
     [EVENT_ID_ATTR]: block.key,
     [WALL_START_ATTR]: wallClockStartKeyFromDate(block.start),

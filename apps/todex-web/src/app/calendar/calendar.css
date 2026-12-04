@@ -3,7 +3,7 @@
   --fc-border-color: color-mix(in srgb, var(--foreground) 8%, transparent);
   --fc-page-bg-color: transparent;
   --fc-neutral-bg-color: color-mix(in srgb, var(--foreground) 2%, transparent);
-  --fc-today-bg-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --fc-today-bg-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
   --fc-highlight-color: color-mix(in srgb, var(--foreground) 12%, transparent);
   --fc-now-indicator-color: var(--destructive);
   --fc-event-text-color: var(--foreground);
@@ -159,8 +159,8 @@
 .todex-calendar .fc-timegrid-col.fc-day-today {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--foreground) 5%, transparent),
-    color-mix(in srgb, var(--foreground) 2%, transparent)
+    color-mix(in srgb, var(--foreground) 2.5%, transparent),
+    color-mix(in srgb, var(--foreground) 1%, transparent)
   );
 }
 
@@ -170,8 +170,9 @@
 }
 
 .todex-calendar .fc-highlight {
-  background: color-mix(in srgb, #7c6bf2 28%, transparent);
-  border: 1px dashed #9b8cff;
+  /* Foreground-based: white on dark, near-black on light. */
+  background: color-mix(in srgb, var(--foreground) 14%, transparent);
+  border: 1px dashed color-mix(in srgb, var(--foreground) 70%, transparent);
   border-radius: 6px;
   pointer-events: none;
 }
@@ -206,20 +207,35 @@
 }
 
 .todex-calendar .fc-timegrid-now-indicator-line {
+  z-index: 5;
   border-color: var(--destructive);
-  border-width: 1px 0 0;
-  width: calc(100% * var(--todex-day-count, 7));
+  border-width: 2px 0 0;
+  transform: translateY(-1px);
+}
+
+/* A short tick where today's line starts. */
+.todex-calendar .fc-timegrid-now-indicator-line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -5px;
+  width: 2px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--destructive);
 }
 
 .todex-calendar .fc-timegrid-now-indicator-arrow {
+  z-index: 4;
   border: none;
   margin-top: 0;
   transform: translateY(-50%);
 }
 
 .todex-calendar .todex-now-pill {
+  position: relative;
   display: inline-flex;
-  margin-right: 6px;
+  margin-right: 2px;
   border-radius: 4px;
   background: var(--destructive);
   padding: 1px 4px;
@@ -230,6 +246,18 @@
   line-height: 1.2;
 }
 
+/* The other days get a thin line at the same time; the scroller clips it. */
+.todex-calendar .todex-now-pill::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 50%;
+  width: 400vw;
+  height: 1px;
+  background: color-mix(in srgb, var(--destructive) 55%, transparent);
+  pointer-events: none;
+}
+
 .todex-calendar .fc-timegrid-event,
 .todex-calendar .fc-daygrid-event {
   border: none;
@@ -238,6 +266,19 @@
   background: transparent;
   box-shadow: none;
   container-type: size;
+}
+
+/* Room between stacked and side-by-side events. */
+.todex-calendar .fc-timegrid-event-harness > .fc-timegrid-event {
+  top: 1px;
+  bottom: 2px;
+  right: 2px;
+}
+
+/* 15 and 30 minute chips: icon and text centred on the block. */
+.todex-calendar .fc-event-main > .fc-event-main-frame.todex-cal-event-inner.todex-cal-short {
+  align-items: center;
+  padding-block: 0;
 }
 
 .todex-calendar .todex-cal-event-inner {
@@ -302,4 +343,72 @@
 
 .todex-calendar .todex-cal-rsvp-no .todex-cal-title {
   text-decoration: line-through;
+}
+
+/* Rescale preview: where events would go, and the blocks they leave. */
+.todex-calendar .fc-event.todex-cal-rescale {
+  box-shadow: none;
+  border: 1px dashed var(--todex-block-color, var(--foreground)) !important;
+  opacity: 0.9;
+}
+
+.todex-calendar .fc-event.todex-cal-rescale-from {
+  opacity: 0.35;
+}
+
+/* Travel buffers around an event: faint stripes in the event's colour, no text. */
+.todex-calendar .fc-event.todex-cal-buffer {
+  box-shadow: none;
+  border: none !important;
+  pointer-events: none;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--todex-block-color, var(--foreground)) 22%, transparent) 0 4px,
+    transparent 4px 8px
+  ) !important;
+}
+
+.todex-calendar .fc-event.todex-cal-buffer .fc-event-main {
+  visibility: hidden;
+}
+
+/* The toolbar sizes by its own width: the side panel can make it narrow on any screen. */
+.todex-cal-toolbar[data-compact] .todex-cal-label,
+.todex-cal-toolbar[data-tight] .todex-cal-tight-label {
+  display: none;
+}
+
+/* Scrollbar column: no extra line at the grid's right edge. */
+.todex-calendar .fc-scrollgutter,
+.todex-calendar .fc-scrollgrid-section > td:last-child,
+.todex-calendar .fc-scrollgrid-section > th:last-child {
+  border-right-width: 0 !important;
+}
+
+.todex-calendar .fc-scrollgutter {
+  border-left-width: 0 !important;
+  background: transparent;
+}
+
+/* One thin line between the all-day row and the hours, not a thick bar. */
+.todex-calendar .fc-timegrid-divider {
+  padding: 0 !important;
+  border-width: 1px 0 0 !important;
+  background: transparent;
+}
+
+.todex-calendar .fc-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 15%, transparent)
+    transparent;
+}
+
+/* Cmd/Ctrl-click selection and cut blocks waiting to be pasted. */
+.todex-calendar .fc-event.todex-cal-selected {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+
+.todex-calendar .fc-event.todex-cal-cut {
+  opacity: 0.4;
 }

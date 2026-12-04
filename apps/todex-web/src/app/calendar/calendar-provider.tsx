@@ -1,9 +1,19 @@
 "use client";
 
-import { createContext, use, useEffect, useMemo, useState, type ReactNode } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
+  AutoscaleLock,
+  RescalePreview,
   CalendarEvent,
   CalendarEventTemplate,
   ExecutionCalendar,
@@ -11,11 +21,23 @@ import type {
   ScheduleSlotInput,
   Task,
   TaskCalendarPreview,
+  TaskRecurrence,
   Space,
 } from "@repo/api/todex";
 
 import type { CalendarMode, CalendarVisibility } from "./calendar-blocks";
+import { formatWallDate } from "@repo/api/todex";
+
 import { deviceTimeZone } from "./calendar-datetime";
+import {
+  SeriesScopeDialog,
+  seriesEditRequest,
+  type SeriesScope,
+} from "./calendar-series-scope";
+import {
+  DISTRIBUTION_QUERY_KEY,
+  anchorMovedToday,
+} from "./time-distribution-helpers";
 import { toast } from "sonner";
 
 import { todexClient } from "@lib/todex-client";
@@ -37,8 +59,21 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [focusRequest, setFocusRequest] = useState<CalendarFocusRequest | null>(
     null,
   );
-  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleOpen, setScheduleOpenState] = useState(false);
+  const [timeOpen, setTimeOpenState] = useState(false);
+  const [rescale, setRescale] = useState<RescalePreview | null>(null);
+  const [lastApplied, setLastApplied] = useState<{
+    date: string;
+    timeZone: string;
+  } | null>(null);
+  const [rescaleRequest, setRescaleRequest] = useState<RescaleTarget | null>(
+    null,
+  );
   const [composer, setComposer] = useState<CalendarComposer | null>(null);
+  const [scopePrompt, setScopePrompt] = useState<{
+    canSplit: boolean;
+    resolve: (scope: SeriesScope | null) => void;
+  } | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const routeEventId = eventIdFromPath(pathname);
   const occurrence = searchParams.get("occurrence");
@@ -47,6 +82,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.from, range.to],
     queryFn: () => todexClient.calendar.events.list(range),
+  });
+  const locksQuery = useQuery({
+    queryKey: ["calendar-autoscale-locks"],
+    queryFn: todexClient.calendar.autoscaleLocks.list,
   });
   const templatesQuery = useQuery({
     queryKey: ["calendar-templates"],
@@ -120,18 +159,94 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const selectedTask =
     tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
 
-  const invalidateEvents = () =>
-    queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
+  const invalidateEvents = useCallback(() => {
+    // A rescale preview was built from the old events, and undo only covers
+    // the last apply until something else changes.
+    setRescale(null);
+    setLastApplied(null);
+    return Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+      queryClient.invalidateQueries({ queryKey: ["calendar-overview"] }),
+    ]);
+  }, [queryClient]);
+
+  const runPreview = useCallback(async (request: RescaleTarget) => {
+    try {
+      const preview = await todexClient.calendar.autoscale.preview(request);
+      setRescale(preview);
+      setRescaleRequest(request);
+      setFocusRequest({ date: preview.dayStart, id: Date.now() });
+      return preview;
+    } catch (error) {
+      toast.error("Could not preview the rescale");
+      throw error;
+    }
+  }, []);
+
+  const undoRescale = useCallback(
+    async (target: { date: string; timeZone: string }) => {
+      try {
+        await todexClient.calendar.autoscale.undo(target);
+      } catch {
+        toast.error("Could not undo the rescale");
+        return;
+      }
+      toast.success("Rescale undone");
+      await invalidateEvents();
+    },
+    [invalidateEvents],
+  );
+
+  const invalidateLocks = () =>
+    queryClient.invalidateQueries({ queryKey: ["calendar-autoscale-locks"] });
+  const createLock = useMutation({
+    mutationFn: (input: { eventId: string; fromDate: string; untilDate: string | null }) =>
+      todexClient.calendar.autoscaleLocks.create(input.eventId, {
+        fromDate: input.fromDate,
+        untilDate: input.untilDate,
+      }),
+    onSuccess: invalidateLocks,
+    onError: () => toast.error("Could not lock the event"),
+  });
+  const removeLock = useMutation({
+    mutationFn: todexClient.calendar.autoscaleLocks.remove,
+    onSuccess: invalidateLocks,
+    onError: () => toast.error("Could not remove the lock"),
+  });
 
   const createEvent = useMutation({
     mutationFn: todexClient.calendar.events.create,
     onSuccess: invalidateEvents,
     onError: () => toast.error("Could not create the event"),
   });
+  const distributionQuery = useQuery({
+    queryKey: DISTRIBUTION_QUERY_KEY,
+    queryFn: () => todexClient.calendar.distribution.get(),
+  });
   const updateEvent = useMutation({
     mutationFn: (input: { eventId: string; body: unknown }) =>
       todexClient.calendar.events.update(input.eventId, input.body),
-    onSuccess: invalidateEvents,
+    onSuccess: (event) => {
+      const timeZone = deviceTimeZone();
+      const today = formatWallDate(new Date(), timeZone);
+      if (
+        anchorMovedToday(
+          event,
+          distributionQuery.data?.dayBounds ?? [],
+          today,
+          timeZone,
+        )
+      ) {
+        toast("Your day's start or end moved", {
+          action: {
+            label: "Preview rescale",
+            onClick: () =>
+              void runPreview({ date: today, timeZone }).catch(() => undefined),
+          },
+        });
+      }
+      return invalidateEvents();
+    },
     onError: () => toast.error("Could not update the event"),
   });
   const removeEvent = useMutation({
@@ -165,6 +280,25 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ["calendar-templates"] }),
     onError: () => toast.error("Could not delete the template"),
   });
+  const createTask = useMutation({
+    mutationFn: (body: CalendarTaskCreate) =>
+      todexClient.tasks.create({
+        spaceId: body.spaceId,
+        summary: body.title,
+        description: body.description ?? "",
+        estimation: Math.max(
+          1,
+          Math.round((Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000),
+        ),
+        scheduleSlots: [{ startAt: body.startAt, endAt: body.endAt }],
+        recurrence: body.recurrence ?? null,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+    onError: () => toast.error("Could not create the task"),
+  });
   const updateTask = useMutation({
     mutationFn: (input: {
       taskId: string;
@@ -172,6 +306,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       startAt?: string;
       endAt?: string;
       estimation?: number;
+      summary?: string;
+      status?: Task["status"];
+      priority?: Task["priority"];
     }) => {
       const task = (tasksQuery.data ?? []).find(
         (item) => item.id === input.taskId,
@@ -192,18 +329,68 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         ...(input.estimation !== undefined
           ? { estimation: input.estimation }
           : {}),
+        ...(input.summary !== undefined ? { summary: input.summary } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
       });
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
     onError: () => toast.error("Could not update the task"),
   });
+
+  const editEvent = useCallback(
+    async (
+      eventId: string,
+      originalStart: string | null,
+      body: Record<string, unknown>,
+      forceScope?: SeriesScope,
+    ) => {
+      const events = eventsQuery.data ?? [];
+      const row = events.find((event) => event.id === eventId);
+      const master = row?.seriesEventId
+        ? events.find((event) => event.id === row.seriesEventId)
+        : row;
+      const occurrence = row?.seriesEventId ? row.originalStart : originalStart;
+      const repeating = Boolean(
+        master && occurrence && (master.recurrence || master.rawRrule),
+      );
+      if (!row || !master || !occurrence || !repeating) {
+        return updateEvent.mutateAsync({
+          eventId,
+          body: { ...body, scope: "series" },
+        });
+      }
+      const scope =
+        forceScope ??
+        (await new Promise<SeriesScope | null>((resolve) =>
+          setScopePrompt({ canSplit: Boolean(master.recurrence), resolve }),
+        ));
+      setScopePrompt(null);
+      if (!scope) return null;
+      if (scope === "instance" && row.seriesEventId) {
+        return updateEvent.mutateAsync({
+          eventId: row.id,
+          body: { ...body, scope: "series" },
+        });
+      }
+      const request = seriesEditRequest(scope, master, occurrence, body);
+      return updateEvent.mutateAsync({
+        eventId: request.eventId,
+        body: request.body,
+      });
+    },
+    [eventsQuery.data, updateEvent],
+  );
 
   const value = useMemo<CalendarContextValue>(
     () => ({
       state: {
         range,
         events: eventsQuery.data ?? [],
+        locks: locksQuery.data ?? [],
         templates: templatesQuery.data ?? [],
         tasks: tasksQuery.data ?? [],
         sessions: sessionsQuery.data?.sessions ?? [],
@@ -211,10 +398,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         boards: boardsQuery.data ?? [],
         visibility,
         mode,
-        dayCount: mode === "both" ? Math.min(dayCount, 2) : dayCount,
+        // A rescale preview is read in the day view; the saved count is kept.
+        dayCount: visibleDayCount(mode, dayCount, rescale !== null),
         preferencesReady,
         focusRequest,
         scheduleOpen,
+        timeOpen,
+        rescale,
+        lastApplied,
         composer,
         selectedSessionId,
         selectedEvent,
@@ -255,7 +446,47 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         focusDay: (day) => {
           setFocusRequest({ date: day.toISOString(), id: Date.now() });
         },
-        setScheduleOpen,
+        setScheduleOpen: (open) => {
+          setScheduleOpenState(open);
+          if (open) setTimeOpenState(false);
+        },
+        previewRescale: runPreview,
+        clearRescale: () => setRescale(null),
+        applyRescale: async () => {
+          if (!rescale || !rescaleRequest) return;
+          const target = { date: rescale.date, timeZone: rescale.timeZone };
+          try {
+            await todexClient.calendar.autoscale.apply({
+              ...rescaleRequest,
+              planHash: rescale.planHash,
+            });
+          } catch (error) {
+            toast.error(
+              error instanceof Error ? error.message : "Could not apply the rescale",
+            );
+            // The day may have changed since the preview; show the current plan.
+            const fresh = await todexClient.calendar.autoscale
+              .preview(rescaleRequest)
+              .catch(() => null);
+            setRescale(fresh);
+            return;
+          }
+          await Promise.all([
+            invalidateEvents(),
+            queryClient.invalidateQueries({ queryKey: ["calendar-day"] }),
+          ]);
+          setLastApplied(target);
+          toast.success("Rescale applied", {
+            action: { label: "Undo", onClick: () => void undoRescale(target) },
+          });
+        },
+        undoRescale: async () => {
+          if (lastApplied) await undoRescale(lastApplied);
+        },
+        setTimeOpen: (open) => {
+          setTimeOpenState(open);
+          if (open) setScheduleOpenState(false);
+        },
         openComposer: (next) => {
           setComposer(next);
           if (routeEventId || searchParams.get("task")) router.push(CALENDAR_HOME);
@@ -283,12 +514,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         createEvent: (body) => createEvent.mutateAsync(body),
         updateEvent: (eventId, body) =>
           updateEvent.mutateAsync({ eventId, body }),
+        editEvent,
         removeEvent: (eventId, scope, originalStart) =>
           removeEvent.mutateAsync({ eventId, scope, originalStart }),
         createTemplate: (body) => createTemplate.mutateAsync(body),
         updateTemplate: (templateId, body) =>
           updateTemplate.mutateAsync({ templateId, body }),
         removeTemplate: (templateId) => removeTemplate.mutateAsync(templateId),
+        createLock: (eventId, fromDate, untilDate) =>
+          createLock.mutateAsync({ eventId, fromDate, untilDate }),
+        removeLock: (lockId) => removeLock.mutateAsync(lockId),
+        createTask: (body) => createTask.mutateAsync(body),
         updateTask: (taskId, patch) =>
           updateTask.mutateAsync({ taskId, ...patch }),
         updateSessionTitle: (sessionId, title) =>
@@ -302,6 +538,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       range,
       eventsQuery.data,
       eventsQuery.isLoading,
+      locksQuery.data,
       templatesQuery.data,
       tasksQuery.data,
       sessionsQuery.data,
@@ -313,6 +550,13 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       preferencesReady,
       focusRequest,
       scheduleOpen,
+      timeOpen,
+      rescale,
+      rescaleRequest,
+      invalidateEvents,
+      lastApplied,
+      undoRescale,
+      runPreview,
       composer,
       selectedSessionId,
       selectedEvent,
@@ -324,10 +568,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       router,
       createEvent,
       updateEvent,
+      editEvent,
       removeEvent,
       createTemplate,
       updateTemplate,
       removeTemplate,
+      createLock,
+      removeLock,
+      createTask,
       updateTask,
       queryClient,
     ],
@@ -336,6 +584,12 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   return (
     <CalendarContext.Provider value={value}>
       {children}
+      {scopePrompt ? (
+        <SeriesScopeDialog
+          canSplit={scopePrompt.canSplit}
+          onChoose={scopePrompt.resolve}
+        />
+      ) : null}
     </CalendarContext.Provider>
   );
 }
@@ -415,6 +669,7 @@ interface CalendarContextValue {
   state: {
     range: { from: string; to: string };
     events: CalendarEvent[];
+    locks: AutoscaleLock[];
     templates: CalendarEventTemplate[];
     tasks: Task[];
     sessions: ExecutionCalendar["sessions"];
@@ -426,6 +681,12 @@ interface CalendarContextValue {
     preferencesReady: boolean;
     focusRequest: CalendarFocusRequest | null;
     scheduleOpen: boolean;
+    /** The Space time panel (allocated / planned / actual). */
+    timeOpen: boolean;
+    /** A rescale preview shown on the grid and in the side panel. */
+    rescale: RescalePreview | null;
+    /** The last applied rescale, undoable until something else changes. */
+    lastApplied: { date: string; timeZone: string } | null;
     composer: CalendarComposer | null;
     selectedSessionId: string | null;
     selectedEvent: CalendarEvent | null;
@@ -441,6 +702,17 @@ interface CalendarContextValue {
     setDayCount: (count: number) => void;
     focusDay: (day: Date) => void;
     setScheduleOpen: (open: boolean) => void;
+    setTimeOpen: (open: boolean) => void;
+    previewRescale: (request: {
+      date: string;
+      timeZone: string;
+      startMinute?: number;
+      endMinute?: number;
+    }) => Promise<RescalePreview>;
+    clearRescale: () => void;
+    /** Writes the shown preview; on failure the preview is refreshed. */
+    applyRescale: () => Promise<void>;
+    undoRescale: () => Promise<void>;
     openComposer: (draft: CalendarComposer) => void;
     closeComposer: () => void;
     openSession: (sessionId: string) => void;
@@ -451,6 +723,14 @@ interface CalendarContextValue {
     closeTask: () => void;
     createEvent: (body: unknown) => Promise<CalendarEvent>;
     updateEvent: (eventId: string, body: unknown) => Promise<CalendarEvent>;
+    /** Edits an event; for a repeating one, asks which occurrences first. null when cancelled. */
+    editEvent: (
+      eventId: string,
+      originalStart: string | null,
+      body: Record<string, unknown>,
+      /** Skips the prompt, e.g. Shift-drag changes just this occurrence. */
+      scope?: SeriesScope,
+    ) => Promise<CalendarEvent | null>;
     removeEvent: (
       eventId: string,
       scope?: "instance" | "series",
@@ -462,6 +742,14 @@ interface CalendarContextValue {
       body: unknown,
     ) => Promise<CalendarEventTemplate>;
     removeTemplate: (templateId: string) => Promise<{ ok: boolean }>;
+    createLock: (
+      eventId: string,
+      fromDate: string,
+      untilDate: string | null,
+    ) => Promise<AutoscaleLock>;
+    removeLock: (lockId: string) => Promise<{ ok: boolean }>;
+    /** Creates a task in a space with one scheduled slot; the estimate is the slot length. */
+    createTask: (body: CalendarTaskCreate) => Promise<unknown>;
     updateTask: (
       taskId: string,
       patch: {
@@ -469,6 +757,9 @@ interface CalendarContextValue {
         startAt?: string;
         endAt?: string;
         estimation?: number;
+        summary?: string;
+        status?: Task["status"];
+        priority?: Task["priority"];
       },
     ) => Promise<Task>;
     updateSessionTitle: (sessionId: string, title: string) => Promise<unknown>;
@@ -487,4 +778,29 @@ export interface CalendarComposer {
   allDay: boolean;
   kind: "event" | "task";
   taskId: string;
+}
+
+type RescaleTarget = {
+  date: string;
+  timeZone: string;
+  startMinute?: number;
+  endMinute?: number;
+};
+
+function visibleDayCount(
+  mode: CalendarMode,
+  dayCount: number,
+  previewing: boolean,
+) {
+  if (previewing) return 1;
+  return mode === "both" ? Math.min(dayCount, 2) : dayCount;
+}
+
+export interface CalendarTaskCreate {
+  spaceId: string;
+  title: string;
+  startAt: string;
+  endAt: string;
+  description?: string;
+  recurrence?: TaskRecurrence | null;
 }

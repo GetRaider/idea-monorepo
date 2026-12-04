@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Button,
   Calendar,
@@ -205,7 +205,7 @@ interface DatePickerProps {
   value: string;
   onChange: (value: string) => void;
   appearance?: "chip" | "plain";
-  label?: string;
+  label?: ReactNode;
   triggerClassName?: string;
   disabled?: boolean;
 }

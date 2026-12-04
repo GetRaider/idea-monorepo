@@ -1,180 +1,202 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { Button, Input } from "@repo/ui";
-import type { CalendarRsvpStatus } from "@repo/api/todex";
-
-import { CloseIcon } from "@components/icons";
+import { useState } from "react";
 import {
-  combineLocalDateAndTime,
-  isoToDateInput,
-  isoToLocalTimeInput,
-} from "../planning/task-helpers";
+  CalendarDays,
+  Clock,
+  Layers,
+  MoveHorizontal,
+  RefreshCw,
+  UserCheck,
+} from "lucide-react";
+import { Button } from "@repo/ui";
+import type {
+  AutoscaleMode,
+  CalendarEvent,
+  CalendarRsvpStatus,
+  TaskRecurrence,
+} from "@repo/api/todex";
 
 import type { CalendarBlock } from "./calendar-blocks";
+import {
+  AutoscaleSelect,
+  DeleteEventButton,
+  DateTimeValue,
+  LabelRow,
+  QuickCard,
+  RepeatValue,
+  RsvpField,
+  SpaceSelect,
+  TitleField,
+} from "./calendar-panel-ui";
 
-const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120] as const;
-
+/** Quick editor next to a clicked event; same frame as the new-event card. */
 export function CalendarEventPreview({
   preview,
+  series,
+  boards,
   onClose,
   onMore,
   onSave,
   onRsvp,
+  canDeleteOne,
+  onDelete,
 }: {
   preview: EventPreview;
+  /** The event row (the series master for an occurrence); null when not loaded. */
+  series: CalendarEvent | null;
+  boards: { id: string; name: string; color?: string | null }[];
   onClose: () => void;
   onMore: () => void;
-  onSave: (body: { title: string; start: string; end: string; allDay: boolean }) => Promise<void>;
+  onSave: (body: Record<string, unknown>) => Promise<void>;
   onRsvp: (status: CalendarRsvpStatus) => void;
+  /** A single occurrence of a repeating event can be deleted on its own. */
+  canDeleteOne: boolean;
+  onDelete: (scope: "instance" | "all") => void;
 }) {
   const block = preview.block;
+  const initial = {
+    start: block.start.toISOString(),
+    end: block.end.toISOString(),
+    spaceId: block.spaceId ?? null,
+    recurrence: series?.recurrence ?? null,
+    autoscaleMode: series?.autoscaleMode ?? null,
+  };
   const [title, setTitle] = useState(block.title);
-  const [start, setStart] = useState(block.start.toISOString());
-  const [end, setEnd] = useState(block.end.toISOString());
+  const [range, setRange] = useState({
+    start: initial.start,
+    end: initial.end,
+  });
+  const [spaceId, setSpaceId] = useState<string | null>(initial.spaceId);
+  const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(
+    initial.recurrence,
+  );
+  const [autoscaleMode, setAutoscaleMode] = useState<AutoscaleMode | null>(
+    initial.autoscaleMode,
+  );
   const [pending, setPending] = useState(false);
-  const minutes = Math.max(15, Math.round((Date.parse(end) - Date.parse(start)) / 60_000));
-  const durationChoices = DURATION_OPTIONS.some((option) => option === minutes)
-    ? DURATION_OPTIONS
-    : [minutes, ...DURATION_OPTIONS].sort((left, right) => left - right);
-  const canSave = title.trim().length > 0 && Date.parse(start) < Date.parse(end);
-
-  function applyRange(dateValue: string, timeValue: string, durationMinutes: number) {
-    const iso = combineLocalDateAndTime(dateValue, timeValue || "00:00");
-    if (!iso) return;
-    const nextStart = new Date(iso);
-    setStart(nextStart.toISOString());
-    setEnd(new Date(nextStart.getTime() + durationMinutes * 60_000).toISOString());
-  }
+  const locked = block.readOnly;
+  const recurrenceChanged =
+    JSON.stringify(recurrence) !== JSON.stringify(initial.recurrence);
+  const dirty =
+    title.trim() !== block.title ||
+    range.start !== initial.start ||
+    range.end !== initial.end ||
+    spaceId !== initial.spaceId ||
+    autoscaleMode !== initial.autoscaleMode ||
+    recurrenceChanged;
+  const canSave =
+    !locked &&
+    dirty &&
+    title.trim().length > 0 &&
+    Date.parse(range.start) < Date.parse(range.end);
 
   return (
-    <form
-      className="calendar-event-preview absolute z-30 flex w-[22rem] max-w-[calc(100%-1rem)] flex-col gap-3 overflow-y-auto rounded-xl border border-border bg-popover p-3 shadow-lg"
-      style={{ left: preview.left, top: preview.top, maxHeight: preview.maxHeight }}
-      onMouseDown={(event) => event.stopPropagation()}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (!canSave || pending || block.readOnly) return;
+    <QuickCard
+      className="calendar-event-preview"
+      position={preview}
+      header={
+        locked ? null : (
+          <DeleteEventButton
+            repeating={block.series}
+            canDeleteOne={canDeleteOne}
+            onDelete={onDelete}
+          />
+        )
+      }
+      title={
+        <TitleField
+          value={title}
+          placeholder="Event title"
+          disabled={locked}
+          onChange={setTitle}
+        />
+      }
+      onClose={onClose}
+      onMore={onMore}
+      onSubmit={() => {
+        if (!canSave || pending) return;
         setPending(true);
         void onSave({
           title: title.trim(),
-          start,
-          end,
+          start: range.start,
+          end: range.end,
           allDay: block.allDay,
+          spaceId,
+          ...(autoscaleMode !== initial.autoscaleMode ? { autoscaleMode } : {}),
+          ...(recurrenceChanged ? { recurrence } : {}),
         }).finally(() => setPending(false));
       }}
+      footer={
+        <>
+          <span className="mr-auto flex items-center gap-1.5">
+            <UserCheck size={14} className="text-muted-foreground" aria-hidden />
+            <span className="text-xs text-muted-foreground">Going?</span>
+            <RsvpField size="sm" value={block.rsvpStatus} onChange={onRsvp} />
+          </span>
+          {locked ? null : (
+          <Button
+            type="submit"
+            size="sm"
+            variant="solid"
+            disabled={!canSave || pending}
+          >
+            Save
+          </Button>
+          )}
+        </>
+      }
     >
-      <div className="flex items-center justify-between">
-        <span className="text-sm font-medium">Event</span>
-        <button
-          type="button"
-          className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent"
-          aria-label="Close"
-          onClick={onClose}
-        >
-          <CloseIcon size={14} />
-        </button>
-      </div>
-      <Input
-        value={title}
-        aria-label="Event title"
-        disabled={block.readOnly}
-        onChange={(event) => setTitle(event.target.value)}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        <Field label="Date">
-          <input
-            type="date"
-            aria-label="Date"
-            disabled={block.readOnly}
-            value={isoToDateInput(start)}
-            className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm disabled:opacity-40"
-            onChange={(event) =>
-              applyRange(event.target.value, isoToLocalTimeInput(start), minutes)
-            }
+      <LabelRow icon={CalendarDays} label="Date">
+        <DateTimeValue
+          part="date"
+          start={range.start}
+          end={range.end}
+          allDay={block.allDay}
+          disabled={locked}
+          onChange={setRange}
+        />
+      </LabelRow>
+      {block.allDay ? null : (
+        <LabelRow icon={Clock} label="Time">
+          <DateTimeValue
+            part="time"
+            showDuration
+            start={range.start}
+            end={range.end}
+            allDay={false}
+            disabled={locked}
+            onChange={setRange}
           />
-        </Field>
-        <Field label="Start">
-          <input
-            type="time"
-            aria-label="Start"
-            disabled={block.readOnly || block.allDay}
-            value={isoToLocalTimeInput(start)}
-            className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm disabled:opacity-40"
-            onChange={(event) =>
-              applyRange(isoToDateInput(start), event.target.value, minutes)
-            }
-          />
-        </Field>
-        <Field label="Duration">
-          <select
-            aria-label="Duration"
-            disabled={block.readOnly || block.allDay}
-            value={minutes}
-            className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm disabled:opacity-40"
-            onChange={(event) =>
-              applyRange(
-                isoToDateInput(start),
-                isoToLocalTimeInput(start),
-                Number(event.target.value),
-              )
-            }
-          >
-            {durationChoices.map((choice) => (
-              <option key={choice} value={choice}>
-                {choice} min
-              </option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Type">
-          <select aria-label="Type" value="event" disabled className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm">
-            <option value="event">Event</option>
-          </select>
-        </Field>
-      </div>
-      <div className="flex gap-1">
-        {RSVP.map((option) => (
-          <button
-            key={option.status}
-            type="button"
-            className={
-              block.rsvpStatus === option.status
-                ? "flex-1 rounded-md bg-accent px-2 py-1 text-xs font-medium"
-                : "flex-1 rounded-md px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-accent"
-            }
-            onClick={() => onRsvp(option.status)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-      <div className="flex items-center justify-between">
-        <button type="button" className="text-sm text-primary" onClick={onMore}>
-          More options
-        </button>
-        <Button type="submit" size="sm" variant="solid" disabled={!canSave || pending || block.readOnly}>
-          Save
-        </Button>
-      </div>
-    </form>
+        </LabelRow>
+      )}
+      <LabelRow icon={RefreshCw} label="Repeat">
+        <RepeatValue
+          recurrence={recurrence}
+          start={range.start}
+          disabled={locked}
+          readOnlyLabel={series?.rawRrule ? "Custom (Google Calendar)" : null}
+          onChange={setRecurrence}
+        />
+      </LabelRow>
+      <LabelRow icon={Layers} label="Space">
+        <SpaceSelect
+          boards={boards}
+          spaceId={spaceId}
+          disabled={locked}
+          onChange={setSpaceId}
+        />
+      </LabelRow>
+      <LabelRow icon={MoveHorizontal} label="Autoscale">
+        <AutoscaleSelect
+          value={autoscaleMode}
+          disabled={locked}
+          onChange={setAutoscaleMode}
+        />
+      </LabelRow>
+    </QuickCard>
   );
 }
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-const RSVP: { status: CalendarRsvpStatus; label: string }[] = [
-  { status: "yes", label: "Yes" },
-  { status: "no", label: "No" },
-  { status: "maybe", label: "Maybe" },
-];
 
 export interface EventPreview {
   block: CalendarBlock;

@@ -7,7 +7,11 @@ import {
 import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
-import { RelationEntityType } from "@repo/api/todex";
+import {
+  RelationEntityType,
+  expandRecurrenceStarts,
+  formatWallDate,
+} from "@repo/api/todex";
 import type {
   AutoscaleMode,
   CreateCalendarEventBody,
@@ -146,6 +150,14 @@ export class CalendarEventsService {
       body.spaceId === undefined ? existing.spaceId : body.spaceId;
     const nextScope = body.taskScope ?? existing.taskScope ?? [];
     if (
+      body.scope === "following" &&
+      isSeriesMaster(existing) &&
+      body.originalStart &&
+      new Date(body.originalStart).getTime() > existing.start.getTime()
+    ) {
+      return this.splitSeries(workspaceId, userId, existing, body);
+    }
+    if (
       body.scope === "instance" &&
       isSeriesMaster(existing) &&
       body.originalStart
@@ -256,6 +268,104 @@ export class CalendarEventsService {
       ]);
       await tx.delete(calendarEvents).where(eq(calendarEvents.id, existing.id));
     });
+  }
+
+  /**
+   * "This and following": the series ends the day before `originalStart` and a
+   * new series starts there with the change. Edited occurrences from that day
+   * on belonged to the old series and are removed.
+   */
+  private async splitSeries(
+    workspaceId: string,
+    userId: string,
+    master: CalendarEventRow,
+    body: UpdateCalendarEventBody,
+  ) {
+    const rule = master.recurrence;
+    if (!rule) {
+      throw new BadRequestException(
+        "This repeating event can only be changed as a whole",
+      );
+    }
+    const splitAt = new Date(body.originalStart ?? master.start);
+    const firstDay = formatWallDate(splitAt, rule.timeZone);
+    const lastDay = new Date(`${firstDay}T00:00:00.000Z`);
+    lastDay.setUTCDate(lastDay.getUTCDate() - 1);
+    let end = rule.end;
+    if (rule.end.type === "count") {
+      const before = expandRecurrenceStarts({
+        start: master.start,
+        rule,
+        rangeStart: master.start,
+        rangeEnd: splitAt,
+      }).length;
+      const count = rule.end.count - before;
+      if (count < 1) throw new BadRequestException("The series has ended");
+      end = { type: "count", count };
+    }
+    const duration = master.end.getTime() - master.start.getTime();
+    const start = body.start ? new Date(body.start) : splitAt;
+    const finish = body.end
+      ? new Date(body.end)
+      : new Date(start.getTime() + duration);
+    const allDay = body.allDay ?? master.allDay;
+    assertTimedEventRange({ allDay, start, end: finish });
+    const spaceId = body.spaceId === undefined ? master.spaceId : body.spaceId;
+    if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
+    const taskScope = body.taskScope ?? master.taskScope ?? [];
+    const now = new Date();
+    const id = randomUUID();
+    await this.db.transaction(async (tx) => {
+      const locked = await lockWorkspaceTasks(tx, workspaceId, taskScope);
+      assertTaskScope({ spaceId, taskIds: taskScope, tasks: locked });
+      await tx
+        .update(calendarEvents)
+        .set({
+          recurrence: {
+            ...rule,
+            end: { type: "until", until: lastDay.toISOString().slice(0, 10) },
+          },
+          updatedAt: now,
+        })
+        .where(eq(calendarEvents.id, master.id));
+      await tx
+        .delete(calendarEvents)
+        .where(
+          and(
+            eq(calendarEvents.seriesEventId, master.id),
+            gte(calendarEvents.originalStart, splitAt),
+          ),
+        );
+      await tx.insert(calendarEvents).values({
+        id,
+        workspaceId,
+        title: body.title ?? master.title,
+        start,
+        end: finish,
+        allDay,
+        timeZone: body.timeZone ?? master.timeZone,
+        recurrence: { ...(body.recurrence ?? rule), end },
+        description: body.description ?? master.description,
+        spaceId,
+        taskScope,
+        participants: body.participants ?? master.participants,
+        rsvpStatus:
+          body.rsvpStatus === undefined ? master.rsvpStatus : body.rsvpStatus,
+        autoscaleMode:
+          body.autoscaleMode === undefined
+            ? master.autoscaleMode
+            : body.autoscaleMode,
+        bufferBeforeMinutes:
+          body.bufferBeforeMinutes ?? master.bufferBeforeMinutes,
+        bufferAfterMinutes: body.bufferAfterMinutes ?? master.bufferAfterMinutes,
+        organizerSelf: true,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+    await this.googleCalendar.pushEvent(userId, workspaceId, master.id);
+    await this.googleCalendar.pushEvent(userId, workspaceId, id);
+    return this.get(workspaceId, id);
   }
 
   private async upsertException(

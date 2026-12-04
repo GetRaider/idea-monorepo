@@ -40,3 +40,11 @@ export function withAllDay(startIso: string, endIso: string, allDay: boolean) {
 export function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
 }
+
+/** 45 → "45m", 60 → "1h", 270 → "4h 30m". */
+export function formatDurationLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}

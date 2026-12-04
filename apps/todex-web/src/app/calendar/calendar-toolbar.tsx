@@ -15,6 +15,7 @@ import {
 import { NewButton } from "@components/new-button";
 
 import { CalendarDayBounds } from "./calendar-day-bounds";
+import { useElementWidth } from "./calendar-resize";
 import { useCalendar } from "./calendar-provider";
 
 const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
@@ -57,8 +58,15 @@ export function CalendarToolbar({
   const anchor = new Date(rangeFrom);
   const [pickerMonth, setPickerMonth] = useState(() => monthStart(anchor));
 
+  const toolbar = useElementWidth<HTMLDivElement>();
+
   return (
-    <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+    <div
+      ref={toolbar.ref}
+      className="todex-cal-toolbar flex min-w-0 items-center gap-2 overflow-hidden border-b border-border px-3 py-2"
+      data-compact={toolbar.width > 0 && toolbar.width < 960 ? "" : undefined}
+      data-tight={toolbar.width > 0 && toolbar.width < 720 ? "" : undefined}
+    >
       <TodayMark onClick={onToday} />
       <Popover
         open={dateOpen}
@@ -116,7 +124,7 @@ export function CalendarToolbar({
               className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-sm"
             >
               <LayersIcon size={14} />
-              <span className="hidden xl:inline">
+              <span className="todex-cal-label">
                 {MODES.find((option) => option.id === mode)?.label} ·{" "}
               </span>
               {dayCount}d
@@ -179,7 +187,7 @@ export function CalendarToolbar({
               aria-expanded={filtersOpen}
             >
               <SlidersIcon size={14} />
-              <span className="hidden xl:inline">Filters</span>
+              <span className="todex-cal-label">Filters</span>
             </button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-44 p-2">
@@ -272,7 +280,7 @@ function PanelToggle({
       onClick={onClick}
     >
       {children}
-      <span className="hidden xl:inline">{label}</span>
+      <span className="todex-cal-label">{label}</span>
     </button>
   );
 }

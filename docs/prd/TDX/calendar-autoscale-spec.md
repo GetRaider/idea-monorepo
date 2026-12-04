@@ -257,3 +257,10 @@ Not verified / risky:
 3. **Spaces without a tier** that have Flexible events: [cut them as P3.]
 4. **Earlier start than default**: the extra time goes to P1 up to the cap. Is a P1 block extended in place, or does a new block get created? [Extend the last P1 block of the day in place.]
 5. **Split pieces in Google**: is a second one-off event in Google acceptable for a split occurrence? [Yes; it is deleted on undo.]
+
+## Slice 11 — Editing polish
+
+- Editing a repeating event (quick menu, drag, resize, full editor) asks: This event / This and following events / All events. "Following" (`scope: "following"`) ends the series the day before the occurrence and starts a new series there with the change; count-limited series keep the remaining count. Google-only (`rawRrule`) series don't offer "following". "All events" shifts the series by the same amount the occurrence moved.
+- Quick menu: title, date, start – end with a duration in hours and minutes, space and repeat; RSVP only for invites.
+- The toolbar collapses labels by its own width (side panel open), and the grid calls FullCalendar `updateSize()` when its box resizes (sidebar collapsed).
+- The toolbar's day popover has "Day starts with / Day ends with", saved for every weekday like the Time distribution page.

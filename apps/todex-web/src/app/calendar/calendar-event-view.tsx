@@ -28,7 +28,7 @@ export function CalendarEventView() {
 function EventEditor({ event }: { event: CalendarEvent }) {
   const {
     state: { occurrence, tasks, boards },
-    actions: { closeEvent, updateEvent, removeEvent },
+    actions: { closeEvent, updateEvent, editEvent, removeEvent },
   } = useCalendar();
   const locked = !event.organizerSelf;
   const [title, setTitle] = useState(event.title);
@@ -88,8 +88,7 @@ function EventEditor({ event }: { event: CalendarEvent }) {
           if (!canSave) return;
           setError(null);
           setPending(true);
-          const instance = Boolean(occurrence && (event.recurrence || event.rawRrule));
-          void updateEvent(event.id, {
+          void editEvent(event.id, occurrence ?? null, {
             title: title.trim(),
             start,
             end,
@@ -100,9 +99,6 @@ function EventEditor({ event }: { event: CalendarEvent }) {
             description,
             taskScope,
             participants: emails,
-            ...(instance
-              ? { scope: "instance", originalStart: occurrence }
-              : { scope: "series" }),
           })
             .catch(() => setError("Could not save the event"))
             .finally(() => setPending(false));

@@ -331,3 +331,9 @@
 .todex-calendar .fc-event.todex-cal-buffer .fc-event-main {
   visibility: hidden;
 }
+
+/* The toolbar sizes by its own width: the side panel can make it narrow on any screen. */
+.todex-cal-toolbar[data-compact] .todex-cal-label,
+.todex-cal-toolbar[data-tight] .todex-cal-tight-label {
+  display: none;
+}

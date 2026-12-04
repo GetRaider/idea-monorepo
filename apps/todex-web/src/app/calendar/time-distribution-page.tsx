@@ -50,6 +50,7 @@ import {
   setAllocationMinutes,
   shortNights,
 } from "./time-distribution-helpers";
+import { AnchorSelect, useAnchorSeries } from "./calendar-day-anchors";
 
 const NO_TIER = "none";
 const TIER_OPTIONS: { value: AllocationTier; label: string }[] = [
@@ -74,20 +75,7 @@ export function TimeDistributionPage() {
   const timeZone = deviceTimeZone();
   const thisWeek = weekRange(formatWallDate(new Date(), timeZone));
   const preferences = useUserPreferences();
-  const seriesQuery = useQuery({
-    queryKey: ["calendar-series-for-anchors"],
-    queryFn: async () => {
-      const from = new Date();
-      const to = new Date(from.getTime() + 7 * 24 * 60 * 60 * 1000);
-      const events = await todexClient.calendar.events.list({
-        from: from.toISOString(),
-        to: to.toISOString(),
-      });
-      return events.filter(
-        (event) => event.recurrence !== null && event.seriesEventId === null,
-      );
-    },
-  });
+  const seriesQuery = useAnchorSeries();
   const overviewQuery = useQuery({
     queryKey: ["calendar-overview", thisWeek.from, thisWeek.to, timeZone],
     queryFn: () => todexClient.calendar.overview({ ...thisWeek, timeZone }),
@@ -665,39 +653,5 @@ function SignedDuration({
   );
 }
 
-const FIXED_TIME = "fixed";
 
 /** Picks a repeating event that sets the day's start or end; "Fixed time" uses the rows above. */
-function AnchorSelect({
-  label,
-  value,
-  series,
-  onChange,
-}: {
-  label: string;
-  value: string | null;
-  series: { id: string; title: string }[];
-  onChange: (eventId: string | null) => void;
-}) {
-  return (
-    <label className="flex items-center gap-2">
-      {label}
-      <Select
-        value={value ?? FIXED_TIME}
-        onValueChange={(next) => onChange(next === FIXED_TIME ? null : next)}
-      >
-        <SelectTrigger aria-label={label} className="h-8 w-44">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={FIXED_TIME}>Fixed time</SelectItem>
-          {series.map((event) => (
-            <SelectItem key={event.id} value={event.id}>
-              {event.title}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </label>
-  );
-}

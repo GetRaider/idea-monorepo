@@ -29,6 +29,11 @@ import { formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import {
+  SeriesScopeDialog,
+  seriesEditRequest,
+  type SeriesScope,
+} from "./calendar-series-scope";
+import {
   DISTRIBUTION_QUERY_KEY,
   anchorMovedToday,
 } from "./time-distribution-helpers";
@@ -64,6 +69,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     null,
   );
   const [composer, setComposer] = useState<CalendarComposer | null>(null);
+  const [scopePrompt, setScopePrompt] = useState<{
+    canSplit: boolean;
+    resolve: (scope: SeriesScope | null) => void;
+  } | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const routeEventId = eventIdFromPath(pathname);
   const occurrence = searchParams.get("occurrence");
@@ -304,6 +313,47 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     onError: () => toast.error("Could not update the task"),
   });
 
+  const editEvent = useCallback(
+    async (
+      eventId: string,
+      originalStart: string | null,
+      body: Record<string, unknown>,
+    ) => {
+      const events = eventsQuery.data ?? [];
+      const row = events.find((event) => event.id === eventId);
+      const master = row?.seriesEventId
+        ? events.find((event) => event.id === row.seriesEventId)
+        : row;
+      const occurrence = row?.seriesEventId ? row.originalStart : originalStart;
+      const repeating = Boolean(
+        master && occurrence && (master.recurrence || master.rawRrule),
+      );
+      if (!row || !master || !occurrence || !repeating) {
+        return updateEvent.mutateAsync({
+          eventId,
+          body: { ...body, scope: "series" },
+        });
+      }
+      const scope = await new Promise<SeriesScope | null>((resolve) =>
+        setScopePrompt({ canSplit: Boolean(master.recurrence), resolve }),
+      );
+      setScopePrompt(null);
+      if (!scope) return null;
+      if (scope === "instance" && row.seriesEventId) {
+        return updateEvent.mutateAsync({
+          eventId: row.id,
+          body: { ...body, scope: "series" },
+        });
+      }
+      const request = seriesEditRequest(scope, master, occurrence, body);
+      return updateEvent.mutateAsync({
+        eventId: request.eventId,
+        body: request.body,
+      });
+    },
+    [eventsQuery.data, updateEvent],
+  );
+
   const value = useMemo<CalendarContextValue>(
     () => ({
       state: {
@@ -433,6 +483,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         createEvent: (body) => createEvent.mutateAsync(body),
         updateEvent: (eventId, body) =>
           updateEvent.mutateAsync({ eventId, body }),
+        editEvent,
         removeEvent: (eventId, scope, originalStart) =>
           removeEvent.mutateAsync({ eventId, scope, originalStart }),
         createTemplate: (body) => createTemplate.mutateAsync(body),
@@ -485,6 +536,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       router,
       createEvent,
       updateEvent,
+      editEvent,
       removeEvent,
       createTemplate,
       updateTemplate,
@@ -499,6 +551,12 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   return (
     <CalendarContext.Provider value={value}>
       {children}
+      {scopePrompt ? (
+        <SeriesScopeDialog
+          canSplit={scopePrompt.canSplit}
+          onChoose={scopePrompt.resolve}
+        />
+      ) : null}
     </CalendarContext.Provider>
   );
 }
@@ -632,6 +690,12 @@ interface CalendarContextValue {
     closeTask: () => void;
     createEvent: (body: unknown) => Promise<CalendarEvent>;
     updateEvent: (eventId: string, body: unknown) => Promise<CalendarEvent>;
+    /** Edits an event; for a repeating one, asks which occurrences first. null when cancelled. */
+    editEvent: (
+      eventId: string,
+      originalStart: string | null,
+      body: Record<string, unknown>,
+    ) => Promise<CalendarEvent | null>;
     removeEvent: (
       eventId: string,
       scope?: "instance" | "series",

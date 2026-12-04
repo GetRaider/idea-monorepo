@@ -56,6 +56,23 @@ export function CalendarGrid() {
   const [draft, setDraft] = useState<DraftSelection | null>(null);
   const [draftSession, setDraftSession] = useState(0);
   const [preview, setPreview] = useState<EventPreview | null>(null);
+  // FullCalendar only listens to window resizes; collapsing a sidebar resizes just this box.
+  useEffect(() => {
+    const frame = gridRef.current;
+    if (!frame) return;
+    let pending = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() =>
+        calendarRef.current?.getApi().updateSize(),
+      );
+    });
+    observer.observe(frame);
+    return () => {
+      cancelAnimationFrame(pending);
+      observer.disconnect();
+    };
+  }, []);
   useLayoutEffect(() => {
     const form = draftFormRef.current;
     const frame = gridRef.current;
@@ -100,6 +117,7 @@ export function CalendarGrid() {
       openSession,
       createEvent,
       updateEvent,
+      editEvent,
       updateTask,
     },
   } = useCalendar();
@@ -231,7 +249,7 @@ export function CalendarGrid() {
   return (
     <div
       ref={rootRef}
-      className="todex-calendar flex min-h-0 flex-1 flex-col"
+      className="todex-calendar flex min-h-0 min-w-0 flex-1 flex-col"
       data-draft-kind={draft?.kind}
       data-calendar-mode={mode}
       style={{ ["--todex-day-count" as string]: String(dayCountForGrid) }}
@@ -400,10 +418,10 @@ export function CalendarGrid() {
             );
           }}
           eventDrop={(arg) => {
-            void moveBlock(arg, updateEvent, updateTask);
+            void moveBlock(arg, editEvent, updateTask);
           }}
           eventResize={(arg) => {
-            void resizeBlock(arg, updateEvent, updateTask);
+            void resizeBlock(arg, editEvent, updateTask);
           }}
           eventReceive={(arg) => {
             const taskId = arg.event.extendedProps.taskId as string | undefined;
@@ -485,6 +503,14 @@ export function CalendarGrid() {
           <CalendarEventPreview
             key={preview.block.key}
             preview={preview}
+            series={
+              events.find(
+                (event) =>
+                  event.id ===
+                  (preview.block.seriesEventId ?? preview.block.eventId),
+              ) ?? null
+            }
+            boards={boards}
             onClose={() => setPreview(null)}
             onMore={() => {
               const block = preview.block;
@@ -494,13 +520,12 @@ export function CalendarGrid() {
             onSave={async (body) => {
               const block = preview.block;
               if (!block.eventId) return;
-              await updateEvent(block.eventId, {
-                ...body,
-                ...(block.series && block.originalStart
-                  ? { scope: "instance", originalStart: block.originalStart }
-                  : { scope: "series" }),
-              });
-              setPreview(null);
+              const saved = await editEvent(
+                block.eventId,
+                block.originalStart,
+                body,
+              );
+              if (saved) setPreview(null);
             }}
             onRsvp={(status) => {
               const block = preview.block;
@@ -634,7 +659,7 @@ function openBlock(
 
 async function moveBlock(
   arg: EventDropArg,
-  updateEvent: (eventId: string, body: unknown) => Promise<unknown>,
+  editEvent: CalendarEditEvent,
   updateTask: (
     taskId: string,
     patch: { slotId?: string | null; startAt?: string; endAt?: string },
@@ -665,14 +690,12 @@ async function moveBlock(
       return;
     }
     if (!block.eventId) return arg.revert();
-    await updateEvent(block.eventId, {
+    const saved = await editEvent(block.eventId, block.originalStart ?? null, {
       start: start.toISOString(),
       end: end.toISOString(),
       allDay: arg.event.allDay,
-      ...(block.series && block.originalStart
-        ? { scope: "instance", originalStart: block.originalStart }
-        : { scope: "series" }),
     });
+    if (!saved) arg.revert();
   } catch {
     arg.revert();
   }
@@ -680,7 +703,7 @@ async function moveBlock(
 
 async function resizeBlock(
   arg: EventResizeDoneArg,
-  updateEvent: (eventId: string, body: unknown) => Promise<unknown>,
+  editEvent: CalendarEditEvent,
   updateTask: (
     taskId: string,
     patch: { slotId?: string | null; startAt?: string; endAt?: string },
@@ -711,14 +734,12 @@ async function resizeBlock(
       return;
     }
     if (!block.eventId) return arg.revert();
-    await updateEvent(block.eventId, {
+    const saved = await editEvent(block.eventId, block.originalStart ?? null, {
       start: start.toISOString(),
       end: end.toISOString(),
       allDay: arg.event.allDay,
-      ...(block.series && block.originalStart
-        ? { scope: "instance", originalStart: block.originalStart }
-        : { scope: "series" }),
     });
+    if (!saved) arg.revert();
   } catch {
     arg.revert();
   }
@@ -880,3 +901,9 @@ interface SelectionOrigin {
   top: number;
   bottom: number;
 }
+
+type CalendarEditEvent = (
+  eventId: string,
+  originalStart: string | null,
+  body: Record<string, unknown>,
+) => Promise<unknown>;

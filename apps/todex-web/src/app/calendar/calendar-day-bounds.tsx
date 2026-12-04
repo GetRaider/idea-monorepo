@@ -15,10 +15,12 @@ import { formatWallDate } from "@repo/api/todex";
 import { ClockIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
+import { AnchorSelect, useAnchorSeries } from "./calendar-day-anchors";
 import { deviceTimeZone } from "./calendar-datetime";
 import { useCalendar } from "./calendar-provider";
 import { useUserPreferences } from "../settings/use-calendar-enabled";
 import {
+  DISTRIBUTION_QUERY_KEY,
   formatClock,
   parseClock,
   sleepWarning,
@@ -47,6 +49,41 @@ export function CalendarDayBounds() {
     queryFn: () => todexClient.calendar.days.get(tomorrow, timeZone),
   });
   const preferences = useUserPreferences();
+  const series = useAnchorSeries();
+  const distribution = useQuery({
+    queryKey: DISTRIBUTION_QUERY_KEY,
+    queryFn: () => todexClient.calendar.distribution.get(),
+  });
+  const anchors = distribution.data?.dayBounds[0];
+  /** Same as the Time distribution page: an anchor applies to every weekday. */
+  const saveAnchor = useMutation({
+    mutationFn: async (change: {
+      field: "startAnchorEventId" | "endAnchorEventId";
+      eventId: string | null;
+    }) => {
+      const current = distribution.data;
+      if (!current) throw new Error("Distribution not loaded");
+      return todexClient.calendar.distribution.update({
+        spaces: [],
+        dayBounds: current.dayBounds.map((bounds) => ({
+          ...bounds,
+          [change.field]: change.eventId,
+        })),
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: DISTRIBUTION_QUERY_KEY });
+      await queryClient.invalidateQueries({ queryKey: ["calendar-day"] });
+      const fresh = queryClient.getQueryData<{
+        startMinute: number;
+        endMinute: number;
+      }>(dayKey);
+      if (fresh) {
+        setStart(formatClock(fresh.startMinute));
+        setEnd(formatClock(fresh.endMinute));
+      }
+    },
+  });
   const [open, setOpen] = useState(false);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -110,10 +147,10 @@ export function CalendarDayBounds() {
             )}
           >
             <ClockIcon size={14} />
-            {label}
+            <span className="todex-cal-tight-label">{label}</span>
           </button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-64 p-3">
+        <PopoverContent align="end" className="w-72 p-3">
           <form
             className="flex flex-col gap-2"
             onSubmit={(event) => {
@@ -145,6 +182,28 @@ export function CalendarDayBounds() {
                 />
               </label>
             </div>
+            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+              <AnchorSelect
+                label="Day starts with"
+                stacked
+                className="w-full"
+                value={anchors?.startAnchorEventId ?? null}
+                series={series.data ?? []}
+                onChange={(eventId) =>
+                  saveAnchor.mutate({ field: "startAnchorEventId", eventId })
+                }
+              />
+              <AnchorSelect
+                label="Day ends with"
+                stacked
+                className="w-full"
+                value={anchors?.endAnchorEventId ?? null}
+                series={series.data ?? []}
+                onChange={(eventId) =>
+                  saveAnchor.mutate({ field: "endAnchorEventId", eventId })
+                }
+              />
+            </div>
             {valid ? null : (
               <p className="text-xs text-destructive">
                 Use HH:MM. The end may be after midnight, up to 06:00.
@@ -153,6 +212,11 @@ export function CalendarDayBounds() {
             {sleep ? (
               <p role="status" className="text-xs text-amber-500">
                 {sleep}
+              </p>
+            ) : null}
+            {saveAnchor.isError ? (
+              <p className="text-xs text-destructive">
+                Could not change what the day starts or ends with.
               </p>
             ) : null}
             {save.isError ? (

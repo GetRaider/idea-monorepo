@@ -6,7 +6,8 @@ import { TaskRecurrenceSchema } from "./recurrence.ts";
 
 export const CalendarRsvpStatusSchema = z.enum(["yes", "no", "maybe"]);
 
-export const CalendarEventScopeSchema = z.enum(["instance", "series"]);
+/** "following" ends the series before `originalStart` and starts a new one there with the change. */
+export const CalendarEventScopeSchema = z.enum(["instance", "following", "series"]);
 
 export const CalendarEventSchema = z.object({
   id: z.string(),

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { RefreshCw } from "lucide-react";
 import {
   Button,
   Input,
@@ -156,7 +157,7 @@ export function CalendarDayBounds() {
         </PopoverTrigger>
         <PopoverContent
           align="end"
-          className="w-80 overflow-hidden rounded-2xl bg-popover p-0 shadow-2xl"
+          className="w-[22rem] overflow-hidden rounded-2xl bg-popover p-0 shadow-2xl"
         >
           <form
             className="flex flex-col"
@@ -236,11 +237,10 @@ export function CalendarDayBounds() {
                 </p>
               ) : null}
             </div>
-            <div className="flex items-center gap-2 px-3 py-3">
-              <Button
+            <div className="flex items-center gap-1.5 border-t border-border px-3 py-2.5">
+              <button
                 type="button"
-                size="sm"
-                variant="ghost"
+                className="mr-auto flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground"
                 onClick={() => {
                   setOpen(false);
                   void previewRescale({ date: today, timeZone }).catch(
@@ -248,13 +248,14 @@ export function CalendarDayBounds() {
                   );
                 }}
               >
+                <RefreshCw size={13} aria-hidden />
                 Rescale now
-              </Button>
-              <span className="flex-1" />
+              </button>
               <Button
                 type="button"
                 size="sm"
                 variant="ghost"
+                className="whitespace-nowrap"
                 disabled={!valid || save.isPending}
                 onClick={() => void submit(false)}
               >
@@ -264,6 +265,7 @@ export function CalendarDayBounds() {
                 type="submit"
                 size="sm"
                 variant="solid"
+                className="whitespace-nowrap"
                 disabled={!valid || save.isPending}
               >
                 Save &amp; rescale

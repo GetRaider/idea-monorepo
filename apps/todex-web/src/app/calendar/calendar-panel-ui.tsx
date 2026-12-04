@@ -629,14 +629,17 @@ export function InlineText({
 /** "Going?" Yes / No / Maybe as one segmented control. */
 export function RsvpField({
   value,
+  size,
   onChange,
 }: {
   value: CalendarRsvpStatus | null;
+  size?: "sm";
   onChange: (status: CalendarRsvpStatus) => void;
 }) {
   return (
     <SegmentedTabs
       value={value ?? ""}
+      size={size}
       options={RSVP}
       onChange={(status) => {
         if (status) onChange(status);
@@ -649,10 +652,12 @@ export function RsvpField({
 export function SegmentedTabs<T extends string>({
   value,
   options,
+  size,
   onChange,
 }: {
   value: T;
   options: { value: T; label: string }[];
+  size?: "sm";
   onChange: (value: T) => void;
 }) {
   return (
@@ -664,7 +669,8 @@ export function SegmentedTabs<T extends string>({
           role="tab"
           aria-selected={value === option.value}
           className={cn(
-            "rounded-md px-3 py-1 text-sm font-medium transition-colors",
+            "rounded-md font-medium transition-colors",
+            size === "sm" ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-sm",
             value === option.value
               ? "bg-accent text-foreground"
               : "text-muted-foreground hover:text-foreground",

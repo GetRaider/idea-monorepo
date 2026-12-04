@@ -6,14 +6,12 @@ import {
   Hourglass,
   Clock,
   Layers,
-  Link2,
   MoveHorizontal,
   RefreshCw,
   Sun,
   Users,
-  X,
 } from "lucide-react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
+import { Button } from "@repo/ui";
 import type {
   AutoscaleMode,
   CalendarEvent,
@@ -41,7 +39,7 @@ import {
   TravelValue,
 } from "./calendar-panel-ui";
 import { useCalendar, type CalendarComposer } from "./calendar-provider";
-import { TaskScopePicker } from "./calendar-task-scope";
+import { TaskScopeSection } from "./calendar-task-scope";
 import { CalendarWhenFields } from "./calendar-when";
 
 export function CalendarEventView() {
@@ -185,6 +183,17 @@ function EventEditor({ event }: { event: CalendarEvent }) {
         locked={locked}
         onSubmit={save}
         onChange={setFields}
+        scope={
+          <TaskScopeSection
+            taskIds={fields.taskScope}
+            tasks={tasks}
+            spaceId={fields.spaceId}
+            locked={locked}
+            onChange={(taskScope) =>
+              setFields((current) => ({ ...current, taskScope }))
+            }
+          />
+        }
         top={
           locked || event.rsvpStatus ? (
             <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -216,8 +225,6 @@ function EventEditor({ event }: { event: CalendarEvent }) {
         <EventPeopleRows
           fields={fields}
           locked={locked}
-          tasks={tasks}
-          boards={boards}
           emailsValid={emailsValid}
           onChange={setFields}
         />
@@ -354,6 +361,19 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
         locked={false}
         onSubmit={create}
         onChange={setFields}
+        scope={
+          isTask ? null : (
+          <TaskScopeSection
+            taskIds={fields.taskScope}
+            tasks={tasks}
+            spaceId={fields.spaceId}
+            locked={false}
+            onChange={(taskScope) =>
+              setFields((current) => ({ ...current, taskScope }))
+            }
+          />
+          )
+        }
       >
         {isTask ? (
           <LabelRow icon={Layers} label="Space">
@@ -407,8 +427,6 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
             <EventPeopleRows
               fields={fields}
               locked={false}
-              tasks={tasks}
-              boards={boards}
               emailsValid={emailsValid}
               onChange={setFields}
             />
@@ -424,6 +442,7 @@ function EventForm({
   fields,
   locked,
   top,
+  scope,
   onSubmit,
   onChange,
   children,
@@ -431,6 +450,8 @@ function EventForm({
   fields: EventFields;
   locked: boolean;
   top?: ReactNode;
+  /** Task scope: after the detail rows, before the description. */
+  scope?: ReactNode;
   onSubmit: () => void;
   onChange: FieldsSetter;
   children: ReactNode;
@@ -445,6 +466,7 @@ function EventForm({
     >
       {top ? <div className="px-5 pt-3">{top}</div> : null}
       <div className="flex flex-col gap-0.5 px-5 py-3">{children}</div>
+      {scope}
       <textarea
         value={fields.description}
         disabled={locked}
@@ -577,15 +599,11 @@ function TimeRows({
 function EventPeopleRows({
   fields,
   locked,
-  tasks,
-  boards,
   emailsValid,
   onChange,
 }: {
   fields: EventFields;
   locked: boolean;
-  tasks: Parameters<typeof TaskScopePicker>[0]["tasks"];
-  boards: Parameters<typeof TaskScopePicker>[0]["boards"];
   emailsValid: boolean;
   onChange: FieldsSetter;
 }) {
@@ -603,108 +621,7 @@ function EventPeopleRows({
           }
         />
       </LabelRow>
-      <LabelRow icon={Link2} label="Task scope">
-        <TaskScopeField
-          taskIds={fields.taskScope}
-          tasks={tasks}
-          boards={boards}
-          spaceId={fields.spaceId}
-          locked={locked}
-          onChange={(taskScope) =>
-            onChange((current) => ({ ...current, taskScope }))
-          }
-        />
-      </LabelRow>
     </>
-  );
-}
-
-/**
- * One line however many tasks are linked: the first names as small chips and
- * "+N"; the popup lists them all (each removable) above the task picker.
- */
-function TaskScopeField({
-  taskIds,
-  tasks,
-  boards,
-  spaceId,
-  locked,
-  onChange,
-}: {
-  taskIds: string[];
-  tasks: Parameters<typeof TaskScopePicker>[0]["tasks"];
-  boards: Parameters<typeof TaskScopePicker>[0]["boards"];
-  spaceId: string | null;
-  locked: boolean;
-  onChange: (taskIds: string[]) => void;
-}) {
-  const linked = tasks.filter((task) => taskIds.includes(task.id));
-  const shown = linked.slice(0, 2);
-  const more = taskIds.length - shown.length;
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          disabled={locked}
-          className="flex h-8 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 text-sm hover:bg-accent disabled:hover:bg-transparent"
-        >
-          {taskIds.length === 0 ? (
-            <span className="text-muted-foreground">Link tasks</span>
-          ) : (
-            <>
-              {shown.map((task) => (
-                <span
-                  key={task.id}
-                  className="min-w-0 max-w-[8rem] truncate rounded-full bg-accent px-2 py-0.5 text-xs"
-                  title={task.summary}
-                >
-                  {task.summary}
-                </span>
-              ))}
-              {more > 0 ? (
-                <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground">
-                  +{more}
-                </span>
-              ) : null}
-            </>
-          )}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-80 flex-col gap-2 p-2">
-        {linked.length > 0 ? (
-          <ul className="flex max-h-40 flex-col overflow-y-auto" aria-label="Linked tasks">
-            {linked.map((task) => (
-              <li
-                key={task.id}
-                className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-accent"
-              >
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {task.taskKey}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{task.summary}</span>
-                <button
-                  type="button"
-                  aria-label={`Unlink ${task.summary}`}
-                  className="shrink-0 text-muted-foreground hover:text-foreground"
-                  onClick={() => onChange(taskIds.filter((id) => id !== task.id))}
-                >
-                  <X size={14} />
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-        <TaskScopePicker
-          boards={boards}
-          tasks={tasks}
-          value={taskIds}
-          selection="multiple"
-          spaceId={spaceId}
-          onChange={onChange}
-        />
-      </PopoverContent>
-    </Popover>
   );
 }
 

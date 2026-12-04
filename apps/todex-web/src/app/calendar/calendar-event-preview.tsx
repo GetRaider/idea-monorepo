@@ -128,11 +128,13 @@ export function CalendarEventPreview({
         }).finally(() => setPending(false));
       }}
       footer={
-        locked ? (
-          <span className="mr-auto px-1 text-xs text-muted-foreground">
-            Only the organizer can edit this event
+        <>
+          <span className="mr-auto flex items-center gap-1.5">
+            <UserCheck size={14} className="text-muted-foreground" aria-hidden />
+            <span className="text-xs text-muted-foreground">Going?</span>
+            <RsvpField size="sm" value={block.rsvpStatus} onChange={onRsvp} />
           </span>
-        ) : (
+          {locked ? null : (
           <Button
             type="submit"
             size="sm"
@@ -141,14 +143,10 @@ export function CalendarEventPreview({
           >
             Save
           </Button>
-        )
+          )}
+        </>
       }
     >
-      {block.readOnly || block.rsvpStatus ? (
-        <LabelRow icon={UserCheck} label="Going?">
-          <RsvpField value={block.rsvpStatus} onChange={onRsvp} />
-        </LabelRow>
-      ) : null}
       <LabelRow icon={CalendarDays} label="Date">
         <DateTimeValue
           part="date"

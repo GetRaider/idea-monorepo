@@ -2,13 +2,26 @@
 
 import { useEffect, useState } from "react";
 import { Draggable } from "@fullcalendar/interaction";
-import { Button } from "@repo/ui";
+import { Search } from "lucide-react";
+import {
+  Button,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@repo/ui";
 import type { CalendarEventTemplate } from "@repo/api/todex";
 
 import { PlusIcon } from "@components/icons";
 
 import { useCalendar } from "./calendar-provider";
 import { PANEL_ASIDE, PanelHeader, SegmentedTabs } from "./calendar-panel-ui";
+import {
+  formatEstimate,
+  TaskLine,
+  useDebouncedValue,
+} from "./calendar-task-scope";
 
 export function CalendarSchedulePanel() {
   const {
@@ -21,7 +34,7 @@ export function CalendarSchedulePanel() {
   const [minutes, setMinutes] = useState("30");
   const [composing, setComposing] = useState(false);
   const [spaceId, setSpaceId] = useState("");
-  const needle = query.trim().toLowerCase();
+  const needle = useDebouncedValue(query, 200).trim().toLowerCase();
   const activeSpaceId =
     spaceId || boards.find((board) => board.name === "Inbox")?.id || boards[0]?.id || "";
   const matchedTemplates = needle
@@ -86,36 +99,39 @@ export function CalendarSchedulePanel() {
         closeLabel="Close backlog"
         onClose={() => setScheduleOpen(false)}
       />
-      <div className="flex items-center gap-2 px-3 pt-3">
-        <input
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          placeholder={tab === "events" ? "Search events" : "Search tasks"}
-          aria-label={tab === "events" ? "Search events" : "Search tasks"}
-          className="h-8 min-w-0 flex-1 rounded-md border border-border bg-transparent px-2 text-sm"
-        />
-        {tab === "events" ? (
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-8 w-8 shrink-0 text-muted-foreground"
-            aria-label="Add backlog template"
-            onClick={() => setComposing(true)}
-          >
-            <PlusIcon size={14} />
-          </Button>
-        ) : null}
-      </div>
-      {tab === "tasks" ? (
-        <div className="px-3 pt-3">
+      <div className="flex flex-col gap-2 px-3 pt-3">
+        {tab === "tasks" ? (
           <SpaceSelect
             boards={boards}
             value={activeSpaceId}
             onChange={setSpaceId}
           />
+        ) : null}
+        <div className="flex items-center gap-1.5">
+          <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-accent/60 px-2.5">
+            <Search size={14} className="shrink-0 text-muted-foreground" aria-hidden />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder={tab === "events" ? "Search events" : "Search tasks"}
+              aria-label={tab === "events" ? "Search events" : "Search tasks"}
+              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
+            />
+          </label>
+          {tab === "events" ? (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-8 w-8 shrink-0 text-muted-foreground"
+              aria-label="Add backlog template"
+              onClick={() => setComposing(true)}
+            >
+              <PlusIcon size={14} />
+            </Button>
+          ) : null}
         </div>
-      ) : null}
+      </div>
       <div
         data-calendar-schedule
         className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3"
@@ -175,12 +191,9 @@ export function CalendarSchedulePanel() {
                 data-task-id={task.id}
                 data-title={task.summary}
                 data-duration={task.estimation ?? 30}
-                className="cursor-grab rounded-lg border border-border px-2 py-1.5 text-sm active:cursor-grabbing"
+                className="flex cursor-grab items-center rounded-lg border border-transparent px-2 py-1.5 hover:border-border hover:bg-accent/50 active:cursor-grabbing"
               >
-                <span className="block truncate">
-                  <span className="text-muted-foreground">{task.taskKey}</span>{" "}
-                  {task.summary}
-                </span>
+                <TaskLine task={task} showEstimate />
               </div>
             ))}
         {tab === "events" && matchedTemplates.length === 0 ? (
@@ -199,23 +212,29 @@ function SpaceSelect({
   value,
   onChange,
 }: {
-  boards: { id: string; name: string }[];
+  boards: { id: string; name: string; color?: string | null }[];
   value: string;
   onChange: (spaceId: string) => void;
 }) {
   return (
-    <select
-      aria-label="Space"
-      value={value}
-      className="h-8 w-full rounded-md border border-border bg-transparent px-2 text-sm"
-      onChange={(event) => onChange(event.target.value)}
-    >
-      {boards.map((board) => (
-        <option key={board.id} value={board.id}>
-          {board.name}
-        </option>
-      ))}
-    </select>
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger aria-label="Space" className="h-8 rounded-lg text-sm">
+        <SelectValue placeholder="Space" />
+      </SelectTrigger>
+      <SelectContent>
+        {boards.map((board) => (
+          <SelectItem key={board.id} value={board.id}>
+            <span className="flex items-center gap-2">
+              <span
+                className="h-2.5 w-2.5 rounded-full bg-[var(--todex-swatch)]"
+                style={{ ["--todex-swatch" as string]: board.color ?? "#7c7c86" }}
+              />
+              {board.name}
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -245,7 +264,7 @@ function BacklogRow({
       data-space-id={template.spaceId ?? ""}
       data-description={template.description}
       data-task-scope={template.taskScope.join(",")}
-      className="rounded-lg border border-border px-2 py-1.5 text-sm"
+      className="rounded-lg border border-transparent px-2 py-1.5 text-sm hover:border-border hover:bg-accent/50"
     >
       {editing ? (
         <form
@@ -292,6 +311,9 @@ function BacklogRow({
             style={{ ["--todex-swatch" as string]: color }}
           />
           <span className="min-w-0 flex-1 truncate">{template.title}</span>
+          <span className="shrink-0 rounded bg-accent px-1.5 text-[11px] tabular-nums text-muted-foreground group-hover:hidden">
+            {formatEstimate(template.durationMinutes)}
+          </span>
           <button
             type="button"
             className="text-xs text-muted-foreground opacity-0 group-hover:opacity-100"

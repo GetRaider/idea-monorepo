@@ -306,6 +306,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       startAt?: string;
       endAt?: string;
       estimation?: number;
+      summary?: string;
+      status?: Task["status"];
+      priority?: Task["priority"];
     }) => {
       const task = (tasksQuery.data ?? []).find(
         (item) => item.id === input.taskId,
@@ -326,10 +329,15 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         ...(input.estimation !== undefined
           ? { estimation: input.estimation }
           : {}),
+        ...(input.summary !== undefined ? { summary: input.summary } : {}),
+        ...(input.status !== undefined ? { status: input.status } : {}),
+        ...(input.priority !== undefined ? { priority: input.priority } : {}),
       });
     },
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
     onError: () => toast.error("Could not update the task"),
   });
 
@@ -338,6 +346,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       eventId: string,
       originalStart: string | null,
       body: Record<string, unknown>,
+      forceScope?: SeriesScope,
     ) => {
       const events = eventsQuery.data ?? [];
       const row = events.find((event) => event.id === eventId);
@@ -354,9 +363,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           body: { ...body, scope: "series" },
         });
       }
-      const scope = await new Promise<SeriesScope | null>((resolve) =>
-        setScopePrompt({ canSplit: Boolean(master.recurrence), resolve }),
-      );
+      const scope =
+        forceScope ??
+        (await new Promise<SeriesScope | null>((resolve) =>
+          setScopePrompt({ canSplit: Boolean(master.recurrence), resolve }),
+        ));
       setScopePrompt(null);
       if (!scope) return null;
       if (scope === "instance" && row.seriesEventId) {
@@ -717,6 +728,8 @@ interface CalendarContextValue {
       eventId: string,
       originalStart: string | null,
       body: Record<string, unknown>,
+      /** Skips the prompt, e.g. Shift-drag changes just this occurrence. */
+      scope?: SeriesScope,
     ) => Promise<CalendarEvent | null>;
     removeEvent: (
       eventId: string,
@@ -744,6 +757,9 @@ interface CalendarContextValue {
         startAt?: string;
         endAt?: string;
         estimation?: number;
+        summary?: string;
+        status?: Task["status"];
+        priority?: Task["priority"];
       },
     ) => Promise<Task>;
     updateSessionTitle: (sessionId: string, title: string) => Promise<unknown>;

@@ -207,20 +207,35 @@
 }
 
 .todex-calendar .fc-timegrid-now-indicator-line {
+  z-index: 5;
   border-color: var(--destructive);
-  border-width: 1px 0 0;
-  width: calc(100% * var(--todex-day-count, 7));
+  border-width: 2px 0 0;
+  transform: translateY(-1px);
+}
+
+/* A short tick where today's line starts. */
+.todex-calendar .fc-timegrid-now-indicator-line::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -5px;
+  width: 2px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--destructive);
 }
 
 .todex-calendar .fc-timegrid-now-indicator-arrow {
+  z-index: 4;
   border: none;
   margin-top: 0;
   transform: translateY(-50%);
 }
 
 .todex-calendar .todex-now-pill {
+  position: relative;
   display: inline-flex;
-  margin-right: 6px;
+  margin-right: 2px;
   border-radius: 4px;
   background: var(--destructive);
   padding: 1px 4px;
@@ -231,6 +246,18 @@
   line-height: 1.2;
 }
 
+/* The other days get a thin line at the same time; the scroller clips it. */
+.todex-calendar .todex-now-pill::after {
+  content: "";
+  position: absolute;
+  left: calc(100% + 2px);
+  top: 50%;
+  width: 400vw;
+  height: 1px;
+  background: color-mix(in srgb, var(--destructive) 55%, transparent);
+  pointer-events: none;
+}
+
 .todex-calendar .fc-timegrid-event,
 .todex-calendar .fc-daygrid-event {
   border: none;
@@ -239,6 +266,19 @@
   background: transparent;
   box-shadow: none;
   container-type: size;
+}
+
+/* Room between stacked and side-by-side events. */
+.todex-calendar .fc-timegrid-event-harness > .fc-timegrid-event {
+  top: 1px;
+  bottom: 2px;
+  right: 2px;
+}
+
+/* 15 and 30 minute chips: icon and text centred on the block. */
+.todex-calendar .fc-event-main > .fc-event-main-frame.todex-cal-event-inner.todex-cal-short {
+  align-items: center;
+  padding-block: 0;
 }
 
 .todex-calendar .todex-cal-event-inner {
@@ -361,4 +401,14 @@
   scrollbar-width: thin;
   scrollbar-color: color-mix(in srgb, var(--foreground) 15%, transparent)
     transparent;
+}
+
+/* Cmd/Ctrl-click selection and cut blocks waiting to be pasted. */
+.todex-calendar .fc-event.todex-cal-selected {
+  outline: 2px solid var(--foreground);
+  outline-offset: -2px;
+}
+
+.todex-calendar .fc-event.todex-cal-cut {
+  opacity: 0.4;
 }

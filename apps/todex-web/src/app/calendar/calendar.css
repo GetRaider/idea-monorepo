@@ -3,7 +3,7 @@
   --fc-border-color: color-mix(in srgb, var(--foreground) 8%, transparent);
   --fc-page-bg-color: transparent;
   --fc-neutral-bg-color: color-mix(in srgb, var(--foreground) 2%, transparent);
-  --fc-today-bg-color: color-mix(in srgb, var(--foreground) 6%, transparent);
+  --fc-today-bg-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
   --fc-highlight-color: color-mix(in srgb, var(--foreground) 12%, transparent);
   --fc-now-indicator-color: var(--destructive);
   --fc-event-text-color: var(--foreground);
@@ -159,8 +159,8 @@
 .todex-calendar .fc-timegrid-col.fc-day-today {
   background: linear-gradient(
     180deg,
-    color-mix(in srgb, var(--foreground) 5%, transparent),
-    color-mix(in srgb, var(--foreground) 2%, transparent)
+    color-mix(in srgb, var(--foreground) 2.5%, transparent),
+    color-mix(in srgb, var(--foreground) 1%, transparent)
   );
 }
 
@@ -336,4 +336,29 @@
 .todex-cal-toolbar[data-compact] .todex-cal-label,
 .todex-cal-toolbar[data-tight] .todex-cal-tight-label {
   display: none;
+}
+
+/* Scrollbar column: no extra line at the grid's right edge. */
+.todex-calendar .fc-scrollgutter,
+.todex-calendar .fc-scrollgrid-section > td:last-child,
+.todex-calendar .fc-scrollgrid-section > th:last-child {
+  border-right-width: 0 !important;
+}
+
+.todex-calendar .fc-scrollgutter {
+  border-left-width: 0 !important;
+  background: transparent;
+}
+
+/* One thin line between the all-day row and the hours, not a thick bar. */
+.todex-calendar .fc-timegrid-divider {
+  padding: 0 !important;
+  border-width: 1px 0 0 !important;
+  background: transparent;
+}
+
+.todex-calendar .fc-scroller {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 15%, transparent)
+    transparent;
 }

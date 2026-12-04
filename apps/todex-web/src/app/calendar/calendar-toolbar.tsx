@@ -213,7 +213,7 @@ export function CalendarToolbar({
           className="inline-flex h-8 overflow-hidden rounded-lg border border-border"
         >
           <PanelToggle
-            label="Schedule"
+            label="Backlog"
             pressed={scheduleOpen}
             onClick={() => setScheduleOpen(!scheduleOpen)}
           >

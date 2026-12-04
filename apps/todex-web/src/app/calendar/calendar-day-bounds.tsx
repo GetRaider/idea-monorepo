@@ -100,8 +100,12 @@ export function CalendarDayBounds() {
       : null;
   const save = useMutation({
     mutationFn: (body: { startMinute: number; endMinute: number }) =>
-      todexClient.calendar.days.update(today, body),
-    onSuccess: (saved) => queryClient.setQueryData(dayKey, saved),
+      todexClient.calendar.days.update(today, body, timeZone),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(dayKey, saved);
+      // Anchor events (Wake Up, Sleep) may have moved with the new bounds.
+      return queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
+    },
   });
 
   async function submit(preview: boolean) {
@@ -140,7 +144,7 @@ export function CalendarDayBounds() {
         <PopoverTrigger asChild>
           <button
             type="button"
-            aria-label={`Today's day: ${label}`}
+            aria-label={`Plannable hours today: ${label}`}
             className={cn(
               "inline-flex h-8 items-center gap-1.5 rounded-lg border border-border px-2.5 text-sm tabular-nums",
               day.data?.overridden ? "bg-accent" : "bg-surface",
@@ -150,102 +154,103 @@ export function CalendarDayBounds() {
             <span className="todex-cal-tight-label">{label}</span>
           </button>
         </PopoverTrigger>
-        <PopoverContent align="end" className="w-72 p-3">
+        <PopoverContent
+          align="end"
+          className="w-80 overflow-hidden rounded-2xl bg-popover p-0 shadow-2xl"
+        >
           <form
-            className="flex flex-col gap-2"
+            className="flex flex-col"
             onSubmit={(event) => {
               event.preventDefault();
               void submit(true);
             }}
           >
-            <p className="text-xs text-muted-foreground">
-              Today&apos;s day
-              {day.data?.overridden ? " (changed)" : " (weekday default)"}
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                Start
-                <Input
-                  aria-label="Today's start"
+            <div className="flex flex-col gap-0.5 px-4 pb-3 pt-4">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-semibold">Plannable hours</h3>
+                <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] text-muted-foreground">
+                  {day.data?.overridden ? "Today only" : "Weekday default"}
+                </span>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Autoscale plans only inside these hours.
+              </p>
+            </div>
+            <div className="flex flex-col gap-3 border-y border-border px-4 py-3">
+              <div className="grid grid-cols-2 gap-3">
+                <ClockField
+                  label="From"
+                  ariaLabel="Today's start"
                   value={start}
                   placeholder="08:30"
-                  onChange={(input) => setStart(input.target.value)}
+                  onChange={setStart}
                 />
-              </label>
-              <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-                End
-                <Input
-                  aria-label="Today's end"
+                <ClockField
+                  label="Until"
+                  ariaLabel="Today's end"
                   value={end}
                   placeholder="00:00"
-                  onChange={(input) => setEnd(input.target.value)}
+                  onChange={setEnd}
                 />
-              </label>
+              </div>
+              <div className="grid grid-cols-2 gap-3 text-xs text-muted-foreground">
+                <AnchorSelect
+                  label="Starts with"
+                  stacked
+                  className="w-full"
+                  value={anchors?.startAnchorEventId ?? null}
+                  series={series.data ?? []}
+                  onChange={(eventId) =>
+                    saveAnchor.mutate({ field: "startAnchorEventId", eventId })
+                  }
+                />
+                <AnchorSelect
+                  label="Ends with"
+                  stacked
+                  className="w-full"
+                  value={anchors?.endAnchorEventId ?? null}
+                  series={series.data ?? []}
+                  onChange={(eventId) =>
+                    saveAnchor.mutate({ field: "endAnchorEventId", eventId })
+                  }
+                />
+              </div>
+              {valid ? null : (
+                <p className="text-xs text-destructive">
+                  Use HH:MM. Until may be after midnight, up to 06:00.
+                </p>
+              )}
+              {sleep ? (
+                <p role="status" className="text-xs text-amber-500">
+                  {sleep}
+                </p>
+              ) : null}
+              {saveAnchor.isError ? (
+                <p className="text-xs text-destructive">
+                  Could not change what the day starts or ends with.
+                </p>
+              ) : null}
+              {save.isError ? (
+                <p className="text-xs text-destructive">
+                  Could not save today&apos;s hours.
+                </p>
+              ) : null}
             </div>
-            <div className="grid grid-cols-2 gap-2 text-xs text-muted-foreground">
-              <AnchorSelect
-                label="Day starts with"
-                stacked
-                className="w-full"
-                value={anchors?.startAnchorEventId ?? null}
-                series={series.data ?? []}
-                onChange={(eventId) =>
-                  saveAnchor.mutate({ field: "startAnchorEventId", eventId })
-                }
-              />
-              <AnchorSelect
-                label="Day ends with"
-                stacked
-                className="w-full"
-                value={anchors?.endAnchorEventId ?? null}
-                series={series.data ?? []}
-                onChange={(eventId) =>
-                  saveAnchor.mutate({ field: "endAnchorEventId", eventId })
-                }
-              />
-            </div>
-            {valid ? null : (
-              <p className="text-xs text-destructive">
-                Use HH:MM. The end may be after midnight, up to 06:00.
-              </p>
-            )}
-            {sleep ? (
-              <p role="status" className="text-xs text-amber-500">
-                {sleep}
-              </p>
-            ) : null}
-            {saveAnchor.isError ? (
-              <p className="text-xs text-destructive">
-                Could not change what the day starts or ends with.
-              </p>
-            ) : null}
-            {save.isError ? (
-              <p className="text-xs text-destructive">
-                Could not save today&apos;s day.
-              </p>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setOpen(false);
-                void previewRescale({ date: today, timeZone }).catch(
-                  () => undefined,
-                );
-              }}
-            >
-              Rescale rest of today
-            </Button>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex items-center gap-2 px-3 py-3">
               <Button
-                type="submit"
+                type="button"
                 size="sm"
-                variant="solid"
-                disabled={!valid || save.isPending}
+                variant="ghost"
+                onClick={() => {
+                  setOpen(false);
+                  void previewRescale({ date: today, timeZone }).catch(
+                    () => undefined,
+                  );
+                }}
               >
-                Save &amp; preview rescale
+                Rescale now
               </Button>
+              <span className="flex-1" />
               <Button
                 type="button"
                 size="sm"
@@ -253,12 +258,48 @@ export function CalendarDayBounds() {
                 disabled={!valid || save.isPending}
                 onClick={() => void submit(false)}
               >
-                Save only
+                Save
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                variant="solid"
+                disabled={!valid || save.isPending}
+              >
+                Save &amp; rescale
               </Button>
             </div>
           </form>
         </PopoverContent>
       </Popover>
     </>
+  );
+}
+
+function ClockField({
+  label,
+  ariaLabel,
+  value,
+  placeholder,
+  onChange,
+}: {
+  label: string;
+  ariaLabel: string;
+  value: string;
+  placeholder: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {label}
+      <Input
+        aria-label={ariaLabel}
+        value={value}
+        placeholder={placeholder}
+        inputMode="numeric"
+        className="h-9 text-base tabular-nums text-foreground"
+        onChange={(input) => onChange(input.target.value)}
+      />
+    </label>
   );
 }

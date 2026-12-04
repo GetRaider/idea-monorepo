@@ -3,7 +3,10 @@ import { randomUUID } from "crypto";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { UpdateDayOverrideBodySchema } from "@repo/api/todex";
+import {
+  expandEventOccurrences,
+  UpdateDayOverrideBodySchema,
+} from "@repo/api/todex";
 
 import { migrateTestDatabase } from "../../../test/migrate-test-database";
 import { users } from "../../db/auth-schema";
@@ -183,6 +186,35 @@ describe.skipIf(!databaseUrl)("day overrides (database)", () => {
         endMinute: 1380,
         overridden: true,
       });
+    });
+
+    it("moves that day's anchor events to a saved start and end", async () => {
+      const { workspaceId, userId, events, wake, sleep } = await seedAnchors();
+      const movingDays = new DayOverridesService(database, events);
+
+      await movingDays.update(
+        workspaceId,
+        "2030-01-03",
+        { startMinute: 600, endMinute: 1380 },
+        { userId, timeZone: "UTC" },
+      );
+
+      const rows = await events.list(workspaceId, {
+        from: "2030-01-02T00:00:00.000Z",
+        to: "2030-01-05T00:00:00.000Z",
+      });
+      const startsOn = (seriesId: string, day: string) =>
+        expandEventOccurrences(
+          rows,
+          new Date(`${day}T00:00:00.000Z`),
+          new Date(new Date(`${day}T00:00:00.000Z`).getTime() + 86_400_000),
+        )
+          .filter((item) => (item.master?.id ?? item.event.id) === seriesId)
+          .map((item) => item.start.toISOString());
+      expect(startsOn(wake.id, "2030-01-03")).toEqual(["2030-01-03T10:00:00.000Z"]);
+      expect(startsOn(sleep.id, "2030-01-03")).toContain("2030-01-03T23:00:00.000Z");
+      // Other days keep their times.
+      expect(startsOn(wake.id, "2030-01-04")).toEqual(["2030-01-04T07:00:00.000Z"]);
     });
 
     it("refuses an anchor that isn't a repeating event of the workspace", async () => {

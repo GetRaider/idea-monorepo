@@ -7,11 +7,9 @@ import {
   Clock,
   Layers,
   Link2,
-  Plus,
   MoveHorizontal,
   RefreshCw,
   Sun,
-  Trash2,
   Users,
   X,
 } from "lucide-react";
@@ -32,7 +30,7 @@ import {
   EVENT_PANEL_ASIDE,
   InlineText,
   LabelRow,
-  PanelIconButton,
+  DeleteEventButton,
   RepeatValue,
   RsvpField,
   SegmentedTabs,
@@ -129,10 +127,18 @@ function EventEditor({ event }: { event: CalendarEvent }) {
   return (
     <SidePanel
       className={EVENT_PANEL_ASIDE}
+      header={
+        <TitleField
+          value={fields.title}
+          placeholder="Event title"
+          disabled={locked}
+          onChange={(title) => setFields((current) => ({ ...current, title }))}
+        />
+      }
       onClose={closeEvent}
       actions={
         locked ? null : (
-          <DeleteButton
+          <DeleteEventButton
             repeating={repeating}
             canDeleteOne={Boolean(occurrence && repeating)}
             onDelete={(scope) =>
@@ -177,7 +183,6 @@ function EventEditor({ event }: { event: CalendarEvent }) {
       <EventForm
         fields={fields}
         locked={locked}
-        titlePlaceholder="Event title"
         onSubmit={save}
         onChange={setFields}
         top={
@@ -301,6 +306,14 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
     <SidePanel
       className={EVENT_PANEL_ASIDE}
       header={
+        <TitleField
+          autoFocus
+          value={fields.title}
+          placeholder={isTask ? "Task title" : "Event title"}
+          onChange={(title) => setFields((current) => ({ ...current, title }))}
+        />
+      }
+      actions={
         <SegmentedTabs
           value={kind}
           options={[
@@ -337,10 +350,8 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
       }
     >
       <EventForm
-        autoFocus
         fields={fields}
         locked={false}
-        titlePlaceholder={isTask ? "Task title" : "Event title"}
         onSubmit={create}
         onChange={setFields}
       >
@@ -412,8 +423,6 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
 function EventForm({
   fields,
   locked,
-  titlePlaceholder,
-  autoFocus,
   top,
   onSubmit,
   onChange,
@@ -421,8 +430,6 @@ function EventForm({
 }: {
   fields: EventFields;
   locked: boolean;
-  titlePlaceholder: string;
-  autoFocus?: boolean;
   top?: ReactNode;
   onSubmit: () => void;
   onChange: FieldsSetter;
@@ -436,17 +443,8 @@ function EventForm({
         onSubmit();
       }}
     >
-      <div className="flex flex-col gap-3 px-5 pb-3 pt-4">
-        <TitleField
-          value={fields.title}
-          placeholder={titlePlaceholder}
-          disabled={locked}
-          autoFocus={autoFocus}
-          onChange={(title) => onChange((current) => ({ ...current, title }))}
-        />
-        {top}
-      </div>
-      <div className="flex flex-col gap-0.5 px-5 pb-4">{children}</div>
+      {top ? <div className="px-5 pt-3">{top}</div> : null}
+      <div className="flex flex-col gap-0.5 px-5 py-3">{children}</div>
       <textarea
         value={fields.description}
         disabled={locked}
@@ -606,158 +604,105 @@ function EventPeopleRows({
         />
       </LabelRow>
       <LabelRow icon={Link2} label="Task scope">
-        <LinkedTasks
+        <TaskScopeField
           taskIds={fields.taskScope}
           tasks={tasks}
+          boards={boards}
+          spaceId={fields.spaceId}
           locked={locked}
-          onRemove={(taskId) =>
-            onChange((current) => ({
-              ...current,
-              taskScope: current.taskScope.filter((id) => id !== taskId),
-            }))
+          onChange={(taskScope) =>
+            onChange((current) => ({ ...current, taskScope }))
           }
         />
-        {locked ? null : (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="inline-flex h-7 items-center gap-1 rounded-md px-1.5 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
-              >
-                {fields.taskScope.length ? (
-                  <>
-                    <Plus size={14} /> Add
-                  </>
-                ) : (
-                  "Link tasks"
-                )}
-              </button>
-            </PopoverTrigger>
-            <PopoverContent align="start" className="w-80 p-2">
-              <TaskScopePicker
-                boards={boards}
-                tasks={tasks}
-                value={fields.taskScope}
-                selection="multiple"
-                spaceId={fields.spaceId}
-                onChange={(taskScope) =>
-                  onChange((current) => ({ ...current, taskScope }))
-                }
-              />
-            </PopoverContent>
-          </Popover>
-        )}
       </LabelRow>
     </>
   );
 }
 
-/** The linked tasks by name, each removable; unknown ids are counted. */
-function LinkedTasks({
+/**
+ * One line however many tasks are linked: the first names as small chips and
+ * "+N"; the popup lists them all (each removable) above the task picker.
+ */
+function TaskScopeField({
   taskIds,
   tasks,
+  boards,
+  spaceId,
   locked,
-  onRemove,
+  onChange,
 }: {
   taskIds: string[];
   tasks: Parameters<typeof TaskScopePicker>[0]["tasks"];
+  boards: Parameters<typeof TaskScopePicker>[0]["boards"];
+  spaceId: string | null;
   locked: boolean;
-  onRemove: (taskId: string) => void;
+  onChange: (taskIds: string[]) => void;
 }) {
-  if (taskIds.length === 0) return null;
-  const known = tasks.filter((task) => taskIds.includes(task.id));
-  const hidden = taskIds.length - known.length;
+  const linked = tasks.filter((task) => taskIds.includes(task.id));
+  const shown = linked.slice(0, 2);
+  const more = taskIds.length - shown.length;
   return (
-    <ul className="flex w-full flex-col gap-1 py-1" aria-label="Linked tasks">
-      {known.map((task) => (
-        <li
-          key={task.id}
-          className="group flex min-w-0 items-center gap-2 rounded-md bg-accent/50 px-2 py-1 text-sm"
-        >
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {task.taskKey}
-          </span>
-          <span className="min-w-0 flex-1 truncate" title={task.summary}>
-            {task.summary}
-          </span>
-          {locked ? null : (
-            <button
-              type="button"
-              aria-label={`Unlink ${task.summary}`}
-              className="shrink-0 rounded text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
-              onClick={() => onRemove(task.id)}
-            >
-              <X size={14} />
-            </button>
-          )}
-        </li>
-      ))}
-      {hidden > 0 ? (
-        <li className="px-2 text-xs text-muted-foreground">
-          {hidden === 1 ? "1 more task" : `${hidden} more tasks`}
-        </li>
-      ) : null}
-    </ul>
-  );
-}
-
-/** Trash icon; for a repeating event it asks whether to delete one or all. */
-function DeleteButton({
-  repeating,
-  canDeleteOne,
-  onDelete,
-}: {
-  repeating: boolean;
-  canDeleteOne: boolean;
-  onDelete: (scope: "instance" | "all") => void;
-}) {
-  const [open, setOpen] = useState(false);
-  if (!repeating) {
-    return (
-      <PanelIconButton
-        label="Delete event"
-        tone="danger"
-        onClick={() => onDelete("all")}
-      >
-        <Trash2 size={16} />
-      </PanelIconButton>
-    );
-  }
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover>
       <PopoverTrigger asChild>
         <button
           type="button"
-          aria-label="Delete event"
-          title="Delete event"
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-destructive"
+          disabled={locked}
+          className="flex h-8 min-w-0 max-w-full items-center gap-1 rounded-md px-1.5 text-sm hover:bg-accent disabled:hover:bg-transparent"
         >
-          <Trash2 size={16} />
+          {taskIds.length === 0 ? (
+            <span className="text-muted-foreground">Link tasks</span>
+          ) : (
+            <>
+              {shown.map((task) => (
+                <span
+                  key={task.id}
+                  className="min-w-0 max-w-[8rem] truncate rounded-full bg-accent px-2 py-0.5 text-xs"
+                  title={task.summary}
+                >
+                  {task.summary}
+                </span>
+              ))}
+              {more > 0 ? (
+                <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 text-xs text-muted-foreground">
+                  +{more}
+                </span>
+              ) : null}
+            </>
+          )}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-52 flex-col gap-1 p-1">
-        {canDeleteOne ? (
-          <button
-            type="button"
-            className="rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
-            onClick={() => {
-              setOpen(false);
-              onDelete("instance");
-            }}
-          >
-            Delete this event
-          </button>
+      <PopoverContent align="start" className="flex w-80 flex-col gap-2 p-2">
+        {linked.length > 0 ? (
+          <ul className="flex max-h-40 flex-col overflow-y-auto" aria-label="Linked tasks">
+            {linked.map((task) => (
+              <li
+                key={task.id}
+                className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1 text-sm hover:bg-accent"
+              >
+                <span className="shrink-0 text-xs text-muted-foreground">
+                  {task.taskKey}
+                </span>
+                <span className="min-w-0 flex-1 truncate">{task.summary}</span>
+                <button
+                  type="button"
+                  aria-label={`Unlink ${task.summary}`}
+                  className="shrink-0 text-muted-foreground hover:text-foreground"
+                  onClick={() => onChange(taskIds.filter((id) => id !== task.id))}
+                >
+                  <X size={14} />
+                </button>
+              </li>
+            ))}
+          </ul>
         ) : null}
-        <button
-          type="button"
-          className="rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-accent"
-          onClick={() => {
-            setOpen(false);
-            onDelete("all");
-          }}
-        >
-          Delete all events
-        </button>
+        <TaskScopePicker
+          boards={boards}
+          tasks={tasks}
+          value={taskIds}
+          selection="multiple"
+          spaceId={spaceId}
+          onChange={onChange}
+        />
       </PopoverContent>
     </Popover>
   );

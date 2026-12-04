@@ -1,4 +1,4 @@
-import { Inject, Injectable } from "@nestjs/common";
+import { Inject, Injectable, Optional } from "@nestjs/common";
 import { and, eq, inArray, or } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -11,6 +11,7 @@ import type { DayForDate, UpdateDayOverrideBody } from "@repo/api/todex";
 import { mapCalendarEvent } from "../../db/mappers";
 import { calendarEvents, dayBounds, dayOverrides } from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
+import { CalendarEventsService } from "./calendar-events.service";
 
 const MINUTE = 60_000;
 const LATEST_END_MINUTE = 1800;
@@ -22,7 +23,10 @@ const LATEST_END_MINUTE = 1800;
  */
 @Injectable()
 export class DayOverridesService {
-  constructor(@Inject(DRIZZLE_DB) private readonly db: NodePgDatabase) {}
+  constructor(
+    @Inject(DRIZZLE_DB) private readonly db: NodePgDatabase,
+    @Optional() private readonly events?: CalendarEventsService,
+  ) {}
 
   async get(
     workspaceId: string,
@@ -93,10 +97,29 @@ export class DayOverridesService {
     timeZone: string,
     anchors: { start: string | null; end: string | null },
   ) {
+    const found = await this.anchorOccurrences(
+      workspaceId,
+      date,
+      timeZone,
+      anchors,
+    );
+    return {
+      start: found.start?.minute ?? null,
+      end: found.end?.minute ?? null,
+    };
+  }
+
+  private async anchorOccurrences(
+    workspaceId: string,
+    date: string,
+    timeZone: string,
+    anchors: { start: string | null; end: string | null },
+  ) {
     const ids = [anchors.start, anchors.end].filter(
       (id): id is string => Boolean(id),
     );
-    if (ids.length === 0) return { start: null, end: null };
+    const dayStart = localDayStart(date, timeZone);
+    if (ids.length === 0) return { dayStart, start: null, end: null };
     const rows = await this.db
       .select()
       .from(calendarEvents)
@@ -109,35 +132,90 @@ export class DayOverridesService {
           ),
         ),
       );
-    const dayStart = localDayStart(date, timeZone);
     const at = (minute: number) => new Date(dayStart.getTime() + minute * MINUTE);
     const occurrences = expandEventOccurrences(
       rows.map(mapCalendarEvent),
       dayStart,
       at(LATEST_END_MINUTE),
-    );
-    const firstStart = (id: string | null, from: number, to: number) => {
+    ).map((occurrence) => ({
+      occurrence,
+      minute: Math.round(
+        (occurrence.start.getTime() - dayStart.getTime()) / MINUTE,
+      ),
+    }));
+    const first = (id: string | null, from: number, to: number) => {
       if (!id) return null;
-      const minutes = occurrences
-        .filter((occurrence) => (occurrence.master?.id ?? occurrence.event.id) === id)
-        .map((occurrence) =>
-          Math.round((occurrence.start.getTime() - dayStart.getTime()) / MINUTE),
-        )
-        .filter((minute) => minute >= from && minute < to)
-        .sort((left, right) => left - right);
-      return minutes[0] ?? null;
+      return (
+        occurrences
+          .filter(
+            (item) =>
+              (item.occurrence.master?.id ?? item.occurrence.event.id) === id &&
+              item.minute >= from &&
+              item.minute < to,
+          )
+          .sort((left, right) => left.minute - right.minute)[0] ?? null
+      );
     };
     return {
-      start: firstStart(anchors.start, 0, 24 * 60),
-      end: firstStart(anchors.end, 12 * 60, LATEST_END_MINUTE + 1),
+      dayStart,
+      start: first(anchors.start, 0, 24 * 60),
+      end: first(anchors.end, 12 * 60, LATEST_END_MINUTE + 1),
     };
   }
 
-  /** Saves the date's bounds; it doesn't rescale anything. */
+  /**
+   * Moves the date's anchor occurrences (Wake Up, Sleep) to its new start and
+   * end, keeping their length, so the calendar matches the day.
+   */
+  private async moveAnchors(
+    workspaceId: string,
+    date: string,
+    body: UpdateDayOverrideBody,
+    move: { userId: string; timeZone: string },
+  ) {
+    if (!this.events) return;
+    const bounds = await this.weekdayBounds(workspaceId, date);
+    if (!bounds) return;
+    const found = await this.anchorOccurrences(workspaceId, date, move.timeZone, {
+      start: bounds.startAnchorEventId,
+      end: bounds.endAnchorEventId,
+    });
+    const targets = [
+      { item: found.start, minute: body.startMinute },
+      { item: found.end, minute: body.endMinute },
+    ];
+    for (const { item, minute } of targets) {
+      if (!item || item.minute === minute) continue;
+      const { occurrence } = item;
+      const start = new Date(found.dayStart.getTime() + minute * MINUTE);
+      const end = new Date(
+        start.getTime() + (occurrence.end.getTime() - occurrence.start.getTime()),
+      );
+      const times = { start: start.toISOString(), end: end.toISOString() };
+      if (occurrence.master && occurrence.originalStart && !occurrence.event.seriesEventId) {
+        await this.events.update(workspaceId, move.userId, occurrence.master.id, {
+          ...times,
+          scope: "instance",
+          originalStart: occurrence.originalStart,
+        });
+      } else {
+        await this.events.update(workspaceId, move.userId, occurrence.event.id, {
+          ...times,
+          scope: "series",
+        });
+      }
+    }
+  }
+
+  /**
+   * Saves the date's bounds; it doesn't rescale anything. With `move`, that
+   * day's anchor events follow the new start and end.
+   */
   async update(
     workspaceId: string,
     date: string,
     body: UpdateDayOverrideBody,
+    move?: { userId: string; timeZone: string },
   ): Promise<DayForDate> {
     await this.db
       .insert(dayOverrides)
@@ -146,6 +224,7 @@ export class DayOverridesService {
         target: [dayOverrides.workspaceId, dayOverrides.date],
         set: body,
       });
+    if (move) await this.moveAnchors(workspaceId, date, body, move);
     return { date, ...body, overridden: true };
   }
 }

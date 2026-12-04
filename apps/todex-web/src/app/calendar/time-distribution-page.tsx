@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
@@ -27,6 +26,8 @@ import {
 import { ChevronIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
+import { DocsBreadcrumb } from "../knowledge/docs-header";
+
 import { SpaceDot } from "../planning/counters/space-dot";
 import { useUserPreferences } from "../settings/use-calendar-enabled";
 import { deviceTimeZone } from "./calendar-datetime";
@@ -39,6 +40,7 @@ import {
 } from "./calendar-day-panel-helpers";
 import {
   DISTRIBUTION_QUERY_KEY,
+  syncDraftSpaces,
   WEEKDAY_LABELS,
   WEEK_ORDER,
   distributionTotals,
@@ -67,6 +69,8 @@ export function TimeDistributionPage() {
   const distributionQuery = useQuery({
     queryKey: DISTRIBUTION_QUERY_KEY,
     queryFn: () => todexClient.calendar.distribution.get(),
+    // Spaces may have been added since the cached copy.
+    refetchOnMount: "always",
   });
   const spacesQuery = useQuery({
     queryKey: ["boards"],
@@ -84,8 +88,11 @@ export function TimeDistributionPage() {
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   useEffect(() => {
-    if (distributionQuery.data && !draft) setDraft(distributionQuery.data);
-  }, [distributionQuery.data, draft]);
+    const fresh = distributionQuery.data;
+    if (!fresh) return;
+    // Spaces created or deleted elsewhere show up without discarding edits.
+    setDraft((current) => (current ? syncDraftSpaces(current, fresh) : fresh));
+  }, [distributionQuery.data]);
 
   const save = useMutation({
     mutationFn: (next: TimeDistribution) =>
@@ -201,119 +208,125 @@ export function TimeDistributionPage() {
         </>
       }
     >
-      <div className="overflow-x-auto rounded-2xl border border-border bg-white/[0.02] p-3">
-        <div className="min-w-[860px] text-sm">
-          <div
-            className={cn(GRID_COLUMNS, "pb-2 text-xs text-muted-foreground")}
-          >
-            <span>Space</span>
-            <span>Tier</span>
-            {WEEK_ORDER.map((weekday) => (
-              <span key={weekday} className="text-center">
-                {WEEKDAY_LABELS[weekday]}
-              </span>
-            ))}
-            <span className="text-right">Week</span>
-          </div>
+      <SectionCard
+        title="Plannable hours"
+        description="Autoscale only plans inside these hours. Anchor them to a repeating event, like Wake Up, to follow it."
+      >
+        <div className={cn(GRID_COLUMNS, "pb-2 text-xs text-muted-foreground")}>
+          <span />
+          <span />
+          {WEEK_ORDER.map((weekday) => (
+            <span key={weekday} className="text-center">
+              {WEEKDAY_LABELS[weekday]}
+            </span>
+          ))}
+          <span className="text-right">Week</span>
+        </div>
 
-          <BoundsRow
-            label="Day start"
-            dayBounds={draft.dayBounds}
-            read={(bounds) => bounds.startMinute}
-            parse={(text, bounds) => {
-              const start = parseClock(text);
-              return start !== null && start < bounds.endMinute ? start : null;
-            }}
-            onChange={(weekday, startMinute) =>
-              updateBounds(weekday, { startMinute })
-            }
+        <BoundsRow
+          label="From"
+          dayBounds={draft.dayBounds}
+          read={(bounds) => bounds.startMinute}
+          parse={(text, bounds) => {
+            const start = parseClock(text);
+            return start !== null && start < bounds.endMinute ? start : null;
+          }}
+          onChange={(weekday, startMinute) =>
+            updateBounds(weekday, { startMinute })
+          }
+        />
+        <BoundsRow
+          label="Until"
+          dayBounds={draft.dayBounds}
+          read={(bounds) => bounds.endMinute}
+          parse={(text, bounds) => parseClock(text, bounds.startMinute)}
+          onChange={(weekday, endMinute) =>
+            updateBounds(weekday, { endMinute })
+          }
+          hint={(bounds) => (bounds.endMinute > MINUTES_PER_DAY ? "+1" : null)}
+        />
+        <div className="flex flex-wrap items-center gap-3 px-1 py-1 text-xs text-muted-foreground">
+          <AnchorSelect
+            label="Starts with"
+            value={draft.dayBounds[0]?.startAnchorEventId ?? null}
+            series={seriesQuery.data ?? []}
+            onChange={(eventId) => setAnchor("startAnchorEventId", eventId)}
           />
-          <BoundsRow
-            label="Day end"
-            dayBounds={draft.dayBounds}
-            read={(bounds) => bounds.endMinute}
-            parse={(text, bounds) => parseClock(text, bounds.startMinute)}
-            onChange={(weekday, endMinute) =>
-              updateBounds(weekday, { endMinute })
-            }
-            hint={(bounds) =>
-              bounds.endMinute > MINUTES_PER_DAY ? "+1" : null
-            }
+          <AnchorSelect
+            label="Ends with"
+            value={draft.dayBounds[0]?.endAnchorEventId ?? null}
+            series={seriesQuery.data ?? []}
+            onChange={(eventId) => setAnchor("endAnchorEventId", eventId)}
           />
-          <div className="flex flex-wrap items-center gap-3 px-1 py-1 text-xs text-muted-foreground">
-            <AnchorSelect
-              label="Day starts with"
-              value={draft.dayBounds[0]?.startAnchorEventId ?? null}
-              series={seriesQuery.data ?? []}
-              onChange={(eventId) => setAnchor("startAnchorEventId", eventId)}
-            />
-            <AnchorSelect
-              label="Day ends with"
-              value={draft.dayBounds[0]?.endAnchorEventId ?? null}
-              series={seriesQuery.data ?? []}
-              onChange={(eventId) => setAnchor("endAnchorEventId", eventId)}
-            />
-          </div>
-          {nights.length > 0 && sleepMin !== null ? (
-            <p role="status" className="px-1 py-1 text-xs text-amber-500">
-              Sleep under your {formatDuration(sleepMin)} minimum:{" "}
-              {nights
-                .map(
-                  (night) =>
-                    `${WEEKDAY_LABELS[night.weekday]} → ${WEEKDAY_LABELS[(night.weekday + 1) % 7]} ${formatDuration(night.minutes)}`,
-                )
-                .join(", ")}
-            </p>
-          ) : null}
+        </div>
+        {nights.length > 0 && sleepMin !== null ? (
+          <p role="status" className="px-1 py-1 text-xs text-amber-500">
+            Sleep under your {formatDuration(sleepMin)} minimum:{" "}
+            {nights
+              .map(
+                (night) =>
+                  `${WEEKDAY_LABELS[night.weekday]} → ${WEEKDAY_LABELS[(night.weekday + 1) % 7]} ${formatDuration(night.minutes)}`,
+              )
+              .join(", ")}
+          </p>
+        ) : null}
+      </SectionCard>
+      <SectionCard
+        title="Time allocations"
+        description="How much of each weekday every Space should get. New Spaces appear here automatically."
+      >
+        <div className={cn(GRID_COLUMNS, "pb-2 text-xs text-muted-foreground")}>
+          <span>Space</span>
+          <span>Tier</span>
+          {WEEK_ORDER.map((weekday) => (
+            <span key={weekday} className="text-center">
+              {WEEKDAY_LABELS[weekday]}
+            </span>
+          ))}
+          <span className="text-right">Week</span>
+        </div>
+        {draft.spaces.map((distribution) => (
+          <SpaceRows
+            key={distribution.spaceId}
+            distribution={distribution}
+            space={spacesById.get(distribution.spaceId)}
+            weekTotal={totals.bySpace.get(distribution.spaceId) ?? 0}
+            planned={
+              overviewQuery.data
+                ? plannedByWeekday(overviewQuery.data, distribution.spaceId)
+                : null
+            }
+            expanded={expanded.has(distribution.spaceId)}
+            onToggle={() => toggle(distribution.spaceId)}
+            onChange={(change) => updateSpace(distribution.spaceId, change)}
+          />
+        ))}
 
-          <div className="my-2 border-t border-border" />
-
-          {draft.spaces.map((distribution) => (
-            <SpaceRows
-              key={distribution.spaceId}
-              distribution={distribution}
-              space={spacesById.get(distribution.spaceId)}
-              weekTotal={totals.bySpace.get(distribution.spaceId) ?? 0}
-              planned={
-                overviewQuery.data
-                  ? plannedByWeekday(overviewQuery.data, distribution.spaceId)
-                  : null
-              }
-              expanded={expanded.has(distribution.spaceId)}
-              onToggle={() => toggle(distribution.spaceId)}
-              onChange={(change) => updateSpace(distribution.spaceId, change)}
+        <div className="my-2 border-t border-border" />
+        <div className={cn(GRID_COLUMNS, "py-1 font-medium")}>
+          <span>Allocated</span>
+          <span />
+          {WEEK_ORDER.map((weekday) => (
+            <span key={weekday} className="text-center tabular-nums">
+              {formatDuration(totals.byWeekday[weekday] ?? 0)}
+            </span>
+          ))}
+          <span className="text-right tabular-nums">
+            {formatDuration(totals.week)}
+          </span>
+        </div>
+        <div className={cn(GRID_COLUMNS, "py-1 text-muted-foreground")}>
+          <span>Unallocated of 24 h / 168 h</span>
+          <span />
+          {WEEK_ORDER.map((weekday) => (
+            <SignedDuration
+              key={weekday}
+              minutes={MINUTES_PER_DAY - (totals.byWeekday[weekday] ?? 0)}
             />
           ))}
-
-          <div className="my-2 border-t border-border" />
-          <div className={cn(GRID_COLUMNS, "py-1 font-medium")}>
-            <span>Allocated</span>
-            <span />
-            {WEEK_ORDER.map((weekday) => (
-              <span key={weekday} className="text-center tabular-nums">
-                {formatDuration(totals.byWeekday[weekday] ?? 0)}
-              </span>
-            ))}
-            <span className="text-right tabular-nums">
-              {formatDuration(totals.week)}
-            </span>
-          </div>
-          <div className={cn(GRID_COLUMNS, "py-1 text-muted-foreground")}>
-            <span>Unallocated of 24 h / 168 h</span>
-            <span />
-            {WEEK_ORDER.map((weekday) => (
-              <SignedDuration
-                key={weekday}
-                minutes={MINUTES_PER_DAY - (totals.byWeekday[weekday] ?? 0)}
-              />
-            ))}
-            <SignedDuration
-              minutes={totals.unallocated}
-              className="text-right"
-            />
-          </div>
+          <SignedDuration minutes={totals.unallocated} className="text-right" />
         </div>
-      </div>
+      </SectionCard>
     </PageShell>
   );
 }
@@ -326,23 +339,42 @@ function PageShell({
   actions?: ReactNode;
 }) {
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <Link
-            href="/planning/calendar"
-            className="text-sm text-muted-foreground hover:text-foreground"
-          >
-            Calendar
-          </Link>
-          <span className="text-muted-foreground">/</span>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            Time distribution
-          </h1>
-        </div>
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-6 pb-6 pt-3">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-4">
+        <DocsBreadcrumb
+          className="min-w-0"
+          crumbs={[
+            { label: "Planning", href: "/planning" },
+            { label: "Calendar", href: "/planning/calendar" },
+            { label: "Time distribution" },
+          ]}
+        />
         <div className="flex items-center gap-2">{actions}</div>
       </div>
       {children}
+    </section>
+  );
+}
+
+/** A titled card on the page, scrolling sideways on narrow screens. */
+function SectionCard({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-2xl border border-border bg-popover">
+      <div className="flex flex-col gap-0.5 border-b border-border px-5 py-4">
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="text-xs text-muted-foreground">{description}</p>
+      </div>
+      <div className="overflow-x-auto px-5 py-3">
+        <div className="min-w-[860px] text-sm">{children}</div>
+      </div>
     </section>
   );
 }
@@ -439,7 +471,10 @@ function SpaceRows({
           <span />
           {WEEK_ORDER.map((weekday) => {
             const minutes = planned.get(weekday) ?? 0;
-            const plan = planStatus(minutes, allocationOf(weekday)?.minutes ?? 0);
+            const plan = planStatus(
+              minutes,
+              allocationOf(weekday)?.minutes ?? 0,
+            );
             return (
               <span
                 key={weekday}
@@ -452,7 +487,9 @@ function SpaceRows({
             );
           })}
           <span className="text-right tabular-nums">
-            {formatDuration([...planned.values()].reduce((sum, value) => sum + value, 0))}
+            {formatDuration(
+              [...planned.values()].reduce((sum, value) => sum + value, 0),
+            )}
           </span>
         </div>
       ) : null}
@@ -652,6 +689,5 @@ function SignedDuration({
     </span>
   );
 }
-
 
 /** Picks a repeating event that sets the day's start or end; "Fixed time" uses the rows above. */

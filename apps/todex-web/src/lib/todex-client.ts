@@ -791,10 +791,11 @@ export const todexClient = {
           `/v1/calendar/days/${date}${timeZone ? `?${new URLSearchParams({ timeZone })}` : ""}`,
           DayForDateSchema,
         ),
-      update: (date: string, body: unknown) =>
+      /** With a time zone, that day's anchor events move to the new start and end. */
+      update: (date: string, body: unknown, timeZone?: string) =>
         call(
           "put",
-          `/v1/calendar/days/${date}`,
+          `/v1/calendar/days/${date}${timeZone ? `?${new URLSearchParams({ timeZone })}` : ""}`,
           DayForDateSchema,
           UpdateDayOverrideBodySchema.parse(body),
         ),

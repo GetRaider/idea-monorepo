@@ -118,6 +118,7 @@ export function CalendarGrid() {
       createEvent,
       updateEvent,
       editEvent,
+      removeEvent,
       createTask,
       updateTask,
     },
@@ -209,7 +210,13 @@ export function CalendarGrid() {
     function onPointerDown(event: PointerEvent) {
       const target = event.target;
       if (!(target instanceof Element)) return;
-      if (target.closest(".calendar-event-preview, .fc-event")) return;
+      // Menus of the card (Repeat, dropdowns, date picker) render in portals.
+      if (
+        target.closest(
+          ".calendar-event-preview, .fc-event, [data-radix-popper-content-wrapper], [role='dialog']",
+        )
+      )
+        return;
       setPreview(null);
     }
     document.addEventListener("pointerdown", onPointerDown);
@@ -519,6 +526,17 @@ export function CalendarGrid() {
               ) ?? null
             }
             boards={boards}
+            canDeleteOne={Boolean(previewOccurrence(preview.block, events))}
+            onDelete={(scope) => {
+              const block = preview.block;
+              const seriesId = block.seriesEventId ?? block.eventId;
+              const occurrence = previewOccurrence(block, events);
+              setPreview(null);
+              if (!seriesId) return;
+              void (scope === "instance" && occurrence
+                ? removeEvent(seriesId, "instance", occurrence)
+                : removeEvent(seriesId, block.series ? "series" : undefined));
+            }}
             onClose={() => setPreview(null)}
             onMore={() => {
               const block = preview.block;
@@ -915,3 +933,15 @@ type CalendarEditEvent = (
   originalStart: string | null,
   body: Record<string, unknown>,
 ) => Promise<unknown>;
+
+/** The occurrence a clicked block stands for (its original start), when it repeats. */
+function previewOccurrence(
+  block: { series: boolean; eventId: string | null; originalStart: string | null },
+  events: { id: string; seriesEventId: string | null; originalStart: string | null }[],
+) {
+  if (!block.series) return null;
+  if (block.originalStart) return block.originalStart;
+  // A moved occurrence is its own row that remembers where it came from.
+  const row = events.find((event) => event.id === block.eventId);
+  return row?.seriesEventId ? row.originalStart : null;
+}

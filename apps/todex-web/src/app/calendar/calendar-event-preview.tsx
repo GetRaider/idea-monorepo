@@ -7,6 +7,7 @@ import {
   Layers,
   MoveHorizontal,
   RefreshCw,
+  UserCheck,
 } from "lucide-react";
 import { Button } from "@repo/ui";
 import type {
@@ -19,6 +20,7 @@ import type {
 import type { CalendarBlock } from "./calendar-blocks";
 import {
   AutoscaleSelect,
+  DeleteEventButton,
   DateTimeValue,
   LabelRow,
   QuickCard,
@@ -37,6 +39,8 @@ export function CalendarEventPreview({
   onMore,
   onSave,
   onRsvp,
+  canDeleteOne,
+  onDelete,
 }: {
   preview: EventPreview;
   /** The event row (the series master for an occurrence); null when not loaded. */
@@ -46,6 +50,9 @@ export function CalendarEventPreview({
   onMore: () => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
   onRsvp: (status: CalendarRsvpStatus) => void;
+  /** A single occurrence of a repeating event can be deleted on its own. */
+  canDeleteOne: boolean;
+  onDelete: (scope: "instance" | "all") => void;
 }) {
   const block = preview.block;
   const initial = {
@@ -89,9 +96,13 @@ export function CalendarEventPreview({
       className="calendar-event-preview"
       position={preview}
       header={
-        block.readOnly || block.rsvpStatus ? (
-          <RsvpField value={block.rsvpStatus} onChange={onRsvp} />
-        ) : null
+        locked ? null : (
+          <DeleteEventButton
+            repeating={block.series}
+            canDeleteOne={canDeleteOne}
+            onDelete={onDelete}
+          />
+        )
       }
       title={
         <TitleField
@@ -133,6 +144,11 @@ export function CalendarEventPreview({
         )
       }
     >
+      {block.readOnly || block.rsvpStatus ? (
+        <LabelRow icon={UserCheck} label="Going?">
+          <RsvpField value={block.rsvpStatus} onChange={onRsvp} />
+        </LabelRow>
+      ) : null}
       <LabelRow icon={CalendarDays} label="Date">
         <DateTimeValue
           part="date"

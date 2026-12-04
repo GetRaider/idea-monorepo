@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SpaceDistribution } from "@repo/api/todex";
 
 import {
+  syncDraftSpaces,
   distributionTotals,
   formatClock,
   formatDuration,
@@ -164,5 +165,25 @@ describe("anchorMovedToday", () => {
     expect(anchorMovedToday(tomorrow, bounds, "2026-12-03", "UTC")).toBe(false);
     expect(anchorMovedToday(other, bounds, "2026-12-03", "UTC")).toBe(false);
     expect(anchorMovedToday(tomorrow, bounds, "2026-12-04", "UTC")).toBe(false);
+  });
+});
+
+describe("syncDraftSpaces", () => {
+  const space = (spaceId: string, minutes = 0) => ({
+    spaceId,
+    tier: null,
+    allocations: minutes
+      ? [{ weekday: 1, minutes, minMinutes: 0, maxMinutes: minutes }]
+      : [],
+  });
+
+  it("adds new spaces, drops deleted ones and keeps unsaved edits", () => {
+    const draft = { spaces: [space("a", 60), space("gone")], dayBounds: [] };
+    const fresh = { spaces: [space("a"), space("new")], dayBounds: [] };
+
+    expect(syncDraftSpaces(draft, fresh).spaces).toEqual([
+      space("a", 60),
+      space("new"),
+    ]);
   });
 });

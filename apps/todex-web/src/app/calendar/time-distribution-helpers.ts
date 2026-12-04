@@ -161,3 +161,17 @@ export function setAllocationLimit(
     return { ...allocation, [limit]: value };
   });
 }
+
+/**
+ * The draft with the workspace's current Spaces: new ones are added (as the
+ * server has them), deleted ones dropped, and unsaved edits kept.
+ */
+export function syncDraftSpaces<
+  T extends { spaces: SpaceDistribution[] },
+>(draft: T, fresh: { spaces: SpaceDistribution[] }): T {
+  const edited = new Map(draft.spaces.map((space) => [space.spaceId, space]));
+  return {
+    ...draft,
+    spaces: fresh.spaces.map((space) => edited.get(space.spaceId) ?? space),
+  };
+}

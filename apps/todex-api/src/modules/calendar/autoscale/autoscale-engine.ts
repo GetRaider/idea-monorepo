@@ -13,9 +13,9 @@ export function rescaleDay(input: RescaleInput): RescaleResult {
     end: input.window.end,
   };
   const spaces = spaceTable(input);
-  const pinned = input.blocks.filter((block) => isPinned(block, input.now));
+  const pinned = input.blocks.filter((block) => isPinned(block, input));
   const movable = input.blocks
-    .filter((block) => !isPinned(block, input.now))
+    .filter((block) => !isPinned(block, input))
     .sort((a, b) => a.start - b.start || a.key.localeCompare(b.key));
 
   const duration = new Map(
@@ -47,9 +47,14 @@ export function rescaleDay(input: RescaleInput): RescaleResult {
   };
 }
 
-function isPinned(block: EngineBlock, now: number) {
+/**
+ * Locked and space-less blocks never move. A block that started before now is
+ * done, unless it started before the day did: then it was missed (the day began
+ * late) and goes back into the rest of the day.
+ */
+function isPinned(block: EngineBlock, input: RescaleInput) {
   if (block.mode === "locked" || block.spaceId === null) return true;
-  return block.start < now;
+  return block.start < input.now && block.start >= input.window.start;
 }
 
 function spaceTable(input: RescaleInput) {

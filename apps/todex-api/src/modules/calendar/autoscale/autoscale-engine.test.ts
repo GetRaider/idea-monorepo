@@ -491,3 +491,26 @@ describe("rescaleDay — buffers", () => {
     ]);
   });
 });
+
+describe("late day start", () => {
+  const input = (windowStart: string, now: string): RescaleInput => ({
+    blocks: THURSDAY,
+    spaces: SPACES,
+    window: { start: t(windowStart), end: t("24:00") },
+    now: t(now),
+  });
+
+  it("moves blocks missed before a later day start into the rest of the day", () => {
+    const result = rescaleDay(input("15:00", "15:05"));
+    const touched = new Set(result.changes.map((change) => change.key));
+    expect(touched.has("job-search")).toBe(true);
+    expect(touched.has("software-1")).toBe(true);
+  });
+
+  it("keeps blocks that already happened inside the day", () => {
+    const result = rescaleDay(input("08:30", "12:00"));
+    const touched = new Set(result.changes.map((change) => change.key));
+    expect(touched.has("job-search")).toBe(false);
+    expect(touched.has("software-1")).toBe(false);
+  });
+});

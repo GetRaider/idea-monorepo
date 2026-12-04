@@ -1,14 +1,25 @@
 "use client";
 
-import type { ReactNode, Ref } from "react";
+import { useState, type ReactNode, type Ref } from "react";
 import {
   ChevronDown,
   ChevronRight,
   Maximize2,
+  Trash2,
   X,
   type LucideIcon,
 } from "lucide-react";
-import { cn } from "@repo/ui";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  cn,
+} from "@repo/ui";
 import {
   formatTaskRecurrence,
   type AutoscaleMode,
@@ -31,12 +42,12 @@ import { formatDurationLabel } from "./calendar-datetime";
 export const GHOST_FIELD =
   "h-8 min-w-0 rounded-md bg-transparent px-1.5 text-sm text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
 
+/** Every right-hand calendar panel: a floating card in the event panel's colours. */
 export const PANEL_ASIDE =
-  "flex w-[22rem] shrink-0 flex-col border-l border-border bg-background";
+  "m-2 flex w-[22rem] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl";
 
 /** Wider panel for event details, so labels and values sit on one line. */
-export const EVENT_PANEL_ASIDE =
-  "m-2 w-[26rem] overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl";
+export const EVENT_PANEL_ASIDE = "w-[26rem]";
 
 const TRAVEL_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
 const AUTOSCALE_ORDER: AutoscaleMode[] = ["flexible", "fixed_length", "locked"];
@@ -57,7 +68,7 @@ export function SidePanel({
   closeLabel?: string;
   /** Icon buttons placed before the close button. */
   actions?: ReactNode;
-  /** Replaces the title, e.g. with tabs. */
+  /** Replaces the title, e.g. with the title input. */
   header?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -96,7 +107,7 @@ export function PanelHeader({
   onClose: () => void;
 }) {
   return (
-    <div className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-3">
+    <div className="flex min-h-12 shrink-0 items-center gap-1 border-b border-border py-1.5 pl-4 pr-2">
       <div className="min-w-0 flex-1 truncate text-sm font-semibold">
         {title}
       </div>
@@ -187,7 +198,7 @@ export function TitleField({
       placeholder={placeholder}
       disabled={disabled}
       autoFocus={autoFocus}
-      className="h-11 w-full min-w-0 bg-transparent text-2xl font-semibold text-foreground outline-none placeholder:text-muted-foreground/60"
+      className="h-9 w-full min-w-0 bg-transparent text-xl font-semibold text-foreground outline-none placeholder:text-muted-foreground/60"
       onChange={(event) => onChange(event.target.value)}
     />
   );
@@ -212,37 +223,29 @@ export function InlineSelect({
   onChange: (value: string) => void;
 }) {
   return (
-    <label
-      className={cn(
-        "relative inline-flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm transition-colors",
-        disabled ? "opacity-60" : "hover:bg-accent",
-      )}
-    >
-      {leading}
-      <span className="truncate">
-        {options.find((option) => option.value === value)?.label ?? ""}
-      </span>
-      {disabled || hideChevron ? null : (
-        <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
-      )}
-      <select
+    <Select value={value} disabled={disabled} onValueChange={onChange}>
+      <SelectTrigger
         aria-label={label}
-        disabled={disabled}
-        value={value}
-        className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
-        onChange={(event) => onChange(event.target.value)}
+        className={cn(
+          "h-8 w-auto min-w-0 gap-1.5 border-0 bg-transparent px-1.5 text-sm text-foreground shadow-none hover:bg-accent focus:ring-0 focus-visible:ring-1 data-[state=open]:bg-accent disabled:opacity-60 disabled:hover:bg-transparent",
+          (hideChevron || disabled) && "[&>svg]:hidden",
+        )}
       >
+        {leading}
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
         {options.map((option) => (
-          <option
+          <SelectItem
             key={option.value}
             value={option.value}
             disabled={option.disabled}
           >
             {option.label}
-          </option>
+          </SelectItem>
         ))}
-      </select>
-    </label>
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -265,7 +268,7 @@ export function SpaceSelect({
   return (
     <InlineSelect
       label="Space"
-      value={spaceId ?? ""}
+      value={spaceId ?? NO_SPACE}
       disabled={disabled}
       leading={
         <span
@@ -274,10 +277,10 @@ export function SpaceSelect({
         />
       }
       options={[
-        { value: "", label: "No space", disabled: requireSpace },
+        { value: NO_SPACE, label: "No space", disabled: requireSpace },
         ...boards.map((board) => ({ value: board.id, label: board.name })),
       ]}
-      onChange={(next) => onChange(next || null)}
+      onChange={(next) => onChange(next === NO_SPACE ? null : next)}
     />
   );
 }
@@ -353,7 +356,7 @@ export function DateTimeValue({
             onChange={moveEnd}
           />
           {showDuration ? (
-            <span className="pl-1 text-sm text-muted-foreground">
+            <span className="whitespace-nowrap pl-1 text-sm text-muted-foreground">
               · {formatDurationLabel(minutes)}
             </span>
           ) : null}
@@ -414,7 +417,7 @@ function TimeInput({
       value={isoToLocalTimeInput(iso)}
       className={cn(
         GHOST_FIELD,
-        "w-[4.25rem] tabular-nums [&::-webkit-calendar-picker-indicator]:hidden",
+        "w-[3.4rem] px-1 text-center tabular-nums [&::-webkit-calendar-picker-indicator]:hidden",
       )}
       onChange={(event) => onChange(event.target.value)}
     />
@@ -741,8 +744,9 @@ export function QuickCard({
         onSubmit();
       }}
     >
-      <div className="flex items-center gap-1 px-2 pt-2">
-        <div className="min-w-0 flex-1">{header}</div>
+      <div className="flex items-center gap-1 py-2 pl-4 pr-2">
+        <div className="min-w-0 flex-1">{title}</div>
+        {header}
         <PanelIconButton label="Open details" onClick={onMore}>
           <Maximize2 size={15} />
         </PanelIconButton>
@@ -750,7 +754,6 @@ export function QuickCard({
           <X size={16} />
         </PanelIconButton>
       </div>
-      <div className="px-4 pb-3 pt-1">{title}</div>
       <div className="flex flex-col gap-0.5 border-y border-border px-4 py-3">
         {children}
       </div>
@@ -758,6 +761,68 @@ export function QuickCard({
         {footer}
       </div>
     </form>
+  );
+}
+
+/** Trash icon; for a repeating event it asks whether to delete one or all. */
+export function DeleteEventButton({
+  repeating,
+  canDeleteOne,
+  onDelete,
+}: {
+  repeating: boolean;
+  canDeleteOne: boolean;
+  onDelete: (scope: "instance" | "all") => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (!repeating) {
+    return (
+      <PanelIconButton
+        label="Delete event"
+        tone="danger"
+        onClick={() => onDelete("all")}
+      >
+        <Trash2 size={16} />
+      </PanelIconButton>
+    );
+  }
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label="Delete event"
+          title="Delete event"
+          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-destructive"
+        >
+          <Trash2 size={16} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="end" className="flex w-52 flex-col gap-1 p-1">
+        {canDeleteOne ? (
+          <button
+            type="button"
+            className="rounded-md px-3 py-2 text-left text-sm hover:bg-accent"
+            onClick={() => {
+              setOpen(false);
+              onDelete("instance");
+            }}
+          >
+            Delete this event
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="rounded-md px-3 py-2 text-left text-sm text-destructive hover:bg-accent"
+          onClick={() => {
+            setOpen(false);
+            onDelete("all");
+          }}
+        >
+          Delete all events
+        </button>
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -771,6 +836,7 @@ export function formatShortDay(iso: string) {
 }
 
 const INHERIT = "inherit";
+const NO_SPACE = "none";
 
 const RSVP: { value: CalendarRsvpStatus; label: string }[] = [
   { value: "yes", label: "Yes" },

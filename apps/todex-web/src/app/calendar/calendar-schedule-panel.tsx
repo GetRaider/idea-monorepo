@@ -83,7 +83,7 @@ export function CalendarSchedulePanel() {
             onChange={setTab}
           />
         }
-        closeLabel="Close schedule"
+        closeLabel="Close backlog"
         onClose={() => setScheduleOpen(false)}
       />
       <div className="flex items-center gap-2 px-3 pt-3">

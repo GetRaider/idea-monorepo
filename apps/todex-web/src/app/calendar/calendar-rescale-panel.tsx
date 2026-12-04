@@ -35,10 +35,11 @@ export function CalendarRescalePanel() {
   /** Saves the later end for the date and previews again. */
   async function extendDay(endMinute: number) {
     if (!rescale) return;
-    const saved = await todexClient.calendar.days.update(rescale.date, {
-      startMinute: rescale.window.start,
-      endMinute,
-    });
+    const saved = await todexClient.calendar.days.update(
+      rescale.date,
+      { startMinute: rescale.window.start, endMinute },
+      rescale.timeZone,
+    );
     queryClient.setQueryData(["calendar-day", rescale.date], saved);
     await previewRescale({
       date: rescale.date,

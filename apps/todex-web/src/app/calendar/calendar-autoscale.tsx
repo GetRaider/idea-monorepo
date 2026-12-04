@@ -1,12 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input, Label } from "@repo/ui";
-import {
-  AUTOSCALE_MODES,
-  type AutoscaleMode,
-  type CalendarEvent,
-} from "@repo/api/todex";
+import { Bus, LockKeyhole, MoveHorizontal } from "lucide-react";
+import { Button, Input } from "@repo/ui";
+import type { AutoscaleMode, CalendarEvent } from "@repo/api/todex";
 
 import {
   AUTOSCALE_MODE_LABELS,
@@ -14,15 +11,24 @@ import {
   editorAutoscale,
   forcedLockMessage,
   formatLocalDate,
-  parseBufferMinutes,
 } from "./calendar-autoscale-helpers";
 import { deviceTimeZone } from "./calendar-datetime";
+import {
+  AutoscaleSelect,
+  Disclosure,
+  LabelRow,
+  TravelValue,
+} from "./calendar-panel-ui";
 import { useCalendar } from "./calendar-provider";
 
-const INHERIT = "inherit";
-
-/** Autoscale mode and date locks for the opened event; saves on each change. */
-export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
+/** Autoscale, Travel and date-lock rows for the opened event; each change saves at once. */
+export function CalendarAutoscaleRows({
+  event,
+  locked = false,
+}: {
+  event: CalendarEvent;
+  locked?: boolean;
+}) {
   const {
     state: { events, locks, occurrence },
     actions: { updateEvent, createLock, removeLock },
@@ -50,8 +56,7 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
       .finally(() => setBusy(false));
   }
 
-  function changeMode(value: string) {
-    const autoscaleMode = value === INHERIT ? null : (value as AutoscaleMode);
+  function changeMode(autoscaleMode: AutoscaleMode | null) {
     run(() => updateEvent(event.id, { autoscaleMode, scope: "series" }));
   }
 
@@ -59,15 +64,11 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
   const bufferSource =
     events.find((candidate) => candidate.id === view.seriesId) ?? event;
 
-  function saveBuffer(
-    field: "bufferBeforeMinutes" | "bufferAfterMinutes",
-    text: string,
-  ) {
-    const minutes = parseBufferMinutes(text);
-    if (minutes === null || minutes === bufferSource[field]) return;
-    run(() =>
-      updateEvent(bufferSource.id, { [field]: minutes, scope: "series" }),
-    );
+  function saveBuffers(change: {
+    bufferBeforeMinutes?: number;
+    bufferAfterMinutes?: number;
+  }) {
+    run(() => updateEvent(bufferSource.id, { ...change, scope: "series" }));
   }
 
   function addRange() {
@@ -80,72 +81,40 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
     });
   }
 
+  const status =
+    forced ??
+    `On ${formatLocalDate(view.date)}: ${AUTOSCALE_MODE_LABELS[view.resolved.mode]}${
+      view.resolved.reason === "lock" ? " (date lock)" : ""
+    }`;
+
   return (
-    <section className="flex flex-col gap-2">
-      <Label className="text-xs text-muted-foreground" htmlFor="autoscale-mode">
-        {modeLabel(view.editsOccurrence, view.seriesId)}
-      </Label>
-      <select
-        id="autoscale-mode"
-        disabled={busy || Boolean(forced)}
-        value={
-          event.autoscaleMode ?? (view.editsOccurrence ? INHERIT : "flexible")
-        }
-        className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm"
-        onChange={(input) => changeMode(input.target.value)}
-      >
-        {view.editsOccurrence ? (
-          <option value={INHERIT}>Same as series</option>
-        ) : null}
-        {AUTOSCALE_MODES.map((mode) => (
-          <option key={mode} value={mode}>
-            {AUTOSCALE_MODE_LABELS[mode]}
-          </option>
-        ))}
-      </select>
-      <div className="grid grid-cols-2 gap-2">
-        <Label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Travel before (min)
-          <Input
-            key={`before-${bufferSource.id}-${bufferSource.bufferBeforeMinutes}`}
-            inputMode="numeric"
-            aria-label="Travel before in minutes"
-            defaultValue={String(bufferSource.bufferBeforeMinutes || "")}
-            placeholder="0"
-            disabled={busy}
-            onBlur={(input) =>
-              saveBuffer("bufferBeforeMinutes", input.target.value)
-            }
-          />
-        </Label>
-        <Label className="flex flex-col gap-1 text-xs text-muted-foreground">
-          Travel after (min)
-          <Input
-            key={`after-${bufferSource.id}-${bufferSource.bufferAfterMinutes}`}
-            inputMode="numeric"
-            aria-label="Travel after in minutes"
-            defaultValue={String(bufferSource.bufferAfterMinutes || "")}
-            placeholder="0"
-            disabled={busy}
-            onBlur={(input) =>
-              saveBuffer("bufferAfterMinutes", input.target.value)
-            }
-          />
-        </Label>
-      </div>
-      <p className="text-xs text-muted-foreground">
-        {forced ??
-          `On ${formatLocalDate(view.date)}: ${AUTOSCALE_MODE_LABELS[view.resolved.mode]}${
-            view.resolved.reason === "lock" ? " (date lock)" : ""
-          }`}
-      </p>
-      {view.seriesId && !forced ? (
-        <>
+    <>
+      <LabelRow icon={MoveHorizontal} label="Autoscale">
+        <AutoscaleSelect
+          value={event.autoscaleMode}
+          disabled={busy || Boolean(forced) || locked}
+          inheritLabel={view.editsOccurrence ? "Same as series" : undefined}
+          onChange={changeMode}
+        />
+        <span className="truncate px-1.5 text-xs text-muted-foreground" title={status}>
+          {view.editsOccurrence ? "this occurrence" : status}
+        </span>
+      </LabelRow>
+      <LabelRow icon={Bus} label="Travel">
+        <TravelValue
+          before={bufferSource.bufferBeforeMinutes}
+          after={bufferSource.bufferAfterMinutes}
+          disabled={busy || locked}
+          onChange={saveBuffers}
+        />
+      </LabelRow>
+      {view.seriesId && !forced && !locked ? (
+        <Disclosure icon={LockKeyhole} title={locksTitle(view.seriesLocks.length)}>
           {occurrenceLocked ? null : (
             <Button
               type="button"
               size="sm"
-              variant="ghost"
+              variant="soft"
               disabled={busy}
               onClick={() =>
                 run(() =>
@@ -153,12 +122,12 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
                 )
               }
             >
-              Lock this occurrence
+              Lock {formatLocalDate(view.date)}
             </Button>
           )}
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Lock from
+              From
               <Input
                 type="date"
                 aria-label="Lock from"
@@ -208,14 +177,13 @@ export function CalendarAutoscaleSection({ event }: { event: CalendarEvent }) {
               ))}
             </ul>
           ) : null}
-        </>
+        </Disclosure>
       ) : null}
-    </section>
+    </>
   );
 }
 
-function modeLabel(editsOccurrence: boolean, seriesId: string | null) {
-  if (editsOccurrence) return "Autoscale · this occurrence";
-  if (seriesId) return "Autoscale · whole series";
-  return "Autoscale";
+function locksTitle(count: number) {
+  if (count === 0) return "Date locks";
+  return count === 1 ? "Date locks · 1" : `Date locks · ${count}`;
 }

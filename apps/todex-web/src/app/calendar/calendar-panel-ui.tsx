@@ -1,24 +1,44 @@
 "use client";
 
 import type { ReactNode, Ref } from "react";
-import { ChevronRight, Maximize2, X, type LucideIcon } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  Maximize2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import { cn } from "@repo/ui";
-import type { CalendarRsvpStatus } from "@repo/api/todex";
+import {
+  formatTaskRecurrence,
+  type AutoscaleMode,
+  type CalendarRsvpStatus,
+  type TaskRecurrence,
+} from "@repo/api/todex";
 
 import { DatePicker } from "../planning/task-pickers";
+import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
 import {
   combineLocalDateAndTime,
   isoToDateInput,
   isoToLocalTimeInput,
 } from "../planning/task-helpers";
 
+import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
 import { formatDurationLabel } from "./calendar-datetime";
 
-/** Borderless control that shows a surface only on hover/focus, like a calendar detail row. */
+/** Borderless control that shows a surface only on hover/focus. */
 export const GHOST_FIELD =
-  "h-8 w-full min-w-0 rounded-md bg-transparent px-2 text-sm text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
+  "h-8 min-w-0 rounded-md bg-transparent px-1.5 text-sm text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
 
-const DURATION_OPTIONS = [15, 30, 45, 60, 90, 120, 180, 240] as const;
+export const PANEL_ASIDE =
+  "flex w-[22rem] shrink-0 flex-col border-l border-border bg-background";
+
+/** Wider panel for event details, so labels and values sit on one line. */
+export const EVENT_PANEL_ASIDE = "w-[26rem]";
+
+const TRAVEL_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
+const AUTOSCALE_ORDER: AutoscaleMode[] = ["flexible", "fixed_length", "locked"];
 
 /** Right-hand calendar panel: one header, a scrolling body and an optional pinned footer. */
 export function SidePanel({
@@ -54,7 +74,7 @@ export function SidePanel({
         {children}
       </div>
       {footer ? (
-        <div className="flex shrink-0 items-center gap-2 border-t border-border px-4 py-3">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-3">
           {footer}
         </div>
       ) : null}
@@ -87,9 +107,6 @@ export function PanelHeader({
   );
 }
 
-export const PANEL_ASIDE =
-  "flex w-[22rem] shrink-0 flex-col border-l border-border bg-background";
-
 export function PanelIconButton({
   label,
   onClick,
@@ -120,24 +137,30 @@ export function PanelIconButton({
   );
 }
 
-/** Icon gutter + content, the basic line of an event's details. */
-export function DetailRow({
+/** Label column + value; with an icon in the full panel, without in the quick card. */
+export function LabelRow({
   icon: Icon,
   label,
   children,
 }: {
-  icon: LucideIcon;
+  icon?: LucideIcon;
   label: string;
   children: ReactNode;
 }) {
   return (
-    <div className="grid grid-cols-[1.25rem_minmax(0,1fr)] items-start gap-x-3">
-      <Icon
-        size={16}
-        aria-label={label}
-        className="mt-2 text-muted-foreground"
-      />
-      <div className="flex min-w-0 flex-col gap-1">{children}</div>
+    <div
+      className={cn(
+        "grid min-h-9 items-center gap-x-3",
+        Icon
+          ? "grid-cols-[1rem_6rem_minmax(0,1fr)]"
+          : "grid-cols-[6rem_minmax(0,1fr)]",
+      )}
+    >
+      {Icon ? <Icon size={16} className="text-muted-foreground" /> : null}
+      <span className="text-sm text-muted-foreground">{label}</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        {children}
+      </div>
     </div>
   );
 }
@@ -145,13 +168,13 @@ export function DetailRow({
 /** Large borderless title, the first thing read in a card or panel. */
 export function TitleField({
   value,
-  placeholder = "Add title",
+  placeholder,
   disabled,
   autoFocus,
   onChange,
 }: {
   value: string;
-  placeholder?: string;
+  placeholder: string;
   disabled?: boolean;
   autoFocus?: boolean;
   onChange: (value: string) => void;
@@ -163,33 +186,122 @@ export function TitleField({
       placeholder={placeholder}
       disabled={disabled}
       autoFocus={autoFocus}
-      className="h-10 w-full min-w-0 rounded-md bg-transparent px-2 text-lg font-semibold text-foreground outline-none placeholder:font-normal placeholder:text-muted-foreground hover:bg-accent/60 focus-visible:bg-accent/60 disabled:hover:bg-transparent"
+      className="h-11 w-full min-w-0 bg-transparent text-2xl font-semibold text-foreground outline-none placeholder:text-muted-foreground/60"
       onChange={(event) => onChange(event.target.value)}
     />
   );
 }
 
-/** Date, start – end and a duration in one compact block (same in cards and panels). */
-export function WhenEditor({
+/** Native select drawn as plain text with a small chevron. */
+export function InlineSelect({
+  label,
+  value,
+  disabled,
+  options,
+  leading,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  disabled?: boolean;
+  options: { value: string; label: string; disabled?: boolean }[];
+  leading?: ReactNode;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label
+      className={cn(
+        "relative inline-flex h-8 min-w-0 items-center gap-2 rounded-md px-1.5 text-sm transition-colors",
+        disabled ? "opacity-60" : "hover:bg-accent",
+      )}
+    >
+      {leading}
+      <span className="truncate">
+        {options.find((option) => option.value === value)?.label ?? ""}
+      </span>
+      {disabled ? null : (
+        <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
+      )}
+      <select
+        aria-label={label}
+        disabled={disabled}
+        value={value}
+        className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
+        onChange={(event) => onChange(event.target.value)}
+      >
+        {options.map((option) => (
+          <option
+            key={option.value}
+            value={option.value}
+            disabled={option.disabled}
+          >
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Space picker with the space's colour dot. */
+export function SpaceSelect({
+  boards,
+  spaceId,
+  disabled,
+  requireSpace,
+  onChange,
+}: {
+  boards: { id: string; name: string; color?: string | null }[];
+  spaceId: string | null;
+  disabled?: boolean;
+  /** Tasks always live in a space, so "No space" can't be chosen. */
+  requireSpace?: boolean;
+  onChange: (spaceId: string | null) => void;
+}) {
+  const color = boards.find((board) => board.id === spaceId)?.color;
+  return (
+    <InlineSelect
+      label="Space"
+      value={spaceId ?? ""}
+      disabled={disabled}
+      leading={
+        <span
+          className="h-2.5 w-2.5 shrink-0 rounded-full border border-border"
+          style={color ? { backgroundColor: color, borderColor: color } : {}}
+        />
+      }
+      options={[
+        { value: "", label: "No space", disabled: requireSpace },
+        ...boards.map((board) => ({ value: board.id, label: board.name })),
+      ]}
+      onChange={(next) => onChange(next || null)}
+    />
+  );
+}
+
+/** "Sat 5 Dec ⌄  19:00 – 20:30 · 1h 30m": date and times on one line. */
+export function DateTimeValue({
   start,
   end,
   allDay,
   disabled,
+  showDuration,
+  part = "both",
   onChange,
 }: {
   start: string;
   end: string;
   allDay: boolean;
   disabled?: boolean;
+  showDuration?: boolean;
+  /** The quick card shows date and times on separate rows. */
+  part?: "both" | "date" | "time";
   onChange: (range: { start: string; end: string }) => void;
 }) {
   const minutes = Math.max(
-    15,
+    0,
     Math.round((Date.parse(end) - Date.parse(start)) / 60_000),
   );
-  const choices = DURATION_OPTIONS.some((option) => option === minutes)
-    ? DURATION_OPTIONS
-    : [minutes, ...DURATION_OPTIONS].sort((left, right) => left - right);
   const date = isoToDateInput(start);
 
   function moveStart(dateValue: string, timeValue: string) {
@@ -215,99 +327,293 @@ export function WhenEditor({
 
   return (
     <>
-      <DatePicker
-        appearance="plain"
-        emptyLabel="Date"
-        value={date}
-        disabled={disabled}
-        label={formatLongDay(start)}
-        triggerClassName={cn(GHOST_FIELD, "justify-start font-medium")}
-        onChange={(next) => {
-          if (next) moveStart(next, isoToLocalTimeInput(start));
-        }}
-      />
-      {allDay ? (
-        <span className="px-2 text-sm text-muted-foreground">All day</span>
-      ) : (
-        <div className="flex items-center gap-0.5 text-sm">
-          <input
-            type="time"
-            aria-label="Start time"
+      {part === "time" ? null : (
+        <DatePickerValue
+          iso={start}
+          disabled={disabled}
+          onChange={(next) => moveStart(next, isoToLocalTimeInput(start))}
+        />
+      )}
+      {allDay || part === "date" ? null : (
+        <span className="inline-flex items-center gap-0.5">
+          <TimeInput
+            label="Start time"
+            iso={start}
             disabled={disabled}
-            value={isoToLocalTimeInput(start)}
-            className={cn(GHOST_FIELD, "w-auto tabular-nums")}
-            onChange={(event) => moveStart(date, event.target.value)}
+            onChange={(time) => moveStart(date, time)}
           />
           <span className="text-muted-foreground">–</span>
-          <input
-            type="time"
-            aria-label="End time"
+          <TimeInput
+            label="End time"
+            iso={end}
             disabled={disabled}
-            value={isoToLocalTimeInput(end)}
-            className={cn(GHOST_FIELD, "w-auto tabular-nums")}
-            onChange={(event) => moveEnd(event.target.value)}
+            onChange={moveEnd}
           />
-          <select
-            aria-label="Duration"
-            disabled={disabled}
-            value={minutes}
-            className={cn(
-              GHOST_FIELD,
-              "ml-auto w-auto appearance-none rounded-full bg-accent/60 px-2.5 text-xs font-medium text-muted-foreground",
-            )}
-            onChange={(event) =>
-              onChange({
-                start,
-                end: new Date(
-                  Date.parse(start) + Number(event.target.value) * 60_000,
-                ).toISOString(),
-              })
-            }
-          >
-            {choices.map((choice) => (
-              <option key={choice} value={choice}>
-                {formatDurationLabel(choice)}
-              </option>
-            ))}
-          </select>
-        </div>
+          {showDuration ? (
+            <span className="pl-1 text-sm text-muted-foreground">
+              · {formatDurationLabel(minutes)}
+            </span>
+          ) : null}
+        </span>
       )}
     </>
   );
 }
 
-/** Space picker with the space's colour dot. */
-export function SpaceField({
-  boards,
-  spaceId,
+/** "Sat 5 Dec ⌄" opening the month picker. */
+export function DatePickerValue({
+  iso,
   disabled,
-  requireSpace,
   onChange,
 }: {
-  boards: { id: string; name: string; color?: string | null }[];
-  spaceId: string | null;
+  iso: string;
   disabled?: boolean;
-  /** Tasks are picked from a space, so "No space" can't be chosen. */
-  requireSpace?: boolean;
-  onChange: (spaceId: string | null) => void;
+  onChange: (dateInput: string) => void;
 }) {
   return (
-    <select
-      aria-label="Space"
+    <DatePicker
+      appearance="plain"
+      emptyLabel="Date"
+      value={isoToDateInput(iso)}
       disabled={disabled}
-      value={spaceId ?? ""}
-      className={cn(GHOST_FIELD, !spaceId && "text-muted-foreground")}
-      onChange={(event) => onChange(event.target.value || null)}
+      label={
+        <>
+          {formatShortDay(iso)}
+          {disabled ? null : (
+            <ChevronDown size={14} className="text-muted-foreground" />
+          )}
+        </>
+      }
+      triggerClassName={cn(GHOST_FIELD, "gap-1.5")}
+      onChange={(next) => {
+        if (next) onChange(next);
+      }}
+    />
+  );
+}
+
+function TimeInput({
+  label,
+  iso,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  iso: string;
+  disabled?: boolean;
+  onChange: (time: string) => void;
+}) {
+  return (
+    <input
+      type="time"
+      aria-label={label}
+      disabled={disabled}
+      value={isoToLocalTimeInput(iso)}
+      className={cn(
+        GHOST_FIELD,
+        "w-[4.25rem] tabular-nums [&::-webkit-calendar-picker-indicator]:hidden",
+      )}
+      onChange={(event) => onChange(event.target.value)}
+    />
+  );
+}
+
+/** Repeat rule as text with a chevron; read-only text for Google-only rules. */
+export function RepeatValue({
+  recurrence,
+  start,
+  disabled,
+  readOnlyLabel,
+  onChange,
+}: {
+  recurrence: TaskRecurrence | null;
+  start: string;
+  disabled?: boolean;
+  /** Shown instead of the picker, e.g. for a custom Google rule. */
+  readOnlyLabel?: string | null;
+  onChange: (recurrence: TaskRecurrence | null) => void;
+}) {
+  if (disabled || readOnlyLabel) {
+    return (
+      <span className="px-1.5 text-sm text-muted-foreground">
+        {readOnlyLabel ??
+          (recurrence ? formatTaskRecurrence(recurrence) : "Does not repeat")}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex h-8 min-w-0 items-center gap-1.5 rounded-md px-1.5 text-sm hover:bg-accent [&_button]:h-auto [&_button]:text-foreground">
+      <TaskRecurrencePicker
+        recurrence={recurrence}
+        scheduleDate={start}
+        dueDate={null}
+        detail=""
+        onChange={onChange}
+      />
+      <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
+    </span>
+  );
+}
+
+/** On/off switch, e.g. All day. */
+export function Switch({
+  label,
+  checked,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-label={label}
+      aria-checked={checked}
+      disabled={disabled}
+      className={cn(
+        "relative mx-1.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
+        checked ? "bg-foreground" : "bg-accent",
+      )}
+      onClick={() => onChange(!checked)}
     >
-      <option value="" disabled={requireSpace}>
-        No space
-      </option>
-      {boards.map((board) => (
-        <option key={board.id} value={board.id}>
-          {board.name}
-        </option>
-      ))}
-    </select>
+      <span
+        className={cn(
+          "absolute h-4 w-4 rounded-full bg-background shadow transition-transform",
+          checked ? "translate-x-[1.125rem]" : "translate-x-0.5",
+        )}
+      />
+    </button>
+  );
+}
+
+/** Autoscale mode as plain text with a chevron. */
+export function AutoscaleSelect({
+  value,
+  disabled,
+  inheritLabel,
+  onChange,
+}: {
+  /** null = inherit (only offered when inheritLabel is set). */
+  value: AutoscaleMode | null;
+  disabled?: boolean;
+  inheritLabel?: string;
+  onChange: (mode: AutoscaleMode | null) => void;
+}) {
+  return (
+    <InlineSelect
+      label="Autoscale"
+      value={value ?? (inheritLabel ? INHERIT : "flexible")}
+      disabled={disabled}
+      options={[
+        ...(inheritLabel ? [{ value: INHERIT, label: inheritLabel }] : []),
+        ...AUTOSCALE_ORDER.map((mode) => ({
+          value: mode,
+          label: AUTOSCALE_MODE_LABELS[mode],
+        })),
+      ]}
+      onChange={(next) =>
+        onChange(next === INHERIT ? null : (next as AutoscaleMode))
+      }
+    />
+  );
+}
+
+/** "Before None  After 15m": travel time around the event. */
+export function TravelValue({
+  before,
+  after,
+  disabled,
+  onChange,
+}: {
+  before: number;
+  after: number;
+  disabled?: boolean;
+  onChange: (change: {
+    bufferBeforeMinutes?: number;
+    bufferAfterMinutes?: number;
+  }) => void;
+}) {
+  return (
+    <>
+      <span className="pl-1.5 text-sm text-muted-foreground">Before</span>
+      <TravelSelect
+        label="Travel before"
+        value={before}
+        disabled={disabled}
+        onChange={(minutes) => onChange({ bufferBeforeMinutes: minutes })}
+      />
+      <span className="pl-2 text-sm text-muted-foreground">After</span>
+      <TravelSelect
+        label="Travel after"
+        value={after}
+        disabled={disabled}
+        onChange={(minutes) => onChange({ bufferAfterMinutes: minutes })}
+      />
+    </>
+  );
+}
+
+function TravelSelect({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  disabled?: boolean;
+  onChange: (minutes: number) => void;
+}) {
+  const choices = TRAVEL_OPTIONS.some((option) => option === value)
+    ? TRAVEL_OPTIONS
+    : [value, ...TRAVEL_OPTIONS].sort((left, right) => left - right);
+  return (
+    <InlineSelect
+      label={label}
+      value={String(value)}
+      disabled={disabled}
+      options={choices.map((minutes) => ({
+        value: String(minutes),
+        label: minutes === 0 ? "None" : formatDurationLabel(minutes),
+      }))}
+      onChange={(next) => onChange(Number(next))}
+    />
+  );
+}
+
+/** Text field drawn as a muted placeholder until filled, e.g. "Add people". */
+export function InlineText({
+  label,
+  value,
+  placeholder,
+  disabled,
+  invalid,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  placeholder: string;
+  disabled?: boolean;
+  invalid?: boolean;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <input
+      value={value}
+      aria-label={label}
+      placeholder={placeholder}
+      disabled={disabled}
+      className={cn(
+        GHOST_FIELD,
+        "w-full placeholder:text-muted-foreground",
+        invalid && "text-destructive",
+      )}
+      onChange={(event) => onChange(event.target.value)}
+    />
   );
 }
 
@@ -320,31 +626,17 @@ export function RsvpField({
   onChange: (status: CalendarRsvpStatus) => void;
 }) {
   return (
-    <div className="flex items-center gap-2 text-sm">
-      <span className="text-muted-foreground">Going?</span>
-      <div className="flex flex-1 rounded-lg bg-accent/50 p-0.5">
-        {RSVP.map((option) => (
-          <button
-            key={option.status}
-            type="button"
-            aria-pressed={value === option.status}
-            className={cn(
-              "flex-1 rounded-md px-2 py-1 text-xs font-medium transition-colors",
-              value === option.status
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-            onClick={() => onChange(option.status)}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
-    </div>
+    <SegmentedTabs
+      value={value ?? ""}
+      options={RSVP}
+      onChange={(status) => {
+        if (status) onChange(status);
+      }}
+    />
   );
 }
 
-/** Two or more options as tabs, e.g. Event | Task. */
+/** Two or more options as tabs, e.g. Task | Event. */
 export function SegmentedTabs<T extends string>({
   value,
   options,
@@ -355,7 +647,7 @@ export function SegmentedTabs<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="inline-flex rounded-lg bg-accent/50 p-0.5" role="tablist">
+    <div className="inline-flex gap-0.5 rounded-lg p-0.5" role="tablist">
       {options.map((option) => (
         <button
           key={option.value}
@@ -363,9 +655,9 @@ export function SegmentedTabs<T extends string>({
           role="tab"
           aria-selected={value === option.value}
           className={cn(
-            "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+            "rounded-md px-3 py-1 text-sm font-medium transition-colors",
             value === option.value
-              ? "bg-background text-foreground shadow-sm"
+              ? "bg-accent text-foreground"
               : "text-muted-foreground hover:text-foreground",
           )}
           onClick={() => onChange(option.value)}
@@ -377,51 +669,38 @@ export function SegmentedTabs<T extends string>({
   );
 }
 
-/** Collapsible group for secondary settings, closed by default to keep panels calm. */
-export function PanelSection({
+/** Small disclosure for rarely used settings (e.g. date locks). */
+export function Disclosure({
   icon: Icon,
   title,
-  summary,
-  defaultOpen = false,
   children,
 }: {
   icon: LucideIcon;
   title: string;
-  summary?: ReactNode;
-  defaultOpen?: boolean;
   children: ReactNode;
 }) {
   return (
-    <details
-      className="group border-t border-border px-4 py-1"
-      open={defaultOpen}
-    >
-      <summary className="flex h-10 cursor-pointer list-none items-center gap-3 text-sm [&::-webkit-details-marker]:hidden">
-        <Icon size={16} className="text-muted-foreground" />
-        <span className="font-medium">{title}</span>
-        {summary ? (
-          <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
-            {summary}
-          </span>
-        ) : (
-          <span className="flex-1" />
-        )}
+    <details className="group">
+      <summary className="grid min-h-9 cursor-pointer list-none grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-x-3 text-sm text-muted-foreground hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <Icon size={16} />
+        <span>{title}</span>
         <ChevronRight
           size={14}
-          className="text-muted-foreground transition-transform group-open:rotate-90"
+          className="transition-transform group-open:rotate-90"
         />
       </summary>
-      <div className="flex flex-col gap-3 pb-3 pt-1">{children}</div>
+      <div className="flex flex-col gap-2 pb-2 pl-7 pt-1">{children}</div>
     </details>
   );
 }
 
-/** Floating card next to a slot or event: the same frame for new and existing events. */
+/** Floating card next to a slot or event: the same frame for new and existing ones. */
 export function QuickCard({
   ref,
   className,
   position,
   header,
+  title,
   onClose,
   onMore,
   onSubmit,
@@ -432,6 +711,7 @@ export function QuickCard({
   className: string;
   position: { left: number; top: number; maxHeight: number };
   header?: ReactNode;
+  title: ReactNode;
   onClose: () => void;
   onMore: () => void;
   onSubmit: () => void;
@@ -455,7 +735,7 @@ export function QuickCard({
         onSubmit();
       }}
     >
-      <div className="flex items-center gap-1 px-3 pt-2">
+      <div className="flex items-center gap-1 px-2 pt-2">
         <div className="min-w-0 flex-1">{header}</div>
         <PanelIconButton label="Open details" onClick={onMore}>
           <Maximize2 size={15} />
@@ -464,25 +744,30 @@ export function QuickCard({
           <X size={16} />
         </PanelIconButton>
       </div>
-      <div className="flex flex-col gap-2 px-3 pb-1">{children}</div>
-      <div className="flex items-center justify-end gap-2 px-4 pb-3 pt-2">
+      <div className="px-4 pb-3 pt-1">{title}</div>
+      <div className="flex flex-col gap-0.5 border-y border-border px-4 py-3">
+        {children}
+      </div>
+      <div className="flex items-center justify-end gap-2 px-3 py-3">
         {footer}
       </div>
     </form>
   );
 }
 
-/** "Friday, 5 December" in the user's locale. */
-export function formatLongDay(iso: string) {
+/** "Sat 5 Dec" in the user's locale. */
+export function formatShortDay(iso: string) {
   return new Date(iso).toLocaleDateString(undefined, {
-    weekday: "long",
+    weekday: "short",
     day: "numeric",
-    month: "long",
+    month: "short",
   });
 }
 
-const RSVP: { status: CalendarRsvpStatus; label: string }[] = [
-  { status: "yes", label: "Yes" },
-  { status: "no", label: "No" },
-  { status: "maybe", label: "Maybe" },
+const INHERIT = "inherit";
+
+const RSVP: { value: CalendarRsvpStatus; label: string }[] = [
+  { value: "yes", label: "Yes" },
+  { value: "no", label: "No" },
+  { value: "maybe", label: "Maybe" },
 ];

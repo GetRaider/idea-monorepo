@@ -2,46 +2,44 @@
 
 import { useState, type ReactNode } from "react";
 import {
-  AlignLeft,
+  Bus,
   Clock,
-  Gauge,
   Layers,
-  ListChecks,
-  Repeat,
+  Link2,
+  MoveHorizontal,
+  RefreshCw,
+  Sun,
   Trash2,
   Users,
 } from "lucide-react";
-import {
-  Button,
-  Checkbox,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  cn,
-} from "@repo/ui";
-import {
-  formatTaskRecurrence,
-  type CalendarEvent,
-  type CalendarRsvpStatus,
-  type TaskRecurrence,
+import { Button, Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import type {
+  AutoscaleMode,
+  CalendarEvent,
+  CalendarRsvpStatus,
+  TaskRecurrence,
 } from "@repo/api/todex";
 
-import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
+import { CalendarAutoscaleRows } from "./calendar-autoscale";
 import { deviceTimeZone, withAllDay } from "./calendar-datetime";
-import { useCalendar, type CalendarComposer } from "./calendar-provider";
-import { CalendarAutoscaleSection } from "./calendar-autoscale";
+import { defaultTaskSpace } from "./calendar-draft";
 import {
-  DetailRow,
-  GHOST_FIELD,
+  AutoscaleSelect,
+  DateTimeValue,
+  EVENT_PANEL_ASIDE,
+  InlineText,
+  LabelRow,
   PanelIconButton,
-  PanelSection,
+  RepeatValue,
   RsvpField,
   SegmentedTabs,
   SidePanel,
-  SpaceField,
+  SpaceSelect,
+  Switch,
   TitleField,
-  WhenEditor,
+  TravelValue,
 } from "./calendar-panel-ui";
+import { useCalendar, type CalendarComposer } from "./calendar-provider";
 import { TaskScopePicker } from "./calendar-task-scope";
 import { CalendarWhenFields } from "./calendar-when";
 
@@ -90,10 +88,10 @@ function EventEditor({ event }: { event: CalendarEvent }) {
     emails.join(",") !== event.participants.join(",");
   const canSave = Boolean(
     !locked &&
-      dirty &&
-      fields.title.trim() &&
-      Date.parse(fields.start) < Date.parse(fields.end) &&
-      emailsValid,
+    dirty &&
+    fields.title.trim() &&
+    Date.parse(fields.start) < Date.parse(fields.end) &&
+    emailsValid,
   );
 
   function save() {
@@ -116,8 +114,18 @@ function EventEditor({ event }: { event: CalendarEvent }) {
       .finally(() => setPending(false));
   }
 
+  function saveRsvp(status: CalendarRsvpStatus) {
+    void updateEvent(event.id, {
+      rsvpStatus: event.rsvpStatus === status ? null : status,
+      ...(occurrence && repeating
+        ? { scope: "instance", originalStart: occurrence }
+        : {}),
+    });
+  }
+
   return (
     <SidePanel
+      className={EVENT_PANEL_ASIDE}
       title={repeating ? "Repeating event" : "Event"}
       onClose={closeEvent}
       actions={
@@ -135,16 +143,14 @@ function EventEditor({ event }: { event: CalendarEvent }) {
       }
       footer={
         locked ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="mr-auto text-xs text-muted-foreground">
             Only the organizer can edit this event.
           </p>
         ) : (
           <>
             {error ? (
               <p className="mr-auto text-xs text-destructive">{error}</p>
-            ) : (
-              <span className="mr-auto" />
-            )}
+            ) : null}
             <Button
               type="button"
               size="sm"
@@ -166,51 +172,59 @@ function EventEditor({ event }: { event: CalendarEvent }) {
         )
       }
     >
-      <form
-        className="flex flex-col"
-        onSubmit={(submitEvent) => {
-          submitEvent.preventDefault();
-          save();
-        }}
-      >
-        <EventFieldsBody
-          fields={fields}
-          locked={locked}
-          rawRrule={event.rawRrule}
-          boards={boards}
-          tasks={tasks}
-          emailsValid={emailsValid}
-          rsvp={
-            locked || event.rsvpStatus ? (
+      <EventForm
+        fields={fields}
+        locked={locked}
+        titlePlaceholder="Event title"
+        onSubmit={save}
+        onChange={setFields}
+        top={
+          locked || event.rsvpStatus ? (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              Going?
               <RsvpField value={event.rsvpStatus} onChange={saveRsvp} />
-            ) : null
-          }
+            </div>
+          ) : null
+        }
+      >
+        <SpaceRow
+          fields={fields}
+          boards={boards}
+          locked={locked}
           onChange={setFields}
         />
-      </form>
-      <PanelSection icon={Gauge} title="Autoscale">
-        <CalendarAutoscaleSection event={event} />
-      </PanelSection>
+        <TimeRows fields={fields} locked={locked} onChange={setFields} />
+        <LabelRow icon={RefreshCw} label="Repeat">
+          <RepeatValue
+            recurrence={fields.recurrence}
+            start={fields.start}
+            disabled={locked}
+            readOnlyLabel={event.rawRrule ? "Custom (Google Calendar)" : null}
+            onChange={(recurrence) =>
+              setFields((current) => ({ ...current, recurrence }))
+            }
+          />
+        </LabelRow>
+        <CalendarAutoscaleRows event={event} locked={locked} />
+        <EventPeopleRows
+          fields={fields}
+          locked={locked}
+          tasks={tasks}
+          boards={boards}
+          emailsValid={emailsValid}
+          onChange={setFields}
+        />
+      </EventForm>
     </SidePanel>
   );
-
-  function saveRsvp(status: CalendarRsvpStatus) {
-    void updateEvent(event.id, {
-      rsvpStatus: event.rsvpStatus === status ? null : status,
-      ...(occurrence && repeating
-        ? { scope: "instance", originalStart: occurrence }
-        : {}),
-    });
-  }
 }
 
 function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
   const {
     state: { tasks, boards },
-    actions: { closeComposer, createEvent, updateTask },
+    actions: { closeComposer, createEvent, createTask },
   } = useCalendar();
   const [kind, setKind] = useState(draft.kind);
-  const [taskId, setTaskId] = useState(draft.taskId);
   const [fields, setFields] = useState<EventFields>({
     title: draft.title,
     allDay: draft.allDay,
@@ -222,23 +236,41 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
     description: "",
     taskScope: [],
   });
+  const [taskSpaceId, setTaskSpaceId] = useState<string | null>(() =>
+    defaultTaskSpace(boards),
+  );
+  const [autoscaleMode, setAutoscaleMode] = useState<AutoscaleMode | null>(
+    null,
+  );
+  const [buffers, setBuffers] = useState({
+    bufferBeforeMinutes: 0,
+    bufferAfterMinutes: 0,
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isTask = kind === "task";
   const timeZone = deviceTimeZone();
   const emails = parseEmails(fields.participants);
   const emailsValid = emails.every((email) => email.includes("@"));
   const canCreate =
     Date.parse(fields.start) < Date.parse(fields.end) &&
-    emailsValid &&
-    (kind === "event" ? fields.title.trim().length > 0 : Boolean(taskId));
+    fields.title.trim().length > 0 &&
+    (isTask ? Boolean(taskSpaceId) : emailsValid);
 
   function create() {
     if (!canCreate) return;
     setError(null);
     setPending(true);
     const request =
-      kind === "task"
-        ? updateTask(taskId, { startAt: fields.start, endAt: fields.end })
+      isTask && taskSpaceId
+        ? createTask({
+            spaceId: taskSpaceId,
+            title: fields.title.trim(),
+            startAt: fields.start,
+            endAt: fields.end,
+            description: fields.description,
+            recurrence: fields.recurrence,
+          })
         : createEvent({
             title: fields.title.trim(),
             start: fields.start,
@@ -250,21 +282,28 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
             description: fields.description,
             taskScope: fields.taskScope,
             participants: emails,
+            ...(autoscaleMode ? { autoscaleMode } : {}),
+            ...buffers,
           });
     void request
       .then(() => closeComposer())
-      .catch(() => setError("Could not create the event"))
+      .catch(() =>
+        setError(
+          isTask ? "Could not create the task" : "Could not create the event",
+        ),
+      )
       .finally(() => setPending(false));
   }
 
   return (
     <SidePanel
+      className={EVENT_PANEL_ASIDE}
       header={
         <SegmentedTabs
           value={kind}
           options={[
-            { value: "event", label: "Event" },
             { value: "task", label: "Task" },
+            { value: "event", label: "Event" },
           ]}
           onChange={setKind}
         />
@@ -274,9 +313,7 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
         <>
           {error ? (
             <p className="mr-auto text-xs text-destructive">{error}</p>
-          ) : (
-            <span className="mr-auto" />
-          )}
+          ) : null}
           <Button
             type="button"
             size="sm"
@@ -292,221 +329,294 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
             disabled={!canCreate || pending}
             onClick={create}
           >
-            {kind === "task" ? "Schedule" : "Create"}
+            Create
           </Button>
         </>
       }
     >
-      <form
-        className="flex flex-col"
-        onSubmit={(submitEvent) => {
-          submitEvent.preventDefault();
-          create();
-        }}
+      <EventForm
+        autoFocus
+        fields={fields}
+        locked={false}
+        titlePlaceholder={isTask ? "Task title" : "Event title"}
+        onSubmit={create}
+        onChange={setFields}
       >
-        {kind === "event" ? (
-          <EventFieldsBody
-            autoFocus
+        {isTask ? (
+          <LabelRow icon={Layers} label="Space">
+            <SpaceSelect
+              boards={boards}
+              spaceId={taskSpaceId}
+              requireSpace
+              onChange={setTaskSpaceId}
+            />
+          </LabelRow>
+        ) : (
+          <SpaceRow
             fields={fields}
-            locked={false}
-            rawRrule={null}
             boards={boards}
-            tasks={tasks}
-            emailsValid={emailsValid}
+            locked={false}
             onChange={setFields}
           />
-        ) : (
-          <div className="flex flex-col gap-3 px-4 py-4">
-            <DetailRow icon={ListChecks} label="Task">
-              <TaskScopePicker
-                boards={boards}
-                tasks={tasks}
-                value={taskId ? [taskId] : []}
-                selection="single"
-                onChange={(taskIds) => setTaskId(taskIds[0] ?? "")}
+        )}
+        <TimeRows
+          fields={fields}
+          locked={false}
+          allowAllDay={!isTask}
+          onChange={setFields}
+        />
+        <LabelRow icon={RefreshCw} label="Repeat">
+          <RepeatValue
+            recurrence={fields.recurrence}
+            start={fields.start}
+            onChange={(recurrence) =>
+              setFields((current) => ({ ...current, recurrence }))
+            }
+          />
+        </LabelRow>
+        {isTask ? null : (
+          <>
+            <LabelRow icon={MoveHorizontal} label="Autoscale">
+              <AutoscaleSelect
+                value={autoscaleMode}
+                onChange={setAutoscaleMode}
               />
-            </DetailRow>
-            <WhenRow
+            </LabelRow>
+            <LabelRow icon={Bus} label="Travel">
+              <TravelValue
+                before={buffers.bufferBeforeMinutes}
+                after={buffers.bufferAfterMinutes}
+                onChange={(change) =>
+                  setBuffers((current) => ({ ...current, ...change }))
+                }
+              />
+            </LabelRow>
+            <EventPeopleRows
               fields={fields}
               locked={false}
-              onChange={(change) =>
-                setFields((current) => ({ ...current, ...change }))
-              }
+              tasks={tasks}
+              boards={boards}
+              emailsValid={emailsValid}
+              onChange={setFields}
             />
-          </div>
+          </>
         )}
-      </form>
+      </EventForm>
     </SidePanel>
   );
 }
 
-/** Title and icon rows shared by the new-event and event panels. */
-function EventFieldsBody({
+/** Title, the detail rows, then the description filling the rest of the panel. */
+function EventForm({
   fields,
   locked,
-  rawRrule,
-  boards,
-  tasks,
-  emailsValid,
-  rsvp,
+  titlePlaceholder,
   autoFocus,
+  top,
+  onSubmit,
   onChange,
+  children,
 }: {
   fields: EventFields;
   locked: boolean;
-  rawRrule: string | null;
-  boards: Parameters<typeof TaskScopePicker>[0]["boards"];
-  tasks: Parameters<typeof TaskScopePicker>[0]["tasks"];
-  emailsValid: boolean;
-  rsvp?: ReactNode;
+  titlePlaceholder: string;
   autoFocus?: boolean;
-  onChange: (update: (current: EventFields) => EventFields) => void;
+  top?: ReactNode;
+  onSubmit: () => void;
+  onChange: FieldsSetter;
+  children: ReactNode;
 }) {
-  function set(change: Partial<EventFields>) {
-    onChange((current) => ({ ...current, ...change }));
-  }
-
   return (
-    <div className="flex flex-col gap-3 px-4 py-4">
-      <div className="-mx-2">
+    <form
+      className="flex min-h-full flex-1 flex-col"
+      onSubmit={(submitEvent) => {
+        submitEvent.preventDefault();
+        onSubmit();
+      }}
+    >
+      <div className="flex flex-col gap-3 px-5 pb-3 pt-4">
         <TitleField
           value={fields.title}
+          placeholder={titlePlaceholder}
           disabled={locked}
           autoFocus={autoFocus}
-          onChange={(title) => set({ title })}
+          onChange={(title) => onChange((current) => ({ ...current, title }))}
         />
+        {top}
       </div>
-      {rsvp}
-      <WhenRow fields={fields} locked={locked} onChange={set} />
-      <DetailRow icon={Repeat} label="Repeat">
-        {locked || rawRrule ? (
-          <span className="px-2 py-1.5 text-sm text-muted-foreground">
-            {rawRrule
-              ? "Custom repeat from Google Calendar"
-              : fields.recurrence
-                ? formatTaskRecurrence(fields.recurrence)
-                : "Doesn't repeat"}
-          </span>
-        ) : (
-          <div className="px-2">
-            <TaskRecurrencePicker
-              recurrence={fields.recurrence}
-              scheduleDate={fields.start}
-              dueDate={null}
-              detail=""
-              onChange={(recurrence) => set({ recurrence })}
-            />
-          </div>
-        )}
-      </DetailRow>
-      <DetailRow icon={Layers} label="Space">
-        <SpaceField
-          boards={boards}
-          spaceId={fields.spaceId}
-          disabled={locked}
-          requireSpace={fields.taskScope.length > 0}
-          onChange={(spaceId) => {
-            if (fields.taskScope.length > 0 && spaceId !== fields.spaceId) {
-              if (!window.confirm("Changing space clears the selected tasks."))
-                return;
-              set({ spaceId, taskScope: [] });
-              return;
-            }
-            set({ spaceId });
-          }}
-        />
-      </DetailRow>
-      <DetailRow icon={Users} label="Guests">
-        <input
-          value={fields.participants}
-          disabled={locked}
-          aria-label="Guests"
-          placeholder="Add guests by email"
-          className={cn(GHOST_FIELD, !emailsValid && "text-destructive")}
-          onChange={(input) => set({ participants: input.target.value })}
-        />
-        {emailsValid ? null : (
-          <p className="px-2 text-xs text-destructive">
-            Separate guest emails with commas.
-          </p>
-        )}
-      </DetailRow>
-      <DetailRow icon={ListChecks} label="Tasks">
-        <TaskScopePicker
-          boards={boards}
-          tasks={tasks}
-          value={fields.taskScope}
-          selection="multiple"
-          spaceId={fields.spaceId}
-          disabled={locked}
-          onChange={(taskScope) => set({ taskScope })}
-        />
-      </DetailRow>
-      <DetailRow icon={AlignLeft} label="Description">
-        <textarea
-          value={fields.description}
-          disabled={locked}
-          aria-label="Description"
-          placeholder="Add description"
-          rows={3}
-          className={cn(GHOST_FIELD, "h-auto min-h-16 resize-y py-1.5")}
-          onChange={(input) => set({ description: input.target.value })}
-        />
-      </DetailRow>
-    </div>
+      <div className="flex flex-col gap-0.5 px-5 pb-4">{children}</div>
+      <textarea
+        value={fields.description}
+        disabled={locked}
+        aria-label="Description"
+        placeholder="Add description..."
+        className="min-h-40 flex-1 resize-none border-t border-border bg-transparent px-5 py-4 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        onChange={(input) =>
+          onChange((current) => ({
+            ...current,
+            description: input.target.value,
+          }))
+        }
+      />
+    </form>
   );
 }
 
-/** Date and times; multi-day ranges get separate start and end pickers. */
-function WhenRow({
+function SpaceRow({
   fields,
+  boards,
   locked,
   onChange,
 }: {
   fields: EventFields;
+  boards: { id: string; name: string; color?: string | null }[];
   locked: boolean;
-  onChange: (change: Partial<EventFields>) => void;
+  onChange: FieldsSetter;
+}) {
+  return (
+    <LabelRow icon={Layers} label="Space">
+      <SpaceSelect
+        boards={boards}
+        spaceId={fields.spaceId}
+        disabled={locked}
+        requireSpace={fields.taskScope.length > 0}
+        onChange={(spaceId) => {
+          if (fields.taskScope.length > 0 && spaceId !== fields.spaceId) {
+            if (!window.confirm("Changing space clears the linked tasks."))
+              return;
+            onChange((current) => ({ ...current, spaceId, taskScope: [] }));
+            return;
+          }
+          onChange((current) => ({ ...current, spaceId }));
+        }}
+      />
+    </LabelRow>
+  );
+}
+
+/** Time on one line ("Sat 5 Dec ⌄ 19:00 – 20:30"), plus the All day switch. */
+function TimeRows({
+  fields,
+  locked,
+  allowAllDay = true,
+  onChange,
+}: {
+  fields: EventFields;
+  locked: boolean;
+  allowAllDay?: boolean;
+  onChange: FieldsSetter;
 }) {
   const spansDays =
     fields.allDay ||
     Date.parse(fields.end) - Date.parse(fields.start) >= 24 * 60 * 60_000;
 
   return (
-    <DetailRow icon={Clock} label="When">
-      {spansDays ? (
-        <div className="flex flex-col gap-2 px-2">
-          <CalendarWhenFields
-            allDay={fields.allDay}
+    <>
+      <LabelRow icon={Clock} label="Time">
+        {spansDays ? (
+          <div className="flex flex-col gap-1 px-1.5 py-1">
+            <CalendarWhenFields
+              allDay={fields.allDay}
+              start={fields.start}
+              end={fields.end}
+              disabled={locked}
+              onStart={(start) =>
+                onChange((current) => ({ ...current, start }))
+              }
+              onEnd={(end) => onChange((current) => ({ ...current, end }))}
+            />
+          </div>
+        ) : (
+          <DateTimeValue
             start={fields.start}
             end={fields.end}
+            allDay={false}
             disabled={locked}
-            onStart={(start) => onChange({ start })}
-            onEnd={(end) => onChange({ end })}
+            onChange={(range) =>
+              onChange((current) => ({ ...current, ...range }))
+            }
           />
-        </div>
-      ) : (
-        <WhenEditor
-          start={fields.start}
-          end={fields.end}
-          allDay={false}
+        )}
+      </LabelRow>
+      {allowAllDay ? (
+        <LabelRow icon={Sun} label="All day">
+          <Switch
+            label="All day"
+            checked={fields.allDay}
+            disabled={locked}
+            onChange={(allDay) =>
+              onChange((current) => ({
+                ...current,
+                allDay,
+                ...withAllDay(current.start, current.end, allDay),
+              }))
+            }
+          />
+        </LabelRow>
+      ) : null}
+    </>
+  );
+}
+
+function EventPeopleRows({
+  fields,
+  locked,
+  tasks,
+  boards,
+  emailsValid,
+  onChange,
+}: {
+  fields: EventFields;
+  locked: boolean;
+  tasks: Parameters<typeof TaskScopePicker>[0]["tasks"];
+  boards: Parameters<typeof TaskScopePicker>[0]["boards"];
+  emailsValid: boolean;
+  onChange: FieldsSetter;
+}) {
+  const linked = fields.taskScope.length;
+  return (
+    <>
+      <LabelRow icon={Users} label="Participants">
+        <InlineText
+          label="Participants"
+          value={fields.participants}
+          placeholder="Add people"
           disabled={locked}
-          onChange={onChange}
-        />
-      )}
-      <label className="flex items-center gap-2 px-2 py-1 text-sm text-muted-foreground">
-        <Checkbox
-          checked={fields.allDay}
-          disabled={locked}
-          onCheckedChange={(checked) =>
-            onChange({
-              allDay: checked === true,
-              ...withAllDay(fields.start, fields.end, checked === true),
-            })
+          invalid={!emailsValid}
+          onChange={(participants) =>
+            onChange((current) => ({ ...current, participants }))
           }
         />
-        All day
-      </label>
-    </DetailRow>
+      </LabelRow>
+      <LabelRow icon={Link2} label="Task scope">
+        <Popover>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              disabled={locked}
+              className={cn(
+                "inline-flex h-8 items-center rounded-md px-1.5 text-sm hover:bg-accent disabled:opacity-60 disabled:hover:bg-transparent",
+                linked ? "text-foreground" : "text-muted-foreground",
+              )}
+            >
+              {linkedLabel(linked)}
+            </button>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-80 p-2">
+            <TaskScopePicker
+              boards={boards}
+              tasks={tasks}
+              value={fields.taskScope}
+              selection="multiple"
+              spaceId={fields.spaceId}
+              onChange={(taskScope) =>
+                onChange((current) => ({ ...current, taskScope }))
+              }
+            />
+          </PopoverContent>
+        </Popover>
+      </LabelRow>
+    </>
   );
 }
 
@@ -572,6 +682,11 @@ function DeleteButton({
   );
 }
 
+function linkedLabel(count: number) {
+  if (count === 0) return "Link tasks";
+  return count === 1 ? "1 task" : `${count} tasks`;
+}
+
 function parseEmails(text: string) {
   return text
     .split(",")
@@ -582,6 +697,8 @@ function parseEmails(text: string) {
 function composerKey(draft: CalendarComposer) {
   return `${draft.kind}:${draft.start}:${draft.end}:${draft.taskId}:${draft.title}`;
 }
+
+type FieldsSetter = (update: (current: EventFields) => EventFields) => void;
 
 interface EventFields {
   title: string;

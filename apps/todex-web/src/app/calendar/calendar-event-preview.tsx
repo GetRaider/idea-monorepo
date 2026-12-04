@@ -1,27 +1,27 @@
 "use client";
 
 import { useState } from "react";
-import { Clock, Layers, Repeat } from "lucide-react";
 import { Button } from "@repo/ui";
 import type {
+  AutoscaleMode,
   CalendarEvent,
   CalendarRsvpStatus,
   TaskRecurrence,
 } from "@repo/api/todex";
 
-import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
-
 import type { CalendarBlock } from "./calendar-blocks";
 import {
-  DetailRow,
+  AutoscaleSelect,
+  DateTimeValue,
+  LabelRow,
   QuickCard,
+  RepeatValue,
   RsvpField,
-  SpaceField,
+  SpaceSelect,
   TitleField,
-  WhenEditor,
 } from "./calendar-panel-ui";
 
-/** Quick editor shown next to a clicked event; same frame as the new-event card. */
+/** Quick editor next to a clicked event; same frame as the new-event card. */
 export function CalendarEventPreview({
   preview,
   series,
@@ -34,7 +34,7 @@ export function CalendarEventPreview({
   preview: EventPreview;
   /** The event row (the series master for an occurrence); null when not loaded. */
   series: CalendarEvent | null;
-  boards: { id: string; name: string }[];
+  boards: { id: string; name: string; color?: string | null }[];
   onClose: () => void;
   onMore: () => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
@@ -46,6 +46,7 @@ export function CalendarEventPreview({
     end: block.end.toISOString(),
     spaceId: block.spaceId ?? null,
     recurrence: series?.recurrence ?? null,
+    autoscaleMode: series?.autoscaleMode ?? null,
   };
   const [title, setTitle] = useState(block.title);
   const [range, setRange] = useState({
@@ -56,6 +57,9 @@ export function CalendarEventPreview({
   const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(
     initial.recurrence,
   );
+  const [autoscaleMode, setAutoscaleMode] = useState<AutoscaleMode | null>(
+    initial.autoscaleMode,
+  );
   const [pending, setPending] = useState(false);
   const locked = block.readOnly;
   const recurrenceChanged =
@@ -65,6 +69,7 @@ export function CalendarEventPreview({
     range.start !== initial.start ||
     range.end !== initial.end ||
     spaceId !== initial.spaceId ||
+    autoscaleMode !== initial.autoscaleMode ||
     recurrenceChanged;
   const canSave =
     !locked &&
@@ -76,6 +81,19 @@ export function CalendarEventPreview({
     <QuickCard
       className="calendar-event-preview"
       position={preview}
+      header={
+        block.readOnly || block.rsvpStatus ? (
+          <RsvpField value={block.rsvpStatus} onChange={onRsvp} />
+        ) : null
+      }
+      title={
+        <TitleField
+          value={title}
+          placeholder="Event title"
+          disabled={locked}
+          onChange={setTitle}
+        />
+      }
       onClose={onClose}
       onMore={onMore}
       onSubmit={() => {
@@ -87,12 +105,13 @@ export function CalendarEventPreview({
           end: range.end,
           allDay: block.allDay,
           spaceId,
+          ...(autoscaleMode !== initial.autoscaleMode ? { autoscaleMode } : {}),
           ...(recurrenceChanged ? { recurrence } : {}),
         }).finally(() => setPending(false));
       }}
       footer={
         locked ? (
-          <span className="mr-auto text-xs text-muted-foreground">
+          <span className="mr-auto px-1 text-xs text-muted-foreground">
             Only the organizer can edit this event
           </span>
         ) : (
@@ -107,48 +126,53 @@ export function CalendarEventPreview({
         )
       }
     >
-      <TitleField value={title} disabled={locked} onChange={setTitle} />
-      <DetailRow icon={Clock} label="When">
-        <WhenEditor
+      <LabelRow label="Date">
+        <DateTimeValue
+          part="date"
           start={range.start}
           end={range.end}
           allDay={block.allDay}
           disabled={locked}
           onChange={setRange}
         />
-      </DetailRow>
-      <DetailRow icon={Repeat} label="Repeat">
-        {locked || series?.rawRrule ? (
-          <span className="px-2 py-1.5 text-sm text-muted-foreground">
-            {series?.rawRrule || series?.recurrence
-              ? "Repeats (set in Google Calendar)"
-              : "Doesn't repeat"}
-          </span>
-        ) : (
-          <div className="px-2">
-            <TaskRecurrencePicker
-              recurrence={recurrence}
-              scheduleDate={range.start}
-              dueDate={null}
-              detail=""
-              onChange={setRecurrence}
-            />
-          </div>
-        )}
-      </DetailRow>
-      <DetailRow icon={Layers} label="Space">
-        <SpaceField
+      </LabelRow>
+      {block.allDay ? null : (
+        <LabelRow label="Time">
+          <DateTimeValue
+            part="time"
+            showDuration
+            start={range.start}
+            end={range.end}
+            allDay={false}
+            disabled={locked}
+            onChange={setRange}
+          />
+        </LabelRow>
+      )}
+      <LabelRow label="Repeat">
+        <RepeatValue
+          recurrence={recurrence}
+          start={range.start}
+          disabled={locked}
+          readOnlyLabel={series?.rawRrule ? "Custom (Google Calendar)" : null}
+          onChange={setRecurrence}
+        />
+      </LabelRow>
+      <LabelRow label="Space">
+        <SpaceSelect
           boards={boards}
           spaceId={spaceId}
           disabled={locked}
           onChange={setSpaceId}
         />
-      </DetailRow>
-      {block.readOnly || block.rsvpStatus ? (
-        <div className="pl-8 pt-1">
-          <RsvpField value={block.rsvpStatus} onChange={onRsvp} />
-        </div>
-      ) : null}
+      </LabelRow>
+      <LabelRow label="Autoscale">
+        <AutoscaleSelect
+          value={autoscaleMode}
+          disabled={locked}
+          onChange={setAutoscaleMode}
+        />
+      </LabelRow>
     </QuickCard>
   );
 }

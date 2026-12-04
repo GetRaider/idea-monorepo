@@ -118,6 +118,7 @@ export function CalendarGrid() {
       createEvent,
       updateEvent,
       editEvent,
+      createTask,
       updateTask,
     },
   } = useCalendar();
@@ -468,7 +469,6 @@ export function CalendarGrid() {
             ref={draftFormRef}
             key={draftSession}
             draft={draft}
-            tasks={tasks}
             boards={boards}
             onKind={(kind) =>
               setDraft((current) => (current ? { ...current, kind } : current))
@@ -482,9 +482,12 @@ export function CalendarGrid() {
             onMore={(fields) => openFullEditor(fields)}
             onCreate={async (body) => {
               if (body.kind === "task") {
-                await updateTask(body.taskId, {
+                await createTask({
+                  spaceId: body.spaceId,
+                  title: body.title,
                   startAt: body.startAt,
                   endAt: body.endAt,
+                  recurrence: body.recurrence,
                 });
               } else {
                 await createEvent({
@@ -494,6 +497,9 @@ export function CalendarGrid() {
                   allDay: body.allDay,
                   spaceId: body.spaceId,
                   recurrence: body.recurrence,
+                  ...(body.autoscaleMode
+                    ? { autoscaleMode: body.autoscaleMode }
+                    : {}),
                   timeZone,
                 });
               }

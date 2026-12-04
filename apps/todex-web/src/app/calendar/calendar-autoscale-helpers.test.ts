@@ -4,7 +4,6 @@ import type { AutoscaleLock, CalendarEvent } from "@repo/api/todex";
 import {
   describeLock,
   editorAutoscale,
-  parseBufferMinutes,
 } from "./calendar-autoscale-helpers";
 
 const series = event({
@@ -130,12 +129,3 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
   };
 }
 
-describe("parseBufferMinutes", () => {
-  it("reads whole minutes from 0 to 240, and empty as 0", () => {
-    expect(parseBufferMinutes("30")).toBe(30);
-    expect(parseBufferMinutes(" ")).toBe(0);
-    expect(parseBufferMinutes("241")).toBeNull();
-    expect(parseBufferMinutes("-5")).toBeNull();
-    expect(parseBufferMinutes("1.5")).toBeNull();
-  });
-});

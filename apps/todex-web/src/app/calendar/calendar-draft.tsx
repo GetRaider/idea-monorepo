@@ -1,27 +1,24 @@
 "use client";
 
 import { useState, type Ref } from "react";
-import { Clock, Layers, ListChecks, Repeat } from "lucide-react";
 import { Button } from "@repo/ui";
-import type { Space, Task, TaskRecurrence } from "@repo/api/todex";
-
-import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
+import type { AutoscaleMode, Space, TaskRecurrence } from "@repo/api/todex";
 
 import {
-  DetailRow,
+  AutoscaleSelect,
+  DateTimeValue,
+  LabelRow,
   QuickCard,
+  RepeatValue,
   SegmentedTabs,
-  SpaceField,
+  SpaceSelect,
   TitleField,
-  WhenEditor,
 } from "./calendar-panel-ui";
-import { TaskScopePicker } from "./calendar-task-scope";
 
-/** New-event card on a selected slot; same frame as the existing-event card. */
+/** New task or event on a selected slot; same frame as the existing-event card. */
 export function CalendarDraft({
   ref,
   draft,
-  tasks,
   boards,
   onRange,
   onKind,
@@ -31,7 +28,6 @@ export function CalendarDraft({
 }: {
   ref?: Ref<HTMLFormElement>;
   draft: DraftSelection;
-  tasks: Task[];
   boards: Space[];
   onRange: (start: Date, end: Date) => void;
   onKind: (kind: DraftKind) => void;
@@ -40,14 +36,24 @@ export function CalendarDraft({
   onCreate: (body: DraftCreate) => Promise<void>;
 }) {
   const [title, setTitle] = useState("");
-  const [taskId, setTaskId] = useState("");
-  const [spaceId, setSpaceId] = useState<string | null>(null);
+  const [eventSpaceId, setEventSpaceId] = useState<string | null>(null);
+  const [taskSpaceId, setTaskSpaceId] = useState<string | null>(() =>
+    defaultTaskSpace(boards),
+  );
   const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(null);
+  const [autoscaleMode, setAutoscaleMode] = useState<AutoscaleMode | null>(
+    null,
+  );
   const [pending, setPending] = useState(false);
+  const isTask = draft.kind === "task";
+  const spaceId = isTask ? taskSpaceId : eventSpaceId;
   const startIso = draft.start.toISOString();
   const endIso = draft.end.toISOString();
-  const canCreate =
-    draft.kind === "event" ? title.trim().length > 0 : Boolean(taskId);
+  const canCreate = title.trim().length > 0 && (!isTask || Boolean(spaceId));
+
+  function changeRange(range: { start: string; end: string }) {
+    onRange(new Date(range.start), new Date(range.end));
+  }
 
   return (
     <QuickCard
@@ -61,11 +67,19 @@ export function CalendarDraft({
           onChange={onKind}
         />
       }
+      title={
+        <TitleField
+          autoFocus
+          value={title}
+          placeholder={isTask ? "Task title" : "Event title"}
+          onChange={setTitle}
+        />
+      }
       onClose={onCancel}
       onMore={() =>
         onMore({
           title: title.trim(),
-          taskId,
+          taskId: "",
           kind: draft.kind,
           start: startIso,
           end: endIso,
@@ -76,12 +90,14 @@ export function CalendarDraft({
         if (!canCreate || pending) return;
         setPending(true);
         const request =
-          draft.kind === "task"
+          isTask && taskSpaceId
             ? onCreate({
                 kind: "task",
-                taskId,
+                title: title.trim(),
+                spaceId: taskSpaceId,
                 startAt: startIso,
                 endAt: endIso,
+                recurrence,
               })
             : onCreate({
                 kind: "event",
@@ -89,8 +105,9 @@ export function CalendarDraft({
                 start: startIso,
                 end: endIso,
                 allDay: draft.allDay,
-                spaceId,
+                spaceId: eventSpaceId,
                 recurrence,
+                autoscaleMode,
               });
         void request.finally(() => setPending(false));
       }}
@@ -101,62 +118,63 @@ export function CalendarDraft({
           variant="solid"
           disabled={!canCreate || pending}
         >
-          {draft.kind === "task" ? "Schedule" : "Create"}
+          Create
         </Button>
       }
     >
-      {draft.kind === "event" ? (
-        <TitleField autoFocus value={title} onChange={setTitle} />
-      ) : (
-        <DetailRow icon={ListChecks} label="Task">
-          <TaskScopePicker
-            boards={boards}
-            tasks={tasks}
-            value={taskId ? [taskId] : []}
-            selection="single"
-            onChange={(taskIds) => setTaskId(taskIds[0] ?? "")}
-          />
-        </DetailRow>
-      )}
-      <DetailRow icon={Clock} label="When">
-        <WhenEditor
+      <LabelRow label="Date">
+        <DateTimeValue
+          part="date"
           start={startIso}
           end={endIso}
           allDay={draft.allDay}
-          onChange={(range) =>
-            onRange(new Date(range.start), new Date(range.end))
-          }
+          onChange={changeRange}
         />
-      </DetailRow>
-      {draft.kind === "event" ? (
-        <>
-          <DetailRow icon={Repeat} label="Repeat">
-            <div className="px-2">
-              <TaskRecurrencePicker
-                recurrence={recurrence}
-                scheduleDate={startIso}
-                dueDate={null}
-                detail=""
-                onChange={setRecurrence}
-              />
-            </div>
-          </DetailRow>
-          <DetailRow icon={Layers} label="Space">
-            <SpaceField
-              boards={boards}
-              spaceId={spaceId}
-              onChange={setSpaceId}
-            />
-          </DetailRow>
-        </>
-      ) : null}
+      </LabelRow>
+      {draft.allDay ? null : (
+        <LabelRow label="Time">
+          <DateTimeValue
+            part="time"
+            showDuration
+            start={startIso}
+            end={endIso}
+            allDay={false}
+            onChange={changeRange}
+          />
+        </LabelRow>
+      )}
+      <LabelRow label="Repeat">
+        <RepeatValue
+          recurrence={recurrence}
+          start={startIso}
+          onChange={setRecurrence}
+        />
+      </LabelRow>
+      <LabelRow label="Space">
+        <SpaceSelect
+          boards={boards}
+          spaceId={spaceId}
+          requireSpace={isTask}
+          onChange={isTask ? setTaskSpaceId : setEventSpaceId}
+        />
+      </LabelRow>
+      {isTask ? null : (
+        <LabelRow label="Autoscale">
+          <AutoscaleSelect value={autoscaleMode} onChange={setAutoscaleMode} />
+        </LabelRow>
+      )}
     </QuickCard>
   );
 }
 
+/** Tasks need a space: the first non-inbox space, else the inbox. */
+export function defaultTaskSpace(boards: Space[]) {
+  return (boards.find((board) => !board.isInbox) ?? boards[0])?.id ?? null;
+}
+
 const KIND_OPTIONS: { value: DraftKind; label: string }[] = [
-  { value: "event", label: "Event" },
   { value: "task", label: "Task" },
+  { value: "event", label: "Event" },
 ];
 
 export type DraftKind = "event" | "task";
@@ -189,10 +207,13 @@ export type DraftCreate =
       allDay: boolean;
       spaceId: string | null;
       recurrence: TaskRecurrence | null;
+      autoscaleMode: AutoscaleMode | null;
     }
   | {
       kind: "task";
-      taskId: string;
+      title: string;
+      spaceId: string;
       startAt: string;
       endAt: string;
+      recurrence: TaskRecurrence | null;
     };

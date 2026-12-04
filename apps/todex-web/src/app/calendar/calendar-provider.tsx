@@ -21,6 +21,7 @@ import type {
   ScheduleSlotInput,
   Task,
   TaskCalendarPreview,
+  TaskRecurrence,
   Space,
 } from "@repo/api/todex";
 
@@ -279,6 +280,25 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       queryClient.invalidateQueries({ queryKey: ["calendar-templates"] }),
     onError: () => toast.error("Could not delete the template"),
   });
+  const createTask = useMutation({
+    mutationFn: (body: CalendarTaskCreate) =>
+      todexClient.tasks.create({
+        spaceId: body.spaceId,
+        summary: body.title,
+        description: body.description ?? "",
+        estimation: Math.max(
+          1,
+          Math.round((Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000),
+        ),
+        scheduleSlots: [{ startAt: body.startAt, endAt: body.endAt }],
+        recurrence: body.recurrence ?? null,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+    onError: () => toast.error("Could not create the task"),
+  });
   const updateTask = useMutation({
     mutationFn: (input: {
       taskId: string;
@@ -493,6 +513,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         createLock: (eventId, fromDate, untilDate) =>
           createLock.mutateAsync({ eventId, fromDate, untilDate }),
         removeLock: (lockId) => removeLock.mutateAsync(lockId),
+        createTask: (body) => createTask.mutateAsync(body),
         updateTask: (taskId, patch) =>
           updateTask.mutateAsync({ taskId, ...patch }),
         updateSessionTitle: (sessionId, title) =>
@@ -543,6 +564,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       removeTemplate,
       createLock,
       removeLock,
+      createTask,
       updateTask,
       queryClient,
     ],
@@ -713,6 +735,8 @@ interface CalendarContextValue {
       untilDate: string | null,
     ) => Promise<AutoscaleLock>;
     removeLock: (lockId: string) => Promise<{ ok: boolean }>;
+    /** Creates a task in a space with one scheduled slot; the estimate is the slot length. */
+    createTask: (body: CalendarTaskCreate) => Promise<unknown>;
     updateTask: (
       taskId: string,
       patch: {
@@ -754,4 +778,13 @@ function visibleDayCount(
 ) {
   if (previewing) return 1;
   return mode === "both" ? Math.min(dayCount, 2) : dayCount;
+}
+
+export interface CalendarTaskCreate {
+  spaceId: string;
+  title: string;
+  startAt: string;
+  endAt: string;
+  description?: string;
+  recurrence?: TaskRecurrence | null;
 }

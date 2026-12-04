@@ -81,15 +81,6 @@ export function formatLocalDate(date: string) {
 }
 
 
-/** Travel minutes typed in the editor: empty is 0; whole minutes up to 4 hours. */
-export function parseBufferMinutes(text: string) {
-  const trimmed = text.trim();
-  if (trimmed === "") return 0;
-  if (!/^\d+$/.test(trimmed)) return null;
-  const minutes = Number(trimmed);
-  return minutes <= 240 ? minutes : null;
-}
-
 export interface EditorAutoscale {
   /** The series master's id; null for a one-off event. */
   seriesId: string | null;

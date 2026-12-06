@@ -483,7 +483,9 @@ export function CalendarGrid() {
             editable: !block.readOnly,
             classNames: [
               ...chipClassNames(block),
-              selected.has(block.key) ? "todex-cal-selected" : "",
+              selected.has(block.key) || preview?.block.key === block.key
+                ? "todex-cal-selected"
+                : "",
               clipboard?.mode === "cut" &&
               clipboard.blocks.some((item) => item.key === block.key)
                 ? "todex-cal-cut"
@@ -599,6 +601,9 @@ export function CalendarGrid() {
           }}
           eventDidMount={(arg) => {
             stampHarnessEvent(arg.el, arg.event.id);
+            // Outline styles (declined, rescale) need the colour on the event box itself.
+            const color = (arg.event.extendedProps as { color?: string }).color;
+            if (color) arg.el.style.setProperty("--todex-block-color", color);
             scheduleRepaintTimegridOverlapLayout(
               rootRef.current,
               blocksRef.current,
@@ -782,7 +787,7 @@ export function CalendarGrid() {
             onRsvp={(status) => {
               const block = preview.block;
               if (!block.eventId) return;
-              const next = block.rsvpStatus === status ? null : status;
+              const next = status;
               setPreview((current) =>
                 current
                   ? {

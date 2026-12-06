@@ -208,20 +208,9 @@
 
 .todex-calendar .fc-timegrid-now-indicator-line {
   z-index: 5;
-  border-color: var(--destructive);
-  border-width: 2px 0 0;
-  transform: translateY(-1px);
-}
-
-/* A short tick where today's line starts. */
-.todex-calendar .fc-timegrid-now-indicator-line::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: -5px;
-  width: 2px;
-  height: 8px;
-  border-radius: 1px;
+  height: 2px;
+  margin-top: -1px;
+  border: none;
   background: var(--destructive);
 }
 
@@ -246,12 +235,24 @@
   line-height: 1.2;
 }
 
+/* A short tick right after the time pill, where the line starts. */
+.todex-calendar .todex-now-pill::before {
+  content: "";
+  position: absolute;
+  left: calc(100% + 2px);
+  top: calc(50% - 4px);
+  width: 2px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--destructive);
+}
+
 /* The other days get a thin line at the same time; the scroller clips it. */
 .todex-calendar .todex-now-pill::after {
   content: "";
   position: absolute;
   left: calc(100% + 2px);
-  top: 50%;
+  top: calc(50% - 0.5px);
   width: 400vw;
   height: 1px;
   background: color-mix(in srgb, var(--destructive) 55%, transparent);
@@ -335,14 +336,39 @@
   margin-right: 0 !important;
 }
 
-.todex-calendar .fc-event.todex-cal-rsvp-no,
-.todex-calendar .fc-event.todex-cal-rsvp-maybe {
-  box-shadow: none;
-  border: 1px dashed color-mix(in srgb, var(--foreground) 75%, transparent) !important;
+/* Declined: no fill, dashed outline in the event's colour, struck-through text. */
+.todex-calendar .fc-event.todex-cal-rsvp-no {
+  border: 1px dashed color-mix(in srgb, var(--todex-block-color, var(--foreground)) 70%, transparent) !important;
 }
 
-.todex-calendar .todex-cal-rsvp-no .todex-cal-title {
+.todex-calendar .todex-cal-rsvp-no .todex-cal-event-inner {
+  background: transparent;
+  border-left: none;
+}
+
+.todex-calendar .todex-cal-rsvp-no .todex-cal-title,
+.todex-calendar .todex-cal-rsvp-no .todex-cal-time {
+  color: var(--todex-block-color);
   text-decoration: line-through;
+}
+
+/* Maybe: the usual fill, with a hatched strip instead of the solid left edge. */
+.todex-calendar .todex-cal-rsvp-maybe .fc-event-main > .todex-cal-event-inner {
+  position: relative;
+  border-left: none;
+  padding-left: 9px;
+}
+
+.todex-calendar .todex-cal-rsvp-maybe .todex-cal-event-inner::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--foreground) 70%, transparent) 0 1.5px,
+    transparent 1.5px 4px
+  );
 }
 
 /* Rescale preview: where events would go, and the blocks they leave. */
@@ -404,9 +430,12 @@
 }
 
 /* Cmd/Ctrl-click selection and cut blocks waiting to be pasted. */
+/* Selected (clicked or Cmd-clicked): the block lights up. */
 .todex-calendar .fc-event.todex-cal-selected {
-  outline: 2px solid var(--foreground);
-  outline-offset: -2px;
+  z-index: 6;
+  filter: brightness(1.45) saturate(1.15);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--todex-block-color, var(--foreground)) 80%, transparent),
+    0 4px 14px color-mix(in srgb, var(--background) 60%, transparent);
 }
 
 .todex-calendar .fc-event.todex-cal-cut {

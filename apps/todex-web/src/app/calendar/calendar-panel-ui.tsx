@@ -638,7 +638,8 @@ export function RsvpField({
 }) {
   return (
     <SegmentedTabs
-      value={value ?? ""}
+      // No answer yet counts as going.
+      value={value ?? "yes"}
       size={size}
       options={RSVP}
       onChange={(status) => {

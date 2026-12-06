@@ -10,6 +10,13 @@ export function taskPatch(draft: TaskDraft, saved: TaskDraft): TaskPatch {
   }
   if (draft.status !== saved.status) patch.status = draft.status;
   if (draft.priority !== saved.priority) patch.priority = draft.priority;
+  if (draft.spaceId && draft.spaceId !== saved.spaceId) {
+    patch.spaceId = draft.spaceId;
+  }
+  // The API has no way to clear an estimate, so only a positive one is sent.
+  if (draft.estimation && draft.estimation !== saved.estimation) {
+    patch.estimation = draft.estimation;
+  }
   return patch;
 }
 
@@ -19,6 +26,8 @@ export interface TaskDraft {
   end: string;
   status: Task["status"];
   priority: Task["priority"];
+  spaceId: string | null;
+  estimation: number | null;
 }
 
 export interface TaskPatch {
@@ -27,4 +36,6 @@ export interface TaskPatch {
   endAt?: string;
   status?: Task["status"];
   priority?: Task["priority"];
+  spaceId?: string;
+  estimation?: number;
 }

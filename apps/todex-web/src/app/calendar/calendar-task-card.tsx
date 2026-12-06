@@ -21,6 +21,7 @@ import {
   InlineSelect,
   LabelRow,
   QuickCard,
+  SpaceSelect,
   TitleField,
 } from "./calendar-panel-ui";
 import { formatEstimate } from "./calendar-task-scope";
@@ -50,6 +51,8 @@ export function CalendarTaskPreview({
     end: block.end.toISOString(),
     status: task?.status ?? "todo",
     priority: task?.priority ?? TaskPriority.MEDIUM,
+    spaceId: task?.spaceId ?? null,
+    estimation: task?.estimation ?? null,
   }));
   const [pending, setPending] = useState(false);
   const patch = taskPatch(draft, {
@@ -58,6 +61,8 @@ export function CalendarTaskPreview({
     end: block.end.toISOString(),
     status: task?.status ?? draft.status,
     priority: task?.priority ?? draft.priority,
+    spaceId: task?.spaceId ?? null,
+    estimation: task?.estimation ?? null,
   });
   const canSave =
     Boolean(task) &&
@@ -127,7 +132,6 @@ export function TaskFieldRows({
   showKey?: boolean;
   onChange: (change: Partial<TaskDraft>) => void;
 }) {
-  const space = boards.find((board) => board.id === task?.spaceId);
   return (
     <>
       <LabelRow icon={CalendarDays} label="Date">
@@ -173,18 +177,26 @@ export function TaskFieldRows({
         />
       </LabelRow>
       <LabelRow icon={Layers} label="Space">
-        <span className="flex h-8 items-center gap-2 px-1.5 text-sm">
-          <span
-            className="h-2.5 w-2.5 rounded-full bg-[var(--todex-swatch)]"
-            style={{ ["--todex-swatch" as string]: space?.color ?? "#7c7c86" }}
-          />
-          {space?.name ?? "No space"}
-        </span>
+        <SpaceSelect
+          boards={boards}
+          spaceId={draft.spaceId}
+          disabled={!task}
+          requireSpace
+          onChange={(spaceId) => {
+            if (spaceId) onChange({ spaceId });
+          }}
+        />
       </LabelRow>
       <LabelRow icon={Timer} label="Estimate">
-        <span className="flex h-8 items-center px-1.5 text-sm tabular-nums">
-          {task?.estimation ? formatEstimate(task.estimation) : "—"}
-        </span>
+        <InlineSelect
+          label="Estimate"
+          value={draft.estimation ? String(draft.estimation) : NO_ESTIMATE}
+          disabled={!task}
+          options={estimateOptions(draft.estimation)}
+          onChange={(value) =>
+            onChange({ estimation: value === NO_ESTIMATE ? null : Number(value) })
+          }
+        />
       </LabelRow>
       {showKey && task ? (
         <LabelRow icon={Hash} label="Key">
@@ -195,6 +207,25 @@ export function TaskFieldRows({
       ) : null}
     </>
   );
+}
+
+const NO_ESTIMATE = "none";
+const ESTIMATE_MINUTES = [15, 30, 45, 60, 90, 120, 180, 240, 360, 480];
+
+/** Preset lengths, plus the task's own estimate when it is not one of them. */
+function estimateOptions(current: number | null) {
+  const minutes =
+    current && !ESTIMATE_MINUTES.includes(current)
+      ? [...ESTIMATE_MINUTES, current].sort((left, right) => left - right)
+      : ESTIMATE_MINUTES;
+  return [
+    // An estimate can't be cleared once set, so "None" only shows while there is none.
+    ...(current ? [] : [{ value: NO_ESTIMATE, label: "None" }]),
+    ...minutes.map((value) => ({
+      value: String(value),
+      label: formatEstimate(value),
+    })),
+  ];
 }
 
 const PRIORITY_OPTIONS = [

@@ -6,7 +6,11 @@ import {
   Logger,
 } from "@nestjs/common";
 import { httpClient } from "@repo/api/helpers";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
+import {
+  formatGoogleTaskDescription,
+  type GooglePullResult,
+} from "@repo/api/todex";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 
@@ -16,6 +20,8 @@ import { mapCalendarEvent } from "../../db/mappers";
 import {
   calendarEvents,
   googleCalendarIntegrations,
+  spaces,
+  taskScheduleSlots,
   tasks,
 } from "../../db/schema";
 import type { CalendarEventRow } from "../../db/schema";
@@ -23,17 +29,25 @@ import { DRIZZLE_DB } from "../../db/tokens";
 import {
   googleCalendarRequest,
   googleEventBody,
+  googleEventDetails,
   googleInstanceId,
+  toGoogleRsvp,
   readGoogleEvent,
   type GoogleCalendarApiEvent,
   type GoogleEventDraft,
 } from "./google-calendar.map";
+
+const TASK_MIRROR_KIND = "task";
+/** A manual sync re-mirrors tasks scheduled from a week ago onward. */
+const TASK_SYNC_PAST_MS = 7 * 24 * 60 * 60 * 1000;
 
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar.events";
 
 @Injectable()
 export class GoogleCalendarService {
   private readonly logger = new Logger(GoogleCalendarService.name);
+  /** Users with a background pull in flight on this instance. */
+  private readonly pulling = new Set<string>();
 
   constructor(@Inject(DRIZZLE_DB) private readonly db: NodePgDatabase) {}
 
@@ -71,8 +85,15 @@ export class GoogleCalendarService {
     try {
       const token = await this.accessToken(account);
       const email = await this.userEmail(userId);
-      await this.pull(token, integration.calendarId, integration.syncToken, userId, workspaceId);
+      await this.pullChanges(
+        token,
+        integration.calendarId,
+        integration.syncToken,
+        userId,
+        workspaceId,
+      );
       await this.pushUnlinked(token, integration.calendarId, email, workspaceId);
+      await this.pushScheduledTasks(token, integration.calendarId, workspaceId);
       return this.status(userId);
     } catch (error) {
       const message = error instanceof Error ? error.message : "Google sync failed";
@@ -85,6 +106,42 @@ export class GoogleCalendarService {
       }
       this.logger.error(message);
       throw new BadRequestException(message);
+    }
+  }
+
+  /**
+   * Background pull for polling clients: only Google's changes since the last sync
+   * token, nothing pushed. It never throws, and a pull already running for the
+   * user answers the overlapping call with no changes.
+   */
+  async pull(userId: string, workspaceId: string): Promise<GooglePullResult> {
+    if (this.pulling.has(userId)) return { changed: 0 };
+    this.pulling.add(userId);
+    try {
+      const status = await this.status(userId);
+      if (!status.enabled || status.needsConsent) return { changed: 0 };
+      const account = await this.googleAccount(userId);
+      if (!account || !hasCalendarScope(account.scope)) return { changed: 0 };
+      const token = await this.accessToken(account);
+      const integration = await this.ensureIntegration(userId);
+      const changed = await this.pullChanges(
+        token,
+        integration.calendarId,
+        integration.syncToken,
+        userId,
+        workspaceId,
+      );
+      return { changed };
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Google pull failed";
+      this.logger.warn(message);
+      await this.db
+        .update(googleCalendarIntegrations)
+        .set({ lastError: message, updatedAt: new Date() })
+        .where(eq(googleCalendarIntegrations.userId, userId));
+      return { changed: 0 };
+    } finally {
+      this.pulling.delete(userId);
     }
   }
 
@@ -138,7 +195,7 @@ export class GoogleCalendarService {
     }
   }
 
-  private async pull(
+  private async pullChanges(
     accessToken: string,
     calendarId: string,
     syncToken: string | null,
@@ -167,8 +224,7 @@ export class GoogleCalendarService {
         query,
       });
       if (response.status === 410 && syncToken) {
-        await this.pull(accessToken, calendarId, null, userId, workspaceId);
-        return;
+        return this.pullChanges(accessToken, calendarId, null, userId, workspaceId);
       }
       if (response.status >= 400) {
         throw new BadRequestException(googleError(response.data, response.status));
@@ -179,6 +235,8 @@ export class GoogleCalendarService {
     } while (pageToken);
 
     const drafts = collected
+      // Task mirrors are written from tasks and never read back as events.
+      .filter((item) => !isTaskMirror(item))
       .map(readGoogleEvent)
       .filter((draft): draft is GoogleEventDraft => draft != null);
     const masters = drafts.filter((draft) => !draft.recurringEventId);
@@ -200,6 +258,7 @@ export class GoogleCalendarService {
         updatedAt: new Date(),
       })
       .where(eq(googleCalendarIntegrations.userId, userId));
+    return drafts.length;
   }
 
   private async applyDraft(
@@ -267,6 +326,125 @@ export class GoogleCalendarService {
     });
   }
 
+  /**
+   * Mirrors a task's scheduled slots as "[Task] …" events. Mirrors are found by a
+   * private property, so no ids are stored: slots pair with mirrors in start order,
+   * extra slots are added and extra mirrors deleted. Errors are logged, never thrown.
+   */
+  async pushTask(userId: string, workspaceId: string, taskId: string) {
+    try {
+      const status = await this.status(userId);
+      if (!status.enabled || status.needsConsent) return;
+      const account = await this.googleAccount(userId);
+      if (!account) return;
+      const token = await this.accessToken(account);
+      const integration = await this.ensureIntegration(userId);
+      await this.syncTaskMirrors(token, integration.calendarId, workspaceId, taskId);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Google task push failed";
+      this.logger.warn(message);
+    }
+  }
+
+  private async pushScheduledTasks(
+    accessToken: string,
+    calendarId: string,
+    workspaceId: string,
+  ) {
+    const rows = await this.db
+      .selectDistinct({ taskId: taskScheduleSlots.taskId })
+      .from(taskScheduleSlots)
+      .where(
+        and(
+          eq(taskScheduleSlots.workspaceId, workspaceId),
+          isNull(taskScheduleSlots.retiredAt),
+          gt(taskScheduleSlots.endAt, new Date(Date.now() - TASK_SYNC_PAST_MS)),
+        ),
+      );
+    for (const row of rows) {
+      await this.syncTaskMirrors(accessToken, calendarId, workspaceId, row.taskId);
+    }
+  }
+
+  private async syncTaskMirrors(
+    accessToken: string,
+    calendarId: string,
+    workspaceId: string,
+    taskId: string,
+  ) {
+    const [task] = await this.db
+      .select({
+        id: tasks.id,
+        taskKey: tasks.taskKey,
+        summary: tasks.summary,
+        description: tasks.description,
+        status: tasks.status,
+        priority: tasks.priority,
+        estimation: tasks.estimation,
+        spaceId: tasks.spaceId,
+      })
+      .from(tasks)
+      .where(and(eq(tasks.id, taskId), eq(tasks.workspaceId, workspaceId)));
+    const slots = task
+      ? await this.db
+          .select({ startAt: taskScheduleSlots.startAt, endAt: taskScheduleSlots.endAt })
+          .from(taskScheduleSlots)
+          .where(
+            and(eq(taskScheduleSlots.taskId, taskId), isNull(taskScheduleSlots.retiredAt)),
+          )
+          .orderBy(asc(taskScheduleSlots.startAt))
+      : [];
+    const eventsPath = `/calendars/${encodeURIComponent(calendarId)}/events`;
+    const listed = await googleCalendarRequest<{ items?: GoogleCalendarApiEvent[] }>({
+      method: "get",
+      accessToken,
+      path: eventsPath,
+      query: {
+        privateExtendedProperty: `todexTaskId=${taskId}`,
+        showDeleted: "false",
+        maxResults: "250",
+      },
+    });
+    if (listed.status >= 400) {
+      throw new Error(googleError(listed.data, listed.status));
+    }
+    const mirrors = (listed.data.items ?? [])
+      .filter((item) => item.id && item.status !== "cancelled")
+      .sort((left, right) => mirrorStart(left) - mirrorStart(right));
+    const body = task
+      ? {
+          summary: `[Task] ${task.summary}`,
+          description: formatGoogleTaskDescription({
+            ...task,
+            spaceName: await this.spaceName(workspaceId, task.spaceId),
+          }),
+          extendedProperties: {
+            private: { todexKind: TASK_MIRROR_KIND, todexTaskId: taskId },
+          },
+        }
+      : null;
+    for (const [index, slot] of slots.entries()) {
+      const mirror = mirrors[index];
+      const response = await googleCalendarRequest<GoogleCalendarApiEvent>({
+        method: mirror ? "patch" : "post",
+        accessToken,
+        path: mirror ? `${eventsPath}/${encodeURIComponent(mirror.id!)}` : eventsPath,
+        query: { sendUpdates: "none" },
+        body: {
+          ...body,
+          start: { dateTime: slot.startAt.toISOString() },
+          end: { dateTime: slot.endAt.toISOString() },
+        },
+      });
+      if (response.status >= 400) {
+        throw new Error(googleError(response.data, response.status));
+      }
+    }
+    for (const mirror of mirrors.slice(slots.length)) {
+      await this.removeGoogle(accessToken, calendarId, mirror.id!);
+    }
+  }
+
   private async pushUnlinked(
     accessToken: string,
     calendarId: string,
@@ -310,7 +488,11 @@ export class GoogleCalendarService {
     }
     const event = mapCalendarEvent(row);
     const summaries = await this.taskSummaries(workspaceId, event.taskScope);
-    const body = googleEventBody(event, summaries, email);
+    const details = googleEventDetails(
+      event,
+      await this.spaceName(workspaceId, event.spaceId),
+    );
+    const body = googleEventBody(event, summaries, email, details);
     const pathId = await this.googleIdForRow(workspaceId, row);
     const path = pathId
       ? `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(pathId)}`
@@ -349,22 +531,62 @@ export class GoogleCalendarService {
     }
   }
 
+  /**
+   * An invited event only takes our own answer: Google rejects attendee lists that
+   * drop other guests, so the current list is read and only our entry changes.
+   */
   private async pushRsvp(
     accessToken: string,
     calendarId: string,
     email: string,
     row: CalendarEventRow,
   ) {
-    if (!row.googleEventId) return;
-    const event = mapCalendarEvent(row);
-    await googleCalendarRequest({
+    const targetId = await this.googleIdForRow(row.workspaceId, row);
+    if (!targetId) return;
+    const path = `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(targetId)}`;
+    const current = await googleCalendarRequest<GoogleCalendarApiEvent>({
+      method: "get",
+      accessToken,
+      path,
+    });
+    if (current.status >= 400) {
+      throw new Error(googleError(current.data, current.status));
+    }
+    const responseStatus = toGoogleRsvp(row.rsvpStatus);
+    const attendees = (current.data.attendees ?? []).map((attendee) =>
+      attendee.self || attendee.email?.toLowerCase() === email.toLowerCase()
+        ? { ...attendee, responseStatus }
+        : attendee,
+    );
+    const response = await googleCalendarRequest<GoogleCalendarApiEvent>({
       method: "patch",
       accessToken,
-      path: `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(row.googleEventId)}`,
-      query: { sendUpdates: "none" },
-      body: { attendees: googleEventBody(event, [], email).attendees },
-      etag: row.googleEtag,
+      path,
+      query: { sendUpdates: "all" },
+      body: { attendees },
     });
+    if (response.status >= 400) {
+      throw new Error(googleError(response.data, response.status));
+    }
+    await this.db
+      .update(calendarEvents)
+      .set({
+        googleEtag: response.data.etag ?? response.etag,
+        googleUpdatedAt: response.data.updated
+          ? new Date(response.data.updated)
+          : new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(calendarEvents.id, row.id));
+  }
+
+  private async spaceName(workspaceId: string, spaceId: string | null) {
+    if (!spaceId) return null;
+    const [space] = await this.db
+      .select({ name: spaces.name })
+      .from(spaces)
+      .where(and(eq(spaces.id, spaceId), eq(spaces.workspaceId, workspaceId)));
+    return space?.name ?? null;
   }
 
   async removeEvent(
@@ -618,6 +840,15 @@ function googleError(data: unknown, status: number): string {
     if (error?.message) return error.message;
   }
   return `Google Calendar request failed (${status})`;
+}
+
+function isTaskMirror(item: GoogleCalendarApiEvent) {
+  return item.extendedProperties?.private?.todexKind === TASK_MIRROR_KIND;
+}
+
+function mirrorStart(item: GoogleCalendarApiEvent) {
+  const value = item.start?.dateTime ?? item.start?.date;
+  return value ? Date.parse(value) : 0;
 }
 
 function sendUpdates(options: GuestUpdates): GoogleSendUpdates {

@@ -231,7 +231,12 @@ export function InlineSelect({
           (hideChevron || disabled) && "[&>svg]:hidden",
         )}
       >
-        {leading}
+        {leading ? (
+          // The trigger line-clamps direct spans, which clips glyphs; this wrapper opts out.
+          <span className="!flex shrink-0 items-center !overflow-visible">
+            {leading}
+          </span>
+        ) : null}
         <SelectValue />
       </SelectTrigger>
       <SelectContent>

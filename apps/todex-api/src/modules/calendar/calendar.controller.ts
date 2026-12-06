@@ -199,6 +199,12 @@ export class GoogleCalendarController {
     return this.googleCalendar.sync(request.userId, request.workspaceId);
   }
 
+  /** Polled by the calendar: pulls Google's changes only, never fails the request. */
+  @Post("pull")
+  pull(@Req() request: WorkspaceRequest) {
+    return this.googleCalendar.pull(request.userId, request.workspaceId);
+  }
+
   @Delete()
   disconnect(@Req() request: WorkspaceRequest) {
     return this.googleCalendar.disconnect(request.userId);

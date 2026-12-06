@@ -151,6 +151,9 @@ export const GoogleCalendarIntegrationSchema = z.object({
   needsConsent: z.boolean(),
 });
 
+/** Result of a background pull: how many Google events changed since the last one. */
+export const GooglePullResultSchema = z.object({ changed: z.number().int() });
+
 export type CalendarRsvpStatus = z.infer<typeof CalendarRsvpStatusSchema>;
 export type CalendarEventScope = z.infer<typeof CalendarEventScopeSchema>;
 export type CalendarEvent = z.infer<typeof CalendarEventSchema>;
@@ -176,3 +179,4 @@ export type UpdateCalendarEventTemplateBody = z.infer<
 export type GoogleCalendarIntegration = z.infer<
   typeof GoogleCalendarIntegrationSchema
 >;
+export type GooglePullResult = z.infer<typeof GooglePullResultSchema>;

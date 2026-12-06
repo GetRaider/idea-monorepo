@@ -50,6 +50,6 @@ import { CalendarPushWorker } from "./autoscale/calendar-push.worker";
     CalendarPushQueue,
     CalendarPushWorker,
   ],
-  exports: [CalendarEventsService],
+  exports: [CalendarEventsService, GoogleCalendarService],
 })
 export class CalendarModule {}

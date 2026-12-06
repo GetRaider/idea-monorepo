@@ -29,6 +29,7 @@ import type { CalendarMode, CalendarVisibility } from "./calendar-blocks";
 import { formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
+import { startGooglePulling } from "./google-pull-poller";
 import {
   SeriesScopeDialog,
   seriesEditRequest,
@@ -44,6 +45,9 @@ import { todexClient } from "@lib/todex-client";
 
 const CalendarContext = createContext<CalendarContextValue | null>(null);
 const CALENDAR_HOME = "/planning/calendar";
+
+/** Google changes show up within a minute; Google push notifications replace this once the app runs in production. */
+const GOOGLE_PULL_INTERVAL_MS = 60_000;
 
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -78,6 +82,20 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const routeEventId = eventIdFromPath(pathname);
   const occurrence = searchParams.get("occurrence");
   const selectedTaskId = routeEventId ? null : searchParams.get("task");
+
+  useEffect(
+    () =>
+      startGooglePulling({
+        pull: todexClient.calendar.google.pull,
+        onChanged: () =>
+          void queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+        intervalMs: GOOGLE_PULL_INTERVAL_MS,
+        page: document,
+        focusTarget: window,
+        isVisible: () => document.visibilityState === "visible",
+      }),
+    [queryClient],
+  );
 
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.from, range.to],
@@ -310,6 +328,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       summary?: string;
       status?: Task["status"];
       priority?: Task["priority"];
+      spaceId?: string;
     }) => {
       const task = (tasksQuery.data ?? []).find(
         (item) => item.id === input.taskId,
@@ -333,6 +352,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         ...(input.summary !== undefined ? { summary: input.summary } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
+        ...(input.spaceId !== undefined ? { spaceId: input.spaceId } : {}),
       });
     },
     onSuccess: async () => {
@@ -776,6 +796,7 @@ interface CalendarContextValue {
         summary?: string;
         status?: Task["status"];
         priority?: Task["priority"];
+        spaceId?: string;
       },
     ) => Promise<Task>;
     updateSessionTitle: (sessionId: string, title: string) => Promise<unknown>;

@@ -163,5 +163,7 @@ function savedDraft(
     end,
     status: task.status,
     priority: task.priority,
+    spaceId: task.spaceId,
+    estimation: task.estimation ?? null,
   };
 }

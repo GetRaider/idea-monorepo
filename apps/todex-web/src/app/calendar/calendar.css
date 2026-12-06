@@ -247,16 +247,24 @@
   background: var(--destructive);
 }
 
-/* The other days get a thin line at the same time; the scroller clips it. */
-.todex-calendar .todex-now-pill::after {
+/* The other days get a thin line drawn from today's line, so both sit on the same pixel row. */
+.todex-calendar .fc-timegrid-now-indicator-line::before,
+.todex-calendar .fc-timegrid-now-indicator-line::after {
   content: "";
   position: absolute;
-  left: calc(100% + 2px);
-  top: calc(50% - 0.5px);
+  top: 0.5px;
   width: 400vw;
   height: 1px;
   background: color-mix(in srgb, var(--destructive) 55%, transparent);
   pointer-events: none;
+}
+
+.todex-calendar .fc-timegrid-now-indicator-line::before {
+  right: 100%;
+}
+
+.todex-calendar .fc-timegrid-now-indicator-line::after {
+  left: 100%;
 }
 
 .todex-calendar .fc-timegrid-event,

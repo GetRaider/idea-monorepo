@@ -7,6 +7,7 @@ import {
   recurrenceToRrule,
   rruleToRecurrence,
   wallTimeToUtc,
+  type AutoscaleMode,
   type CalendarEvent,
   type CalendarRsvpStatus,
   type TaskRecurrence,
@@ -45,8 +46,10 @@ export function googleEventBody(
   event: CalendarEvent,
   taskSummaries: string[],
   selfEmail: string,
+  details: string[] = [],
 ): Record<string, unknown> {
   const description = formatGoogleEventDescription({
+    details,
     taskSummaries,
     description: event.description,
   });
@@ -80,6 +83,45 @@ export function googleEventBody(
       },
     },
   };
+}
+
+/** Todex-only props shown read-only at the top of the Google description. */
+export function googleEventDetails(
+  event: Pick<
+    CalendarEvent,
+    "rsvpStatus" | "autoscaleMode" | "bufferBeforeMinutes" | "bufferAfterMinutes"
+  >,
+  spaceName: string | null,
+): string[] {
+  const buffers = [
+    event.bufferBeforeMinutes > 0 ? `${minutesLabel(event.bufferBeforeMinutes)} before` : null,
+    event.bufferAfterMinutes > 0 ? `${minutesLabel(event.bufferAfterMinutes)} after` : null,
+  ].filter((part): part is string => part != null);
+  return [
+    ...(spaceName ? [`Space: ${spaceName}`] : []),
+    `Going: ${RSVP_LABEL[event.rsvpStatus ?? "yes"]}`,
+    `Autoscale: ${AUTOSCALE_LABEL[event.autoscaleMode ?? "flexible"]}`,
+    ...(buffers.length > 0 ? [`Buffer: ${buffers.join(" · ")}`] : []),
+  ];
+}
+
+const RSVP_LABEL: Record<CalendarRsvpStatus, string> = {
+  yes: "Yes",
+  no: "No",
+  maybe: "Maybe",
+};
+
+const AUTOSCALE_LABEL: Record<AutoscaleMode, string> = {
+  locked: "Locked",
+  fixed_length: "Fixed length",
+  flexible: "Flexible",
+};
+
+function minutesLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
 
 export function googleInstanceId(
@@ -176,7 +218,7 @@ function googleAttendees(
   return attendees;
 }
 
-function toGoogleRsvp(status: CalendarRsvpStatus | null): string {
+export function toGoogleRsvp(status: CalendarRsvpStatus | null): string {
   if (status === "yes") return "accepted";
   if (status === "no") return "declined";
   if (status === "maybe") return "tentative";

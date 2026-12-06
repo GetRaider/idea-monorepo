@@ -4,6 +4,7 @@ import {
   UpdateCalendarEventBodySchema,
   expandRecurrenceStarts,
   formatGoogleEventDescription,
+  formatGoogleTaskDescription,
   parseGoogleEventDescription,
   recurrenceToRrule,
   rruleToRecurrence,
@@ -12,6 +13,7 @@ import {
 
 import { mapCalendarEvent } from "../../db/mappers";
 import { assertTaskScope, assertTimedEventRange } from "./calendar-scope";
+import { googleEventDetails } from "./google-calendar.map";
 
 const weekly: TaskRecurrence = {
   frequency: "weekly",
@@ -56,6 +58,68 @@ describe("google event description", () => {
       scopeLines: ["Do this", "Do that"],
       description: "Description Description",
     });
+  });
+
+  it("writes the Todex props first and reads only scope and description back", () => {
+    const text = formatGoogleEventDescription({
+      details: ["Space: Personal", "Going: Maybe"],
+      taskSummaries: ["Do this"],
+      description: "Notes",
+    });
+    expect(text).toBe(
+      "# Todex\nSpace: Personal\nGoing: Maybe\n\n# Task Scope\n[] Do this\n\n# Description\nNotes",
+    );
+    expect(parseGoogleEventDescription(text)).toEqual({
+      scopeLines: ["Do this"],
+      description: "Notes",
+    });
+  });
+
+  it("keeps a description headed when only props come before it", () => {
+    const text = formatGoogleEventDescription({
+      details: ["Going: Yes"],
+      taskSummaries: [],
+      description: "Notes",
+    });
+    expect(text).toBe("# Todex\nGoing: Yes\n\n# Description\nNotes");
+    expect(parseGoogleEventDescription(text)).toEqual({
+      scopeLines: [],
+      description: "Notes",
+    });
+  });
+
+  it("lists an event's space, answer, autoscale mode and buffers", () => {
+    expect(
+      googleEventDetails(
+        {
+          rsvpStatus: null,
+          autoscaleMode: "fixed_length",
+          bufferBeforeMinutes: 15,
+          bufferAfterMinutes: 0,
+        },
+        "Health",
+      ),
+    ).toEqual([
+      "Space: Health",
+      "Going: Yes",
+      "Autoscale: Fixed length",
+      "Buffer: 15m before",
+    ]);
+  });
+
+  it("describes a task with its props and description", () => {
+    expect(
+      formatGoogleTaskDescription({
+        taskKey: "T-3",
+        status: "in_progress",
+        priority: "critical",
+        spaceName: "Personal",
+        estimation: 90,
+        description: "<p>Ship it</p>",
+      }),
+    ).toBe(
+      "# Todex Task\nKey: T-3\nStatus: In Progress\nPriority: Critical\nSpace: Personal\nEstimate: 1h 30m\n\n# Description\n<p>Ship it</p>",
+    );
   });
 });
 

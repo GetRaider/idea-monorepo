@@ -8,6 +8,8 @@ const saved: TaskDraft = {
   end: "2030-01-03T10:00:00.000Z",
   status: "todo",
   priority: "medium",
+  spaceId: "space-a",
+  estimation: 60,
 };
 
 describe("taskPatch", () => {
@@ -27,5 +29,15 @@ describe("taskPatch", () => {
       endAt: "2030-01-03T10:30:00.000Z",
       priority: "high",
     });
+  });
+
+  it("sends a new space and estimate", () => {
+    expect(
+      taskPatch({ ...saved, spaceId: "space-b", estimation: 90 }, saved),
+    ).toEqual({ spaceId: "space-b", estimation: 90 });
+  });
+
+  it("never sends a cleared estimate", () => {
+    expect(taskPatch({ ...saved, estimation: null }, saved)).toEqual({});
   });
 });

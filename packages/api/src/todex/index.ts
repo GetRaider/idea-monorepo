@@ -199,6 +199,7 @@ export {
 export type { TaskRecurrence, TaskWeekday } from "./recurrence.ts";
 export {
   formatGoogleEventDescription,
+  formatGoogleTaskDescription,
   parseGoogleEventDescription,
 } from "./calendar-description.ts";
 export { recurrenceToRrule, rruleToRecurrence } from "./calendar-rrule.ts";
@@ -218,6 +219,7 @@ export {
   CreateCalendarEventTemplateBodySchema,
   DeleteCalendarEventQuerySchema,
   GoogleCalendarIntegrationSchema,
+  GooglePullResultSchema,
   ListCalendarEventsQuerySchema,
   UpdateCalendarEventBodySchema,
   UpdateCalendarEventTemplateBodySchema,
@@ -231,6 +233,7 @@ export type {
   CreateCalendarEventTemplateBody,
   DeleteCalendarEventQuery,
   GoogleCalendarIntegration,
+  GooglePullResult,
   ListCalendarEventsQuery,
   UpdateCalendarEventBody,
   UpdateCalendarEventTemplateBody,

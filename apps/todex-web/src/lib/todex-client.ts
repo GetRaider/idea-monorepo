@@ -50,6 +50,7 @@ import {
   ReorderExecutionQueueBodySchema,
   UpdateExecutionSessionBodySchema,
   GoogleCalendarIntegrationSchema,
+  GooglePullResultSchema,
   RelationNeighborSchema,
   SpaceDeletionPreviewSchema,
   SpaceFolderSchema,
@@ -929,6 +930,8 @@ export const todexClient = {
           "/v1/calendar/google/sync",
           GoogleCalendarIntegrationSchema,
         ),
+      pull: () =>
+        call("post", "/v1/calendar/google/pull", GooglePullResultSchema),
       disconnect: () =>
         call("delete", "/v1/calendar/google", GoogleCalendarIntegrationSchema),
     },

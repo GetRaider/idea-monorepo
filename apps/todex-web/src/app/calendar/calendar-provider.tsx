@@ -254,6 +254,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       eventId: string;
       scope?: "instance" | "series";
       originalStart?: string;
+      notifyGuests?: boolean;
     }) => todexClient.calendar.events.remove(input.eventId, input),
     onSuccess: async () => {
       await invalidateEvents();
@@ -341,6 +342,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     onError: () => toast.error("Could not update the task"),
   });
 
+  const askScope = useCallback(async (canSplit: boolean) => {
+    const scope = await new Promise<SeriesScope | null>((resolve) =>
+      setScopePrompt({ canSplit, resolve }),
+    );
+    setScopePrompt(null);
+    return scope;
+  }, []);
+
   const editEvent = useCallback(
     async (
       eventId: string,
@@ -364,11 +373,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         });
       }
       const scope =
-        forceScope ??
-        (await new Promise<SeriesScope | null>((resolve) =>
-          setScopePrompt({ canSplit: Boolean(master.recurrence), resolve }),
-        ));
-      setScopePrompt(null);
+        forceScope ?? (await askScope(Boolean(master.recurrence)));
       if (!scope) return null;
       if (scope === "instance" && row.seriesEventId) {
         return updateEvent.mutateAsync({
@@ -382,7 +387,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         body: request.body,
       });
     },
-    [eventsQuery.data, updateEvent],
+    [eventsQuery.data, updateEvent, askScope],
   );
 
   const value = useMemo<CalendarContextValue>(
@@ -515,8 +520,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         updateEvent: (eventId, body) =>
           updateEvent.mutateAsync({ eventId, body }),
         editEvent,
-        removeEvent: (eventId, scope, originalStart) =>
-          removeEvent.mutateAsync({ eventId, scope, originalStart }),
+        removeEvent: (eventId, scope, originalStart, options) =>
+          removeEvent.mutateAsync({
+            eventId,
+            scope,
+            originalStart,
+            notifyGuests: options?.notifyGuests,
+          }),
+        askScope,
         createTemplate: (body) => createTemplate.mutateAsync(body),
         updateTemplate: (templateId, body) =>
           updateTemplate.mutateAsync({ templateId, body }),
@@ -569,6 +580,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       createEvent,
       updateEvent,
       editEvent,
+      askScope,
       removeEvent,
       createTemplate,
       updateTemplate,
@@ -735,7 +747,11 @@ interface CalendarContextValue {
       eventId: string,
       scope?: "instance" | "series",
       originalStart?: string,
+      /** Cancel with the guests: Google emails them. */
+      options?: { notifyGuests?: boolean },
     ) => Promise<{ ok: boolean }>;
+    /** Asks once which occurrences a change to repeating events touches; null when cancelled. */
+    askScope: (canSplit: boolean) => Promise<SeriesScope | null>;
     createTemplate: (body: unknown) => Promise<CalendarEventTemplate>;
     updateTemplate: (
       templateId: string,

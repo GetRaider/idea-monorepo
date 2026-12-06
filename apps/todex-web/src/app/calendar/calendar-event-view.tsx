@@ -20,6 +20,7 @@ import type {
 } from "@repo/api/todex";
 
 import { CalendarAutoscaleRows } from "./calendar-autoscale";
+import { useSaveAndNotifyShortcut } from "./calendar-event-preview";
 import { deviceTimeZone, withAllDay } from "./calendar-datetime";
 import { defaultTaskSpace } from "./calendar-draft";
 import {
@@ -55,7 +56,7 @@ export function CalendarEventView() {
 function EventEditor({ event }: { event: CalendarEvent }) {
   const {
     state: { occurrence, tasks, boards },
-    actions: { closeEvent, updateEvent, editEvent, removeEvent },
+    actions: { closeEvent, editEvent, removeEvent },
   } = useCalendar();
   const locked = !event.organizerSelf;
   const repeating = Boolean(event.recurrence || event.rawRrule);
@@ -93,7 +94,7 @@ function EventEditor({ event }: { event: CalendarEvent }) {
     emailsValid,
   );
 
-  function save() {
+  function save(notifyGuests = false) {
     if (!canSave) return;
     setError(null);
     setPending(true);
@@ -108,19 +109,19 @@ function EventEditor({ event }: { event: CalendarEvent }) {
       description: fields.description,
       taskScope: fields.taskScope,
       participants: emails,
+      ...(notifyGuests ? { notifyGuests: true } : {}),
     })
       .catch(() => setError("Could not save the event"))
       .finally(() => setPending(false));
   }
 
+  // Going? on a repeating event asks which occurrences, like any other edit.
   function saveRsvp(status: CalendarRsvpStatus) {
-    void updateEvent(event.id, {
-      rsvpStatus: event.rsvpStatus === status ? null : status,
-      ...(occurrence && repeating
-        ? { scope: "instance", originalStart: occurrence }
-        : {}),
-    });
+    void editEvent(event.id, occurrence ?? null, { rsvpStatus: status }).catch(
+      () => undefined,
+    );
   }
+  useSaveAndNotifyShortcut(() => save(true));
 
   return (
     <SidePanel
@@ -170,7 +171,7 @@ function EventEditor({ event }: { event: CalendarEvent }) {
               size="sm"
               variant="solid"
               disabled={!canSave || pending}
-              onClick={save}
+              onClick={() => save()}
             >
               Save
             </Button>
@@ -181,7 +182,7 @@ function EventEditor({ event }: { event: CalendarEvent }) {
       <EventForm
         fields={fields}
         locked={locked}
-        onSubmit={save}
+        onSubmit={() => save()}
         onChange={setFields}
         scope={
           <TaskScopeSection

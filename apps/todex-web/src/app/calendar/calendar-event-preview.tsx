@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays,
   Clock,
@@ -91,6 +91,22 @@ export function CalendarEventPreview({
     title.trim().length > 0 &&
     Date.parse(range.start) < Date.parse(range.end);
 
+  function submit(notifyGuests: boolean) {
+    if (!canSave || pending) return;
+    setPending(true);
+    void onSave({
+      title: title.trim(),
+      start: range.start,
+      end: range.end,
+      allDay: block.allDay,
+      spaceId,
+      ...(autoscaleMode !== initial.autoscaleMode ? { autoscaleMode } : {}),
+      ...(recurrenceChanged ? { recurrence } : {}),
+      ...(notifyGuests ? { notifyGuests: true } : {}),
+    }).finally(() => setPending(false));
+  }
+  useSaveAndNotifyShortcut(() => submit(true));
+
   return (
     <QuickCard
       className="calendar-event-preview"
@@ -114,19 +130,7 @@ export function CalendarEventPreview({
       }
       onClose={onClose}
       onMore={onMore}
-      onSubmit={() => {
-        if (!canSave || pending) return;
-        setPending(true);
-        void onSave({
-          title: title.trim(),
-          start: range.start,
-          end: range.end,
-          allDay: block.allDay,
-          spaceId,
-          ...(autoscaleMode !== initial.autoscaleMode ? { autoscaleMode } : {}),
-          ...(recurrenceChanged ? { recurrence } : {}),
-        }).finally(() => setPending(false));
-      }}
+      onSubmit={() => submit(false)}
       footer={
         <>
           <span className="mr-auto flex items-center gap-1.5">
@@ -203,4 +207,20 @@ export interface EventPreview {
   left: number;
   top: number;
   maxHeight: number;
+}
+
+/** ⌘⇧Enter: save the open card or panel and email the guests. */
+export function useSaveAndNotifyShortcut(save: () => void) {
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => {
+    function onKey(event: KeyboardEvent) {
+      if (event.key !== "Enter" || !event.shiftKey) return;
+      if (!(event.metaKey || event.ctrlKey)) return;
+      event.preventDefault();
+      saveRef.current();
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 }

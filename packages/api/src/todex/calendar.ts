@@ -95,6 +95,8 @@ export const UpdateCalendarEventBodySchema = z
     timeZone: eventFields.timeZone.optional(),
     scope: CalendarEventScopeSchema.optional(),
     originalStart: IsoDateTimeSchema.optional(),
+    /** Email the guests about this change (Google sendUpdates=all). Default: no emails. */
+    notifyGuests: z.boolean().optional(),
   })
   .strict()
   .refine(
@@ -108,6 +110,11 @@ export const UpdateCalendarEventBodySchema = z
 export const DeleteCalendarEventQuerySchema = z.object({
   scope: CalendarEventScopeSchema.optional(),
   originalStart: IsoDateTimeSchema.optional(),
+  /** "true" cancels the meeting with the guests: they get Google's cancellation email. */
+  notifyGuests: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
 });
 
 export const CalendarEventTemplateSchema = z.object({

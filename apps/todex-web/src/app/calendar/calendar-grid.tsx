@@ -33,7 +33,12 @@ import {
   visibleBlocks,
   type CalendarBlock,
 } from "./calendar-blocks";
-import { dateAtPoint, pasteTargets } from "./calendar-clipboard";
+import {
+  blocksInSelection,
+  dateAtPoint,
+  pasteTargets,
+  previousBlock,
+} from "./calendar-clipboard";
 import { CalendarContextMenu } from "./calendar-context-menu";
 import { deviceTimeZone } from "./calendar-datetime";
 import {
@@ -52,6 +57,7 @@ import {
   type EventPreview,
 } from "./calendar-event-preview";
 import { useCalendar } from "./calendar-provider";
+import type { SeriesScope } from "./calendar-series-scope";
 import { CalendarTaskPreview } from "./calendar-task-card";
 import { CalendarToolbar } from "./calendar-toolbar";
 import { rescaleOverlay } from "./calendar-rescale-helpers";
@@ -68,7 +74,7 @@ export function CalendarGrid() {
   const [draft, setDraft] = useState<DraftSelection | null>(null);
   const [draftSession, setDraftSession] = useState(0);
   const [preview, setPreview] = useState<EventPreview | null>(null);
-  // Cmd/Ctrl-click picks several blocks; right-click or ⌘C/⌘X/⌘V acts on them.
+  // ⇧-click or ⇧-drag picks several blocks; right-click and ⌘ shortcuts act on them.
   const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
   const [clipboard, setClipboard] = useState<BlockClipboard | null>(null);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
@@ -133,9 +139,9 @@ export function CalendarGrid() {
       openComposer,
       openSession,
       createEvent,
-      updateEvent,
       editEvent,
       removeEvent,
+      askScope,
       createTask,
       updateTask,
     },
@@ -275,14 +281,88 @@ export function CalendarGrid() {
     ? blocks.filter((block) => menu.keys.includes(block.key))
     : [];
 
-  function rsvpBlock(block: CalendarBlock, status: CalendarRsvpStatus | null) {
-    if (block.kind !== "event" || !block.eventId) return;
-    void updateEvent(block.eventId, {
-      rsvpStatus: status,
-      ...(block.series && block.originalStart
-        ? { scope: "instance", originalStart: block.originalStart }
-        : {}),
-    });
+  /** Sets Going? on events; asks once which occurrences when any repeat. false when cancelled. */
+  async function rsvpBlocks(items: CalendarBlock[], status: CalendarRsvpStatus) {
+    const targets = items.filter((block) => block.kind === "event" && block.eventId);
+    if (targets.length === 0) return false;
+    const repeating = targets.filter((block) => block.series);
+    let scope: SeriesScope | undefined;
+    if (repeating.length > 0) {
+      const canSplit = repeating.every((block) =>
+        Boolean(
+          events.find((event) => event.id === (block.seriesEventId ?? block.eventId))
+            ?.recurrence,
+        ),
+      );
+      const chosen = await askScope(canSplit);
+      if (!chosen) return false;
+      scope = chosen;
+    }
+    await Promise.all(
+      targets.map((block) =>
+        editEvent(block.eventId!, block.originalStart, { rsvpStatus: status }, scope),
+      ),
+    ).catch(() => undefined);
+    return true;
+  }
+
+  /** What a shortcut acts on: the selected blocks, else the one whose card is open. */
+  function targetBlocks() {
+    const keys =
+      selected.size > 0 ? selected : new Set(preview ? [preview.block.key] : []);
+    return blocks.filter((block) => keys.has(block.key) && selectable(block));
+  }
+
+  /** ⌘⌫ deletes without asking (one occurrence of a repeating event); ⌘⇧⌫ also emails the guests. */
+  function deleteBlocks(items: CalendarBlock[], notifyGuests: boolean) {
+    const targets = items.filter(
+      (block) => block.kind === "event" && block.eventId && !block.readOnly,
+    );
+    if (targets.length === 0) return;
+    setPreview(null);
+    setSelected(new Set());
+    for (const block of targets) {
+      const seriesId = block.seriesEventId ?? block.eventId!;
+      const occurrence = previewOccurrence(block, events);
+      if (block.series && !occurrence) continue;
+      void (block.series && occurrence
+        ? removeEvent(seriesId, "instance", occurrence, { notifyGuests })
+        : removeEvent(seriesId, undefined, undefined, { notifyGuests }));
+    }
+    const noun = targets.length === 1 ? "event" : `${targets.length} events`;
+    toast(notifyGuests ? `Cancelled ${noun} with guests` : `Deleted ${noun}`);
+  }
+
+  function duplicateBlocks(items: CalendarBlock[]) {
+    if (items.length === 0) return;
+    const earliest = Math.min(...items.map((block) => block.start.getTime()));
+    void placeBlocks(items, "copy", new Date(earliest));
+    toast(items.length === 1 ? "Duplicated" : `Duplicated ${items.length} items`);
+  }
+
+  function copyLink(block: CalendarBlock | undefined) {
+    if (!block) return;
+    const path =
+      block.kind === "task" && block.taskId
+        ? `${CALENDAR_PATH}?task=${encodeURIComponent(block.taskId)}`
+        : eventPath(block);
+    if (!path) return;
+    void navigator.clipboard
+      .writeText(`${window.location.origin}${path}`)
+      .then(() => toast("Link copied"))
+      .catch(() => toast.error("Could not copy the link"));
+  }
+
+  /** ⇧N: select the event before the selected one (or before now). */
+  function selectPrevious() {
+    const current = blocks.filter((block) => selected.has(block.key) || preview?.block.key === block.key);
+    const reference = current.length
+      ? new Date(Math.min(...current.map((block) => block.start.getTime())))
+      : new Date();
+    const previous = previousBlock(blocks.filter(selectable), reference);
+    if (!previous) return;
+    setPreview(null);
+    setSelected(new Set([previous.key]));
   }
 
   function copyBlocks(items: CalendarBlock[], mode: BlockClipboard["mode"]) {
@@ -299,11 +379,19 @@ export function CalendarGrid() {
 
   async function pasteAt(anchor: Date) {
     if (!clipboard) return;
-    const { mode } = clipboard;
-    if (mode === "cut") setClipboard(null);
+    if (clipboard.mode === "cut") setClipboard(null);
     setSelected(new Set());
+    await placeBlocks(clipboard.blocks, clipboard.mode, anchor);
+  }
+
+  /** Copies (new events/tasks) or moves blocks so the earliest starts at `anchor`. */
+  async function placeBlocks(
+    items: CalendarBlock[],
+    mode: BlockClipboard["mode"],
+    anchor: Date,
+  ) {
     await Promise.all(
-      pasteTargets(clipboard.blocks, anchor).map(({ block, start, end }) => {
+      pasteTargets(items, anchor).map(({ block, start, end }) => {
         const startIso = start.toISOString();
         const endIso = end.toISOString();
         if (block.kind === "task" && block.taskId) {
@@ -370,7 +458,7 @@ export function CalendarGrid() {
       keys,
       anchor: block ? null : anchor,
       left: clamp(event.clientX - rect.left, MENU_GAP, rect.width - 216),
-      top: clamp(event.clientY - rect.top, MENU_GAP, rect.height - 200),
+      top: clamp(event.clientY - rect.top, MENU_GAP, rect.height - 330),
     });
   }
 
@@ -386,12 +474,38 @@ export function CalendarGrid() {
       setSelected(new Set());
       return;
     }
+    const command = event.metaKey || event.ctrlKey;
+    if (!command && event.shiftKey && event.key.toLowerCase() === "n") {
+      event.preventDefault();
+      selectPrevious();
+      return;
+    }
+    if (command && event.key === "Backspace") {
+      const items = targetBlocks();
+      if (items.length === 0) return;
+      event.preventDefault();
+      deleteBlocks(items, event.shiftKey);
+      return;
+    }
+    if (command && !event.shiftKey && event.key.toLowerCase() === "d") {
+      const items = targetBlocks();
+      if (items.length === 0) return;
+      event.preventDefault();
+      duplicateBlocks(items);
+      return;
+    }
+    if (command && !event.shiftKey && event.key.toLowerCase() === "l") {
+      const items = targetBlocks();
+      if (items.length === 0) return;
+      event.preventDefault();
+      copyLink(items[0]);
+      return;
+    }
     if (!(event.metaKey || event.ctrlKey)) return;
     const key = event.key.toLowerCase();
     if (key === "c" || key === "x") {
       if (window.getSelection()?.toString()) return;
-      const keys = selected.size > 0 ? selected : new Set(preview ? [preview.block.key] : []);
-      const items = blocks.filter((block) => keys.has(block.key));
+      const items = targetBlocks();
       if (items.length === 0) return;
       event.preventDefault();
       copyBlocks(items, key === "x" ? "cut" : "copy");
@@ -523,6 +637,22 @@ export function CalendarGrid() {
           select={(selection) => {
             const frame = gridRef.current;
             if (!frame) return;
+            // ⇧ + drag over the grid selects the events it covers.
+            if (selection.jsEvent?.shiftKey && !selection.allDay) {
+              const covered = blocksInSelection(
+                blocks.filter(selectable),
+                selection.start,
+                selection.end,
+              );
+              setPreview(null);
+              setSelected((current) => {
+                const next = new Set(current);
+                for (const block of covered) next.add(block.key);
+                return next;
+              });
+              calendarRef.current?.getApi().unselect();
+              return;
+            }
             const keep = keepDraftFields.current;
             keepDraftFields.current = false;
             if (!keep) {
@@ -559,7 +689,7 @@ export function CalendarGrid() {
           eventClick={(arg) => {
             const block = arg.event.extendedProps as CalendarBlock;
             calendarRef.current?.getApi().unselect();
-            if (arg.jsEvent.metaKey || arg.jsEvent.ctrlKey) {
+            if (arg.jsEvent.shiftKey) {
               if (!selectable(block)) return;
               setPreview(null);
               setSelected((current) => toggled(current, block.key));
@@ -661,11 +791,24 @@ export function CalendarGrid() {
             menu={menu}
             count={menu.keys.length}
             canRsvp={menuBlocks.some((block) => block.kind === "event")}
+            rsvp={sharedRsvp(menuBlocks)}
             canCut={menuBlocks.some((block) => !block.readOnly)}
             canPaste={Boolean(clipboard && menu.anchor)}
             onRsvp={(status) => {
-              for (const block of menuBlocks) rsvpBlock(block, status);
               setMenu(null);
+              void rsvpBlocks(menuBlocks, status);
+            }}
+            onDuplicate={() => {
+              setMenu(null);
+              duplicateBlocks(menuBlocks.filter(selectable));
+            }}
+            onCopyLink={() => {
+              setMenu(null);
+              copyLink(menuBlocks[0]);
+            }}
+            onDelete={() => {
+              setMenu(null);
+              deleteBlocks(menuBlocks, false);
             }}
             onCopy={() => {
               copyBlocks(menuBlocks, "copy");
@@ -787,16 +930,17 @@ export function CalendarGrid() {
             onRsvp={(status) => {
               const block = preview.block;
               if (!block.eventId) return;
-              const next = status;
-              setPreview((current) =>
-                current
-                  ? {
-                      ...current,
-                      block: { ...current.block, rsvpStatus: next },
-                    }
-                  : current,
-              );
-              rsvpBlock(block, next);
+              const before = block.rsvpStatus;
+              const show = (rsvpStatus: CalendarRsvpStatus | null) =>
+                setPreview((current) =>
+                  current
+                    ? { ...current, block: { ...current.block, rsvpStatus } }
+                    : current,
+                );
+              show(status);
+              void rsvpBlocks([block], status).then((done) => {
+                if (!done) show(before);
+              });
             }}
           />
         ) : null}
@@ -954,9 +1098,9 @@ async function moveBlock(
         start: start.toISOString(),
         end: end.toISOString(),
         allDay: arg.event.allDay,
+        // ⌘ + drag emails the guests; ⌘⇧ + drag (and a plain drag) stays silent.
+        ...(notifiesGuests(arg.jsEvent) ? { notifyGuests: true } : {}),
       },
-      // Shift while dragging changes just this occurrence, no prompt.
-      arg.jsEvent.shiftKey ? "instance" : undefined,
     );
     if (!saved) arg.revert();
   } catch {
@@ -1004,9 +1148,9 @@ async function resizeBlock(
         start: start.toISOString(),
         end: end.toISOString(),
         allDay: arg.event.allDay,
+        // ⌘ + drag emails the guests; ⌘⇧ + drag (and a plain drag) stays silent.
+        ...(notifiesGuests(arg.jsEvent) ? { notifyGuests: true } : {}),
       },
-      // Shift while dragging changes just this occurrence, no prompt.
-      arg.jsEvent.shiftKey ? "instance" : undefined,
     );
     if (!saved) arg.revert();
   } catch {
@@ -1175,7 +1319,7 @@ type CalendarEditEvent = (
   eventId: string,
   originalStart: string | null,
   body: Record<string, unknown>,
-  scope?: "instance",
+  scope?: SeriesScope,
 ) => Promise<unknown>;
 
 /** The occurrence a clicked block stands for (its original start), when it repeats. */
@@ -1216,3 +1360,28 @@ interface ContextMenuState {
   /** Where Paste puts the clipboard: the slot that was right-clicked. */
   anchor: Date | null;
 }
+
+function notifiesGuests(event: MouseEvent) {
+  return (event.metaKey || event.ctrlKey) && !event.shiftKey;
+}
+
+/** The Going? answer all event blocks share (no answer counts as yes); null when mixed. */
+function sharedRsvp(items: CalendarBlock[]) {
+  const answers = new Set(
+    items
+      .filter((block) => block.kind === "event")
+      .map((block) => block.rsvpStatus ?? "yes"),
+  );
+  return answers.size === 1 ? ([...answers][0] ?? null) : null;
+}
+
+function eventPath(block: CalendarBlock) {
+  const eventId = block.originalStart ? block.seriesEventId : block.eventId;
+  if (!eventId) return null;
+  const search = block.originalStart
+    ? `?occurrence=${encodeURIComponent(block.originalStart)}`
+    : "";
+  return `${CALENDAR_PATH}/events/${eventId}${search}`;
+}
+
+const CALENDAR_PATH = "/planning/calendar";

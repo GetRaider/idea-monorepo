@@ -873,10 +873,15 @@ export const todexClient = {
         ),
       remove: (
         eventId: string,
-        query?: { scope?: "instance" | "series"; originalStart?: string },
+        query?: {
+          scope?: "instance" | "series";
+          originalStart?: string;
+          notifyGuests?: boolean;
+        },
       ) => {
         const search = new URLSearchParams();
         if (query?.scope) search.set("scope", query.scope);
+        if (query?.notifyGuests) search.set("notifyGuests", "true");
         if (query?.originalStart)
           search.set("originalStart", query.originalStart);
         const suffix = search.size > 0 ? `?${search}` : "";

@@ -33,3 +33,47 @@ export function dateAtPoint(x: number, y: number) {
   const fraction = rect.height > 0 ? (y - rect.top) / rect.height : 0;
   return dateFromSlot(column.dataset.date ?? "", lane.dataset.time ?? "", fraction);
 }
+
+/**
+ * Blocks a ⇧-drag over the grid covers: on each day from the selection's start
+ * day to its end day, those overlapping the selected hours.
+ */
+export function blocksInSelection<T extends { start: Date; end: Date }>(
+  blocks: readonly T[],
+  start: Date,
+  end: Date,
+) {
+  const firstDay = dayStart(start).getTime();
+  const lastDay = dayStart(new Date(end.getTime() - 1)).getTime();
+  const fromMinute = minuteOfDay(start);
+  const toMinute = minuteOfDay(end) || 24 * 60;
+  return blocks.filter((block) => {
+    const day = dayStart(block.start).getTime();
+    if (day < firstDay || day > lastDay) return false;
+    const blockFrom = minuteOfDay(block.start);
+    const blockTo =
+      dayStart(block.end).getTime() > day ? 24 * 60 : minuteOfDay(block.end);
+    return blockFrom < toMinute && blockTo > fromMinute;
+  });
+}
+
+/** The latest block starting before `reference` (⇧N), or null. */
+export function previousBlock<T extends { start: Date }>(
+  blocks: readonly T[],
+  reference: Date,
+) {
+  let found: T | null = null;
+  for (const block of blocks) {
+    if (block.start.getTime() >= reference.getTime()) continue;
+    if (!found || block.start.getTime() > found.start.getTime()) found = block;
+  }
+  return found;
+}
+
+function dayStart(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function minuteOfDay(date: Date) {
+  return date.getHours() * 60 + date.getMinutes();
+}

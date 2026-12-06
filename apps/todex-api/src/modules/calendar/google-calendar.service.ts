@@ -95,7 +95,13 @@ export class GoogleCalendarService {
     }
   }
 
-  async pushEvent(userId: string, workspaceId: string, eventId: string) {
+  /** `notify` emails the guests about the change; by default Google sends nothing. */
+  async pushEvent(
+    userId: string,
+    workspaceId: string,
+    eventId: string,
+    options: GuestUpdates = {},
+  ) {
     const status = await this.status(userId);
     if (!status.enabled || status.needsConsent) return;
     const [row] = await this.db
@@ -114,7 +120,14 @@ export class GoogleCalendarService {
       const token = await this.accessToken(account);
       const email = await this.userEmail(userId);
       const integration = await this.ensureIntegration(userId);
-      await this.pushRow(token, integration.calendarId, email, workspaceId, row);
+      await this.pushRow(
+        token,
+        integration.calendarId,
+        email,
+        workspaceId,
+        row,
+        sendUpdates(options),
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : "Google push failed";
       this.logger.warn(message);
@@ -282,10 +295,13 @@ export class GoogleCalendarService {
     email: string,
     workspaceId: string,
     row: CalendarEventRow,
+    updates: GoogleSendUpdates = "none",
   ) {
     if (row.cancelled) {
       const targetId = await this.googleIdForRow(workspaceId, row);
-      if (targetId) await this.removeGoogle(accessToken, calendarId, targetId);
+      if (targetId) {
+        await this.removeGoogle(accessToken, calendarId, targetId, updates);
+      }
       return;
     }
     if (!row.organizerSelf) {
@@ -303,7 +319,7 @@ export class GoogleCalendarService {
       method: pathId ? "patch" : "post",
       accessToken,
       path,
-      query: { sendUpdates: "none" },
+      query: { sendUpdates: updates },
       body,
       etag: pathId ? row.googleEtag : null,
     });
@@ -351,7 +367,12 @@ export class GoogleCalendarService {
     });
   }
 
-  async removeEvent(userId: string, workspaceId: string, row: CalendarEventRow) {
+  async removeEvent(
+    userId: string,
+    workspaceId: string,
+    row: CalendarEventRow,
+    options: GuestUpdates = {},
+  ) {
     const status = await this.status(userId);
     if (!status.enabled || status.needsConsent || !row.organizerSelf) return;
     const account = await this.googleAccount(userId);
@@ -360,19 +381,25 @@ export class GoogleCalendarService {
     const integration = await this.ensureIntegration(userId);
     const targetId = await this.googleIdForRow(workspaceId, row);
     if (!targetId) return;
-    await this.removeGoogle(token, integration.calendarId, targetId);
+    await this.removeGoogle(
+      token,
+      integration.calendarId,
+      targetId,
+      sendUpdates(options),
+    );
   }
 
   private async removeGoogle(
     accessToken: string,
     calendarId: string,
     googleEventId: string,
+    updates: GoogleSendUpdates = "none",
   ) {
     const response = await googleCalendarRequest({
       method: "delete",
       accessToken,
       path: `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(googleEventId)}`,
-      query: { sendUpdates: "none" },
+      query: { sendUpdates: updates },
     });
     if (response.status === 404 || response.status === 410) return;
     if (response.status >= 400) {
@@ -591,4 +618,15 @@ function googleError(data: unknown, status: number): string {
     if (error?.message) return error.message;
   }
   return `Google Calendar request failed (${status})`;
+}
+
+function sendUpdates(options: GuestUpdates): GoogleSendUpdates {
+  return options.notify ? "all" : "none";
+}
+
+type GoogleSendUpdates = "all" | "none";
+
+export interface GuestUpdates {
+  /** Email the guests about this change. */
+  notify?: boolean;
 }

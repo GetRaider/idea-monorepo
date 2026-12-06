@@ -429,7 +429,7 @@
     transparent;
 }
 
-/* Cmd/Ctrl-click selection and cut blocks waiting to be pasted. */
+/* Cut blocks waiting to be pasted. */
 /* Selected (clicked or Cmd-clicked): the block lights up. */
 .todex-calendar .fc-event.todex-cal-selected {
   z-index: 6;

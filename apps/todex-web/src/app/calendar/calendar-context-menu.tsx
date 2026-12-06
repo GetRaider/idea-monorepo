@@ -1,7 +1,14 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { ClipboardPaste, Copy, Scissors } from "lucide-react";
+import {
+  ClipboardPaste,
+  Copy,
+  CopyPlus,
+  Link2,
+  Scissors,
+  Trash2,
+} from "lucide-react";
 import type { CalendarRsvpStatus } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
@@ -10,24 +17,33 @@ export function CalendarContextMenu({
   menu,
   count,
   canRsvp,
+  rsvp,
   canCut,
   canPaste,
   onRsvp,
   onCopy,
   onCut,
   onPaste,
+  onDuplicate,
+  onCopyLink,
+  onDelete,
   onClose,
 }: {
   menu: { left: number; top: number };
   /** Blocks the menu acts on; 0 for an empty slot. */
   count: number;
   canRsvp: boolean;
+  /** The answer the events share, highlighted; null when they differ. */
+  rsvp: CalendarRsvpStatus | null;
   canCut: boolean;
   canPaste: boolean;
   onRsvp: (status: CalendarRsvpStatus) => void;
   onCopy: () => void;
   onCut: () => void;
   onPaste: () => void;
+  onDuplicate: () => void;
+  onCopyLink: () => void;
+  onDelete: () => void;
   onClose: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -67,8 +83,14 @@ export function CalendarContextMenu({
             <button
               key={option.value}
               type="button"
-              role="menuitem"
-              className="h-6 rounded-md px-2 text-xs font-medium hover:bg-muted"
+              role="menuitemradio"
+              aria-checked={rsvp === option.value}
+              className={cn(
+                "h-6 rounded-md px-2 text-xs font-medium",
+                rsvp === option.value
+                  ? "bg-accent text-foreground"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground",
+              )}
               onClick={() => onRsvp(option.value)}
             >
               {option.label}
@@ -81,6 +103,10 @@ export function CalendarContextMenu({
         <>
           <MenuItem icon={Copy} label="Copy" shortcut="⌘C" onClick={onCopy} />
           <MenuItem icon={Scissors} label="Cut" shortcut="⌘X" disabled={!canCut} onClick={onCut} />
+          <MenuItem icon={CopyPlus} label="Duplicate" shortcut="⌘D" onClick={onDuplicate} />
+          {count === 1 ? (
+            <MenuItem icon={Link2} label="Copy link" shortcut="⌘L" onClick={onCopyLink} />
+          ) : null}
         </>
       ) : null}
       <MenuItem
@@ -90,6 +116,12 @@ export function CalendarContextMenu({
         disabled={!canPaste}
         onClick={onPaste}
       />
+      {count > 0 && canCut ? (
+        <>
+          <div className="mx-1 my-0.5 h-px bg-border" />
+          <MenuItem icon={Trash2} label="Delete" shortcut="⌘⌫" onClick={onDelete} />
+        </>
+      ) : null}
     </div>
   );
 }

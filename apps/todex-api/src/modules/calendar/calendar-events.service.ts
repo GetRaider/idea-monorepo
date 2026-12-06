@@ -131,6 +131,7 @@ export class CalendarEventsService {
   ) {
     const existing = await this.require(workspaceId, eventId);
     this.assertWritable(existing, body);
+    const guests = { notify: body.notifyGuests === true };
     if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
     const nextAllDay = body.allDay ?? existing.allDay;
     const nextStart = body.start ? new Date(body.start) : existing.start;
@@ -176,8 +177,8 @@ export class CalendarEventsService {
           .for("update");
         return this.upsertException(tx, workspaceId, existing, body);
       });
-      await this.googleCalendar.pushEvent(userId, workspaceId, existing.id);
-      await this.googleCalendar.pushEvent(userId, workspaceId, exception.id);
+      await this.googleCalendar.pushEvent(userId, workspaceId, existing.id, guests);
+      await this.googleCalendar.pushEvent(userId, workspaceId, exception.id, guests);
       return mapCalendarEvent(exception);
     }
     const now = new Date();
@@ -226,7 +227,7 @@ export class CalendarEventsService {
         })
         .where(eq(calendarEvents.id, existing.id));
     });
-    await this.googleCalendar.pushEvent(userId, workspaceId, existing.id);
+    await this.googleCalendar.pushEvent(userId, workspaceId, existing.id, guests);
     return this.get(workspaceId, existing.id);
   }
 
@@ -237,6 +238,7 @@ export class CalendarEventsService {
     query: DeleteCalendarEventQuery,
   ) {
     const existing = await this.require(workspaceId, eventId);
+    const guests = { notify: query.notifyGuests === true };
     if (query.scope === "instance" && isSeriesMaster(existing)) {
       if (!query.originalStart) {
         throw new BadRequestException("originalStart is required");
@@ -257,11 +259,11 @@ export class CalendarEventsService {
         .from(calendarEvents)
         .where(eq(calendarEvents.id, exception.id));
       if (cancelled) {
-        await this.googleCalendar.pushEvent(userId, workspaceId, cancelled.id);
+        await this.googleCalendar.pushEvent(userId, workspaceId, cancelled.id, guests);
       }
       return;
     }
-    await this.googleCalendar.removeEvent(userId, workspaceId, existing);
+    await this.googleCalendar.removeEvent(userId, workspaceId, existing, guests);
     await this.db.transaction(async (tx) => {
       await this.relations.deleteTouching(tx, workspaceId, [
         { type: RelationEntityType.EVENT, ids: [existing.id] },
@@ -363,8 +365,9 @@ export class CalendarEventsService {
         updatedAt: now,
       });
     });
-    await this.googleCalendar.pushEvent(userId, workspaceId, master.id);
-    await this.googleCalendar.pushEvent(userId, workspaceId, id);
+    const guests = { notify: body.notifyGuests === true };
+    await this.googleCalendar.pushEvent(userId, workspaceId, master.id, guests);
+    await this.googleCalendar.pushEvent(userId, workspaceId, id, guests);
     return this.get(workspaceId, id);
   }
 

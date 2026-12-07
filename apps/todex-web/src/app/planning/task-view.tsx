@@ -118,6 +118,7 @@ import {
   STATUS_ORDER,
 } from "./task-helpers";
 import { collectDescendantIds } from "./task-selection";
+import { DeleteTaskDialog, type DeleteTaskScope } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -271,7 +272,8 @@ export function TaskView() {
             onDuplicate={() =>
               void duplicateTask(selectedTask, queryClient, setSelectedTaskId)
             }
-            onDelete={() => removeTask(selectedTask.id)}
+            repeats={Boolean(selectedTask.seriesId)}
+            onDelete={(scope) => removeTask(selectedTask.id, scope)}
           />
           {isLargeScreen ? (
             <PagerButton
@@ -1819,14 +1821,16 @@ function AcceptanceCriterionRow({
 
 function TaskViewMenu({
   summary,
+  repeats,
   onEnqueue,
   onDuplicate,
   onDelete,
 }: {
   summary: string;
+  repeats: boolean;
   onEnqueue: () => void;
   onDuplicate: () => void;
-  onDelete: () => void;
+  onDelete: (scope: DeleteTaskScope) => void;
 }) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
@@ -1853,12 +1857,11 @@ function TaskViewMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {isDeleteOpen ? (
-        <ConfirmDialog
-          title="Delete task"
+        <DeleteTaskDialog
           description={`Delete "${summary}"?`}
-          confirmLabel="Delete"
+          repeats={repeats}
           onClose={() => setIsDeleteOpen(false)}
-          onConfirm={onDelete}
+          onDelete={onDelete}
         />
       ) : null}
     </>

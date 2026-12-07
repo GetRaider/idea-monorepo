@@ -389,6 +389,7 @@ export class RecurrenceService {
           .set({
             originSeriesId: instance.originSeriesId || series.id,
             seriesId: null,
+            recurrence: null,
             updatedAt: new Date(),
           })
           .where(eq(tasks.id, instance.id));

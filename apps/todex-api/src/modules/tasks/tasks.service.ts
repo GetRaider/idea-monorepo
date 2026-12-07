@@ -5,7 +5,18 @@ import {
   Injectable,
   Optional,
 } from "@nestjs/common";
-import { and, asc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -665,7 +676,18 @@ export class TasksService {
           })
           .onConflictDoNothing();
       }
+      if (body.scope === "series" && existing.seriesId) {
+        await this.removeOpenCopies(
+          tx,
+          workspaceId,
+          existing,
+          body.transitionId,
+        );
+      }
     });
+    if (body.scope === "series" && existing.seriesId && this.recurrence) {
+      await this.recurrence.deleteSeries(workspaceId, existing.seriesId);
+    }
     if (!existing.parentTaskId) {
       const ids = (
         await this.rootIds(workspaceId, existing.spaceId, existing.status)
@@ -674,6 +696,40 @@ export class TasksService {
     }
     await this.workspaceService.bumpUpdatedAt(workspaceId);
     await this.scheduleIndex(workspaceId, existing.id, true);
+  }
+
+  /** Deletes the series' other unfinished copies; done ones stay as history. */
+  private async removeOpenCopies(
+    tx: NodePgDatabase,
+    workspaceId: string,
+    task: TaskRow,
+    transitionId: string,
+  ) {
+    const copies = await tx
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.seriesId, task.seriesId!),
+          ne(tasks.id, task.id),
+          notInArray(tasks.status, [TaskStatus.DONE, TaskStatus.CANCELLED]),
+        ),
+      );
+    for (const copy of copies) {
+      await this.commitLifecycle(tx, {
+        workspaceId,
+        task: copy,
+        action: "delete",
+        version: copy.version,
+        transitionId,
+      });
+      await this.relations.deleteTouching(tx, workspaceId, [
+        {
+          type: RelationEntityType.TASK,
+          ids: await this.descendantIds(copy.id),
+        },
+      ]);
+    }
   }
 
   async readIndexText(

@@ -195,7 +195,10 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
         summary: "Shipped",
         estimation: 30,
         scheduleSlots: [
-          { startAt: "2031-08-01T08:00:00.000Z", endAt: "2031-08-01T08:30:00.000Z" },
+          {
+            startAt: "2031-08-01T08:00:00.000Z",
+            endAt: "2031-08-01T08:30:00.000Z",
+          },
         ],
       }),
       userId,
@@ -233,7 +236,10 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
         estimation: 60,
         recurrence: rule,
         scheduleSlots: [
-          { startAt: "2031-09-01T10:00:00.000Z", endAt: "2031-09-01T11:00:00.000Z" },
+          {
+            startAt: "2031-09-01T10:00:00.000Z",
+            endAt: "2031-09-01T11:00:00.000Z",
+          },
         ],
       }),
       userId,
@@ -268,7 +274,10 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
           end: { type: "never" },
         },
         scheduleSlots: [
-          { startAt: "2031-10-01T10:00:00.000Z", endAt: "2031-10-01T11:00:00.000Z" },
+          {
+            startAt: "2031-10-01T10:00:00.000Z",
+            endAt: "2031-10-01T11:00:00.000Z",
+          },
         ],
       }),
       userId,
@@ -285,7 +294,9 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
       ],
     });
     const live = (task: typeof moved) =>
-      task.scheduleSlots.filter((slot) => !slot.retiredAt).map((slot) => slot.startAt);
+      task.scheduleSlots
+        .filter((slot) => !slot.retiredAt)
+        .map((slot) => slot.startAt);
     expect(live(moved)).toEqual(["2031-10-02T14:00:00.000Z"]);
     expect(live(await tasksService.get(workspaceId, created.id))).toEqual([
       "2031-10-02T14:00:00.000Z",
@@ -306,7 +317,10 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
           end: { type: "never" },
         },
         scheduleSlots: [
-          { startAt: "2031-11-01T10:00:00.000Z", endAt: "2031-11-01T10:30:00.000Z" },
+          {
+            startAt: "2031-11-01T10:00:00.000Z",
+            endAt: "2031-11-01T10:30:00.000Z",
+          },
         ],
       }),
       userId,
@@ -329,7 +343,9 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     expect(next?.status).toBe("todo");
     expect(next?.occurrenceAnchor).toBe("2031-11-02T10:00:00.000Z");
     expect(
-      next?.scheduleSlots.filter((slot) => !slot.retiredAt).map((slot) => slot.startAt),
+      next?.scheduleSlots
+        .filter((slot) => !slot.retiredAt)
+        .map((slot) => slot.startAt),
     ).toEqual(["2031-11-02T10:00:00.000Z"]);
   });
 
@@ -414,5 +430,54 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     );
     expect(left).toEqual([]);
   });
-});
 
+  it("deletes the whole series and keeps done copies as history", async () => {
+    const start = new Date(Date.now() - 2 * 24 * 60 * 60_000);
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Daily cleanup",
+        estimation: 15,
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+        scheduleSlots: [
+          {
+            startAt: start.toISOString(),
+            endAt: new Date(start.getTime() + 15 * 60_000).toISOString(),
+          },
+        ],
+      }),
+      userId,
+    );
+    const first = await tasksService.get(workspaceId, created.id);
+    const seriesId = first.seriesId;
+    await recurrence.materializeDue(workspaceId);
+    await tasksService.update(workspaceId, created.id, {
+      version: first.version,
+      status: "done",
+      transitionId: randomUUID(),
+    });
+    const open = (await tasksService.list(workspaceId, { spaceId })).filter(
+      (task) => task.seriesId === seriesId && task.status === "todo",
+    );
+    expect(open.length).toBeGreaterThan(1);
+
+    await tasksService.remove(workspaceId, open[0]!.id, {
+      version: open[0]!.version,
+      transitionId: randomUUID(),
+      scope: "series",
+    });
+    await recurrence.materializeDue(workspaceId);
+    const left = (await tasksService.list(workspaceId, { spaceId })).filter(
+      (task) => task.summary === "Daily cleanup",
+    );
+    expect(left.map((task) => task.id)).toEqual([created.id]);
+    expect(left[0]?.seriesId).toBeNull();
+    expect(left[0]?.recurrence).toBeNull();
+  });
+});

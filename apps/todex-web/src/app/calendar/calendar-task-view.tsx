@@ -15,6 +15,7 @@ import {
   SidePanel,
   TitleField,
 } from "./calendar-panel-ui";
+import { DeleteTaskDialog } from "../planning/delete-task-dialog";
 import { TaskFieldRows } from "./calendar-task-card";
 import { taskPatch, type TaskDraft } from "./calendar-task-helpers";
 
@@ -48,6 +49,7 @@ function TaskEditor({ task }: { task: Task }) {
   const [saved] = useState(() => savedDraft(task, slot));
   const [draft, setDraft] = useState<TaskDraft>(saved);
   const [pending, setPending] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const patch = taskPatch(draft, saved);
   const dirty = Object.keys(patch).length > 0;
   const canSave =
@@ -79,9 +81,7 @@ function TaskEditor({ task }: { task: Task }) {
         <>
           <PanelIconButton
             label="Delete task"
-            onClick={() => {
-              void removeTask(task.id).then(() => closeTask());
-            }}
+            onClick={() => setDeleteOpen(true)}
           >
             <Trash2 size={15} />
           </PanelIconButton>
@@ -140,6 +140,16 @@ function TaskEditor({ task }: { task: Task }) {
           )}
         </div>
       </form>
+      {deleteOpen ? (
+        <DeleteTaskDialog
+          description={`Delete "${task.summary}"?`}
+          repeats={Boolean(task.seriesId)}
+          onClose={() => setDeleteOpen(false)}
+          onDelete={(scope) =>
+            removeTask(task.id, scope).then(() => closeTask())
+          }
+        />
+      ) : null}
     </SidePanel>
   );
 }

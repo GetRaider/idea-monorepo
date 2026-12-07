@@ -32,6 +32,7 @@ import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 import { deviceTimeZone } from "./calendar-datetime";
 import { startGooglePulling } from "./google-pull-poller";
 import { repeatCandidates } from "./calendar-task-events";
+import type { DeleteTaskScope } from "../planning/delete-task-dialog";
 import {
   SeriesScopeDialog,
   seriesEditRequest,
@@ -81,7 +82,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     taskRepeat: boolean;
     resolve: (scope: SeriesScope | null) => void;
   } | null>(null);
-  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [selectedSessionId, setSelectedSessionId] = useState<string | null>(
+    null,
+  );
   const routeEventId = eventIdFromPath(pathname);
   const occurrence = searchParams.get("occurrence");
   const selectedTaskId = routeEventId ? null : searchParams.get("task");
@@ -148,7 +151,13 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     .map((board) => `${board.id}:${board.color}`)
     .join(",");
   const sessionsQuery = useQuery({
-    queryKey: ["calendar-sessions", range.from, range.to, timeZone, spaceColorKey],
+    queryKey: [
+      "calendar-sessions",
+      range.from,
+      range.to,
+      timeZone,
+      spaceColorKey,
+    ],
     enabled: mode === "actual" || mode === "both",
     queryFn: () =>
       todexClient.execution.calendar({
@@ -229,7 +238,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const invalidateLocks = () =>
     queryClient.invalidateQueries({ queryKey: ["calendar-autoscale-locks"] });
   const createLock = useMutation({
-    mutationFn: (input: { eventId: string; fromDate: string; untilDate: string | null }) =>
+    mutationFn: (input: {
+      eventId: string;
+      fromDate: string;
+      untilDate: string | null;
+    }) =>
       todexClient.calendar.autoscaleLocks.create(input.eventId, {
         fromDate: input.fromDate,
         untilDate: input.untilDate,
@@ -318,7 +331,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         description: body.description ?? "",
         estimation: Math.max(
           1,
-          Math.round((Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000),
+          Math.round(
+            (Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000,
+          ),
         ),
         scheduleSlots: [{ startAt: body.startAt, endAt: body.endAt }],
         recurrence: body.recurrence ?? null,
@@ -377,12 +392,19 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     onError: () => toast.error("Could not update the task"),
   });
   const removeTask = useMutation({
-    mutationFn: (taskId: string) => {
+    mutationFn: ({
+      taskId,
+      scope,
+    }: {
+      taskId: string;
+      scope?: DeleteTaskScope;
+    }) => {
       const task = (tasksQuery.data ?? []).find((item) => item.id === taskId);
       if (!task) throw new Error("Task version is missing");
       return todexClient.tasks.remove(taskId, {
         version: task.version,
         transitionId: crypto.randomUUID(),
+        scope,
       });
     },
     onSuccess: async () => {
@@ -422,13 +444,16 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
-  const askScope = useCallback(async (canSplit: boolean, taskRepeat = false) => {
-    const scope = await new Promise<SeriesScope | null>((resolve) =>
-      setScopePrompt({ canSplit, taskRepeat, resolve }),
-    );
-    setScopePrompt(null);
-    return scope;
-  }, []);
+  const askScope = useCallback(
+    async (canSplit: boolean, taskRepeat = false) => {
+      const scope = await new Promise<SeriesScope | null>((resolve) =>
+        setScopePrompt({ canSplit, taskRepeat, resolve }),
+      );
+      setScopePrompt(null);
+      return scope;
+    },
+    [],
+  );
 
   const editEvent = useCallback(
     async (
@@ -453,11 +478,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         });
       }
       // New one-off tasks: the choice also says whether they repeat with the event.
-      const oneOff = repeatCandidates(body, row.taskScope, tasksQuery.data ?? []);
+      const oneOff = repeatCandidates(
+        body,
+        row.taskScope,
+        tasksQuery.data ?? [],
+      );
       const rule = master.recurrence;
       const taskRepeat = oneOff.length > 0 && rule != null;
-      const scope =
-        forceScope ?? (await askScope(Boolean(rule), taskRepeat));
+      const scope = forceScope ?? (await askScope(Boolean(rule), taskRepeat));
       if (!scope) return null;
       if (scope === "instance" && row.seriesEventId) {
         return updateEvent.mutateAsync({
@@ -584,7 +612,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
             });
           } catch (error) {
             toast.error(
-              error instanceof Error ? error.message : "Could not apply the rescale",
+              error instanceof Error
+                ? error.message
+                : "Could not apply the rescale",
             );
             // The day may have changed since the preview; show the current plan.
             const fresh = await todexClient.calendar.autoscale
@@ -611,13 +641,15 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         },
         openComposer: (next) => {
           setComposer(next);
-          if (routeEventId || searchParams.get("task")) router.push(CALENDAR_HOME);
+          if (routeEventId || searchParams.get("task"))
+            router.push(CALENDAR_HOME);
         },
         closeComposer: () => setComposer(null),
         openSession: (sessionId) => {
           setComposer(null);
           setSelectedSessionId(sessionId);
-          if (routeEventId || searchParams.get("task")) router.push(CALENDAR_HOME);
+          if (routeEventId || searchParams.get("task"))
+            router.push(CALENDAR_HOME);
         },
         closeSession: () => setSelectedSessionId(null),
         openEvent: (eventId, originalStart) => {
@@ -655,12 +687,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         createTask: (body) => createTask.mutateAsync(body),
         updateTask: (taskId, patch) =>
           updateTask.mutateAsync({ taskId, ...patch }),
-        removeTask: (taskId) => removeTask.mutateAsync(taskId).then(() => undefined),
+        removeTask: (taskId, scope) =>
+          removeTask.mutateAsync({ taskId, scope }).then(() => undefined),
         updateSessionTitle: (sessionId, title) =>
-          todexClient.execution.updateSession(sessionId, { title }).then(async (sessions) => {
-            await queryClient.invalidateQueries({ queryKey: ["calendar-sessions"] });
-            return sessions;
-          }),
+          todexClient.execution
+            .updateSession(sessionId, { title })
+            .then(async (sessions) => {
+              await queryClient.invalidateQueries({
+                queryKey: ["calendar-sessions"],
+              });
+              return sessions;
+            }),
       },
     }),
     [
@@ -906,7 +943,7 @@ interface CalendarContextValue {
       },
     ) => Promise<Task>;
     /** Deletes the task itself, not just its calendar slot. */
-    removeTask: (taskId: string) => Promise<void>;
+    removeTask: (taskId: string, scope?: DeleteTaskScope) => Promise<void>;
     updateSessionTitle: (sessionId: string, title: string) => Promise<unknown>;
   };
 }

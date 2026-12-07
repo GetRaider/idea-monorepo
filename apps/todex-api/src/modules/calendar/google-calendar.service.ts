@@ -6,7 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { httpClient } from "@repo/api/helpers";
-import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   formatGoogleTaskDescription,
   type GooglePullResult,
@@ -95,6 +95,7 @@ export class GoogleCalendarService {
         workspaceId,
       );
       await this.pushUnlinked(token, integration.calendarId, email, workspaceId);
+      await this.refreshOwnEvents(token, integration.calendarId, email, workspaceId);
       await this.pushScheduledTasks(token, integration.calendarId, workspaceId);
       return this.status(userId);
     } catch (error) {
@@ -333,7 +334,16 @@ export class GoogleCalendarService {
    * private property, so no ids are stored: slots pair with mirrors in start order,
    * extra slots are added and extra mirrors deleted. Errors are logged, never thrown.
    */
-  async pushTask(userId: string, workspaceId: string, taskId: string) {
+  /**
+   * Syncs a task's own mirrors and, unless the caller is that event's save
+   * already pushing it, the events whose scope lists the task.
+   */
+  async pushTask(
+    userId: string,
+    workspaceId: string,
+    taskId: string,
+    options: { withEvents?: boolean } = {},
+  ) {
     try {
       const status = await this.status(userId);
       if (!status.enabled || status.needsConsent) return;
@@ -342,6 +352,12 @@ export class GoogleCalendarService {
       const token = await this.accessToken(account);
       const integration = await this.ensureIntegration(userId);
       await this.syncTaskMirrors(token, integration.calendarId, workspaceId, taskId);
+      // Events listing the task show its status and estimate, so they follow too.
+      if (options.withEvents === false) return;
+      const email = await this.selfEmail(userId, token);
+      for (const row of await this.ownEventsWithTask(workspaceId, taskId)) {
+        await this.pushRow(token, integration.calendarId, email, workspaceId, row);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : "Google task push failed";
       this.logger.warn(message);
@@ -466,6 +482,37 @@ export class GoogleCalendarService {
       );
     const pending = rows.filter((row) => !row.googleEventId && !row.seriesEventId);
     for (const row of pending) {
+      await this.pushRow(accessToken, calendarId, email, workspaceId, row);
+    }
+  }
+
+  /**
+   * Re-sends our own current events so Google gets what Todex writes now (RSVP,
+   * props, task scope) without waiting for each one to be edited.
+   */
+  private async refreshOwnEvents(
+    accessToken: string,
+    calendarId: string,
+    email: string,
+    workspaceId: string,
+  ) {
+    const since = new Date(Date.now() - TASK_SYNC_PAST_MS);
+    const rows = await this.db
+      .select()
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.workspaceId, workspaceId),
+          eq(calendarEvents.organizerSelf, true),
+          eq(calendarEvents.cancelled, false),
+          isNotNull(calendarEvents.googleEventId),
+          isNull(calendarEvents.seriesEventId),
+        ),
+      );
+    const current = rows.filter(
+      (row) => row.end > since || Boolean(row.recurrence || row.rawRrule),
+    );
+    for (const row of current) {
       await this.pushRow(accessToken, calendarId, email, workspaceId, row);
     }
   }
@@ -708,6 +755,21 @@ export class GoogleCalendarService {
       .from(tasks)
       .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, ids)));
     return ids.flatMap((id) => rows.filter((row) => row.id === id));
+  }
+
+  private async ownEventsWithTask(workspaceId: string, taskId: string) {
+    return this.db
+      .select()
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.workspaceId, workspaceId),
+          eq(calendarEvents.organizerSelf, true),
+          eq(calendarEvents.cancelled, false),
+          isNotNull(calendarEvents.googleEventId),
+          sql`${calendarEvents.taskScope} @> ${JSON.stringify([taskId])}::jsonb`,
+        ),
+      );
   }
 
   /** A task on a live event's scope is shown inside that event, not as its own mirror. */

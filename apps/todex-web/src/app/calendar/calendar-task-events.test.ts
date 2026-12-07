@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent, CalendarTaskLink } from "@repo/api/todex";
+import type { CalendarEvent, CalendarTaskLink, Task } from "@repo/api/todex";
 
-import { eventLinkOptions, linkedEventPatch } from "./calendar-task-events";
+import {
+  addedOneOffTasks,
+  eventLinkOptions,
+  isScopeOnlyEdit,
+  linkedEventPatch,
+  scopeLoad,
+  scopeTasksForOccurrence,
+  taskEventLabel,
+} from "./calendar-task-events";
 
 const task = { id: "task-1", spaceId: "space-a" };
 
@@ -101,5 +109,107 @@ describe("linkedEventPatch", () => {
     ).toEqual({
       taskScope: ["x"],
     });
+  });
+});
+
+describe("addedOneOffTasks", () => {
+  const tasks = [
+    { id: "one", recurrence: null, seriesId: null },
+    { id: "repeat", recurrence: null, seriesId: "series-1" },
+    { id: "rule", recurrence: { frequency: "daily" }, seriesId: null },
+  ] as unknown as Task[];
+
+  it("lists newly linked tasks that don't repeat", () => {
+    expect(
+      addedOneOffTasks(["old", "one", "repeat", "rule"], ["old"], tasks),
+    ).toEqual(["one"]);
+  });
+});
+
+describe("isScopeOnlyEdit", () => {
+  it("is true when only the task scope (and guest notice) changes", () => {
+    expect(isScopeOnlyEdit({ taskScope: ["a"], notifyGuests: true })).toBe(true);
+    expect(isScopeOnlyEdit({ taskScope: ["a"], title: "x" })).toBe(false);
+    expect(isScopeOnlyEdit({ title: "x" })).toBe(false);
+  });
+});
+
+describe("scopeLoad", () => {
+  it("adds up open tasks' estimates against the event length", () => {
+    expect(
+      scopeLoad(
+        [
+          { estimation: 60, status: "todo" },
+          { estimation: 45, status: "in_progress" },
+          { estimation: 30, status: "done" },
+        ],
+        "2026-12-08T10:00:00.000Z",
+        "2026-12-08T11:30:00.000Z",
+      ),
+    ).toEqual({ plannedMinutes: 105, eventMinutes: 90, overMinutes: 15 });
+  });
+});
+
+describe("taskEventLabel", () => {
+  const now = new Date("2026-12-07T12:00:00.000Z");
+  const base = { taskId: "t", taskSeriesId: null, eventId: "e" };
+
+  it("names the next linked event with its day and time", () => {
+    expect(
+      taskEventLabel(
+        "t",
+        [
+          { ...base, title: "Old", start: "2026-12-01T10:00:00.000Z", recurring: false },
+          { ...base, title: "Review", start: "2026-12-08T10:00:00.000Z", recurring: false },
+        ],
+        now,
+        "UTC",
+      ),
+    ).toBe("Review · Tue 10:00");
+  });
+
+  it("says a repeating event repeats", () => {
+    expect(
+      taskEventLabel(
+        "t",
+        [{ ...base, title: "Job Search", start: "2026-12-01T10:00:00.000Z", recurring: true }],
+        now,
+        "UTC",
+      ),
+    ).toBe("Job Search · Repeats");
+  });
+
+  it("is null for a task on no event", () => {
+    expect(taskEventLabel("t", [], now, "UTC")).toBeNull();
+  });
+});
+
+describe("scopeTasksForOccurrence", () => {
+  const tasks = [
+    { id: "first", seriesId: "s", occurrenceAnchor: "2026-12-07T10:00:00.000Z" },
+    { id: "second", seriesId: "s", occurrenceAnchor: "2026-12-08T10:00:00.000Z" },
+    { id: "solo", seriesId: null, occurrenceAnchor: null },
+  ] as unknown as Task[];
+
+  it("shows the repeating task's occurrence for that day", () => {
+    expect(
+      scopeTasksForOccurrence(
+        ["first", "solo"],
+        tasks,
+        "2026-12-08T10:00:00.000Z",
+        "UTC",
+      ).map((row) => [row.scopeId, row.task.id]),
+    ).toEqual([
+      ["first", "second"],
+      ["solo", "solo"],
+    ]);
+  });
+
+  it("keeps the linked task when no occurrence is given", () => {
+    expect(
+      scopeTasksForOccurrence(["first"], tasks, null, "UTC").map(
+        (row) => row.task.id,
+      ),
+    ).toEqual(["first"]);
   });
 });

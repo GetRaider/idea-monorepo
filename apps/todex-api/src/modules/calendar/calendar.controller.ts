@@ -193,7 +193,10 @@ export class CalendarTemplatesController {
 @Controller("calendar/google")
 @UseGuards(WorkspaceGuard)
 export class GoogleCalendarController {
-  constructor(private readonly googleCalendar: GoogleCalendarService) {}
+  constructor(
+    private readonly googleCalendar: GoogleCalendarService,
+    private readonly events: CalendarEventsService,
+  ) {}
 
   @Get()
   status(@Req() request: WorkspaceRequest) {
@@ -201,7 +204,9 @@ export class GoogleCalendarController {
   }
 
   @Post("sync")
-  sync(@Req() request: WorkspaceRequest) {
+  async sync(@Req() request: WorkspaceRequest) {
+    // A manual sync also catches up links made before tasks followed their event.
+    await this.events.alignLinkedTasks(request.workspaceId);
     return this.googleCalendar.sync(request.userId, request.workspaceId);
   }
 

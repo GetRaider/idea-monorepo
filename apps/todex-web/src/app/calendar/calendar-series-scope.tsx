@@ -11,24 +11,35 @@ const OPTIONS: { scope: SeriesScope; label: string }[] = [
   { scope: "series", label: "All events" },
 ];
 
+/** Linking one-off tasks: anything past this event makes the task repeat with it. */
+const TASK_OPTIONS: { scope: SeriesScope; label: string }[] = [
+  { scope: "instance", label: "This event only" },
+  { scope: "following", label: "This and following · task repeats" },
+  { scope: "series", label: "All upcoming · task repeats" },
+];
+
 /** Asks which occurrences a change to a repeating event should touch. */
 export function SeriesScopeDialog({
   canSplit,
+  taskRepeat,
   onChoose,
 }: {
   /** false for series only Google can expand: "This and following" isn't offered. */
   canSplit: boolean;
+  /** The change only adds one-off tasks, which can repeat with the event. */
+  taskRepeat?: boolean;
   onChoose: (scope: SeriesScope | null) => void;
 }) {
+  const options = taskRepeat ? TASK_OPTIONS : OPTIONS;
   return (
     <Dialog
-      title="Edit repeating event"
+      title={taskRepeat ? "Add task to repeating event" : "Edit repeating event"}
       onClose={() => onChoose(null)}
       showCloseButton
       maxWidth={360}
     >
       <div className="flex flex-col gap-2 p-1">
-        {OPTIONS.filter(
+        {options.filter(
           (option) => canSplit || option.scope !== "following",
         ).map((option, index) => (
           <Button

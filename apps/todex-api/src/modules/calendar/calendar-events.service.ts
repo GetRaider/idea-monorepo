@@ -185,6 +185,58 @@ export class CalendarEventsService {
     return this.get(workspaceId, id);
   }
 
+  /** Moves every linked open task onto its event's time; later events win. */
+  async alignLinkedTasks(workspaceId: string) {
+    const rows = await this.db
+      .select()
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.workspaceId, workspaceId),
+          eq(calendarEvents.cancelled, false),
+          sql`jsonb_array_length(${calendarEvents.taskScope}) > 0`,
+        ),
+      )
+      .orderBy(asc(calendarEvents.start));
+    const now = new Date();
+    for (const row of rows) {
+      const window = scopeSlotWindow(row, now);
+      if (!window) continue;
+      const movable = await this.movableScopeTasks(
+        workspaceId,
+        row.taskScope ?? [],
+        Boolean(row.recurrence || row.rawRrule),
+      );
+      if (movable.length > 0) {
+        await alignTaskSlots(this.db, workspaceId, movable, window, now);
+      }
+    }
+  }
+
+  /**
+   * Open tasks that should take the event's time. A repeating task on a
+   * repeating event already follows it through its own series.
+   */
+  private async movableScopeTasks(
+    workspaceId: string,
+    taskIds: string[],
+    eventRepeats: boolean,
+  ) {
+    if (taskIds.length === 0) return [];
+    const rows = await this.db
+      .select({ id: tasks.id, status: tasks.status, seriesId: tasks.seriesId })
+      .from(tasks)
+      .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds)));
+    return rows
+      .filter(
+        (row) =>
+          row.status !== "done" &&
+          row.status !== "cancelled" &&
+          !(eventRepeats && row.seriesId),
+      )
+      .map((row) => row.id);
+  }
+
   /**
    * Linked tasks follow their event: their schedule moves to its time, and their own
    * Google mirrors go (or come back, for tasks taken off the scope).
@@ -199,11 +251,18 @@ export class CalendarEventsService {
     const scope = row.cancelled ? [] : (row.taskScope ?? []);
     const now = new Date();
     const window = scopeSlotWindow(row, now);
-    if (window && scope.length > 0) {
-      await alignTaskSlots(this.db, workspaceId, scope, window, now);
+    const movable = await this.movableScopeTasks(
+      workspaceId,
+      scope,
+      Boolean(row.recurrence || row.rawRrule),
+    );
+    if (window && movable.length > 0) {
+      await alignTaskSlots(this.db, workspaceId, movable, window, now);
     }
     for (const taskId of new Set([...previousScope, ...scope])) {
-      await this.googleCalendar.pushTask(userId, workspaceId, taskId);
+      await this.googleCalendar.pushTask(userId, workspaceId, taskId, {
+        withEvents: false,
+      });
     }
   }
 
@@ -366,6 +425,10 @@ export class CalendarEventsService {
       ]);
       await tx.delete(calendarEvents).where(eq(calendarEvents.id, existing.id));
     });
+    // Its tasks are on their own again, so they get their Google mirrors back.
+    for (const taskId of existing.taskScope ?? []) {
+      await this.googleCalendar.pushTask(userId, workspaceId, taskId);
+    }
   }
 
   /**

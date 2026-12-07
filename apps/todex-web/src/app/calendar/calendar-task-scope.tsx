@@ -12,6 +12,8 @@ import {
 import { TaskStatus, type Task } from "@repo/api/todex";
 
 import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
+import { deviceTimeZone } from "./calendar-datetime";
+import { scopeLoad, scopeTasksForOccurrence } from "./calendar-task-events";
 
 /**
  * Tasks this event works on, in order: drag the grip to reorder, × to unlink.
@@ -25,6 +27,9 @@ export function TaskScopeSection({
   locked,
   onChange,
   onOpen,
+  eventWindow,
+  occurrenceStart,
+  className,
 }: {
   taskIds: string[];
   tasks: Task[];
@@ -32,13 +37,24 @@ export function TaskScopeSection({
   locked: boolean;
   onChange: (taskIds: string[]) => void;
   onOpen?: (taskId: string) => void;
+  /** The event's time, to compare against the tasks' estimates. */
+  eventWindow?: { start: string; end: string };
+  /** The occurrence shown, so a repeating task lists that day's task. */
+  occurrenceStart?: string | null;
+  className?: string;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
-  const byId = new Map(tasks.map((task) => [task.id, task]));
-  const linked = taskIds.flatMap((id) => {
-    const task = byId.get(id);
-    return task ? [task] : [];
-  });
+  const rows = scopeTasksForOccurrence(
+    taskIds,
+    tasks,
+    occurrenceStart ?? null,
+    deviceTimeZone(),
+  );
+  const linked = rows.map((row) => row.task);
+  const load =
+    eventWindow && linked.length > 0
+      ? scopeLoad(linked, eventWindow.start, eventWindow.end)
+      : null;
 
   function moveBefore(dragged: string, target: string) {
     if (dragged === target) return;
@@ -52,7 +68,12 @@ export function TaskScopeSection({
   }
 
   return (
-    <section className="flex flex-col gap-1.5 border-t border-border px-5 py-3">
+    <section
+      className={cn(
+        "flex flex-col gap-1.5 border-t border-border px-5 py-3",
+        className,
+      )}
+    >
       <div className="flex items-center gap-2">
         <Link2 size={15} className="text-muted-foreground" aria-hidden />
         <span className="text-sm text-muted-foreground">Task scope</span>
@@ -70,28 +91,42 @@ export function TaskScopeSection({
           />
         )}
       </div>
+      {load && load.plannedMinutes > 0 ? (
+        <p
+          className={cn(
+            "pl-6 text-xs tabular-nums",
+            load.overMinutes > 0 ? "text-amber-500" : "text-muted-foreground",
+          )}
+        >
+          {formatEstimate(load.plannedMinutes)} planned in{" "}
+          {formatEstimate(load.eventMinutes)}
+          {load.overMinutes > 0
+            ? ` · ${formatEstimate(load.overMinutes)} over`
+            : ""}
+        </p>
+      ) : null}
       {linked.length > 0 ? (
         <ul className="flex flex-col" aria-label="Linked tasks">
-          {linked.map((task) => (
+          {rows.map(({ scopeId, task }) => (
             <li
-              key={task.id}
+              key={scopeId}
               draggable={!locked}
               onDragStart={(event) => {
                 event.dataTransfer.effectAllowed = "move";
-                setDragging(task.id);
+                setDragging(scopeId);
               }}
               onDragOver={(event) => {
                 if (dragging) event.preventDefault();
               }}
               onDrop={(event) => {
                 event.preventDefault();
-                if (dragging) moveBefore(dragging, task.id);
+                if (dragging) moveBefore(dragging, scopeId);
                 setDragging(null);
               }}
               onDragEnd={() => setDragging(null)}
               className={cn(
                 "group flex min-w-0 items-center gap-1 rounded-md py-1 pr-1 hover:bg-accent/60",
-                dragging === task.id && "opacity-40",
+                dragging === scopeId && "opacity-40",
               )}
             >
               {locked ? (
@@ -121,7 +156,7 @@ export function TaskScopeSection({
                   aria-label={`Unlink ${task.summary}`}
                   className="shrink-0 rounded p-0.5 text-muted-foreground opacity-0 hover:text-foreground group-hover:opacity-100"
                   onClick={() =>
-                    onChange(taskIds.filter((id) => id !== task.id))
+                    onChange(taskIds.filter((id) => id !== scopeId))
                   }
                 >
                   <X size={14} />

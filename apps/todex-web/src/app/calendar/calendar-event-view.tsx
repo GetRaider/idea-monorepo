@@ -9,6 +9,7 @@ import {
   MoveHorizontal,
   RefreshCw,
   Sun,
+  UserCheck,
   Users,
 } from "lucide-react";
 import { Button } from "@repo/ui";
@@ -76,7 +77,7 @@ function EventEditor({ event }: { event: CalendarEvent }) {
   const timeZone = event.timeZone || deviceTimeZone();
   const emails = parseEmails(fields.participants);
   const emailsValid = emails.every((email) => email.includes("@"));
-  const dirty =
+  const othersDirty =
     fields.title.trim() !== event.title ||
     fields.allDay !== event.allDay ||
     fields.start !== event.start ||
@@ -84,8 +85,10 @@ function EventEditor({ event }: { event: CalendarEvent }) {
     fields.spaceId !== event.spaceId ||
     JSON.stringify(fields.recurrence) !== JSON.stringify(event.recurrence) ||
     fields.description !== event.description ||
-    JSON.stringify(fields.taskScope) !== JSON.stringify(event.taskScope) ||
     emails.join(",") !== event.participants.join(",");
+  const scopeDirty =
+    JSON.stringify(fields.taskScope) !== JSON.stringify(event.taskScope);
+  const dirty = othersDirty || scopeDirty;
   const canSave = Boolean(
     !locked &&
     dirty &&
@@ -98,7 +101,12 @@ function EventEditor({ event }: { event: CalendarEvent }) {
     if (!canSave) return;
     setError(null);
     setPending(true);
-    void editEvent(event.id, occurrence ?? null, {
+    const notify = notifyGuests ? { notifyGuests: true } : {};
+    // A scope-only change lets a repeating event ask whether new tasks repeat.
+    const body = othersDirty
+      ? null
+      : { taskScope: fields.taskScope, ...notify };
+    void editEvent(event.id, occurrence ?? null, body ?? {
       title: fields.title.trim(),
       start: fields.start,
       end: fields.end,
@@ -194,15 +202,9 @@ function EventEditor({ event }: { event: CalendarEvent }) {
               setFields((current) => ({ ...current, taskScope }))
             }
             onOpen={openTask}
+            eventWindow={{ start: fields.start, end: fields.end }}
+            occurrenceStart={occurrence ?? null}
           />
-        }
-        top={
-          locked || event.rsvpStatus ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              Going?
-              <RsvpField value={event.rsvpStatus} onChange={saveRsvp} />
-            </div>
-          ) : null
         }
       >
         <SpaceRow
@@ -230,6 +232,9 @@ function EventEditor({ event }: { event: CalendarEvent }) {
           emailsValid={emailsValid}
           onChange={setFields}
         />
+        <LabelRow icon={UserCheck} label="Going">
+          <RsvpField size="sm" value={event.rsvpStatus} onChange={saveRsvp} />
+        </LabelRow>
       </EventForm>
     </SidePanel>
   );

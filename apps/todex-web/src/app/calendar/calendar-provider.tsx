@@ -31,6 +31,7 @@ import { formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import { startGooglePulling } from "./google-pull-poller";
+import { addedOneOffTasks, isScopeOnlyEdit } from "./calendar-task-events";
 import {
   SeriesScopeDialog,
   seriesEditRequest,
@@ -77,6 +78,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [composer, setComposer] = useState<CalendarComposer | null>(null);
   const [scopePrompt, setScopePrompt] = useState<{
     canSplit: boolean;
+    taskRepeat: boolean;
     resolve: (scope: SeriesScope | null) => void;
   } | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
@@ -386,9 +388,39 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     onError: () => toast.error("Could not delete the task"),
   });
 
-  const askScope = useCallback(async (canSplit: boolean) => {
+  /**
+   * Gives one-off tasks the event's repeat rule. The server already moved each
+   * onto the event's next occurrence, which becomes the series' first.
+   */
+  const repeatWithEvent = useCallback(
+    async (taskIds: string[], rule: TaskRecurrence, spaceId: string | null) => {
+      if (!spaceId) return;
+      try {
+        const fresh = await todexClient.tasks.list({ spaceId });
+        for (const taskId of taskIds) {
+          const task = fresh.find((item) => item.id === taskId);
+          if (!task) continue;
+          await todexClient.tasks.update(taskId, {
+            version: task.version,
+            recurrence: rule,
+          });
+        }
+      } catch {
+        toast.error("Could not make the task repeat");
+      } finally {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] }),
+          queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+          queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+        ]);
+      }
+    },
+    [queryClient],
+  );
+
+  const askScope = useCallback(async (canSplit: boolean, taskRepeat = false) => {
     const scope = await new Promise<SeriesScope | null>((resolve) =>
-      setScopePrompt({ canSplit, resolve }),
+      setScopePrompt({ canSplit, taskRepeat, resolve }),
     );
     setScopePrompt(null);
     return scope;
@@ -416,8 +448,19 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           body: { ...body, scope: "series" },
         });
       }
+      // Only adding one-off tasks: the choice is whether they repeat with the event.
+      const oneOff =
+        isScopeOnlyEdit(body) && Array.isArray(body.taskScope)
+          ? addedOneOffTasks(
+              body.taskScope as string[],
+              row.taskScope,
+              tasksQuery.data ?? [],
+            )
+          : [];
+      const rule = master.recurrence;
+      const taskRepeat = oneOff.length > 0 && rule != null;
       const scope =
-        forceScope ?? (await askScope(Boolean(master.recurrence)));
+        forceScope ?? (await askScope(Boolean(rule), taskRepeat));
       if (!scope) return null;
       if (scope === "instance" && row.seriesEventId) {
         return updateEvent.mutateAsync({
@@ -426,12 +469,16 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         });
       }
       const request = seriesEditRequest(scope, master, occurrence, body);
-      return updateEvent.mutateAsync({
+      const saved = await updateEvent.mutateAsync({
         eventId: request.eventId,
         body: request.body,
       });
+      if (taskRepeat && rule && scope !== "instance") {
+        await repeatWithEvent(oneOff, rule, row.spaceId);
+      }
+      return saved;
     },
-    [eventsQuery.data, updateEvent, askScope],
+    [eventsQuery.data, tasksQuery.data, updateEvent, askScope, repeatWithEvent],
   );
 
   const value = useMemo<CalendarContextValue>(
@@ -647,6 +694,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       {scopePrompt ? (
         <SeriesScopeDialog
           canSplit={scopePrompt.canSplit}
+          taskRepeat={scopePrompt.taskRepeat}
           onChoose={scopePrompt.resolve}
         />
       ) : null}
@@ -801,7 +849,10 @@ interface CalendarContextValue {
       options?: { notifyGuests?: boolean },
     ) => Promise<{ ok: boolean }>;
     /** Asks once which occurrences a change to repeating events touches; null when cancelled. */
-    askScope: (canSplit: boolean) => Promise<SeriesScope | null>;
+    askScope: (
+      canSplit: boolean,
+      taskRepeat?: boolean,
+    ) => Promise<SeriesScope | null>;
     createTemplate: (body: unknown) => Promise<CalendarEventTemplate>;
     updateTemplate: (
       templateId: string,

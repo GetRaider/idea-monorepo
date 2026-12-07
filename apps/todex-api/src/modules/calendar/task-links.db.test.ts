@@ -2,11 +2,13 @@ import "reflect-metadata";
 import { randomUUID } from "crypto";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { CreateTaskBodySchema } from "@repo/api/todex";
 
 import { migrateTestDatabase } from "../../../test/migrate-test-database";
 import { users } from "../../db/auth-schema";
+import { tasks } from "../../db/schema";
 import { ensureOwnerWorkspace } from "../../db/ensure-workspace";
 import { EpicsService } from "../epics/epics.service";
 import { SpaceFoldersService } from "../folders/space-folders.service";
@@ -27,6 +29,7 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
   let workspaceId = "";
   let spaceId = "";
   let userId = "";
+  const pushedTasks: string[] = [];
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: databaseUrl });
@@ -51,7 +54,12 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     );
     events = new CalendarEventsService(
       database,
-      { pushEvent: async () => {}, pushTask: async () => {}, removeEvent: async () => {} } as never,
+      {
+        pushEvent: async () => {},
+        pushTask: async (_user: string, _workspace: string, taskId: string) =>
+          void pushedTasks.push(taskId),
+        removeEvent: async () => {},
+      } as never,
       { deleteTouching: async () => {} } as never,
     );
     userId = randomUUID();
@@ -67,6 +75,10 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     if (!member) throw new Error("Workspace seed failed");
     workspaceId = member.workspaceId;
     spaceId = (await spacesService.create(workspaceId, { name: "Work" })).id;
+  });
+
+  beforeEach(() => {
+    pushedTasks.length = 0;
   });
 
   afterAll(async () => {
@@ -152,6 +164,56 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     const moved = await tasksService.get(workspaceId, task.id);
     expect(moved.scheduleSlots.map((slot) => slot.startAt)).toEqual([
       "2031-06-04T09:00:00.000Z",
+    ]);
+  });
+
+  it("gives a deleted event's tasks back to Google", async () => {
+    const task = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({ spaceId, summary: "Retro", estimation: 30 }),
+      userId,
+    );
+    const retro = await events.create(workspaceId, userId, {
+      title: "Retro",
+      start: "2031-07-01T10:00:00.000Z",
+      end: "2031-07-01T11:00:00.000Z",
+      timeZone: "UTC",
+      spaceId,
+      taskScope: [task.id],
+    });
+    pushedTasks.length = 0;
+    await events.remove(workspaceId, userId, retro.id, {});
+    expect(pushedTasks).toEqual([task.id]);
+  });
+
+  it("leaves a done task where it was", async () => {
+    const task = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Shipped",
+        estimation: 30,
+        scheduleSlots: [
+          { startAt: "2031-08-01T08:00:00.000Z", endAt: "2031-08-01T08:30:00.000Z" },
+        ],
+      }),
+      userId,
+    );
+    await database
+      .update(tasks)
+      .set({ status: "done" })
+      .where(eq(tasks.id, task.id));
+    await events.create(workspaceId, userId, {
+      title: "Demo",
+      start: "2031-08-02T10:00:00.000Z",
+      end: "2031-08-02T11:00:00.000Z",
+      timeZone: "UTC",
+      spaceId,
+      taskScope: [task.id],
+    });
+    const after = await tasksService.get(workspaceId, task.id);
+    expect(after.scheduleSlots.map((slot) => slot.startAt)).toEqual([
+      "2031-08-01T08:00:00.000Z",
     ]);
   });
 });

@@ -108,6 +108,17 @@ describe("google event description", () => {
     ]);
   });
 
+  it("ticks a done task and still reads it back by name", () => {
+    const text = formatGoogleEventDescription({
+      tasks: [{ summary: "Send invoice", status: "done" }],
+      description: "",
+    });
+    expect(text).toBe("# Task Scope\n[x] Send invoice\n    Status: Done");
+    expect(parseGoogleEventDescription(text).scopeLines).toEqual([
+      "Send invoice",
+    ]);
+  });
+
   it("lists an event's space, answer, autoscale mode and buffers", () => {
     expect(
       googleEventDetails(

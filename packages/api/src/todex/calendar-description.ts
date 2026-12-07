@@ -39,7 +39,8 @@ function scopeTaskLines(task: GoogleScopeTask): string[] {
     task.priority ? `Priority: ${capitalize(task.priority)}` : null,
     task.estimation ? `Estimate: ${formatMinutes(task.estimation)}` : null,
   ].filter((part): part is string => part != null);
-  const head = `[] ${task.summary.trim()}`;
+  const box = task.status === "done" ? "[x]" : "[]";
+  const head = `${box} ${task.summary.trim()}`;
   return props.length > 0 ? [head, `    ${props.join(" · ")}`] : [head];
 }
 

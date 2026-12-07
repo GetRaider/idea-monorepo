@@ -22,7 +22,7 @@ import { useQuery } from "@tanstack/react-query";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import { CalendarIcon, LockIcon, TasksIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
-import type { CalendarRsvpStatus } from "@repo/api/todex";
+import type { CalendarEvent, CalendarRsvpStatus } from "@repo/api/todex";
 import { toast } from "sonner";
 
 import { formatChipRange } from "./calendar-actual";
@@ -920,6 +920,12 @@ export function CalendarGrid() {
               ) ?? null
             }
             boards={boards}
+            taskScope={previewTaskScope(preview.block, events)}
+            tasks={tasks}
+            onOpenTask={(taskId) => {
+              setPreview(null);
+              openTask(taskId);
+            }}
             canDeleteOne={Boolean(previewOccurrence(preview.block, events))}
             onDelete={(scope) => {
               const block = preview.block;
@@ -1419,3 +1425,11 @@ function eventPath(block: CalendarBlock) {
 }
 
 const CALENDAR_PATH = "/planning/calendar";
+
+/** An occurrence's own scope when it was edited on its own, else its series'. */
+function previewTaskScope(block: CalendarBlock, events: CalendarEvent[]) {
+  const own = events.find((event) => event.id === block.eventId);
+  if (own) return own.taskScope;
+  const series = events.find((event) => event.id === block.seriesEventId);
+  return series?.taskScope ?? [];
+}

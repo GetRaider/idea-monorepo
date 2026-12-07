@@ -7,10 +7,13 @@ import { toast } from "sonner";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 
 import { todexClient } from "@lib/todex-client";
+import type { CalendarTaskLink } from "@repo/api/todex";
 
+import { deviceTimeZone } from "./calendar-datetime";
 import {
   eventLinkOptions,
   linkedEventPatch,
+  taskEventLabel,
   type EventLinkOption,
   type TaskRef,
 } from "./calendar-task-events";
@@ -86,7 +89,7 @@ export function TaskEventsPicker({
           disabled={disabled}
           className="flex h-8 min-w-0 items-center rounded-md px-1.5 text-sm hover:bg-accent disabled:opacity-60 disabled:hover:bg-transparent"
         >
-          <span className="truncate">{triggerLabel(linked)}</span>
+          <span className="truncate">{triggerLabel(task.id, linked)}</span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-96 flex-col gap-1 p-1.5">
@@ -161,12 +164,12 @@ function EventOption({
   );
 }
 
-function triggerLabel(linked: { title: string }[]) {
-  const [first] = linked;
-  if (!first) return "None";
-  return linked.length === 1
-    ? first.title
-    : `${first.title} +${linked.length - 1}`;
+/** "In: Review · Tue 10:00", plus how many other events also list the task. */
+function triggerLabel(taskId: string, linked: CalendarTaskLink[]) {
+  const label = taskEventLabel(taskId, linked, new Date(), deviceTimeZone());
+  if (!label) return "None";
+  const more = linked.length > 1 ? ` +${linked.length - 1}` : "";
+  return `In: ${label}${more}`;
 }
 
 function emptyLabel(needle: string) {

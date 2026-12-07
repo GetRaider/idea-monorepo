@@ -14,6 +14,7 @@ import type {
   AutoscaleMode,
   CalendarEvent,
   CalendarRsvpStatus,
+  Task,
   TaskRecurrence,
 } from "@repo/api/todex";
 
@@ -29,12 +30,16 @@ import {
   SpaceSelect,
   TitleField,
 } from "./calendar-panel-ui";
+import { TaskScopeSection } from "./calendar-task-scope";
 
 /** Quick editor next to a clicked event; same frame as the new-event card. */
 export function CalendarEventPreview({
   preview,
   series,
   boards,
+  taskScope: initialScope,
+  tasks,
+  onOpenTask,
   onClose,
   onMore,
   onSave,
@@ -46,6 +51,10 @@ export function CalendarEventPreview({
   /** The event row (the series master for an occurrence); null when not loaded. */
   series: CalendarEvent | null;
   boards: { id: string; name: string; color?: string | null }[];
+  /** Tasks linked to this event (or occurrence). */
+  taskScope: string[];
+  tasks: Task[];
+  onOpenTask: (taskId: string) => void;
   onClose: () => void;
   onMore: () => void;
   onSave: (body: Record<string, unknown>) => Promise<void>;
@@ -74,17 +83,20 @@ export function CalendarEventPreview({
   const [autoscaleMode, setAutoscaleMode] = useState<AutoscaleMode | null>(
     initial.autoscaleMode,
   );
+  const [taskScope, setTaskScope] = useState(initialScope);
   const [pending, setPending] = useState(false);
   const locked = block.readOnly;
+  const scopeChanged = taskScope.join(",") !== initialScope.join(",");
   const recurrenceChanged =
     JSON.stringify(recurrence) !== JSON.stringify(initial.recurrence);
-  const dirty =
+  const othersChanged =
     title.trim() !== block.title ||
     range.start !== initial.start ||
     range.end !== initial.end ||
     spaceId !== initial.spaceId ||
     autoscaleMode !== initial.autoscaleMode ||
     recurrenceChanged;
+  const dirty = othersChanged || scopeChanged;
   const canSave =
     !locked &&
     dirty &&
@@ -94,6 +106,13 @@ export function CalendarEventPreview({
   function submit(notifyGuests: boolean) {
     if (!canSave || pending) return;
     setPending(true);
+    if (!othersChanged) {
+      void onSave({
+        taskScope,
+        ...(notifyGuests ? { notifyGuests: true } : {}),
+      }).finally(() => setPending(false));
+      return;
+    }
     void onSave({
       title: title.trim(),
       start: range.start,
@@ -102,6 +121,7 @@ export function CalendarEventPreview({
       spaceId,
       ...(autoscaleMode !== initial.autoscaleMode ? { autoscaleMode } : {}),
       ...(recurrenceChanged ? { recurrence } : {}),
+      ...(scopeChanged ? { taskScope } : {}),
       ...(notifyGuests ? { notifyGuests: true } : {}),
     }).finally(() => setPending(false));
   }
@@ -198,6 +218,17 @@ export function CalendarEventPreview({
           onChange={setAutoscaleMode}
         />
       </LabelRow>
+      <TaskScopeSection
+        className="-mx-4 mt-2 px-4 pb-0 pt-2"
+        taskIds={taskScope}
+        tasks={tasks}
+        spaceId={spaceId}
+        locked={locked}
+        onChange={setTaskScope}
+        onOpen={onOpenTask}
+        eventWindow={range}
+        occurrenceStart={block.originalStart ?? block.start.toISOString()}
+      />
     </QuickCard>
   );
 }

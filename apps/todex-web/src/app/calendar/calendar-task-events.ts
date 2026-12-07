@@ -1,4 +1,9 @@
-import type { CalendarEvent, CalendarTaskLink } from "@repo/api/todex";
+import {
+  formatWallDate,
+  type CalendarEvent,
+  type CalendarTaskLink,
+  type Task,
+} from "@repo/api/todex";
 
 /**
  * Rows for a task's event picker: its linked events first (any date), then events
@@ -59,6 +64,104 @@ export function linkedEventPatch(
     ? event.taskScope
     : [...event.taskScope, task.id];
   return event.spaceId ? { taskScope } : { taskScope, spaceId: task.spaceId };
+}
+
+/** Tasks added to a scope that don't repeat yet, in scope order. */
+export function addedOneOffTasks(
+  next: string[],
+  current: string[],
+  tasks: Pick<Task, "id" | "recurrence" | "seriesId">[],
+): string[] {
+  const before = new Set(current);
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  return next.filter((id) => {
+    if (before.has(id)) return false;
+    const task = byId.get(id);
+    return Boolean(task && !task.recurrence && !task.seriesId);
+  });
+}
+
+/** An edit that only changes which tasks the event covers. */
+export function isScopeOnlyEdit(body: Record<string, unknown>): boolean {
+  const keys = Object.keys(body).filter((key) => key !== "notifyGuests");
+  return keys.length === 1 && keys[0] === "taskScope";
+}
+
+/** Open tasks' estimates against the event's length, in minutes. */
+export function scopeLoad(
+  tasks: Pick<Task, "estimation" | "status">[],
+  start: string,
+  end: string,
+) {
+  const plannedMinutes = tasks
+    .filter((task) => task.status !== "done" && task.status !== "cancelled")
+    .reduce((sum, task) => sum + (task.estimation ?? 0), 0);
+  const eventMinutes = Math.round((Date.parse(end) - Date.parse(start)) / 60_000);
+  return {
+    plannedMinutes,
+    eventMinutes,
+    overMinutes: Math.max(0, plannedMinutes - eventMinutes),
+  };
+}
+
+/**
+ * Where a task will be worked on: its repeating event, else its next linked
+ * event (or the latest one when all are past), with day and time.
+ */
+export function taskEventLabel(
+  taskId: string,
+  links: CalendarTaskLink[],
+  now: Date,
+  timeZone: string,
+): string | null {
+  const own = links.filter((link) => link.taskId === taskId);
+  const repeating = own.find((link) => link.recurring);
+  if (repeating) return `${repeating.title} · Repeats`;
+  const sorted = [...own].sort(
+    (left, right) => Date.parse(left.start) - Date.parse(right.start),
+  );
+  const next =
+    sorted.find((link) => Date.parse(link.start) >= now.getTime()) ??
+    sorted[sorted.length - 1];
+  if (!next) return null;
+  const when = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  }).format(new Date(next.start));
+  return `${next.title} · ${when.replace(",", "")}`;
+}
+
+/**
+ * The tasks an event occurrence lists. A repeating task stands for its whole
+ * series, so each occurrence shows that day's task when it exists.
+ */
+export function scopeTasksForOccurrence<
+  T extends Pick<Task, "id" | "seriesId" | "occurrenceAnchor">,
+>(
+  taskIds: string[],
+  tasks: T[],
+  occurrenceStart: string | null,
+  timeZone: string,
+): { scopeId: string; task: T }[] {
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  const day = occurrenceStart
+    ? formatWallDate(new Date(occurrenceStart), timeZone)
+    : null;
+  return taskIds.flatMap((scopeId) => {
+    const task = byId.get(scopeId);
+    if (!task) return [];
+    if (!day || !task.seriesId) return [{ scopeId, task }];
+    const sameDay = tasks.find(
+      (other) =>
+        other.seriesId === task.seriesId &&
+        other.occurrenceAnchor != null &&
+        formatWallDate(new Date(other.occurrenceAnchor), timeZone) === day,
+    );
+    return [{ scopeId, task: sameDay ?? task }];
+  });
 }
 
 export interface TaskRef {

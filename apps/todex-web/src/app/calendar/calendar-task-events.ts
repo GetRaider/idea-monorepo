@@ -81,10 +81,17 @@ export function addedOneOffTasks(
   });
 }
 
-/** An edit that only changes which tasks the event covers. */
-export function isScopeOnlyEdit(body: Record<string, unknown>): boolean {
-  const keys = Object.keys(body).filter((key) => key !== "notifyGuests");
-  return keys.length === 1 && keys[0] === "taskScope";
+/**
+ * One-off tasks an edit adds to a repeating event's scope: they can repeat with
+ * it. Other fields changing in the same save doesn't matter.
+ */
+export function repeatCandidates(
+  body: Record<string, unknown>,
+  currentScope: string[],
+  tasks: Pick<Task, "id" | "recurrence" | "seriesId">[],
+): string[] {
+  if (!Array.isArray(body.taskScope)) return [];
+  return addedOneOffTasks(body.taskScope as string[], currentScope, tasks);
 }
 
 /** Open tasks' estimates against the event's length, in minutes. */

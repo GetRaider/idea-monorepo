@@ -4,7 +4,7 @@ import type { CalendarEvent, CalendarTaskLink, Task } from "@repo/api/todex";
 import {
   addedOneOffTasks,
   eventLinkOptions,
-  isScopeOnlyEdit,
+  repeatCandidates,
   linkedEventPatch,
   scopeLoad,
   scopeTasksForOccurrence,
@@ -126,11 +126,19 @@ describe("addedOneOffTasks", () => {
   });
 });
 
-describe("isScopeOnlyEdit", () => {
-  it("is true when only the task scope (and guest notice) changes", () => {
-    expect(isScopeOnlyEdit({ taskScope: ["a"], notifyGuests: true })).toBe(true);
-    expect(isScopeOnlyEdit({ taskScope: ["a"], title: "x" })).toBe(false);
-    expect(isScopeOnlyEdit({ title: "x" })).toBe(false);
+describe("repeatCandidates", () => {
+  const tasks = [
+    { id: "one", recurrence: null, seriesId: null },
+  ] as unknown as Task[];
+
+  it("offers new one-off tasks even when other fields change too", () => {
+    expect(
+      repeatCandidates({ title: "Job Search", taskScope: ["one"] }, [], tasks),
+    ).toEqual(["one"]);
+  });
+
+  it("offers nothing when the scope isn't part of the edit", () => {
+    expect(repeatCandidates({ title: "Job Search" }, [], tasks)).toEqual([]);
   });
 });
 

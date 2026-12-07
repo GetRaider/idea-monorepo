@@ -33,7 +33,7 @@ export function SeriesScopeDialog({
   const options = taskRepeat ? TASK_OPTIONS : OPTIONS;
   return (
     <Dialog
-      title={taskRepeat ? "Add task to repeating event" : "Edit repeating event"}
+      title="Edit repeating event"
       onClose={() => onChoose(null)}
       showCloseButton
       maxWidth={360}

@@ -31,7 +31,7 @@ import { formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import { startGooglePulling } from "./google-pull-poller";
-import { addedOneOffTasks, isScopeOnlyEdit } from "./calendar-task-events";
+import { repeatCandidates } from "./calendar-task-events";
 import {
   SeriesScopeDialog,
   seriesEditRequest,
@@ -448,15 +448,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           body: { ...body, scope: "series" },
         });
       }
-      // Only adding one-off tasks: the choice is whether they repeat with the event.
-      const oneOff =
-        isScopeOnlyEdit(body) && Array.isArray(body.taskScope)
-          ? addedOneOffTasks(
-              body.taskScope as string[],
-              row.taskScope,
-              tasksQuery.data ?? [],
-            )
-          : [];
+      // New one-off tasks: the choice also says whether they repeat with the event.
+      const oneOff = repeatCandidates(body, row.taskScope, tasksQuery.data ?? []);
       const rule = master.recurrence;
       const taskRepeat = oneOff.length > 0 && rule != null;
       const scope =

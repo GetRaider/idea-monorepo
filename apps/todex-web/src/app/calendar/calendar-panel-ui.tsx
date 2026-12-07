@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, type ReactNode, type Ref } from "react";
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+} from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -36,6 +42,7 @@ import {
 } from "../planning/task-helpers";
 
 import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
+import { fitCard } from "./calendar-card-fit";
 import { formatDurationLabel } from "./calendar-datetime";
 
 /** Borderless control that shows a surface only on hover/focus. */
@@ -551,20 +558,20 @@ export function TravelValue({
   return (
     <>
       <span className="inline-flex flex-nowrap items-center">
-      <span className="pl-1.5 text-sm text-muted-foreground">Before</span>
-      <TravelSelect
-        label="Buffer before"
-        value={before}
-        disabled={disabled}
-        onChange={(minutes) => onChange({ bufferBeforeMinutes: minutes })}
-      />
-      <span className="pl-2 text-sm text-muted-foreground">After</span>
-      <TravelSelect
-        label="Buffer after"
-        value={after}
-        disabled={disabled}
-        onChange={(minutes) => onChange({ bufferAfterMinutes: minutes })}
-      />
+        <span className="pl-1.5 text-sm text-muted-foreground">Before</span>
+        <TravelSelect
+          label="Buffer before"
+          value={before}
+          disabled={disabled}
+          onChange={(minutes) => onChange({ bufferBeforeMinutes: minutes })}
+        />
+        <span className="pl-2 text-sm text-muted-foreground">After</span>
+        <TravelSelect
+          label="Buffer after"
+          value={after}
+          disabled={disabled}
+          onChange={(minutes) => onChange({ bufferAfterMinutes: minutes })}
+        />
       </span>
     </>
   );
@@ -739,14 +746,41 @@ export function QuickCard({
   footer: ReactNode;
   children: ReactNode;
 }) {
+  const formRef = useRef<HTMLFormElement | null>(null);
+  const contentRef = useRef<HTMLDivElement | null>(null);
+  const [fit, setFit] = useState<{ top: number; maxHeight: number } | null>(
+    null,
+  );
+  // Grow to the content and move up to fit, rather than scroll inside.
+  useLayoutEffect(() => {
+    const form = formRef.current;
+    const content = contentRef.current;
+    const frame = form?.offsetParent;
+    if (!form || !content || !(frame instanceof HTMLElement)) return;
+    const measure = () => {
+      const borders = form.offsetHeight - form.clientHeight;
+      setFit(
+        fitCard(position, content.offsetHeight + borders, frame.clientHeight),
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [position]);
+  const setRefs = (node: HTMLFormElement | null) => {
+    formRef.current = node;
+    if (typeof ref === "function") ref(node);
+    else if (ref) (ref as { current: HTMLFormElement | null }).current = node;
+  };
   return (
     <form
-      ref={ref}
+      ref={setRefs}
       className={cn(
         className,
         "absolute z-30 flex w-[23rem] max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-popover shadow-2xl",
       )}
-      style={position}
+      style={{ left: position.left, ...(fit ?? position) }}
       onMouseDown={(event) => event.stopPropagation()}
       onKeyDown={(event) => {
         if (event.key === "Escape") onClose();
@@ -756,21 +790,23 @@ export function QuickCard({
         onSubmit();
       }}
     >
-      <div className="flex items-center gap-1 py-2 pl-4 pr-2">
-        <div className="min-w-0 flex-1">{title}</div>
-        {header}
-        <PanelIconButton label="Open details" onClick={onMore}>
-          <Maximize2 size={15} />
-        </PanelIconButton>
-        <PanelIconButton label="Close" onClick={onClose}>
-          <X size={16} />
-        </PanelIconButton>
-      </div>
-      <div className="flex flex-col gap-0.5 border-y border-border px-4 py-3">
-        {children}
-      </div>
-      <div className="flex items-center justify-end gap-2 px-3 py-3">
-        {footer}
+      <div ref={contentRef} className="flex flex-col">
+        <div className="flex items-center gap-1 py-2 pl-4 pr-2">
+          <div className="min-w-0 flex-1">{title}</div>
+          {header}
+          <PanelIconButton label="Open details" onClick={onMore}>
+            <Maximize2 size={15} />
+          </PanelIconButton>
+          <PanelIconButton label="Close" onClick={onClose}>
+            <X size={16} />
+          </PanelIconButton>
+        </div>
+        <div className="flex flex-col gap-0.5 border-y border-border px-4 py-3">
+          {children}
+        </div>
+        <div className="flex items-center justify-end gap-2 px-3 py-3">
+          {footer}
+        </div>
       </div>
     </form>
   );

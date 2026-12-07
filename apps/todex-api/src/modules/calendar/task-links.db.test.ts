@@ -30,6 +30,7 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
   let spaceId = "";
   let userId = "";
   const pushedTasks: string[] = [];
+  let recurrence: RecurrenceService;
 
   beforeAll(async () => {
     pool = new Pool({ connectionString: databaseUrl });
@@ -50,7 +51,7 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
       relations,
       workspaceService,
       undefined,
-      new RecurrenceService(database),
+      (recurrence = new RecurrenceService(database)),
     );
     events = new CalendarEventsService(
       database,
@@ -377,6 +378,41 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
       first.id,
       second.id,
     ]);
+  });
+
+  it("keeps a deleted repeating task deleted", async () => {
+    const start = new Date(Date.now() - 60 * 60_000);
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Delete me",
+        estimation: 15,
+        recurrence: {
+          frequency: "weekly",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+        scheduleSlots: [
+          {
+            startAt: start.toISOString(),
+            endAt: new Date(start.getTime() + 15 * 60_000).toISOString(),
+          },
+        ],
+      }),
+      userId,
+    );
+    const current = await tasksService.get(workspaceId, created.id);
+    await tasksService.remove(workspaceId, created.id, {
+      version: current.version,
+      transitionId: randomUUID(),
+    });
+    await recurrence.materializeDue(workspaceId);
+    const left = (await tasksService.list(workspaceId, { spaceId })).filter(
+      (task) => task.seriesId === current.seriesId,
+    );
+    expect(left).toEqual([]);
   });
 });
 

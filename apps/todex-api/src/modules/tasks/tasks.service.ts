@@ -37,6 +37,7 @@ import {
   executionQueue,
   executionSessions,
   executionSessionTasks,
+  seriesExceptions,
   taskLifecycleLocks,
   taskReferences,
   taskScheduleSlots,
@@ -652,6 +653,18 @@ export class TasksService {
       await this.relations.deleteTouching(tx, workspaceId, [
         { type: RelationEntityType.TASK, ids: familyIds },
       ]);
+      // A series occurrence is marked deleted, or the catch-up recreates it.
+      if (existing.seriesId && existing.occurrenceKey) {
+        await tx
+          .insert(seriesExceptions)
+          .values({
+            id: randomUUID(),
+            seriesId: existing.seriesId,
+            occurrenceKey: existing.occurrenceKey,
+            kind: "deleted",
+          })
+          .onConflictDoNothing();
+      }
     });
     if (!existing.parentTaskId) {
       const ids = (

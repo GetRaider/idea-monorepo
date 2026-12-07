@@ -53,6 +53,8 @@ import {
 
 const INSERT_LIMIT = 30;
 const PREVIEW_DAYS = 30;
+/** How far ahead to look for a series' next occurrence (sparse rules). */
+const NEXT_SEARCH_MS = 800 * 24 * 60 * 60_000;
 
 @Injectable()
 export class RecurrenceService {
@@ -457,6 +459,62 @@ export class RecurrenceService {
         .set({ template })
         .where(eq(seriesTemplateVersions.id, row.id));
     }
+  }
+
+  /**
+   * Creates the occurrence after `after` now rather than on its day, so finishing
+   * one task in the cycle hands over the next one to work on. Nothing happens
+   * when the series stopped or ended, or that occurrence already exists or was
+   * skipped; the dated catch-up later sees it as done.
+   */
+  async materializeNext(seriesId: string, after: Date) {
+    await this.db.transaction(async (tx) => {
+      const [series] = await tx
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.id, seriesId))
+        .for("update")
+        .limit(1);
+      if (!series || series.stoppedAt) return;
+      if (series.cursorRuleVersion !== series.ruleVersion) return;
+      const rule = readTaskRecurrence(series.rule);
+      if (!rule) return;
+      const from = Math.max(after.getTime() + 1, series.ruleEffectiveAt.getTime());
+      const [anchor] = expandRecurrenceStarts({
+        start: series.anchor,
+        rule,
+        rangeStart: new Date(from),
+        rangeEnd: new Date(from + NEXT_SEARCH_MS),
+        limit: 1,
+      });
+      if (!anchor) return;
+      const key = occurrenceKey(series.ruleVersion, anchor, rule.timeZone);
+      const [existing] = await tx
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.seriesId, series.id),
+            sql`(${tasks.occurrenceKey} = ${key} or ${tasks.occurrenceAnchor} = ${anchor})`,
+          ),
+        )
+        .limit(1);
+      if (existing) return;
+      const [skipped] = await tx
+        .select({ id: seriesExceptions.id })
+        .from(seriesExceptions)
+        .where(
+          and(
+            eq(seriesExceptions.seriesId, series.id),
+            eq(seriesExceptions.occurrenceKey, key),
+          ),
+        )
+        .limit(1);
+      if (skipped) return;
+      const template = templateAt(await this.versions(series.id, tx), anchor);
+      if (!template) return;
+      await this.insertInstance(tx, { series, rule, anchor, template });
+    });
   }
 
   private async materializeSeries(seriesId: string) {

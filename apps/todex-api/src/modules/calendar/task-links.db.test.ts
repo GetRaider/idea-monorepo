@@ -290,5 +290,46 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
       "2031-10-02T14:00:00.000Z",
     ]);
   });
+
+  it("creates the next occurrence as soon as the current one is done", async () => {
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Daily outreach",
+        estimation: 30,
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+        scheduleSlots: [
+          { startAt: "2031-11-01T10:00:00.000Z", endAt: "2031-11-01T10:30:00.000Z" },
+        ],
+      }),
+      userId,
+    );
+    const current = await tasksService.get(workspaceId, created.id);
+    const seriesOf = async () =>
+      (await tasksService.list(workspaceId, { spaceId })).filter(
+        (task) => task.seriesId === current.seriesId,
+      );
+    expect(await seriesOf()).toHaveLength(1);
+
+    await tasksService.update(workspaceId, created.id, {
+      version: current.version,
+      status: "done",
+      transitionId: randomUUID(),
+    });
+    const after = await seriesOf();
+    const next = after.find((task) => task.id !== created.id);
+    expect(after).toHaveLength(2);
+    expect(next?.status).toBe("todo");
+    expect(next?.occurrenceAnchor).toBe("2031-11-02T10:00:00.000Z");
+    expect(
+      next?.scheduleSlots.filter((slot) => !slot.retiredAt).map((slot) => slot.startAt),
+    ).toEqual(["2031-11-02T10:00:00.000Z"]);
+  });
 });
 

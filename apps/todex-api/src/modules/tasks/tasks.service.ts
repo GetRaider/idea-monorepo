@@ -407,6 +407,9 @@ export class TasksService {
     if (!task) throw new ForbiddenException();
     await this.scheduleIndex(workspaceId, task.id);
     await this.syncRepeat(workspaceId, existing, body.recurrence, repeat);
+    if (closing && body.status === TaskStatus.DONE) {
+      await this.handOverNext(existing);
+    }
     if (
       scheduleSlots !== undefined &&
       existing.seriesId &&
@@ -479,11 +482,20 @@ export class TasksService {
       }
     });
 
+    if (closing && body.status === TaskStatus.DONE) {
+      await this.handOverNext(existing);
+    }
     await this.workspaceService.bumpUpdatedAt(workspaceId);
     const moved = await this.requireTaskInWorkspace(workspaceId, taskId);
     const [task] = await this.withGoalIds([moved]);
     if (!task) throw new ForbiddenException();
     return task;
+  }
+
+  /** Finishing a repeating task creates the cycle's next one right away. */
+  private async handOverNext(task: TaskRow) {
+    if (!this.recurrence || !task.seriesId || !task.occurrenceAnchor) return;
+    await this.recurrence.materializeNext(task.seriesId, task.occurrenceAnchor);
   }
 
   async get(workspaceId: string, taskId: string) {

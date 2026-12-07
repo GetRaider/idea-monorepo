@@ -193,31 +193,59 @@ describe("taskEventLabel", () => {
 });
 
 describe("scopeTasksForOccurrence", () => {
+  const rule = { frequency: "daily" };
   const tasks = [
-    { id: "first", seriesId: "s", occurrenceAnchor: "2026-12-07T10:00:00.000Z" },
-    { id: "second", seriesId: "s", occurrenceAnchor: "2026-12-08T10:00:00.000Z" },
-    { id: "solo", seriesId: null, occurrenceAnchor: null },
+    {
+      id: "first",
+      seriesId: "s",
+      recurrence: rule,
+      status: "done",
+      occurrenceAnchor: "2026-12-07T10:00:00.000Z",
+      scheduleSlots: [],
+    },
+    {
+      id: "second",
+      seriesId: "s",
+      recurrence: rule,
+      status: "todo",
+      occurrenceAnchor: "2026-12-08T10:00:00.000Z",
+      scheduleSlots: [],
+    },
+    {
+      id: "solo",
+      seriesId: null,
+      recurrence: null,
+      status: "done",
+      occurrenceAnchor: null,
+      scheduleSlots: [],
+    },
   ] as unknown as Task[];
+  const rows = (start: string | null) =>
+    scopeTasksForOccurrence(["first", "solo"], tasks, start, "UTC").map(
+      (row) => [row.scopeId, row.task.id, row.task.status, row.upcoming],
+    );
 
-  it("shows the repeating task's occurrence for that day", () => {
-    expect(
-      scopeTasksForOccurrence(
-        ["first", "solo"],
-        tasks,
-        "2026-12-08T10:00:00.000Z",
-        "UTC",
-      ).map((row) => [row.scopeId, row.task.id]),
-    ).toEqual([
-      ["first", "second"],
-      ["solo", "solo"],
+  it("shows the repeating task's own occurrence for that day", () => {
+    expect(rows("2026-12-08T10:00:00.000Z")).toEqual([
+      ["first", "second", "todo", false],
+      ["solo", "solo", "done", false],
     ]);
   });
 
-  it("keeps the linked task when no occurrence is given", () => {
-    expect(
-      scopeTasksForOccurrence(["first"], tasks, null, "UTC").map(
-        (row) => row.task.id,
-      ),
-    ).toEqual(["first"]);
+  it("shows a day with no occurrence yet as upcoming and open, not done", () => {
+    expect(rows("2026-12-10T10:00:00.000Z")).toEqual([
+      ["first", "first", "todo", true],
+      ["solo", "solo", "done", false],
+    ]);
+  });
+
+  it("keeps the linked task on its own day or with no occurrence given", () => {
+    expect(rows("2026-12-07T10:00:00.000Z")[0]).toEqual([
+      "first",
+      "first",
+      "done",
+      false,
+    ]);
+    expect(rows(null)[0]).toEqual(["first", "first", "done", false]);
   });
 });

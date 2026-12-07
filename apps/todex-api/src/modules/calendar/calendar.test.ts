@@ -13,7 +13,7 @@ import {
 
 import { mapCalendarEvent } from "../../db/mappers";
 import { assertTaskScope, assertTimedEventRange } from "./calendar-scope";
-import { googleEventDetails } from "./google-calendar.map";
+import { googleEventDetails, googleScopeTasks } from "./google-calendar.map";
 
 const weekly: TaskRecurrence = {
   frequency: "weekly",
@@ -117,6 +117,23 @@ describe("google event description", () => {
     expect(parseGoogleEventDescription(text).scopeLines).toEqual([
       "Send invoice",
     ]);
+  });
+
+  it("leaves out a repeating task's status on a repeating event", () => {
+    const tasks = [
+      { summary: "Apply", status: "done", priority: "high", estimation: 60, recurrence: {} },
+      { summary: "Invoice", status: "done", priority: "low", estimation: 30, recurrence: null },
+    ];
+    expect(googleScopeTasks(tasks, true)).toEqual([
+      { summary: "Apply", priority: "high", estimation: 60 },
+      { summary: "Invoice", status: "done", priority: "low", estimation: 30 },
+    ]);
+    expect(googleScopeTasks(tasks, false)[0]).toEqual({
+      summary: "Apply",
+      status: "done",
+      priority: "high",
+      estimation: 60,
+    });
   });
 
   it("lists an event's space, answer, autoscale mode and buffers", () => {

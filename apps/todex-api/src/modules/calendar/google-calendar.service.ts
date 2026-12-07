@@ -30,6 +30,7 @@ import {
   googleCalendarRequest,
   googleEventBody,
   googleEventDetails,
+  googleScopeTasks,
   googleInstanceId,
   toGoogleRsvp,
   readGoogleEvent,
@@ -537,7 +538,10 @@ export class GoogleCalendarService {
       return;
     }
     const event = mapCalendarEvent(row);
-    const scopeTasks = await this.scopeTasks(workspaceId, event.taskScope);
+    const scopeTasks = googleScopeTasks(
+      await this.scopeTasks(workspaceId, event.taskScope),
+      Boolean(event.recurrence || event.rawRrule),
+    );
     const details = googleEventDetails(
       event,
       await this.spaceName(workspaceId, event.spaceId),
@@ -751,6 +755,7 @@ export class GoogleCalendarService {
         status: tasks.status,
         priority: tasks.priority,
         estimation: tasks.estimation,
+        recurrence: tasks.recurrence,
       })
       .from(tasks)
       .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, ids)));

@@ -108,7 +108,7 @@ export function TaskScopeSection({
       ) : null}
       {linked.length > 0 ? (
         <ul className="flex flex-col" aria-label="Linked tasks">
-          {rows.map(({ scopeId, task }) => (
+          {rows.map(({ scopeId, task, upcoming }) => (
             <li
               key={scopeId}
               draggable={!locked}
@@ -146,10 +146,18 @@ export function TaskScopeSection({
                   className="flex min-w-0 flex-1 cursor-pointer text-left"
                   onClick={() => onOpen(task.id)}
                 >
-                  <TaskLine task={task} showEstimate />
+                  <TaskLine
+                    task={task}
+                    showEstimate
+                    trailing={upcoming ? <UpcomingTag /> : null}
+                  />
                 </button>
               ) : (
-                <TaskLine task={task} showEstimate />
+                <TaskLine
+                  task={task}
+                  showEstimate
+                  trailing={upcoming ? <UpcomingTag /> : null}
+                />
               )}
               {locked ? null : (
                 <button
@@ -309,6 +317,18 @@ export function TaskLine({
         </span>
       ) : null}
       {trailing}
+    </span>
+  );
+}
+
+/** This occurrence's task of a repeating series isn't created yet. */
+function UpcomingTag() {
+  return (
+    <span
+      title="This occurrence's task is created when its day comes"
+      className="shrink-0 rounded bg-accent px-1.5 text-[11px] text-muted-foreground"
+    >
+      Upcoming
     </span>
   );
 }

@@ -106,7 +106,9 @@ export function scopeLoad(
   const plannedMinutes = tasks
     .filter((task) => task.status !== "done" && task.status !== "cancelled")
     .reduce((sum, task) => sum + (task.estimation ?? 0), 0);
-  const eventMinutes = Math.round((Date.parse(end) - Date.parse(start)) / 60_000);
+  const eventMinutes = Math.round(
+    (Date.parse(end) - Date.parse(start)) / 60_000,
+  );
   return {
     plannedMinutes,
     eventMinutes,
@@ -146,32 +148,56 @@ export function taskEventLabel(
 
 /**
  * The tasks an event occurrence lists. A repeating task stands for its whole
- * series, so each occurrence shows that day's task when it exists.
+ * series: each occurrence shows that day's task, and a later day whose task
+ * isn't created yet shows an upcoming, open copy rather than the linked one's
+ * status (completing today's task must not tick every occurrence).
  */
 export function scopeTasksForOccurrence<
-  T extends Pick<Task, "id" | "seriesId" | "occurrenceAnchor">,
+  T extends Pick<
+    Task,
+    | "id"
+    | "seriesId"
+    | "recurrence"
+    | "status"
+    | "occurrenceAnchor"
+    | "scheduleSlots"
+  >,
 >(
   taskIds: string[],
   tasks: T[],
   occurrenceStart: string | null,
   timeZone: string,
-): { scopeId: string; task: T }[] {
+): ScopeRow<T>[] {
   const byId = new Map(tasks.map((task) => [task.id, task]));
-  const day = occurrenceStart
-    ? formatWallDate(new Date(occurrenceStart), timeZone)
-    : null;
-  return taskIds.flatMap((scopeId) => {
+  const dayOf = (iso: string) => formatWallDate(new Date(iso), timeZone);
+  const day = occurrenceStart ? dayOf(occurrenceStart) : null;
+  return taskIds.flatMap((scopeId): ScopeRow<T>[] => {
     const task = byId.get(scopeId);
     if (!task) return [];
-    if (!day || !task.seriesId) return [{ scopeId, task }];
+    if (!day || !task.recurrence) return [{ scopeId, task, upcoming: false }];
     const sameDay = tasks.find(
       (other) =>
+        other.seriesId != null &&
         other.seriesId === task.seriesId &&
         other.occurrenceAnchor != null &&
-        formatWallDate(new Date(other.occurrenceAnchor), timeZone) === day,
+        dayOf(other.occurrenceAnchor) === day,
     );
-    return [{ scopeId, task: sameDay ?? task }];
+    if (sameDay) return [{ scopeId, task: sameDay, upcoming: false }];
+    const ownStart =
+      task.occurrenceAnchor ??
+      task.scheduleSlots.find((slot) => !slot.retiredAt)?.startAt ??
+      null;
+    if (ownStart && day > dayOf(ownStart)) {
+      return [{ scopeId, task: { ...task, status: "todo" }, upcoming: true }];
+    }
+    return [{ scopeId, task, upcoming: false }];
   });
+}
+
+export interface ScopeRow<T> {
+  scopeId: string;
+  task: T;
+  upcoming: boolean;
 }
 
 export interface TaskRef {

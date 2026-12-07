@@ -86,6 +86,26 @@ export function googleEventBody(
   };
 }
 
+/**
+ * Scope rows for the Google description. One description covers every
+ * occurrence of a repeating event, so a repeating task's status (each day has
+ * its own task) is left out there instead of showing one day's for all.
+ */
+export function googleScopeTasks(
+  tasks: {
+    summary: string;
+    status: string;
+    priority: string;
+    estimation: number | null;
+    recurrence: unknown;
+  }[],
+  eventRepeats: boolean,
+): GoogleScopeTask[] {
+  return tasks.map(({ recurrence, status, ...task }) =>
+    eventRepeats && recurrence ? task : { ...task, status },
+  );
+}
+
 /** Todex-only props shown read-only at the top of the Google description. */
 export function googleEventDetails(
   event: Pick<

@@ -150,7 +150,8 @@ export function taskEventLabel(
  * The tasks an event occurrence lists. A repeating task stands for its whole
  * series: each occurrence shows that day's task, and a later day whose task
  * isn't created yet shows an upcoming, open copy rather than the linked one's
- * status (completing today's task must not tick every occurrence).
+ * status (completing today's task must not tick every occurrence). Once the
+ * series stops, only dates that have a copy list it.
  */
 export function scopeTasksForOccurrence<
   T extends Pick<
@@ -174,7 +175,7 @@ export function scopeTasksForOccurrence<
   return taskIds.flatMap((scopeId): ScopeRow<T>[] => {
     const task = byId.get(scopeId);
     if (!task) return [];
-    if (!day || !task.recurrence) return [{ scopeId, task, upcoming: false }];
+    if (!day || !task.seriesId) return [{ scopeId, task, upcoming: false }];
     const sameDay = tasks.find(
       (other) =>
         other.seriesId != null &&
@@ -187,6 +188,17 @@ export function scopeTasksForOccurrence<
       task.occurrenceAnchor ??
       task.scheduleSlots.find((slot) => !slot.retiredAt)?.startAt ??
       null;
+    // A stopped series only shows the copies it already has. A lone task
+    // (e.g. on a one-off event) always shows.
+    if (!task.recurrence) {
+      const lone = !tasks.some(
+        (other) => other.id !== task.id && other.seriesId === task.seriesId,
+      );
+      if (lone || !ownStart || dayOf(ownStart) === day) {
+        return [{ scopeId, task, upcoming: false }];
+      }
+      return [];
+    }
     if (ownStart && day > dayOf(ownStart)) {
       return [{ scopeId, task: { ...task, status: "todo" }, upcoming: true }];
     }

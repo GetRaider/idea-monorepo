@@ -5,7 +5,16 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
-import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -352,6 +361,15 @@ export class RecurrenceService {
         .select()
         .from(tasks)
         .where(eq(tasks.seriesId, series.id));
+      // A stopped series repeats nowhere: no copy keeps claiming it does.
+      await tx
+        .update(tasks)
+        .set({
+          recurrence: null,
+          version: sql`${tasks.version} + 1`,
+          updatedAt: now,
+        })
+        .where(and(eq(tasks.seriesId, series.id), isNotNull(tasks.recurrence)));
       for (const instance of instances) {
         if (instance.id === openTaskId) continue;
         if (instance.status !== TaskStatus.TODO) continue;
@@ -480,7 +498,10 @@ export class RecurrenceService {
       if (series.cursorRuleVersion !== series.ruleVersion) return;
       const rule = readTaskRecurrence(series.rule);
       if (!rule) return;
-      const from = Math.max(after.getTime() + 1, series.ruleEffectiveAt.getTime());
+      const from = Math.max(
+        after.getTime() + 1,
+        series.ruleEffectiveAt.getTime(),
+      );
       const [anchor] = expandRecurrenceStarts({
         start: series.anchor,
         rule,

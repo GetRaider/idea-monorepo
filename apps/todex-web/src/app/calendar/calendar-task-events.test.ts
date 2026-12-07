@@ -248,4 +248,15 @@ describe("scopeTasksForOccurrence", () => {
     ]);
     expect(rows(null)[0]).toEqual(["first", "first", "done", false]);
   });
+
+  it("shows a stopped series only on dates that have a copy", () => {
+    const stopped = tasks.map((item) => ({ ...item, recurrence: null }));
+    const on = (start: string) =>
+      scopeTasksForOccurrence(["first"], stopped, start, "UTC").map(
+        (row) => row.task.id,
+      );
+    expect(on("2026-12-07T10:00:00.000Z")).toEqual(["first"]);
+    expect(on("2026-12-08T10:00:00.000Z")).toEqual(["second"]);
+    expect(on("2026-12-10T10:00:00.000Z")).toEqual([]);
+  });
 });

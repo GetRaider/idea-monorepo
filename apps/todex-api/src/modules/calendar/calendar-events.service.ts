@@ -48,6 +48,7 @@ import {
   scopeSlotWindow,
 } from "./calendar-scope";
 import { GoogleCalendarService } from "./google-calendar.service";
+import { loadTaskLinks } from "./calendar-task-links";
 
 @Injectable()
 export class CalendarEventsService {
@@ -59,55 +60,7 @@ export class CalendarEventsService {
 
   /** Every task linked to a live event's scope, across all dates, oldest first. */
   async taskLinks(workspaceId: string): Promise<CalendarTaskLink[]> {
-    const rows = await this.db
-      .select({
-        id: calendarEvents.id,
-        title: calendarEvents.title,
-        start: calendarEvents.start,
-        taskScope: calendarEvents.taskScope,
-        recurrence: calendarEvents.recurrence,
-        rawRrule: calendarEvents.rawRrule,
-        seriesEventId: calendarEvents.seriesEventId,
-      })
-      .from(calendarEvents)
-      .where(
-        and(
-          eq(calendarEvents.workspaceId, workspaceId),
-          eq(calendarEvents.cancelled, false),
-          sql`jsonb_array_length(${calendarEvents.taskScope}) > 0`,
-        ),
-      )
-      .orderBy(asc(calendarEvents.start));
-    const taskIds = [...new Set(rows.flatMap((row) => row.taskScope ?? []))];
-    const series =
-      taskIds.length === 0
-        ? []
-        : await this.db
-            .select({
-              id: tasks.id,
-              seriesId: tasks.seriesId,
-              recurrence: tasks.recurrence,
-            })
-            .from(tasks)
-            .where(
-              and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds)),
-            );
-    // Only a running repeat hides its occurrences; a stopped series is history.
-    const seriesByTask = new Map(
-      series.map((row) => [row.id, row.recurrence ? row.seriesId : null]),
-    );
-    return rows.flatMap((row) =>
-      (row.taskScope ?? []).map((taskId) => ({
-        taskId,
-        taskSeriesId: seriesByTask.get(taskId) ?? null,
-        eventId: row.id,
-        title: row.title,
-        start: row.start.toISOString(),
-        recurring: Boolean(
-          row.seriesEventId || row.recurrence || row.rawRrule,
-        ),
-      })),
-    );
+    return loadTaskLinks(this.db, workspaceId);
   }
 
   async list(workspaceId: string, query: ListCalendarEventsQuery) {
@@ -238,7 +191,12 @@ export class CalendarEventsService {
         .set({ taskScope: next, updatedAt: new Date() })
         .where(eq(calendarEvents.id, exception.id));
       // Task times follow the series (its own sync ran); only Google updates here.
-      await this.googleCalendar.pushEvent(userId, workspaceId, exception.id, guests);
+      await this.googleCalendar.pushEvent(
+        userId,
+        workspaceId,
+        exception.id,
+        guests,
+      );
     }
   }
 
@@ -287,7 +245,9 @@ export class CalendarEventsService {
         recurrence: tasks.recurrence,
       })
       .from(tasks)
-      .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds)));
+      .where(
+        and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds)),
+      );
     return rows
       .filter(
         (row) =>
@@ -381,8 +341,18 @@ export class CalendarEventsService {
           .for("update");
         return this.upsertException(tx, workspaceId, existing, body);
       });
-      await this.googleCalendar.pushEvent(userId, workspaceId, existing.id, guests);
-      await this.googleCalendar.pushEvent(userId, workspaceId, exception.id, guests);
+      await this.googleCalendar.pushEvent(
+        userId,
+        workspaceId,
+        existing.id,
+        guests,
+      );
+      await this.googleCalendar.pushEvent(
+        userId,
+        workspaceId,
+        exception.id,
+        guests,
+      );
       await this.syncScopedTasks(
         workspaceId,
         userId,
@@ -418,7 +388,9 @@ export class CalendarEventsService {
           ...(body.description !== undefined
             ? { description: body.description }
             : {}),
-          ...(body.taskScope !== undefined ? { taskScope: body.taskScope } : {}),
+          ...(body.taskScope !== undefined
+            ? { taskScope: body.taskScope }
+            : {}),
           ...(body.participants !== undefined
             ? { participants: body.participants }
             : {}),
@@ -432,12 +404,21 @@ export class CalendarEventsService {
           ...(body.bufferAfterMinutes !== undefined
             ? { bufferAfterMinutes: body.bufferAfterMinutes }
             : {}),
-          ...modeChange(body, existing.seriesEventId !== null && movedFrom(existing, nextStart, nextEnd)),
+          ...modeChange(
+            body,
+            existing.seriesEventId !== null &&
+              movedFrom(existing, nextStart, nextEnd),
+          ),
           updatedAt: now,
         })
         .where(eq(calendarEvents.id, existing.id));
     });
-    await this.googleCalendar.pushEvent(userId, workspaceId, existing.id, guests);
+    await this.googleCalendar.pushEvent(
+      userId,
+      workspaceId,
+      existing.id,
+      guests,
+    );
     await this.syncScopedTasks(
       workspaceId,
       userId,
@@ -465,10 +446,15 @@ export class CalendarEventsService {
       if (!existing.organizerSelf) {
         throw new BadRequestException("This event can only be RSVP'd");
       }
-      const exception = await this.upsertException(this.db, workspaceId, existing, {
-        originalStart: query.originalStart,
-        title: existing.title,
-      });
+      const exception = await this.upsertException(
+        this.db,
+        workspaceId,
+        existing,
+        {
+          originalStart: query.originalStart,
+          title: existing.title,
+        },
+      );
       await this.db
         .update(calendarEvents)
         .set({ cancelled: true, updatedAt: new Date() })
@@ -478,11 +464,21 @@ export class CalendarEventsService {
         .from(calendarEvents)
         .where(eq(calendarEvents.id, exception.id));
       if (cancelled) {
-        await this.googleCalendar.pushEvent(userId, workspaceId, cancelled.id, guests);
+        await this.googleCalendar.pushEvent(
+          userId,
+          workspaceId,
+          cancelled.id,
+          guests,
+        );
       }
       return;
     }
-    await this.googleCalendar.removeEvent(userId, workspaceId, existing, guests);
+    await this.googleCalendar.removeEvent(
+      userId,
+      workspaceId,
+      existing,
+      guests,
+    );
     await this.db.transaction(async (tx) => {
       await this.relations.deleteTouching(tx, workspaceId, [
         { type: RelationEntityType.EVENT, ids: [existing.id] },
@@ -582,7 +578,8 @@ export class CalendarEventsService {
             : body.autoscaleMode,
         bufferBeforeMinutes:
           body.bufferBeforeMinutes ?? master.bufferBeforeMinutes,
-        bufferAfterMinutes: body.bufferAfterMinutes ?? master.bufferAfterMinutes,
+        bufferAfterMinutes:
+          body.bufferAfterMinutes ?? master.bufferAfterMinutes,
         organizerSelf: true,
         createdAt: now,
         updatedAt: now,
@@ -630,13 +627,15 @@ export class CalendarEventsService {
       end,
       allDay: body.allDay ?? existing?.allDay ?? master.allDay,
       timeZone: body.timeZone ?? existing?.timeZone ?? master.timeZone,
-      description: body.description ?? existing?.description ?? master.description,
+      description:
+        body.description ?? existing?.description ?? master.description,
       spaceId:
         body.spaceId === undefined
           ? (existing?.spaceId ?? master.spaceId)
           : body.spaceId,
       taskScope: body.taskScope ?? existing?.taskScope ?? master.taskScope,
-      participants: body.participants ?? existing?.participants ?? master.participants,
+      participants:
+        body.participants ?? existing?.participants ?? master.participants,
       rsvpStatus:
         body.rsvpStatus === undefined
           ? (existing?.rsvpStatus ?? master.rsvpStatus)
@@ -685,7 +684,10 @@ export class CalendarEventsService {
     return created;
   }
 
-  private assertWritable(existing: CalendarEventRow, body: UpdateCalendarEventBody) {
+  private assertWritable(
+    existing: CalendarEventRow,
+    body: UpdateCalendarEventBody,
+  ) {
     if (existing.organizerSelf) return;
     const locked = [
       body.title,
@@ -732,12 +734,20 @@ function modeChange(
   body: UpdateCalendarEventBody,
   moved: boolean,
 ): { autoscaleMode?: AutoscaleMode | null } {
-  if (body.autoscaleMode !== undefined) return { autoscaleMode: body.autoscaleMode };
+  if (body.autoscaleMode !== undefined)
+    return { autoscaleMode: body.autoscaleMode };
   return moved ? { autoscaleMode: "locked" } : {};
 }
 
-function movedFrom(current: { start: Date; end: Date }, start: Date, end: Date) {
-  return current.start.getTime() !== start.getTime() || current.end.getTime() !== end.getTime();
+function movedFrom(
+  current: { start: Date; end: Date },
+  start: Date,
+  end: Date,
+) {
+  return (
+    current.start.getTime() !== start.getTime() ||
+    current.end.getTime() !== end.getTime()
+  );
 }
 
 function isSeriesMaster(row: CalendarEventRow): boolean {

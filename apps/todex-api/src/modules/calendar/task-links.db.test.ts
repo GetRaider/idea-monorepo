@@ -396,6 +396,71 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     ]);
   });
 
+  it("keeps a stopped series copy linked to its own event date", async () => {
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Apply to jobs",
+        estimation: 15,
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+        scheduleSlots: [
+          {
+            startAt: "2032-02-01T10:00:00.000Z",
+            endAt: "2032-02-01T10:15:00.000Z",
+          },
+        ],
+      }),
+      userId,
+    );
+    const event = await events.create(workspaceId, userId, {
+      title: "Career",
+      start: "2032-02-01T10:00:00.000Z",
+      end: "2032-02-01T11:00:00.000Z",
+      timeZone: "UTC",
+      spaceId,
+      taskScope: [created.id],
+      recurrence: {
+        frequency: "daily",
+        interval: 1,
+        timeZone: "UTC",
+        end: { type: "never" },
+      },
+    });
+    const first = await tasksService.get(workspaceId, created.id);
+    await tasksService.update(workspaceId, created.id, {
+      version: first.version,
+      status: "done",
+      transitionId: randomUUID(),
+    });
+    const copy = (await tasksService.list(workspaceId, { spaceId })).find(
+      (task) => task.seriesId === first.seriesId && task.id !== created.id,
+    );
+    if (!copy) throw new Error("next copy missing");
+    await tasksService.update(workspaceId, copy.id, {
+      version: copy.version,
+      recurrence: null,
+    });
+
+    const links = (await events.taskLinks(workspaceId)).filter(
+      (link) => link.eventId === event.id,
+    );
+    expect(links.find((link) => link.taskId === copy.id)).toMatchObject({
+      start: "2032-02-02T10:00:00.000Z",
+      recurring: false,
+    });
+    // A stopped series repeats nowhere: no copy claims it does any more.
+    expect(
+      (await tasksService.get(workspaceId, created.id)).recurrence,
+    ).toBeNull();
+    expect(links.every((link) => link.taskSeriesId === null)).toBe(true);
+  });
+
   it("keeps a deleted repeating task deleted", async () => {
     const start = new Date(Date.now() - 60 * 60_000);
     const created = await tasksService.create(

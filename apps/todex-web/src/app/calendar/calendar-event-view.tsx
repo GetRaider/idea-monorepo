@@ -56,7 +56,7 @@ export function CalendarEventView() {
 function EventEditor({ event }: { event: CalendarEvent }) {
   const {
     state: { occurrence, tasks, boards },
-    actions: { closeEvent, editEvent, removeEvent },
+    actions: { closeEvent, editEvent, removeEvent, openTask },
   } = useCalendar();
   const locked = !event.organizerSelf;
   const repeating = Boolean(event.recurrence || event.rawRrule);
@@ -193,6 +193,7 @@ function EventEditor({ event }: { event: CalendarEvent }) {
             onChange={(taskScope) =>
               setFields((current) => ({ ...current, taskScope }))
             }
+            onOpen={openTask}
           />
         }
         top={

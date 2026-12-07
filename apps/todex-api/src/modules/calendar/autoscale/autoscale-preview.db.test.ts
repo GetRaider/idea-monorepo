@@ -48,7 +48,7 @@ describe.skipIf(!databaseUrl)("rescale preview (database)", () => {
     pool = new Pool({ connectionString: databaseUrl });
     database = drizzle(pool);
     await migrateTestDatabase(pool);
-    const noGoogle = { pushEvent: async () => {}, removeEvent: async () => {} };
+    const noGoogle = { pushEvent: async () => {}, pushTask: async () => {}, removeEvent: async () => {} };
     const noRelations = { deleteTouching: async () => {} };
     events = new CalendarEventsService(
       database,

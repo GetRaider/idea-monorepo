@@ -16,6 +16,7 @@ import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
 /**
  * Tasks this event works on, in order: drag the grip to reorder, × to unlink.
  * "Add" opens a searchable list of the space's open tasks with checkboxes.
+ * Clicking a linked task opens it.
  */
 export function TaskScopeSection({
   taskIds,
@@ -23,12 +24,14 @@ export function TaskScopeSection({
   spaceId,
   locked,
   onChange,
+  onOpen,
 }: {
   taskIds: string[];
   tasks: Task[];
   spaceId: string | null;
   locked: boolean;
   onChange: (taskIds: string[]) => void;
+  onOpen?: (taskId: string) => void;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
   const byId = new Map(tasks.map((task) => [task.id, task]));
@@ -100,7 +103,18 @@ export function TaskScopeSection({
                   aria-hidden
                 />
               )}
-              <TaskLine task={task} />
+              {onOpen ? (
+                <button
+                  type="button"
+                  title={`Open ${task.taskKey}`}
+                  className="flex min-w-0 flex-1 cursor-pointer text-left"
+                  onClick={() => onOpen(task.id)}
+                >
+                  <TaskLine task={task} showEstimate />
+                </button>
+              ) : (
+                <TaskLine task={task} showEstimate />
+              )}
               {locked ? null : (
                 <button
                   type="button"
@@ -187,6 +201,7 @@ function TaskScopeAdd({
                     >
                       <TaskLine
                         task={task}
+                        showEstimate
                         trailing={
                           <Checkbox
                             checked={checked}

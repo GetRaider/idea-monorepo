@@ -34,14 +34,16 @@ import type {
 } from "@repo/api/todex";
 
 import { mapCalendarEvent } from "../../db/mappers";
-import { calendarEvents, spaces } from "../../db/schema";
+import { calendarEvents, spaces, tasks } from "../../db/schema";
 import type { CalendarEventRow } from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
 import { RelationsService } from "../relations/relations.service";
 import {
+  alignTaskSlots,
   assertTaskScope,
   assertTimedEventRange,
   lockWorkspaceTasks,
+  scopeSlotWindow,
 } from "./calendar-scope";
 import { GoogleCalendarService } from "./google-calendar.service";
 
@@ -74,9 +76,21 @@ export class CalendarEventsService {
         ),
       )
       .orderBy(asc(calendarEvents.start));
+    const taskIds = [...new Set(rows.flatMap((row) => row.taskScope ?? []))];
+    const series =
+      taskIds.length === 0
+        ? []
+        : await this.db
+            .select({ id: tasks.id, seriesId: tasks.seriesId })
+            .from(tasks)
+            .where(
+              and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds)),
+            );
+    const seriesByTask = new Map(series.map((row) => [row.id, row.seriesId]));
     return rows.flatMap((row) =>
       (row.taskScope ?? []).map((taskId) => ({
         taskId,
+        taskSeriesId: seriesByTask.get(taskId) ?? null,
         eventId: row.id,
         title: row.title,
         start: row.start.toISOString(),
@@ -167,7 +181,30 @@ export class CalendarEventsService {
       });
     });
     await this.googleCalendar.pushEvent(userId, workspaceId, id);
+    await this.syncScopedTasks(workspaceId, userId, id, []);
     return this.get(workspaceId, id);
+  }
+
+  /**
+   * Linked tasks follow their event: their schedule moves to its time, and their own
+   * Google mirrors go (or come back, for tasks taken off the scope).
+   */
+  private async syncScopedTasks(
+    workspaceId: string,
+    userId: string,
+    eventId: string,
+    previousScope: string[],
+  ) {
+    const row = await this.require(workspaceId, eventId);
+    const scope = row.cancelled ? [] : (row.taskScope ?? []);
+    const now = new Date();
+    const window = scopeSlotWindow(row, now);
+    if (window && scope.length > 0) {
+      await alignTaskSlots(this.db, workspaceId, scope, window, now);
+    }
+    for (const taskId of new Set([...previousScope, ...scope])) {
+      await this.googleCalendar.pushTask(userId, workspaceId, taskId);
+    }
   }
 
   async update(
@@ -226,6 +263,12 @@ export class CalendarEventsService {
       });
       await this.googleCalendar.pushEvent(userId, workspaceId, existing.id, guests);
       await this.googleCalendar.pushEvent(userId, workspaceId, exception.id, guests);
+      await this.syncScopedTasks(
+        workspaceId,
+        userId,
+        exception.id,
+        existing.taskScope ?? [],
+      );
       return mapCalendarEvent(exception);
     }
     const now = new Date();
@@ -275,6 +318,12 @@ export class CalendarEventsService {
         .where(eq(calendarEvents.id, existing.id));
     });
     await this.googleCalendar.pushEvent(userId, workspaceId, existing.id, guests);
+    await this.syncScopedTasks(
+      workspaceId,
+      userId,
+      existing.id,
+      existing.taskScope ?? [],
+    );
     return this.get(workspaceId, existing.id);
   }
 

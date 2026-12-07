@@ -154,6 +154,8 @@ export const GoogleCalendarIntegrationSchema = z.object({
 /** One task linked to one event's scope; recurring events link every occurrence. */
 export const CalendarTaskLinkSchema = z.object({
   taskId: z.string(),
+  /** The linked task's recurring series, so its future previews hide too. */
+  taskSeriesId: z.string().nullable(),
   eventId: z.string(),
   title: z.string(),
   start: IsoDateTimeSchema,

@@ -51,7 +51,7 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     );
     events = new CalendarEventsService(
       database,
-      { pushEvent: async () => {}, removeEvent: async () => {} } as never,
+      { pushEvent: async () => {}, pushTask: async () => {}, removeEvent: async () => {} } as never,
       { deleteTouching: async () => {} } as never,
     );
     userId = randomUUID();
@@ -104,11 +104,54 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     expect(await events.taskLinks(workspaceId)).toEqual([
       {
         taskId: task.id,
+        taskSeriesId: null,
         eventId: planning.id,
         title: "Planning",
         start: "2031-05-01T10:00:00.000Z",
         recurring: false,
       },
+    ]);
+  });
+
+  it("moves a linked task onto its event's time", async () => {
+    const task = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Prep notes",
+        estimation: 30,
+        scheduleSlots: [
+          {
+            startAt: "2031-06-01T08:00:00.000Z",
+            endAt: "2031-06-01T08:30:00.000Z",
+          },
+        ],
+      }),
+      userId,
+    );
+    const review = await events.create(workspaceId, userId, {
+      title: "Review",
+      start: "2031-06-03T14:00:00.000Z",
+      end: "2031-06-03T15:00:00.000Z",
+      timeZone: "UTC",
+      spaceId,
+      taskScope: [task.id],
+    });
+    const linked = await tasksService.get(workspaceId, task.id);
+    expect(
+      linked.scheduleSlots
+        .filter((slot) => !slot.retiredAt)
+        .map((slot) => [slot.startAt, slot.endAt]),
+    ).toEqual([["2031-06-03T14:00:00.000Z", "2031-06-03T15:00:00.000Z"]]);
+    expect(linked.version).toBeGreaterThan(task.version);
+
+    await events.update(workspaceId, userId, review.id, {
+      start: "2031-06-04T09:00:00.000Z",
+      end: "2031-06-04T10:00:00.000Z",
+    });
+    const moved = await tasksService.get(workspaceId, task.id);
+    expect(moved.scheduleSlots.map((slot) => slot.startAt)).toEqual([
+      "2031-06-04T09:00:00.000Z",
     ]);
   });
 });

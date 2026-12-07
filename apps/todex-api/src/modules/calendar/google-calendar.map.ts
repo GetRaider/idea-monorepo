@@ -8,6 +8,7 @@ import {
   rruleToRecurrence,
   wallTimeToUtc,
   type AutoscaleMode,
+  type GoogleScopeTask,
   type CalendarEvent,
   type CalendarRsvpStatus,
   type TaskRecurrence,
@@ -44,13 +45,13 @@ export async function googleCalendarRequest<T>(input: {
 
 export function googleEventBody(
   event: CalendarEvent,
-  taskSummaries: string[],
+  scopeTasks: GoogleScopeTask[],
   selfEmail: string,
   details: string[] = [],
 ): Record<string, unknown> {
   const description = formatGoogleEventDescription({
     details,
-    taskSummaries,
+    tasks: scopeTasks,
     description: event.description,
   });
   const when = event.allDay
@@ -205,7 +206,8 @@ function googleAttendees(
   event: CalendarEvent,
   selfEmail: string,
 ): Array<{ email: string; self?: boolean; responseStatus: string }> {
-  const responseStatus = toGoogleRsvp(event.rsvpStatus);
+  // Our own events count as accepted until we answer otherwise.
+  const responseStatus = toGoogleRsvp(event.rsvpStatus ?? "yes");
   const attendees: Array<{
     email: string;
     self?: boolean;

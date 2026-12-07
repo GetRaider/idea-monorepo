@@ -15,6 +15,7 @@ import {
   bufferBlocks,
   eventBlocks,
   taskIdsCoveredByEvents,
+  unlinkedPreviews,
   unlinkedTasks,
   type CalendarBlock,
 } from "./calendar-blocks";
@@ -26,6 +27,7 @@ describe("unlinkedTasks", () => {
       unlinkedTasks(tasks, [
         {
           taskId: "task-2",
+          taskSeriesId: null,
           eventId: "event-9",
           title: "Planning",
           start: "2031-05-01T10:00:00.000Z",
@@ -33,6 +35,31 @@ describe("unlinkedTasks", () => {
         },
       ]).map((task) => task.id),
     ).toEqual(["task-1"]);
+  });
+});
+
+describe("unlinkedPreviews", () => {
+  const link = (recurring: boolean) => ({
+    taskId: "task-2",
+    taskSeriesId: "series-1",
+    eventId: "event-9",
+    title: "Job Search",
+    start: "2026-12-01T10:00:00.000Z",
+    recurring,
+  });
+  const previews = [
+    { seriesId: "series-1", occurrenceKey: "a", title: "Apply", slots: [] },
+    { seriesId: "series-2", occurrenceKey: "b", title: "Read", slots: [] },
+  ];
+
+  it("hides future occurrences of a task linked to a repeating event", () => {
+    expect(
+      unlinkedPreviews(previews, [link(true)]).map((item) => item.seriesId),
+    ).toEqual(["series-2"]);
+  });
+
+  it("keeps them when the link is to a one-off event", () => {
+    expect(unlinkedPreviews(previews, [link(false)])).toHaveLength(2);
   });
 });
 

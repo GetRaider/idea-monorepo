@@ -191,6 +191,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     return Promise.all([
       queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
       queryClient.invalidateQueries({ queryKey: ["calendar-overview"] }),
+      // Linked tasks move to their event's time on the server.
+      queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] }),
+      queryClient.invalidateQueries({ queryKey: ["tasks"] }),
     ]);
   }, [queryClient]);
 

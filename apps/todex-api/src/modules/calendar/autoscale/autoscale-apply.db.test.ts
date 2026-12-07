@@ -41,6 +41,7 @@ describe.skipIf(!databaseUrl)("rescale apply and undo (database)", () => {
     await migrateTestDatabase(pool);
     const noGoogle = {
       pushEvent: async () => {},
+      pushTask: async () => {},
       removeEvent: async () => {},
     };
     const noRelations = { deleteTouching: async () => {} };

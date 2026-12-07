@@ -332,7 +332,32 @@ function plannedBlock(
 export function unlinkedTasks(tasks: Task[], links: CalendarTaskLink[]) {
   if (links.length === 0) return tasks;
   const linked = new Set(links.map((link) => link.taskId));
-  return tasks.filter((task) => !linked.has(task.id));
+  const series = linkedSeries(links);
+  return tasks.filter(
+    (task) =>
+      !linked.has(task.id) && !(task.seriesId && series.has(task.seriesId)),
+  );
+}
+
+/**
+ * A repeating task linked to a repeating event lives inside that event, so its
+ * upcoming occurrences don't get blocks of their own either.
+ */
+export function unlinkedPreviews(
+  previews: TaskCalendarPreview[],
+  links: CalendarTaskLink[],
+) {
+  const series = linkedSeries(links);
+  if (series.size === 0) return previews;
+  return previews.filter((preview) => !series.has(preview.seriesId));
+}
+
+function linkedSeries(links: CalendarTaskLink[]) {
+  return new Set(
+    links.flatMap((link) =>
+      link.recurring && link.taskSeriesId ? [link.taskSeriesId] : [],
+    ),
+  );
 }
 
 export function taskIdsCoveredByEvents(events: CalendarEvent[]) {

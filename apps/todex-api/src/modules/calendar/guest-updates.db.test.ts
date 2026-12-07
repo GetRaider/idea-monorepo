@@ -27,6 +27,7 @@ describe.skipIf(!databaseUrl)("guest notifications (database)", () => {
       database,
       {
         pushEvent: async (...args: unknown[]) => void pushed.push(args[3]),
+        pushTask: async () => {},
         removeEvent: async (...args: unknown[]) => void removed.push(args[3]),
       } as never,
       { deleteTouching: async () => {} } as never,

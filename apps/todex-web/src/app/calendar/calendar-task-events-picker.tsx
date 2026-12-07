@@ -55,7 +55,12 @@ export function TaskEventsPicker({
       );
     },
     onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+        // Linking moves the task onto the event's time on the server.
+        queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] }),
+        queryClient.invalidateQueries({ queryKey: ["tasks"] }),
+      ]),
     onError: () => toast.error("Could not update the event"),
   });
   const links = linksQuery.data ?? [];

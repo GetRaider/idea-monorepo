@@ -6,7 +6,7 @@ import {
   Logger,
 } from "@nestjs/common";
 import { httpClient } from "@repo/api/helpers";
-import { and, asc, eq, gt, inArray, isNull } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, sql } from "drizzle-orm";
 import {
   formatGoogleTaskDescription,
   type GooglePullResult,
@@ -387,7 +387,8 @@ export class GoogleCalendarService {
       })
       .from(tasks)
       .where(and(eq(tasks.id, taskId), eq(tasks.workspaceId, workspaceId)));
-    const slots = task
+    const slots =
+      task && !(await this.linkedToEvent(workspaceId, taskId))
       ? await this.db
           .select({ startAt: taskScheduleSlots.startAt, endAt: taskScheduleSlots.endAt })
           .from(taskScheduleSlots)
@@ -489,12 +490,12 @@ export class GoogleCalendarService {
       return;
     }
     const event = mapCalendarEvent(row);
-    const summaries = await this.taskSummaries(workspaceId, event.taskScope);
+    const scopeTasks = await this.scopeTasks(workspaceId, event.taskScope);
     const details = googleEventDetails(
       event,
       await this.spaceName(workspaceId, event.spaceId),
     );
-    const body = googleEventBody(event, summaries, email, details);
+    const body = googleEventBody(event, scopeTasks, email, details);
     const pathId = await this.googleIdForRow(workspaceId, row);
     const path = pathId
       ? `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(pathId)}`
@@ -694,12 +695,35 @@ export class GoogleCalendarService {
     return ids.length > 0 ? ids : linked.map((task) => task.id);
   }
 
-  private async taskSummaries(workspaceId: string, ids: string[]) {
-    const rows = await this.tasksByIds(workspaceId, ids);
-    return ids.flatMap((id) => {
-      const task = rows.find((row) => row.id === id);
-      return task ? [task.summary] : [];
-    });
+  private async scopeTasks(workspaceId: string, ids: string[]) {
+    if (ids.length === 0) return [];
+    const rows = await this.db
+      .select({
+        id: tasks.id,
+        summary: tasks.summary,
+        status: tasks.status,
+        priority: tasks.priority,
+        estimation: tasks.estimation,
+      })
+      .from(tasks)
+      .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, ids)));
+    return ids.flatMap((id) => rows.filter((row) => row.id === id));
+  }
+
+  /** A task on a live event's scope is shown inside that event, not as its own mirror. */
+  private async linkedToEvent(workspaceId: string, taskId: string) {
+    const [row] = await this.db
+      .select({ id: calendarEvents.id })
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.workspaceId, workspaceId),
+          eq(calendarEvents.cancelled, false),
+          sql`${calendarEvents.taskScope} @> ${JSON.stringify([taskId])}::jsonb`,
+        ),
+      )
+      .limit(1);
+    return Boolean(row);
   }
 
   private async tasksByIds(workspaceId: string, ids: string[]) {

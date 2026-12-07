@@ -1,8 +1,10 @@
 import { BadRequestException } from "@nestjs/common";
-import { and, asc, eq, inArray } from "drizzle-orm";
+import { randomUUID } from "crypto";
+import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { expandRecurrenceStarts, type TaskRecurrence } from "@repo/api/todex";
 
-import { tasks } from "../../db/schema";
+import { taskScheduleSlots, tasks } from "../../db/schema";
 
 export const MIN_TIMED_EVENT_MS = 15 * 60 * 1000;
 
@@ -63,4 +65,92 @@ export async function lockWorkspaceTasks(
     .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, ids)))
     .orderBy(asc(tasks.id))
     .for("update");
+}
+
+const NEXT_OCCURRENCE_SEARCH_MS = 400 * 24 * 60 * 60_000;
+
+/**
+ * The time a task linked to this event is scheduled for: a one-off event's own
+ * time, or the next occurrence of a repeating one that has not ended yet.
+ * null when there is none or the rule (a raw Google RRULE) can't be expanded.
+ */
+export function scopeSlotWindow(
+  event: {
+    start: Date;
+    end: Date;
+    recurrence: TaskRecurrence | null;
+    rawRrule: string | null;
+  },
+  now: Date,
+): { startAt: string; endAt: string } | null {
+  const duration = event.end.getTime() - event.start.getTime();
+  if (!event.recurrence) {
+    if (event.rawRrule) return null;
+    return { startAt: event.start.toISOString(), endAt: event.end.toISOString() };
+  }
+  const [next] = expandRecurrenceStarts({
+    start: event.start,
+    rule: event.recurrence,
+    rangeStart: new Date(now.getTime() - duration + 1),
+    rangeEnd: new Date(now.getTime() + NEXT_OCCURRENCE_SEARCH_MS),
+    limit: 1,
+  });
+  if (!next) return null;
+  return {
+    startAt: next.toISOString(),
+    endAt: new Date(next.getTime() + duration).toISOString(),
+  };
+}
+
+/** Moves each task's live schedule onto the window; untouched when already there. */
+export async function alignTaskSlots(
+  db: NodePgDatabase,
+  workspaceId: string,
+  taskIds: string[],
+  window: { startAt: string; endAt: string },
+  now: Date,
+) {
+  const changed: string[] = [];
+  for (const taskId of new Set(taskIds)) {
+    const live = await db
+      .select()
+      .from(taskScheduleSlots)
+      .where(
+        and(
+          eq(taskScheduleSlots.workspaceId, workspaceId),
+          eq(taskScheduleSlots.taskId, taskId),
+          isNull(taskScheduleSlots.retiredAt),
+        ),
+      );
+    const [only] = live;
+    if (
+      live.length === 1 &&
+      only?.startAt.toISOString() === window.startAt &&
+      only.endAt.toISOString() === window.endAt
+    ) {
+      continue;
+    }
+    await db
+      .delete(taskScheduleSlots)
+      .where(
+        and(
+          eq(taskScheduleSlots.taskId, taskId),
+          isNull(taskScheduleSlots.retiredAt),
+        ),
+      );
+    await db.insert(taskScheduleSlots).values({
+      id: randomUUID(),
+      workspaceId,
+      taskId,
+      startAt: new Date(window.startAt),
+      endAt: new Date(window.endAt),
+      retiredAt: null,
+    });
+    await db
+      .update(tasks)
+      .set({ version: sql`${tasks.version} + 1`, updatedAt: now })
+      .where(eq(tasks.id, taskId));
+    changed.push(taskId);
+  }
+  return changed;
 }

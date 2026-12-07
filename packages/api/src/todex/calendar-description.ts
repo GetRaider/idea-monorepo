@@ -16,26 +16,31 @@ const STATUS_LABEL: Record<string, string> = {
  */
 export function formatGoogleEventDescription(input: {
   details?: string[];
-  taskSummaries: string[];
+  tasks: GoogleScopeTask[];
   description: string;
 }): string {
   const details = (input.details ?? []).filter((line) => line.trim());
-  const summaries = input.taskSummaries
-    .map((summary) => summary.trim())
-    .filter((summary) => summary.length > 0);
+  const scoped = input.tasks.filter((task) => task.summary.trim().length > 0);
   const description = input.description.trim();
-  if (details.length === 0 && summaries.length === 0) return description;
+  if (details.length === 0 && scoped.length === 0) return description;
   const sections: string[] = [];
   if (details.length > 0) sections.push([PROPS_HEADING, ...details].join("\n"));
-  if (summaries.length > 0) {
-    sections.push(
-      [SCOPE_HEADING, ...summaries.map((summary) => `[] ${summary}`)].join(
-        "\n",
-      ),
-    );
+  if (scoped.length > 0) {
+    sections.push([SCOPE_HEADING, ...scoped.flatMap(scopeTaskLines)].join("\n"));
   }
   if (description) sections.push(`${DESCRIPTION_HEADING}\n${description}`);
   return sections.join("\n\n");
+}
+
+/** A checkbox line, then an indented props line the parser skips. */
+function scopeTaskLines(task: GoogleScopeTask): string[] {
+  const props = [
+    task.status ? `Status: ${STATUS_LABEL[task.status] ?? task.status}` : null,
+    task.priority ? `Priority: ${capitalize(task.priority)}` : null,
+    task.estimation ? `Estimate: ${formatMinutes(task.estimation)}` : null,
+  ].filter((part): part is string => part != null);
+  const head = `[] ${task.summary.trim()}`;
+  return props.length > 0 ? [head, `    ${props.join(" · ")}`] : [head];
 }
 
 /** The Google description of a scheduled task: its props, then its own description. */
@@ -117,3 +122,10 @@ function formatMinutes(minutes: number) {
   if (hours === 0) return `${rest}m`;
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
 }
+
+export type GoogleScopeTask = {
+  summary: string;
+  status?: string;
+  priority?: string;
+  estimation?: number | null;
+};

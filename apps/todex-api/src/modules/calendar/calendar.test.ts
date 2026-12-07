@@ -48,7 +48,7 @@ describe("calendar recurrence", () => {
 describe("google event description", () => {
   it("merges task scope and description, then reads them back", () => {
     const text = formatGoogleEventDescription({
-      taskSummaries: ["Do this", "Do that"],
+      tasks: [{ summary: "Do this" }, { summary: "Do that" }],
       description: "Description Description",
     });
     expect(text).toBe(
@@ -63,7 +63,7 @@ describe("google event description", () => {
   it("writes the Todex props first and reads only scope and description back", () => {
     const text = formatGoogleEventDescription({
       details: ["Space: Personal", "Going: Maybe"],
-      taskSummaries: ["Do this"],
+      tasks: [{ summary: "Do this" }],
       description: "Notes",
     });
     expect(text).toBe(
@@ -78,7 +78,7 @@ describe("google event description", () => {
   it("keeps a description headed when only props come before it", () => {
     const text = formatGoogleEventDescription({
       details: ["Going: Yes"],
-      taskSummaries: [],
+      tasks: [],
       description: "Notes",
     });
     expect(text).toBe("# Todex\nGoing: Yes\n\n# Description\nNotes");
@@ -86,6 +86,26 @@ describe("google event description", () => {
       scopeLines: [],
       description: "Notes",
     });
+  });
+
+  it("writes each scoped task's status, priority and estimate under it", () => {
+    const text = formatGoogleEventDescription({
+      tasks: [
+        {
+          summary: "Apply to new jobs",
+          status: "in_progress",
+          priority: "high",
+          estimation: 90,
+        },
+      ],
+      description: "",
+    });
+    expect(text).toBe(
+      "# Task Scope\n[] Apply to new jobs\n    Status: In Progress · Priority: High · Estimate: 1h 30m",
+    );
+    expect(parseGoogleEventDescription(text).scopeLines).toEqual([
+      "Apply to new jobs",
+    ]);
   });
 
   it("lists an event's space, answer, autoscale mode and buffers", () => {

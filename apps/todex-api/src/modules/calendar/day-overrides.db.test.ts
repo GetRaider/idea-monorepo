@@ -112,7 +112,7 @@ describe.skipIf(!databaseUrl)("day overrides (database)", () => {
 
     async function seedAnchors() {
       const { workspaceId, userId } = await seedWorkspaceWithUser(database);
-      const noGoogle = { pushEvent: async () => {}, removeEvent: async () => {} };
+      const noGoogle = { pushEvent: async () => {}, pushTask: async () => {}, removeEvent: async () => {} };
       const events = new CalendarEventsService(
         database,
         noGoogle as never,

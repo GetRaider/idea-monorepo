@@ -38,6 +38,7 @@ function event(patch: Partial<CalendarEvent>): CalendarEvent {
 
 const link: CalendarTaskLink = {
   taskId: "task-1",
+  taskSeriesId: null,
   eventId: "old",
   title: "Kickoff",
   start: "2031-04-01T10:00:00.000Z",

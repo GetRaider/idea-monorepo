@@ -26,7 +26,7 @@ describe.skipIf(!databaseUrl)(
       await migrateTestDatabase(pool);
       events = new CalendarEventsService(
         database,
-        { pushEvent: async () => {}, removeEvent: async () => {} } as never,
+        { pushEvent: async () => {}, pushTask: async () => {}, removeEvent: async () => {} } as never,
         { deleteTouching: async () => {} } as never,
       );
     });

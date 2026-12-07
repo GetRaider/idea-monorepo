@@ -41,6 +41,7 @@ import {
   TravelValue,
 } from "./calendar-panel-ui";
 import { useCalendar, type CalendarComposer } from "./calendar-provider";
+import { JoinMeetingLink } from "./calendar-meeting-link";
 import { TaskScopeSection } from "./calendar-task-scope";
 import { CalendarWhenFields } from "./calendar-when";
 
@@ -106,19 +107,23 @@ function EventEditor({ event }: { event: CalendarEvent }) {
     const body = othersDirty
       ? null
       : { taskScope: fields.taskScope, ...notify };
-    void editEvent(event.id, occurrence ?? null, body ?? {
-      title: fields.title.trim(),
-      start: fields.start,
-      end: fields.end,
-      allDay: fields.allDay,
-      spaceId: fields.spaceId,
-      timeZone,
-      ...(event.rawRrule ? {} : { recurrence: fields.recurrence }),
-      description: fields.description,
-      taskScope: fields.taskScope,
-      participants: emails,
-      ...(notifyGuests ? { notifyGuests: true } : {}),
-    })
+    void editEvent(
+      event.id,
+      occurrence ?? null,
+      body ?? {
+        title: fields.title.trim(),
+        start: fields.start,
+        end: fields.end,
+        allDay: fields.allDay,
+        spaceId: fields.spaceId,
+        timeZone,
+        ...(event.rawRrule ? {} : { recurrence: fields.recurrence }),
+        description: fields.description,
+        taskScope: fields.taskScope,
+        participants: emails,
+        ...(notifyGuests ? { notifyGuests: true } : {}),
+      },
+    )
       .catch(() => setError("Could not save the event"))
       .finally(() => setPending(false));
   }
@@ -187,6 +192,11 @@ function EventEditor({ event }: { event: CalendarEvent }) {
         )
       }
     >
+      <JoinMeetingLink
+        meetingUrl={event.meetingUrl}
+        description={event.description}
+        className="mx-5 mt-3 self-start"
+      />
       <EventForm
         fields={fields}
         locked={locked}
@@ -370,15 +380,15 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
         onChange={setFields}
         scope={
           isTask ? null : (
-          <TaskScopeSection
-            taskIds={fields.taskScope}
-            tasks={tasks}
-            spaceId={fields.spaceId}
-            locked={false}
-            onChange={(taskScope) =>
-              setFields((current) => ({ ...current, taskScope }))
-            }
-          />
+            <TaskScopeSection
+              taskIds={fields.taskScope}
+              tasks={tasks}
+              spaceId={fields.spaceId}
+              locked={false}
+              onChange={(taskScope) =>
+                setFields((current) => ({ ...current, taskScope }))
+              }
+            />
           )
         }
       >

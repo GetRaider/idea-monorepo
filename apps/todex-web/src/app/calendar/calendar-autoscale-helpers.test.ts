@@ -123,6 +123,7 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     autoscaleMode: null,
     bufferBeforeMinutes: 0,
     bufferAfterMinutes: 0,
+    meetingUrl: null,
     createdAt: "2026-12-01T00:00:00.000Z",
     updatedAt: "2026-12-01T00:00:00.000Z",
     ...overrides,

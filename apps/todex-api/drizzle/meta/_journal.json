@@ -379,6 +379,13 @@
       "when": 1795982400000,
       "tag": "0053_calendar_event_buffers",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1795982401000,
+      "tag": "0054_calendar_event_meeting_url",
+      "breakpoints": true
     }
   ]
 }

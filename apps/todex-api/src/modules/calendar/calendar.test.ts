@@ -235,6 +235,7 @@ describe("calendar event rules", () => {
       autoscaleMode: null,
       bufferBeforeMinutes: 0,
       bufferAfterMinutes: 0,
+      meetingUrl: null,
       createdAt: new Date(start),
       updatedAt: new Date(start),
     });

@@ -38,6 +38,7 @@ function event(patch: Partial<CalendarEvent>): CalendarEvent {
     autoscaleMode: null,
     bufferBeforeMinutes: 0,
     bufferAfterMinutes: 0,
+    meetingUrl: null,
     createdAt: "2031-01-01T00:00:00.000Z",
     updatedAt: "2031-01-01T00:00:00.000Z",
     ...patch,

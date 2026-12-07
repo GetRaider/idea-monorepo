@@ -258,6 +258,7 @@ export function mapCalendarEvent(row: CalendarEventRow): CalendarEvent {
     autoscaleMode: row.autoscaleMode,
     bufferBeforeMinutes: row.bufferBeforeMinutes,
     bufferAfterMinutes: row.bufferAfterMinutes,
+    meetingUrl: row.meetingUrl,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

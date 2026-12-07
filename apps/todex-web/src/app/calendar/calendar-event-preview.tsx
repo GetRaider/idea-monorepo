@@ -30,6 +30,7 @@ import {
   SpaceSelect,
   TitleField,
 } from "./calendar-panel-ui";
+import { JoinMeetingLink } from "./calendar-meeting-link";
 import { TaskScopeSection } from "./calendar-task-scope";
 
 /** Quick editor next to a clicked event; same frame as the new-event card. */
@@ -154,23 +155,32 @@ export function CalendarEventPreview({
       footer={
         <>
           <span className="mr-auto flex items-center gap-1.5">
-            <UserCheck size={14} className="text-muted-foreground" aria-hidden />
+            <UserCheck
+              size={14}
+              className="text-muted-foreground"
+              aria-hidden
+            />
             <span className="text-xs text-muted-foreground">Going?</span>
             <RsvpField size="sm" value={block.rsvpStatus} onChange={onRsvp} />
           </span>
           {locked ? null : (
-          <Button
-            type="submit"
-            size="sm"
-            variant="solid"
-            disabled={!canSave || pending}
-          >
-            Save
-          </Button>
+            <Button
+              type="submit"
+              size="sm"
+              variant="solid"
+              disabled={!canSave || pending}
+            >
+              Save
+            </Button>
           )}
         </>
       }
     >
+      <JoinMeetingLink
+        meetingUrl={series?.meetingUrl}
+        description={series?.description ?? block.description}
+        className="mb-2 self-start"
+      />
       <LabelRow icon={CalendarDays} label="Date">
         <DateTimeValue
           part="date"

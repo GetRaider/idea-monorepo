@@ -825,6 +825,7 @@ export const calendarEvents = pgTable(
     /** Travel minutes around the event; they move with it and count toward no Space. */
     bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
     bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
+    meetingUrl: text("meeting_url"),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
       .notNull(),

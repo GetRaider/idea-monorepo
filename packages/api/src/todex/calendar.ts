@@ -35,6 +35,8 @@ export const CalendarEventSchema = z.object({
   /** Travel time around the event (e.g. to the gym and back); it moves with the event and counts toward no Space. */
   bufferBeforeMinutes: z.number().int(),
   bufferAfterMinutes: z.number().int(),
+  /** The video call link Google attached (Meet, or one found in the location). */
+  meetingUrl: z.string().nullable(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });

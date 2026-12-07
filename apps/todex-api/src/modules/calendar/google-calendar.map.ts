@@ -1,5 +1,6 @@
 import { httpClient } from "@repo/api/helpers";
 import {
+  findMeetingUrl,
   formatGoogleEventDescription,
   formatWallDate,
   formatWallDateTime,
@@ -110,13 +111,20 @@ export function googleScopeTasks(
 export function googleEventDetails(
   event: Pick<
     CalendarEvent,
-    "rsvpStatus" | "autoscaleMode" | "bufferBeforeMinutes" | "bufferAfterMinutes"
+    | "rsvpStatus"
+    | "autoscaleMode"
+    | "bufferBeforeMinutes"
+    | "bufferAfterMinutes"
   >,
   spaceName: string | null,
 ): string[] {
   const buffers = [
-    event.bufferBeforeMinutes > 0 ? `${minutesLabel(event.bufferBeforeMinutes)} before` : null,
-    event.bufferAfterMinutes > 0 ? `${minutesLabel(event.bufferAfterMinutes)} after` : null,
+    event.bufferBeforeMinutes > 0
+      ? `${minutesLabel(event.bufferBeforeMinutes)} before`
+      : null,
+    event.bufferAfterMinutes > 0
+      ? `${minutesLabel(event.bufferAfterMinutes)} after`
+      : null,
   ].filter((part): part is string => part != null);
   return [
     ...(spaceName ? [`Space: ${spaceName}`] : []),
@@ -161,7 +169,9 @@ export function googleInstanceId(
   return `${masterGoogleId}_${stamp}`;
 }
 
-export function readGoogleEvent(item: GoogleCalendarApiEvent): GoogleEventDraft | null {
+export function readGoogleEvent(
+  item: GoogleCalendarApiEvent,
+): GoogleEventDraft | null {
   if (!item.id || !item.start) return null;
   const timeZone =
     item.start.timeZone ||
@@ -172,7 +182,9 @@ export function readGoogleEvent(item: GoogleCalendarApiEvent): GoogleEventDraft 
   const end = item.end ? readGoogleEndpoint(item.end, timeZone) : null;
   if (!start || !end || end.getTime() <= start.getTime()) return null;
   const parsedDescription = parseGoogleEventDescription(item.description ?? "");
-  const recurrence = item.recurrence?.filter((rule) => rule.startsWith("RRULE:"));
+  const recurrence = item.recurrence?.filter((rule) =>
+    rule.startsWith("RRULE:"),
+  );
   const parsedRule = rruleToRecurrence(recurrence, timeZone);
   const rawRrule =
     recurrence && recurrence.length > 0 && !parsedRule
@@ -208,7 +220,16 @@ export function readGoogleEvent(item: GoogleCalendarApiEvent): GoogleEventDraft 
     originalStart: original,
     etag: item.etag ?? null,
     updated: item.updated ? new Date(item.updated) : new Date(),
+    meetingUrl: readMeetingUrl(item),
   };
+}
+
+/** Google's own Meet link, else a video entry point, else a link in the location. */
+function readMeetingUrl(item: GoogleCalendarApiEvent): string | null {
+  const video = item.conferenceData?.entryPoints?.find(
+    (entry) => entry.entryPointType === "video" && entry.uri,
+  );
+  return item.hangoutLink || video?.uri || findMeetingUrl(item.location);
 }
 
 function googleRecurrence(event: CalendarEvent): string[] | undefined {
@@ -299,6 +320,11 @@ export interface GoogleCalendarApiEvent {
     responseStatus?: string;
   }>;
   extendedProperties?: { private?: Record<string, string> };
+  location?: string;
+  hangoutLink?: string;
+  conferenceData?: {
+    entryPoints?: Array<{ entryPointType?: string; uri?: string }>;
+  };
 }
 
 export interface GoogleEventDraft {
@@ -322,6 +348,7 @@ export interface GoogleEventDraft {
   originalStart: Date | null;
   etag: string | null;
   updated: Date;
+  meetingUrl: string | null;
 }
 
 interface GoogleCalendarEndpoint {

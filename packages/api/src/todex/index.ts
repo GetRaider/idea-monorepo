@@ -204,6 +204,7 @@ export {
 } from "./calendar-description.ts";
 export type { GoogleScopeTask } from "./calendar-description.ts";
 export { applyScopeEdit } from "./calendar-scope-edit.ts";
+export { findMeetingUrl, meetingProvider } from "./calendar-meeting.ts";
 export { recurrenceToRrule, rruleToRecurrence } from "./calendar-rrule.ts";
 export {
   addDaysToDate,

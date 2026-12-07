@@ -332,6 +332,7 @@ export class GoogleCalendarService {
       recurrence: draft.recurringEventId ? null : draft.recurrence,
       rawRrule: draft.recurringEventId ? null : draft.rawRrule,
       description: draft.description,
+      meetingUrl: draft.meetingUrl,
       taskScope,
       participants: draft.participants,
       rsvpStatus: draft.rsvpStatus,

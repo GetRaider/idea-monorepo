@@ -21,8 +21,10 @@ import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 import {
   RelationEntityType,
+  applyScopeEdit,
   expandRecurrenceStarts,
   formatWallDate,
+  zonedLocalDateTime,
 } from "@repo/api/todex";
 import type {
   AutoscaleMode,
@@ -190,6 +192,54 @@ export class CalendarEventsService {
     await this.googleCalendar.pushEvent(userId, workspaceId, id);
     await this.syncScopedTasks(workspaceId, userId, id, []);
     return this.get(workspaceId, id);
+  }
+
+  /**
+   * Edited occurrences keep their own task scope, so a series-wide scope change
+   * reaches them too: what it added or removed, from the chosen day (or today,
+   * for all events) on. Past occurrences keep their tasks.
+   */
+  private async spreadScopeEdit(
+    userId: string,
+    workspaceId: string,
+    master: CalendarEventRow,
+    body: UpdateCalendarEventBody,
+    guests: { notify: boolean },
+  ) {
+    const before = master.taskScope ?? [];
+    const after = body.taskScope ?? before;
+    const timeZone = master.recurrence?.timeZone ?? master.timeZone;
+    const today = zonedLocalDateTime(
+      formatWallDate(new Date(), timeZone),
+      "00:00",
+      timeZone,
+    );
+    const from =
+      body.scope === "following" && body.originalStart
+        ? new Date(body.originalStart)
+        : today;
+    const exceptions = await this.db
+      .select()
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.workspaceId, workspaceId),
+          eq(calendarEvents.seriesEventId, master.id),
+          eq(calendarEvents.cancelled, false),
+          gte(calendarEvents.originalStart, from),
+        ),
+      );
+    for (const exception of exceptions) {
+      const current = exception.taskScope ?? [];
+      const next = applyScopeEdit(current, before, after);
+      if (next.join(",") === current.join(",")) continue;
+      await this.db
+        .update(calendarEvents)
+        .set({ taskScope: next, updatedAt: new Date() })
+        .where(eq(calendarEvents.id, exception.id));
+      // Task times follow the series (its own sync ran); only Google updates here.
+      await this.googleCalendar.pushEvent(userId, workspaceId, exception.id, guests);
+    }
   }
 
   /** Moves every linked open task onto its event's time; later events win. */
@@ -394,6 +444,9 @@ export class CalendarEventsService {
       existing.id,
       existing.taskScope ?? [],
     );
+    if (body.taskScope !== undefined && isSeriesMaster(existing)) {
+      await this.spreadScopeEdit(userId, workspaceId, existing, body, guests);
+    }
     return this.get(workspaceId, existing.id);
   }
 

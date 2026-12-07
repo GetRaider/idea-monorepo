@@ -331,5 +331,52 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
       next?.scheduleSlots.filter((slot) => !slot.retiredAt).map((slot) => slot.startAt),
     ).toEqual(["2031-11-02T10:00:00.000Z"]);
   });
+
+  it("adds a task to edited occurrences from the chosen day on", async () => {
+    const make = (summary: string) =>
+      tasksService.create(
+        workspaceId,
+        CreateTaskBodySchema.parse({ spaceId, summary, estimation: 30 }),
+        userId,
+      );
+    const first = await make("Scope A");
+    const second = await make("Scope B");
+    const series = await events.create(workspaceId, userId, {
+      title: "Standup",
+      start: "2031-12-01T09:00:00.000Z",
+      end: "2031-12-01T09:30:00.000Z",
+      timeZone: "UTC",
+      spaceId,
+      taskScope: [first.id],
+      recurrence: {
+        frequency: "daily",
+        interval: 1,
+        timeZone: "UTC",
+        end: { type: "never" },
+      },
+    });
+    const edit = (day: string) =>
+      events.update(workspaceId, userId, series.id, {
+        scope: "instance",
+        originalStart: `2031-12-0${day}T09:00:00.000Z`,
+        title: `Standup ${day}`,
+      });
+    const early = await edit("1");
+    const later = await edit("3");
+
+    await events.update(workspaceId, userId, series.id, {
+      scope: "series",
+      originalStart: "2031-12-01T09:00:00.000Z",
+      taskScope: [first.id, second.id],
+    });
+    expect((await events.get(workspaceId, later.id)).taskScope).toEqual([
+      first.id,
+      second.id,
+    ]);
+    expect((await events.get(workspaceId, early.id)).taskScope).toEqual([
+      first.id,
+      second.id,
+    ]);
+  });
 });
 

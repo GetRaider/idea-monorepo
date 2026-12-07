@@ -203,6 +203,7 @@ export {
   parseGoogleEventDescription,
 } from "./calendar-description.ts";
 export type { GoogleScopeTask } from "./calendar-description.ts";
+export { applyScopeEdit } from "./calendar-scope-edit.ts";
 export { recurrenceToRrule, rruleToRecurrence } from "./calendar-rrule.ts";
 export {
   addDaysToDate,

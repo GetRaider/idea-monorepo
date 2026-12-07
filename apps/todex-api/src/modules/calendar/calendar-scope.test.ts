@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { applyScopeEdit } from "@repo/api/todex";
 
 import { scopeSlotWindow } from "./calendar-scope";
 
@@ -56,5 +57,13 @@ describe("scopeSlotWindow", () => {
         now,
       ),
     ).toBeNull();
+  });
+});
+
+describe("applyScopeEdit", () => {
+  it("applies only what the edit added and removed", () => {
+    expect(applyScopeEdit(["t7", "t8"], [], ["t9"])).toEqual(["t7", "t8", "t9"]);
+    expect(applyScopeEdit(["t7", "t9"], ["t7"], [])).toEqual(["t9"]);
+    expect(applyScopeEdit(["t9"], ["t7"], ["t7", "t9"])).toEqual(["t9"]);
   });
 });

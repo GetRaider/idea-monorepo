@@ -27,7 +27,7 @@ import type {
 } from "@repo/api/todex";
 
 import type { CalendarMode, CalendarVisibility } from "./calendar-blocks";
-import { formatWallDate } from "@repo/api/todex";
+import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import { startGooglePulling } from "./google-pull-poller";
@@ -465,7 +465,20 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           body: { ...body, scope: "series" },
         });
       }
-      const request = seriesEditRequest(scope, master, occurrence, body);
+      // An edited occurrence can show a different scope than its series: send
+      // the series only what was added or removed here, not this list.
+      const seriesBody =
+        Array.isArray(body.taskScope) && row.id !== master.id
+          ? {
+              ...body,
+              taskScope: applyScopeEdit(
+                master.taskScope,
+                row.taskScope,
+                body.taskScope as string[],
+              ),
+            }
+          : body;
+      const request = seriesEditRequest(scope, master, occurrence, seriesBody);
       const saved = await updateEvent.mutateAsync({
         eventId: request.eventId,
         body: request.body,

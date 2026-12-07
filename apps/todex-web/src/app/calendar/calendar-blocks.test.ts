@@ -15,8 +15,26 @@ import {
   bufferBlocks,
   eventBlocks,
   taskIdsCoveredByEvents,
+  unlinkedTasks,
   type CalendarBlock,
 } from "./calendar-blocks";
+
+describe("unlinkedTasks", () => {
+  it("drops tasks linked to an event in any week", () => {
+    const tasks = [{ id: "task-1" }, { id: "task-2" }] as Task[];
+    expect(
+      unlinkedTasks(tasks, [
+        {
+          taskId: "task-2",
+          eventId: "event-9",
+          title: "Planning",
+          start: "2031-05-01T10:00:00.000Z",
+          recurring: false,
+        },
+      ]).map((task) => task.id),
+    ).toEqual(["task-1"]);
+  });
+});
 
 describe("event task scope", () => {
   it("ignores tasks on a cancelled event", () => {

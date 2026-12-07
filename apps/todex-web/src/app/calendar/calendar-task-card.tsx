@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import {
+  CalendarCheck,
   CalendarDays,
   CircleDot,
   Clock,
@@ -24,6 +25,7 @@ import {
   SpaceSelect,
   TitleField,
 } from "./calendar-panel-ui";
+import { TaskEventsPicker } from "./calendar-task-events-picker";
 import { formatEstimate } from "./calendar-task-scope";
 import { taskPatch, type TaskDraft, type TaskPatch } from "./calendar-task-helpers";
 
@@ -198,6 +200,11 @@ export function TaskFieldRows({
           }
         />
       </LabelRow>
+      {task ? (
+        <LabelRow icon={CalendarCheck} label="Events">
+          <TaskEventsPicker task={task} />
+        </LabelRow>
+      ) : null}
       {showKey && task ? (
         <LabelRow icon={Hash} label="Key">
           <span className="flex h-8 items-center px-1.5 text-sm tabular-nums text-muted-foreground">

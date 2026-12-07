@@ -4,6 +4,7 @@ import {
   SpaceSectionSchema,
   SpaceProgressStageSchema,
   CalendarEventSchema,
+  CalendarTaskLinkSchema,
   CalendarEventTemplateSchema,
   CounterDetailSchema,
   CounterSchema,
@@ -858,6 +859,12 @@ export const todexClient = {
       },
       get: (eventId: string) =>
         call("get", `/v1/calendar/events/${eventId}`, CalendarEventSchema),
+      taskLinks: () =>
+        call(
+          "get",
+          "/v1/calendar/events/task-links",
+          z.array(CalendarTaskLinkSchema),
+        ),
       create: (body: unknown) =>
         call(
           "post",

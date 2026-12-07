@@ -16,6 +16,7 @@ import type {
   RescalePreview,
   CalendarEvent,
   CalendarEventTemplate,
+  CalendarTaskLink,
   ExecutionCalendar,
   ScheduleSlot,
   ScheduleSlotInput,
@@ -100,6 +101,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.from, range.to],
     queryFn: () => todexClient.calendar.events.list(range),
+  });
+  // Under "calendar-events" so every event change refreshes the links too.
+  const taskLinksQuery = useQuery({
+    queryKey: ["calendar-events", "task-links"],
+    queryFn: todexClient.calendar.events.taskLinks,
   });
   const locksQuery = useQuery({
     queryKey: ["calendar-autoscale-locks"],
@@ -361,6 +367,21 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     },
     onError: () => toast.error("Could not update the task"),
   });
+  const removeTask = useMutation({
+    mutationFn: (taskId: string) => {
+      const task = (tasksQuery.data ?? []).find((item) => item.id === taskId);
+      if (!task) throw new Error("Task version is missing");
+      return todexClient.tasks.remove(taskId, {
+        version: task.version,
+        transitionId: crypto.randomUUID(),
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
+      await queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    },
+    onError: () => toast.error("Could not delete the task"),
+  });
 
   const askScope = useCallback(async (canSplit: boolean) => {
     const scope = await new Promise<SeriesScope | null>((resolve) =>
@@ -418,6 +439,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         locks: locksQuery.data ?? [],
         templates: templatesQuery.data ?? [],
         tasks: tasksQuery.data ?? [],
+        taskLinks: taskLinksQuery.data ?? [],
         sessions: sessionsQuery.data?.sessions ?? [],
         previews: scheduleQuery.data?.previews ?? [],
         boards: boardsQuery.data ?? [],
@@ -558,6 +580,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         createTask: (body) => createTask.mutateAsync(body),
         updateTask: (taskId, patch) =>
           updateTask.mutateAsync({ taskId, ...patch }),
+        removeTask: (taskId) => removeTask.mutateAsync(taskId).then(() => undefined),
         updateSessionTitle: (sessionId, title) =>
           todexClient.execution.updateSession(sessionId, { title }).then(async (sessions) => {
             await queryClient.invalidateQueries({ queryKey: ["calendar-sessions"] });
@@ -572,6 +595,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       locksQuery.data,
       templatesQuery.data,
       tasksQuery.data,
+      taskLinksQuery.data,
       sessionsQuery.data,
       scheduleQuery.data,
       boardsQuery.data,
@@ -609,6 +633,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       removeLock,
       createTask,
       updateTask,
+      removeTask,
       queryClient,
     ],
   );
@@ -704,6 +729,8 @@ interface CalendarContextValue {
     locks: AutoscaleLock[];
     templates: CalendarEventTemplate[];
     tasks: Task[];
+    /** Task ↔ event links across all dates. */
+    taskLinks: CalendarTaskLink[];
     sessions: ExecutionCalendar["sessions"];
     previews: TaskCalendarPreview[];
     boards: Space[];
@@ -799,6 +826,8 @@ interface CalendarContextValue {
         spaceId?: string;
       },
     ) => Promise<Task>;
+    /** Deletes the task itself, not just its calendar slot. */
+    removeTask: (taskId: string) => Promise<void>;
     updateSessionTitle: (sessionId: string, title: string) => Promise<unknown>;
   };
 }

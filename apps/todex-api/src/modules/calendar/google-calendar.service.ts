@@ -48,6 +48,8 @@ export class GoogleCalendarService {
   private readonly logger = new Logger(GoogleCalendarService.name);
   /** Users with a background pull in flight on this instance. */
   private readonly pulling = new Set<string>();
+  /** Google account address per user, read once from the primary calendar. */
+  private readonly googleEmails = new Map<string, string>();
 
   constructor(@Inject(DRIZZLE_DB) private readonly db: NodePgDatabase) {}
 
@@ -84,7 +86,7 @@ export class GoogleCalendarService {
     const integration = await this.ensureIntegration(userId);
     try {
       const token = await this.accessToken(account);
-      const email = await this.userEmail(userId);
+      const email = await this.selfEmail(userId, token);
       await this.pullChanges(
         token,
         integration.calendarId,
@@ -175,7 +177,7 @@ export class GoogleCalendarService {
       const account = await this.googleAccount(userId);
       if (!account) return;
       const token = await this.accessToken(account);
-      const email = await this.userEmail(userId);
+      const email = await this.selfEmail(userId, token);
       const integration = await this.ensureIntegration(userId);
       await this.pushRow(
         token,
@@ -769,6 +771,26 @@ export class GoogleCalendarService {
       .from(accounts)
       .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "google")));
     return account;
+  }
+
+  /**
+   * The Google account's own address, which is the primary calendar's id. Events list
+   * it as an attendee so Google offers Yes/No/Maybe; the Todex login email may differ.
+   */
+  private async selfEmail(userId: string, accessToken: string) {
+    const cached = this.googleEmails.get(userId);
+    if (cached) return cached;
+    const response = await googleCalendarRequest<{ id?: string }>({
+      method: "get",
+      accessToken,
+      path: "/calendars/primary",
+    });
+    const email =
+      response.status < 400 && response.data.id?.includes("@")
+        ? response.data.id
+        : await this.userEmail(userId);
+    this.googleEmails.set(userId, email);
+    return email;
   }
 
   private async userEmail(userId: string) {

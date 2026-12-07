@@ -8,6 +8,7 @@ import {
   type ExecutionCalendar,
   type Space,
   type ResolvedAutoscaleMode,
+  type CalendarTaskLink,
   type Task,
   type TaskCalendarPreview,
 } from "@repo/api/todex";
@@ -325,6 +326,13 @@ function plannedBlock(
     lane: "planned",
     sessionId: null,
   };
+}
+
+/** Tasks linked to any event, in any week, live in that event's scope instead of the grid. */
+export function unlinkedTasks(tasks: Task[], links: CalendarTaskLink[]) {
+  if (links.length === 0) return tasks;
+  const linked = new Set(links.map((link) => link.taskId));
+  return tasks.filter((task) => !linked.has(task.id));
 }
 
 export function taskIdsCoveredByEvents(events: CalendarEvent[]) {

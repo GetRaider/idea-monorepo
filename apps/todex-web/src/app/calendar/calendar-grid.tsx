@@ -30,6 +30,7 @@ import {
   blockHint,
   blocksForRange,
   bufferBlocks,
+  unlinkedTasks,
   visibleBlocks,
   type CalendarBlock,
 } from "./calendar-blocks";
@@ -121,6 +122,7 @@ export function CalendarGrid() {
       events,
       locks,
       tasks,
+      taskLinks,
       sessions,
       boards,
       range,
@@ -144,6 +146,7 @@ export function CalendarGrid() {
       askScope,
       createTask,
       updateTask,
+      removeTask,
     },
   } = useCalendar();
   const timeZone = deviceTimeZone();
@@ -156,7 +159,7 @@ export function CalendarGrid() {
       visibleBlocks(
         blocksForRange(
           events,
-          tasks,
+          unlinkedTasks(tasks, taskLinks),
           sessions,
           boards,
           new Date(range.from),
@@ -172,6 +175,7 @@ export function CalendarGrid() {
     [
       events,
       tasks,
+      taskLinks,
       sessions,
       boards,
       locks,
@@ -318,9 +322,21 @@ export function CalendarGrid() {
     const targets = items.filter(
       (block) => block.kind === "event" && block.eventId && !block.readOnly,
     );
-    if (targets.length === 0) return;
+    const taskIds = [
+      ...new Set(
+        items.flatMap((block) =>
+          block.kind === "task" && block.taskId ? [block.taskId] : [],
+        ),
+      ),
+    ];
+    if (targets.length === 0 && taskIds.length === 0) return;
     setPreview(null);
     setSelected(new Set());
+    for (const taskId of taskIds) void removeTask(taskId);
+    if (taskIds.length > 0) {
+      toast(taskIds.length === 1 ? "Deleted task" : `Deleted ${taskIds.length} tasks`);
+    }
+    if (targets.length === 0) return;
     for (const block of targets) {
       const seriesId = block.seriesEventId ?? block.eventId!;
       const occurrence = previewOccurrence(block, events);
@@ -535,7 +551,10 @@ export function CalendarGrid() {
       className="todex-calendar flex min-h-0 min-w-0 flex-1 flex-col"
       data-draft-kind={draft?.kind}
       data-calendar-mode={mode}
-      style={{ ["--todex-day-count" as string]: String(dayCountForGrid) }}
+      style={{
+        ["--todex-day-count" as string]: String(dayCountForGrid),
+        ...nowLineSpan(range.from, dayCountForGrid),
+      }}
     >
       <CalendarToolbar
         rangeFrom={range.from}
@@ -1366,6 +1385,20 @@ function notifiesGuests(event: MouseEvent) {
 }
 
 /** The Going? answer all event blocks share (no answer counts as yes); null when mixed. */
+/** How many day columns lie before and after today, for the thin now line on other days. */
+function nowLineSpan(rangeFrom: string, dayCount: number) {
+  const first = new Date(rangeFrom);
+  first.setHours(0, 0, 0, 0);
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const index = Math.round((today.getTime() - first.getTime()) / 86_400_000);
+  if (index < 0 || index >= dayCount) return {};
+  return {
+    ["--todex-days-before" as string]: String(index),
+    ["--todex-days-after" as string]: String(dayCount - index - 1),
+  };
+}
+
 function sharedRsvp(items: CalendarBlock[]) {
   const answers = new Set(
     items

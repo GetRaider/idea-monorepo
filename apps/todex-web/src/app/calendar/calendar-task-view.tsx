@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Trash2 } from "lucide-react";
 import { Button } from "@repo/ui";
 import type { Task } from "@repo/api/todex";
 
@@ -36,7 +36,7 @@ export function CalendarTaskView() {
 function TaskEditor({ task }: { task: Task }) {
   const {
     state: { boards },
-    actions: { closeTask, updateTask },
+    actions: { closeTask, updateTask, removeTask },
   } = useCalendar();
   const router = useRouter();
   const slot = task.scheduleSlots
@@ -76,12 +76,22 @@ function TaskEditor({ task }: { task: Task }) {
         />
       }
       actions={
-        <PanelIconButton
-          label="Open in Tasks"
-          onClick={() => router.push(href)}
-        >
-          <ExternalLink size={15} />
-        </PanelIconButton>
+        <>
+          <PanelIconButton
+            label="Delete task"
+            onClick={() => {
+              void removeTask(task.id).then(() => closeTask());
+            }}
+          >
+            <Trash2 size={15} />
+          </PanelIconButton>
+          <PanelIconButton
+            label="Open in Tasks"
+            onClick={() => router.push(href)}
+          >
+            <ExternalLink size={15} />
+          </PanelIconButton>
+        </>
       }
       onClose={closeTask}
       footer={

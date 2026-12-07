@@ -206,12 +206,17 @@
   pointer-events: none;
 }
 
+/* Today's line: a 2px stroke with a short cap where it starts, both drawn as backgrounds. */
 .todex-calendar .fc-timegrid-now-indicator-line {
   z-index: 5;
-  height: 2px;
-  margin-top: -1px;
+  height: 10px;
+  margin-top: -5px;
   border: none;
-  background: var(--destructive);
+  background:
+    linear-gradient(var(--destructive), var(--destructive)) left center / 3px
+      10px no-repeat,
+    linear-gradient(var(--destructive), var(--destructive)) left center / 100%
+      2px no-repeat;
 }
 
 .todex-calendar .fc-timegrid-now-indicator-arrow {
@@ -235,36 +240,26 @@
   line-height: 1.2;
 }
 
-/* A short tick right after the time pill, where the line starts. */
-.todex-calendar .todex-now-pill::before {
-  content: "";
-  position: absolute;
-  left: calc(100% + 2px);
-  top: calc(50% - 4px);
-  width: 2px;
-  height: 8px;
-  border-radius: 1px;
-  background: var(--destructive);
-}
-
 /* The other days get a thin line drawn from today's line, so both sit on the same pixel row. */
 .todex-calendar .fc-timegrid-now-indicator-line::before,
 .todex-calendar .fc-timegrid-now-indicator-line::after {
   content: "";
   position: absolute;
-  top: 0.5px;
-  width: 400vw;
+  top: 4.5px;
   height: 1px;
   background: color-mix(in srgb, var(--destructive) 55%, transparent);
   pointer-events: none;
 }
 
+/* Day columns are equal, so the days before and after today span whole multiples of it; nothing reaches the time gutter. */
 .todex-calendar .fc-timegrid-now-indicator-line::before {
   right: 100%;
+  width: calc(100% * var(--todex-days-before, 0));
 }
 
 .todex-calendar .fc-timegrid-now-indicator-line::after {
   left: 100%;
+  width: calc(100% * var(--todex-days-after, 0));
 }
 
 .todex-calendar .fc-timegrid-event,

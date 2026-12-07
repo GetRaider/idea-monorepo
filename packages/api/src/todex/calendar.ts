@@ -151,6 +151,15 @@ export const GoogleCalendarIntegrationSchema = z.object({
   needsConsent: z.boolean(),
 });
 
+/** One task linked to one event's scope; recurring events link every occurrence. */
+export const CalendarTaskLinkSchema = z.object({
+  taskId: z.string(),
+  eventId: z.string(),
+  title: z.string(),
+  start: IsoDateTimeSchema,
+  recurring: z.boolean(),
+});
+
 /** Result of a background pull: how many Google events changed since the last one. */
 export const GooglePullResultSchema = z.object({ changed: z.number().int() });
 
@@ -180,3 +189,4 @@ export type GoogleCalendarIntegration = z.infer<
   typeof GoogleCalendarIntegrationSchema
 >;
 export type GooglePullResult = z.infer<typeof GooglePullResultSchema>;
+export type CalendarTaskLink = z.infer<typeof CalendarTaskLinkSchema>;

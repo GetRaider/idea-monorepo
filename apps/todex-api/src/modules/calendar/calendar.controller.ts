@@ -82,6 +82,12 @@ export class CalendarEventsController {
     return this.events.create(request.workspaceId, request.userId, body);
   }
 
+  /** Task ↔ event links across all dates; the calendar hides linked tasks with it. */
+  @Get("task-links")
+  taskLinks(@Req() request: WorkspaceRequest) {
+    return this.events.taskLinks(request.workspaceId);
+  }
+
   @Get(":id")
   get(@Req() request: WorkspaceRequest, @Param("id") eventId: string) {
     return this.events.get(request.workspaceId, eventId);

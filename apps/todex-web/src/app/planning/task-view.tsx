@@ -72,6 +72,7 @@ import {
   RepeatIcon,
 } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
+import { TaskEventsPicker } from "../calendar/calendar-task-events-picker";
 import {
   readTaskPanelWidth,
   readTaskViewMode,
@@ -1445,6 +1446,9 @@ function TaskViewBody({
                 })
               }
             />
+          </DetailRow>
+          <DetailRow icon={<LinkIcon size={16} />} label="Events">
+            <TaskEventsPicker task={task} />
           </DetailRow>
           {task.parentTaskId == null ? (
             <DetailRow icon={<RepeatIcon size={16} />} label="Repeat">

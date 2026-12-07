@@ -4,7 +4,19 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
-import { and, eq, gt, gte, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  sql,
+} from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 import {
@@ -14,6 +26,7 @@ import {
 } from "@repo/api/todex";
 import type {
   AutoscaleMode,
+  CalendarTaskLink,
   CreateCalendarEventBody,
   DeleteCalendarEventQuery,
   ListCalendarEventsQuery,
@@ -39,6 +52,40 @@ export class CalendarEventsService {
     private readonly googleCalendar: GoogleCalendarService,
     private readonly relations: RelationsService,
   ) {}
+
+  /** Every task linked to a live event's scope, across all dates, oldest first. */
+  async taskLinks(workspaceId: string): Promise<CalendarTaskLink[]> {
+    const rows = await this.db
+      .select({
+        id: calendarEvents.id,
+        title: calendarEvents.title,
+        start: calendarEvents.start,
+        taskScope: calendarEvents.taskScope,
+        recurrence: calendarEvents.recurrence,
+        rawRrule: calendarEvents.rawRrule,
+        seriesEventId: calendarEvents.seriesEventId,
+      })
+      .from(calendarEvents)
+      .where(
+        and(
+          eq(calendarEvents.workspaceId, workspaceId),
+          eq(calendarEvents.cancelled, false),
+          sql`jsonb_array_length(${calendarEvents.taskScope}) > 0`,
+        ),
+      )
+      .orderBy(asc(calendarEvents.start));
+    return rows.flatMap((row) =>
+      (row.taskScope ?? []).map((taskId) => ({
+        taskId,
+        eventId: row.id,
+        title: row.title,
+        start: row.start.toISOString(),
+        recurring: Boolean(
+          row.seriesEventId || row.recurrence || row.rawRrule,
+        ),
+      })),
+    );
+  }
 
   async list(workspaceId: string, query: ListCalendarEventsQuery) {
     const from = new Date(query.from);

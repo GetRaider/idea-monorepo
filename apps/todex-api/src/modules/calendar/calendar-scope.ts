@@ -2,7 +2,12 @@ import { BadRequestException } from "@nestjs/common";
 import { randomUUID } from "crypto";
 import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import { expandRecurrenceStarts, type TaskRecurrence } from "@repo/api/todex";
+import {
+  expandRecurrenceStarts,
+  formatWallDate,
+  zonedLocalDateTime,
+  type TaskRecurrence,
+} from "@repo/api/todex";
 
 import { taskScheduleSlots, tasks } from "../../db/schema";
 
@@ -71,7 +76,8 @@ const NEXT_OCCURRENCE_SEARCH_MS = 400 * 24 * 60 * 60_000;
 
 /**
  * The time a task linked to this event is scheduled for: a one-off event's own
- * time, or the next occurrence of a repeating one that has not ended yet.
+ * time, or a repeating one's first occurrence from today on (today's, even
+ * once it has ended, so the task still shows on today's lists).
  * null when there is none or the rule (a raw Google RRULE) can't be expanded.
  */
 export function scopeSlotWindow(
@@ -91,7 +97,11 @@ export function scopeSlotWindow(
   const [next] = expandRecurrenceStarts({
     start: event.start,
     rule: event.recurrence,
-    rangeStart: new Date(now.getTime() - duration + 1),
+    rangeStart: zonedLocalDateTime(
+      formatWallDate(now, event.recurrence.timeZone),
+      "00:00",
+      event.recurrence.timeZone,
+    ),
     rangeEnd: new Date(now.getTime() + NEXT_OCCURRENCE_SEARCH_MS),
     limit: 1,
   });

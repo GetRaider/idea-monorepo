@@ -252,5 +252,43 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     expect(after.seriesId).not.toBeNull();
     expect(after.seriesId).not.toBe(repeating.seriesId);
   });
+
+  it("returns the new schedule when a repeating task is moved", async () => {
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Weekly apply",
+        estimation: 60,
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+        scheduleSlots: [
+          { startAt: "2031-10-01T10:00:00.000Z", endAt: "2031-10-01T11:00:00.000Z" },
+        ],
+      }),
+      userId,
+    );
+    const current = await tasksService.get(workspaceId, created.id);
+    const moved = await tasksService.update(workspaceId, created.id, {
+      version: current.version,
+      scheduleSlots: [
+        {
+          id: current.scheduleSlots[0]!.id,
+          startAt: "2031-10-02T14:00:00.000Z",
+          endAt: "2031-10-02T15:00:00.000Z",
+        },
+      ],
+    });
+    const live = (task: typeof moved) =>
+      task.scheduleSlots.filter((slot) => !slot.retiredAt).map((slot) => slot.startAt);
+    expect(live(moved)).toEqual(["2031-10-02T14:00:00.000Z"]);
+    expect(live(await tasksService.get(workspaceId, created.id))).toEqual([
+      "2031-10-02T14:00:00.000Z",
+    ]);
+  });
 });
 

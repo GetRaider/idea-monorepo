@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { TaskPriority, TaskStatus } from "@repo/api/todex";
 
 import {
+  newestCachedTask,
   acceptanceCriteriaAreMet,
   taskChecklistProgress,
   taskProgressPercent,
@@ -564,3 +565,14 @@ function task(overrides: Partial<NestedTask>): NestedTask {
     ...overrides,
   };
 }
+
+describe("newestCachedTask", () => {
+  it("takes the highest version across cached lists, ignoring stale ones", () => {
+    const stale = [{ id: "t", version: 3 }];
+    const fresh = [{ id: "t", version: 7 }];
+    expect(
+      newestCachedTask([stale, undefined, fresh, [{ id: "x", version: 9 }]], "t")
+        ?.version,
+    ).toBe(7);
+  });
+});

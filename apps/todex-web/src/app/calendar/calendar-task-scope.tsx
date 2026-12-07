@@ -12,6 +12,7 @@ import {
 import { TaskStatus, type Task } from "@repo/api/todex";
 
 import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
+import { useBesideCard } from "./beside-card";
 import { deviceTimeZone } from "./calendar-datetime";
 import { scopeLoad, scopeTasksForOccurrence } from "./calendar-task-events";
 
@@ -196,10 +197,20 @@ function TaskScopeAdd({
     return `${task.taskKey} ${task.summary}`.toLowerCase().includes(needle);
   });
 
+  const [open, setOpen] = useState(false);
+  const beside = useBesideCard<HTMLButtonElement>();
+
   return (
-    <Popover onOpenChange={(open) => (open ? undefined : setQuery(""))}>
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery("");
+      }}
+    >
       <PopoverTrigger asChild>
         <button
+          ref={beside.triggerRef}
           type="button"
           className="ml-auto flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground hover:bg-accent hover:text-foreground"
         >
@@ -207,7 +218,11 @@ function TaskScopeAdd({
           Add
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-96 flex-col gap-1 p-1.5">
+      <PopoverContent
+        align="end"
+        {...(open ? beside.placement() : null)}
+        className="flex w-96 flex-col gap-1 p-1.5"
+      >
         {spaceId ? (
           <>
             <label className="flex h-8 items-center gap-2 rounded-md bg-accent/60 px-2">

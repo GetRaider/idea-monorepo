@@ -538,6 +538,7 @@ export class CalendarEventsService {
     const guests = { notify: body.notifyGuests === true };
     await this.googleCalendar.pushEvent(userId, workspaceId, master.id, guests);
     await this.googleCalendar.pushEvent(userId, workspaceId, id, guests);
+    await this.syncScopedTasks(workspaceId, userId, id, master.taskScope ?? []);
     return this.get(workspaceId, id);
   }
 

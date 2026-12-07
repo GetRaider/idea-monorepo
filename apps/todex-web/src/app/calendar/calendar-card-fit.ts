@@ -12,3 +12,28 @@ export function fitCard(
   const top = Math.max(0, Math.min(position.top, frameHeight - height));
   return { top, maxHeight: height };
 }
+
+const BESIDE_GAP = 8;
+
+/**
+ * Popover placement for a control inside a floating card: beside the card, on
+ * the side with more room, so it never covers the card itself.
+ */
+export function besideCard(
+  card: { left: number; right: number },
+  trigger: { left: number; right: number },
+  viewportWidth: number,
+) {
+  if (viewportWidth - card.right >= card.left) {
+    return {
+      side: "right" as const,
+      align: "start" as const,
+      sideOffset: card.right - trigger.right + BESIDE_GAP,
+    };
+  }
+  return {
+    side: "left" as const,
+    align: "start" as const,
+    sideOffset: trigger.left - card.left + BESIDE_GAP,
+  };
+}

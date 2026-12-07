@@ -362,6 +362,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           : {}),
         ...(input.summary !== undefined ? { summary: input.summary } : {}),
         ...(input.status !== undefined ? { status: input.status } : {}),
+        // Closing a task commits its lifecycle, which the server keys by transition.
+        ...(input.status === "done" || input.status === "cancelled"
+          ? { transitionId: crypto.randomUUID() }
+          : {}),
         ...(input.priority !== undefined ? { priority: input.priority } : {}),
         ...(input.spaceId !== undefined ? { spaceId: input.spaceId } : {}),
       });
@@ -469,9 +473,24 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       if (taskRepeat && rule && scope !== "instance") {
         await repeatWithEvent(oneOff, rule, row.spaceId);
       }
+      // "This and following" starts a new series at this occurrence; an open
+      // full view moves to it, or it would keep showing the old series.
+      if (saved && saved.id !== master.id && routeEventId === master.id) {
+        router.push(
+          `${CALENDAR_HOME}/events/${saved.id}?occurrence=${encodeURIComponent(saved.start)}`,
+        );
+      }
       return saved;
     },
-    [eventsQuery.data, tasksQuery.data, updateEvent, askScope, repeatWithEvent],
+    [
+      eventsQuery.data,
+      tasksQuery.data,
+      updateEvent,
+      askScope,
+      repeatWithEvent,
+      routeEventId,
+      router,
+    ],
   );
 
   const value = useMemo<CalendarContextValue>(

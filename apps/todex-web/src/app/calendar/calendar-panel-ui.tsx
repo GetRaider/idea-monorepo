@@ -42,6 +42,7 @@ import {
 } from "../planning/task-helpers";
 
 import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
+import { BesideCardContext, useBesideCard } from "./beside-card";
 import { fitCard } from "./calendar-card-fit";
 import { formatDurationLabel } from "./calendar-datetime";
 
@@ -229,9 +230,18 @@ export function InlineSelect({
   hideChevron?: boolean;
   onChange: (value: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
+  const beside = useBesideCard<HTMLButtonElement>();
   return (
-    <Select value={value} disabled={disabled} onValueChange={onChange}>
+    <Select
+      value={value}
+      disabled={disabled}
+      open={open}
+      onOpenChange={setOpen}
+      onValueChange={onChange}
+    >
       <SelectTrigger
+        ref={beside.triggerRef}
         aria-label={label}
         className={cn(
           "h-8 w-auto min-w-0 gap-1.5 border-0 bg-transparent px-1.5 text-sm text-foreground shadow-none hover:bg-accent focus:ring-0 focus-visible:ring-1 data-[state=open]:bg-accent disabled:opacity-60 disabled:hover:bg-transparent",
@@ -246,7 +256,7 @@ export function InlineSelect({
         ) : null}
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent {...(open ? beside.placement() : null)}>
         {options.map((option) => (
           <SelectItem
             key={option.value}
@@ -774,41 +784,43 @@ export function QuickCard({
     else if (ref) (ref as { current: HTMLFormElement | null }).current = node;
   };
   return (
-    <form
-      ref={setRefs}
-      className={cn(
-        className,
-        "absolute z-30 flex w-[23rem] max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-popover shadow-2xl",
-      )}
-      style={{ left: position.left, ...(fit ?? position) }}
-      onMouseDown={(event) => event.stopPropagation()}
-      onKeyDown={(event) => {
-        if (event.key === "Escape") onClose();
-      }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        onSubmit();
-      }}
-    >
-      <div ref={contentRef} className="flex flex-col">
-        <div className="flex items-center gap-1 py-2 pl-4 pr-2">
-          <div className="min-w-0 flex-1">{title}</div>
-          {header}
-          <PanelIconButton label="Open details" onClick={onMore}>
-            <Maximize2 size={15} />
-          </PanelIconButton>
-          <PanelIconButton label="Close" onClick={onClose}>
-            <X size={16} />
-          </PanelIconButton>
+    <BesideCardContext.Provider value={formRef}>
+      <form
+        ref={setRefs}
+        className={cn(
+          className,
+          "absolute z-30 flex w-[23rem] max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-popover shadow-2xl",
+        )}
+        style={{ left: position.left, ...(fit ?? position) }}
+        onMouseDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") onClose();
+        }}
+        onSubmit={(event) => {
+          event.preventDefault();
+          onSubmit();
+        }}
+      >
+        <div ref={contentRef} className="flex flex-col">
+          <div className="flex items-center gap-1 py-2 pl-4 pr-2">
+            <div className="min-w-0 flex-1">{title}</div>
+            {header}
+            <PanelIconButton label="Open details" onClick={onMore}>
+              <Maximize2 size={15} />
+            </PanelIconButton>
+            <PanelIconButton label="Close" onClick={onClose}>
+              <X size={16} />
+            </PanelIconButton>
+          </div>
+          <div className="flex flex-col gap-0.5 border-y border-border px-4 py-3">
+            {children}
+          </div>
+          <div className="flex items-center justify-end gap-2 px-3 py-3">
+            {footer}
+          </div>
         </div>
-        <div className="flex flex-col gap-0.5 border-y border-border px-4 py-3">
-          {children}
-        </div>
-        <div className="flex items-center justify-end gap-2 px-3 py-3">
-          {footer}
-        </div>
-      </div>
-    </form>
+      </form>
+    </BesideCardContext.Provider>
   );
 }
 

@@ -1348,7 +1348,7 @@ function TaskViewBody({
             </Select>
           </DetailRow>
           <DetailRow icon={<CalendarIcon size={16} />} label="Schedule">
-            <div className="flex h-8 w-full min-w-0 flex-nowrap items-center justify-end gap-1.5">
+            <div className="flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
               <DatePicker
                 appearance="plain"
                 emptyLabel="None"

@@ -41,6 +41,7 @@ import {
   nestTasks,
   type NestedTask,
   type TaskCreateDraft,
+  newestCachedTask,
 } from "./task-helpers";
 import { COUNTERS_QUERY_KEY } from "./counters/use-counters";
 import {
@@ -899,11 +900,10 @@ function cachedTask(
   taskId: string,
 ): Task | undefined {
   const lists = queryClient.getQueriesData<Task[]>({ queryKey: ["tasks"] });
-  for (const [, data] of lists) {
-    const found = data?.find((task) => task.id === taskId);
-    if (found) return found;
-  }
-  return undefined;
+  return newestCachedTask(
+    lists.map(([, data]) => (Array.isArray(data) ? data : undefined)),
+    taskId,
+  );
 }
 
 type TaskPatch = Omit<UpdateTaskBody, "version"> & { version?: number };

@@ -22,7 +22,7 @@ describe("scopeSlotWindow", () => {
     });
   });
 
-  it("uses the next occurrence of a repeating event that has not ended", () => {
+  it("uses today's occurrence of a repeating event, even once it has ended", () => {
     expect(
       scopeSlotWindow(
         {
@@ -39,8 +39,8 @@ describe("scopeSlotWindow", () => {
         now,
       ),
     ).toEqual({
-      startAt: "2026-12-08T10:00:00.000Z",
-      endAt: "2026-12-08T11:00:00.000Z",
+      startAt: "2026-12-07T10:00:00.000Z",
+      endAt: "2026-12-07T11:00:00.000Z",
     });
   });
 

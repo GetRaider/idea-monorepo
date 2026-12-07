@@ -14,8 +14,12 @@ import {
   type SpaceColor,
   type ProseDoc,
   type ExecutionInterval,
+  ALLOCATION_TIERS,
+  AUTOSCALE_MODES,
   type SeriesTemplate,
   type TaskRecurrence,
+  DEFAULT_SLEEP_MIN_MINUTES,
+  SLEEP_MODES,
 } from "@repo/api/todex";
 import { sql } from "drizzle-orm";
 import {
@@ -30,6 +34,7 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -96,6 +101,8 @@ export const seriesExceptionKindEnum = pgEnum("series_exception_kind", [
   "deleted",
 ]);
 
+export const allocationTierEnum = pgEnum("allocation_tier", ALLOCATION_TIERS);
+
 export const workspaces = pgTable("workspaces", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
@@ -133,12 +140,18 @@ export const workspaceMembers = pgTable(
   ],
 );
 
+export const sleepModeEnum = pgEnum("sleep_mode", SLEEP_MODES);
+
 export const userPreferences = pgTable("user_preferences", {
   userId: text("user_id")
     .primaryKey()
     .references(() => users.id, { onDelete: "cascade" }),
   calendarEnabled: boolean("calendar_enabled").notNull().default(false),
   countersEnabled: boolean("counters_enabled").notNull().default(false),
+  sleepMode: sleepModeEnum("sleep_mode").notNull().default("derived"),
+  sleepMinMinutes: integer("sleep_min_minutes")
+    .notNull()
+    .default(DEFAULT_SLEEP_MIN_MINUTES),
 });
 
 export const spaceFolders = pgTable(
@@ -176,6 +189,8 @@ export const spaces = pgTable(
     emoji: text("emoji"),
     color: text("color").notNull().default("#B8A4D1"),
     position: doublePrecision("position").notNull().default(0),
+    /** Calendar autoscale priority; null = no tier (cut as P3). */
+    allocationTier: allocationTierEnum("allocation_tier"),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
       .notNull(),
@@ -191,6 +206,96 @@ export const spaces = pgTable(
     uniqueIndex("spaces_workspace_inbox_unique")
       .on(table.workspaceId)
       .where(sql`${table.isInbox} = true`),
+  ],
+);
+
+/** Planned minutes per Space per weekday, with the floor and cap autoscale may scale it to. */
+export const timeAllocations = pgTable(
+  "time_allocations",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    spaceId: text("space_id")
+      .notNull()
+      .references(() => spaces.id, { onDelete: "cascade" }),
+    /** 0 = Sunday … 6 = Saturday. */
+    weekday: smallint("weekday").notNull(),
+    minutes: integer("minutes").notNull(),
+    minMinutes: integer("min_minutes").notNull(),
+    maxMinutes: integer("max_minutes").notNull(),
+  },
+  (table) => [
+    uniqueIndex("time_allocations_space_weekday_unique").on(
+      table.spaceId,
+      table.weekday,
+    ),
+    index("time_allocations_workspace_id_idx").on(table.workspaceId),
+    check(
+      "time_allocations_weekday_range",
+      sql`${table.weekday} between 0 and 6`,
+    ),
+    check(
+      "time_allocations_floor_cap",
+      sql`0 <= ${table.minMinutes} and ${table.minMinutes} <= ${table.minutes} and ${table.minutes} <= ${table.maxMinutes} and ${table.maxMinutes} <= 1440`,
+    ),
+  ],
+);
+
+/** Default day start and end per weekday, in minutes from local midnight. */
+export const dayBounds = pgTable(
+  "day_bounds",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    weekday: smallint("weekday").notNull(),
+    defaultStartMinute: integer("default_start_minute").notNull(),
+    /** May pass 1440 when the day ends after midnight. */
+    defaultEndMinute: integer("default_end_minute").notNull(),
+    /** Repeating events whose occurrence that day sets the start / end instead. */
+    startAnchorEventId: text("start_anchor_event_id").references(
+      () => calendarEvents.id,
+      { onDelete: "set null" },
+    ),
+    endAnchorEventId: text("end_anchor_event_id").references(
+      () => calendarEvents.id,
+      { onDelete: "set null" },
+    ),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.weekday] }),
+    check("day_bounds_weekday_range", sql`${table.weekday} between 0 and 6`),
+    check(
+      "day_bounds_order",
+      sql`0 <= ${table.defaultStartMinute} and ${table.defaultStartMinute} < ${table.defaultEndMinute} and ${table.defaultEndMinute} <= 1800`,
+    ),
+  ],
+);
+
+/** Today's start and end when they differ from the weekday default; also holds the last apply. */
+export const dayOverrides = pgTable(
+  "day_overrides",
+  {
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** Local `YYYY-MM-DD`. */
+    date: date("date", { mode: "string" }).notNull(),
+    startMinute: integer("start_minute").notNull(),
+    /** May pass 1440 when the day ends after midnight. */
+    endMinute: integer("end_minute").notNull(),
+    /** Undo payload for the last apply on this date (Slice 6). */
+    appliedDiff: jsonb("applied_diff"),
+    appliedAt: timestamp("applied_at"),
+  },
+  (table) => [
+    primaryKey({ columns: [table.workspaceId, table.date] }),
+    check(
+      "day_overrides_order",
+      sql`0 <= ${table.startMinute} and ${table.startMinute} < ${table.endMinute} and ${table.endMinute} <= 1800`,
+    ),
   ],
 );
 
@@ -673,6 +778,8 @@ export type SpaceSectionRow = typeof spaceSections.$inferSelect;
 export type SpaceProgressStageRow = typeof spaceProgressStages.$inferSelect;
 export type EpicRow = typeof epics.$inferSelect;
 export type TaskRow = typeof tasks.$inferSelect;
+export const autoscaleModeEnum = pgEnum("autoscale_mode", AUTOSCALE_MODES);
+
 export const calendarRsvpStatusEnum = pgEnum("calendar_rsvp_status", [
   "yes",
   "no",
@@ -713,6 +820,12 @@ export const calendarEvents = pgTable(
     organizerSelf: boolean("organizer_self").notNull().default(true),
     originalStart: timestamp("original_start"),
     cancelled: boolean("cancelled").notNull().default(false),
+    /** null = inherit: the series mode for an exception, Flexible otherwise. */
+    autoscaleMode: autoscaleModeEnum("autoscale_mode"),
+    /** Travel minutes around the event; they move with it and count toward no Space. */
+    bufferBeforeMinutes: integer("buffer_before_minutes").notNull().default(0),
+    bufferAfterMinutes: integer("buffer_after_minutes").notNull().default(0),
+    meetingUrl: text("meeting_url"),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
       .notNull(),
@@ -734,6 +847,54 @@ export const calendarEvents = pgTable(
       columns: [table.seriesEventId],
       foreignColumns: [table.id],
     }).onDelete("cascade"),
+  ],
+);
+
+/** A one-off event a rescale split off another block; undo and repeat rescales find it here. */
+export const autoscalePieces = pgTable(
+  "autoscale_pieces",
+  {
+    eventId: text("event_id")
+      .primaryKey()
+      .references(() => calendarEvents.id, { onDelete: "cascade" }),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    /** The row the piece was cut from (series master or one-off). */
+    sourceEventId: text("source_event_id").notNull(),
+    /** Local `YYYY-MM-DD` of the rescaled day. */
+    date: date("date", { mode: "string" }).notNull(),
+  },
+  (table) => [
+    index("autoscale_pieces_workspace_date_idx").on(table.workspaceId, table.date),
+  ],
+);
+
+/** Locks a series' occurrences on a range of local dates (one date = one occurrence). */
+export const autoscaleLocks = pgTable(
+  "autoscale_locks",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    eventId: text("event_id")
+      .notNull()
+      .references(() => calendarEvents.id, { onDelete: "cascade" }),
+    fromDate: date("from_date", { mode: "string" }).notNull(),
+    /** null = open-ended. */
+    untilDate: date("until_date", { mode: "string" }),
+    createdAt: timestamp("created_at")
+      .$defaultFn(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    index("autoscale_locks_workspace_id_idx").on(table.workspaceId),
+    index("autoscale_locks_event_id_idx").on(table.eventId),
+    check(
+      "autoscale_locks_range",
+      sql`${table.untilDate} is null or ${table.untilDate} >= ${table.fromDate}`,
+    ),
   ],
 );
 

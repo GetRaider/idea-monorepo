@@ -622,6 +622,22 @@ const PRIORITY_RANK: Record<Task["priority"], number> = {
   [TaskPriority.CRITICAL]: 3,
 };
 
+/**
+ * The freshest copy of a task across cached lists. Inactive lists keep old
+ * data after an invalidate, so the first match can carry a stale version.
+ */
+export function newestCachedTask<T extends { id: string; version: number }>(
+  lists: (T[] | undefined)[],
+  taskId: string,
+): T | undefined {
+  let newest: T | undefined;
+  for (const list of lists) {
+    const found = list?.find((task) => task.id === taskId);
+    if (found && (!newest || found.version > newest.version)) newest = found;
+  }
+  return newest;
+}
+
 export interface BoardDropNode {
   id: string;
   spaceId: string;

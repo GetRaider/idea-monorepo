@@ -2,12 +2,66 @@ import { describe, expect, it } from "vitest";
 import {
   TaskPriority,
   TaskStatus,
+  expandEventOccurrences,
+  type AutoscaleLock,
   type CalendarEvent,
   type ScheduleSlot,
   type Task,
 } from "@repo/api/todex";
 
-import { blocksForRange, taskIdsCoveredByEvents } from "./calendar-blocks";
+import {
+  blockHint,
+  blocksForRange,
+  bufferBlocks,
+  eventBlocks,
+  taskIdsCoveredByEvents,
+  unlinkedPreviews,
+  unlinkedTasks,
+  type CalendarBlock,
+} from "./calendar-blocks";
+
+describe("unlinkedTasks", () => {
+  it("drops tasks linked to an event in any week", () => {
+    const tasks = [{ id: "task-1" }, { id: "task-2" }] as Task[];
+    expect(
+      unlinkedTasks(tasks, [
+        {
+          taskId: "task-2",
+          taskSeriesId: null,
+          eventId: "event-9",
+          title: "Planning",
+          start: "2031-05-01T10:00:00.000Z",
+          recurring: false,
+        },
+      ]).map((task) => task.id),
+    ).toEqual(["task-1"]);
+  });
+});
+
+describe("unlinkedPreviews", () => {
+  const link = (recurring: boolean) => ({
+    taskId: "task-2",
+    taskSeriesId: "series-1",
+    eventId: "event-9",
+    title: "Job Search",
+    start: "2026-12-01T10:00:00.000Z",
+    recurring,
+  });
+  const previews = [
+    { seriesId: "series-1", occurrenceKey: "a", title: "Apply", slots: [] },
+    { seriesId: "series-2", occurrenceKey: "b", title: "Read", slots: [] },
+  ];
+
+  it("hides future occurrences of a task linked to a repeating event", () => {
+    expect(
+      unlinkedPreviews(previews, [link(true)]).map((item) => item.seriesId),
+    ).toEqual(["series-2"]);
+  });
+
+  it("keeps them when the link is to a one-off event", () => {
+    expect(unlinkedPreviews(previews, [link(false)])).toHaveLength(2);
+  });
+});
 
 describe("event task scope", () => {
   it("ignores tasks on a cancelled event", () => {
@@ -51,6 +105,40 @@ describe("event task scope", () => {
   });
 });
 
+describe("bufferBlocks", () => {
+  it("adds read-only travel blocks before and after a buffered event", () => {
+    const [gym] = eventBlocks(
+      [
+        event({
+          id: "gym",
+          start: "2026-12-03T17:00:00.000Z",
+          end: "2026-12-03T18:00:00.000Z",
+          bufferBeforeMinutes: 30,
+          bufferAfterMinutes: 15,
+        }),
+      ],
+      [],
+      new Date("2026-12-03T00:00:00.000Z"),
+      new Date("2026-12-04T00:00:00.000Z"),
+      "UTC",
+    );
+    if (!gym) throw new Error("no block");
+
+    expect(
+      bufferBlocks([gym]).map((block) => [
+        block.key,
+        block.kind,
+        block.start.toISOString(),
+        block.end.toISOString(),
+        block.readOnly,
+      ]),
+    ).toEqual([
+      ["buffer:gym:before", "buffer", "2026-12-03T16:30:00.000Z", "2026-12-03T17:00:00.000Z", true],
+      ["buffer:gym:after", "buffer", "2026-12-03T18:00:00.000Z", "2026-12-03T18:15:00.000Z", true],
+    ]);
+  });
+});
+
 function event(overrides: Partial<CalendarEvent>): CalendarEvent {
   return {
     id: "event",
@@ -73,6 +161,10 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     organizerSelf: true,
     originalStart: null,
     cancelled: false,
+    autoscaleMode: null,
+    bufferBeforeMinutes: 0,
+    bufferAfterMinutes: 0,
+    meetingUrl: null,
     createdAt: "2026-10-07T00:00:00.000Z",
     updatedAt: "2026-10-07T00:00:00.000Z",
     ...overrides,
@@ -120,3 +212,190 @@ function task(overrides: Partial<Task>): Task {
     ...overrides,
   };
 }
+
+describe("autoscale mode on event blocks", () => {
+  const rangeStart = new Date("2026-12-01T00:00:00.000Z");
+  const rangeEnd = new Date("2026-12-04T00:00:00.000Z");
+  const daily = {
+    frequency: "daily" as const,
+    interval: 1,
+    timeZone: "UTC",
+    end: { type: "never" as const },
+  };
+  const series = event({
+    id: "series",
+    spaceId: "space",
+    start: "2026-12-01T11:30:00.000Z",
+    end: "2026-12-01T16:00:00.000Z",
+    recurrence: daily,
+    autoscaleMode: "fixed_length",
+  });
+  const modes = (events: CalendarEvent[], locks: AutoscaleLock[] = []) =>
+    eventBlocks(events, [], rangeStart, rangeEnd, "UTC", locks).map(
+      (block) => block.autoscale,
+    );
+
+  it("gives each occurrence the series mode, a lock on its date winning", () => {
+    expect(
+      modes(
+        [series],
+        [
+          {
+            id: "lock",
+            eventId: "series",
+            fromDate: "2026-12-02",
+            untilDate: "2026-12-02",
+          },
+        ],
+      ),
+    ).toEqual([
+      { mode: "fixed_length", reason: "series" },
+      { mode: "locked", reason: "lock" },
+      { mode: "fixed_length", reason: "series" },
+    ]);
+  });
+
+  it("ignores a lock on another series", () => {
+    expect(
+      modes(
+        [series],
+        [
+          {
+            id: "lock",
+            eventId: "other",
+            fromDate: "2026-12-01",
+            untilDate: null,
+          },
+        ],
+      ).map((resolved) => resolved?.mode),
+    ).toEqual(["fixed_length", "fixed_length", "fixed_length"]);
+  });
+
+  it("uses an edited occurrence's own mode over the series mode", () => {
+    const moved = event({
+      id: "moved",
+      seriesEventId: "series",
+      spaceId: "space",
+      originalStart: "2026-12-03T11:30:00.000Z",
+      start: "2026-12-03T13:00:00.000Z",
+      end: "2026-12-03T17:30:00.000Z",
+      autoscaleMode: "locked",
+    });
+    expect(modes([series, moved])[2]).toEqual({
+      mode: "locked",
+      reason: "occurrence",
+    });
+  });
+
+  it("locks a one-off event without a Space", () => {
+    expect(
+      modes([
+        event({
+          start: "2026-12-02T10:00:00.000Z",
+          end: "2026-12-02T11:00:00.000Z",
+        }),
+      ]),
+    ).toEqual([{ mode: "locked", reason: "no_space" }]);
+  });
+});
+
+describe("block hover text", () => {
+  const spaces = [{ id: "growth", name: "Software Growth" }];
+  const allocations = [
+    { spaceId: "growth", allocations: [{ weekday: 4, minutes: 300 }] },
+  ];
+  const block = (overrides: Partial<CalendarBlock>) =>
+    ({
+      kind: "event",
+      spaceId: "growth",
+      start: new Date("2026-12-03T11:30:00.000Z"),
+      end: new Date("2026-12-03T14:00:00.000Z"),
+      autoscale: { mode: "flexible", reason: "default" },
+      ...overrides,
+    }) as CalendarBlock;
+
+  it("names the Space, the mode and the share of the day's allocation", () => {
+    expect(blockHint(block({}), spaces, allocations, "UTC")).toBe(
+      "Software Growth · Flexible · 2:30 of 5:00 (50%)",
+    );
+  });
+
+  it("says when the Space has no allocation that weekday", () => {
+    expect(
+      blockHint(
+        block({
+          start: new Date("2026-12-04T11:30:00.000Z"),
+          end: new Date("2026-12-04T12:00:00.000Z"),
+        }),
+        spaces,
+        allocations,
+        "UTC",
+      ),
+    ).toBe("Software Growth · Flexible · 0:30, nothing allocated");
+  });
+
+  it("explains a forced lock and skips anything but events", () => {
+    expect(
+      blockHint(
+        block({ spaceId: null, autoscale: { mode: "locked", reason: "no_space" } }),
+        spaces,
+        allocations,
+        "UTC",
+      ),
+    ).toBe("No Space · Locked");
+    expect(blockHint(block({ kind: "task" }), spaces, allocations, "UTC")).toBeNull();
+  });
+});
+
+describe("server and grid expansion", () => {
+  it("expands a recurring series exactly like the server's autoscale input", () => {
+    const series = event({
+      id: "series",
+      spaceId: "space",
+      start: "2026-11-30T11:30:00.000Z",
+      end: "2026-11-30T16:00:00.000Z",
+      recurrence: {
+        frequency: "weekly",
+        interval: 1,
+        weekdays: ["MO", "WE", "TH", "FR"],
+        timeZone: "UTC",
+        end: { type: "never" },
+      },
+    } as Partial<CalendarEvent>);
+    const moved = event({
+      id: "moved",
+      seriesEventId: "series",
+      spaceId: "space",
+      originalStart: "2026-12-03T11:30:00.000Z",
+      start: "2026-12-03T13:00:00.000Z",
+      end: "2026-12-03T15:00:00.000Z",
+    });
+    const cancelled = event({
+      id: "cancelled",
+      seriesEventId: "series",
+      originalStart: "2026-12-04T11:30:00.000Z",
+      start: "2026-12-04T11:30:00.000Z",
+      end: "2026-12-04T16:00:00.000Z",
+      cancelled: true,
+    });
+    const single = event({
+      id: "single",
+      start: "2026-12-02T08:00:00.000Z",
+      end: "2026-12-02T09:00:00.000Z",
+    });
+    const events = [series, moved, cancelled, single];
+    const rangeStart = new Date("2026-11-30T00:00:00.000Z");
+    const rangeEnd = new Date("2026-12-07T00:00:00.000Z");
+    const shape = (item: { key: string; start: Date; end: Date }) => ({
+      key: item.key,
+      start: item.start.toISOString(),
+      end: item.end.toISOString(),
+    });
+
+    const grid = eventBlocks(events, [], rangeStart, rangeEnd, "UTC").map(shape);
+    const server = expandEventOccurrences(events, rangeStart, rangeEnd).map(shape);
+
+    expect(grid).toHaveLength(4);
+    expect(server).toEqual(grid);
+  });
+});

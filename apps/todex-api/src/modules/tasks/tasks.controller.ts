@@ -40,6 +40,7 @@ import {
   type WorkspaceRequest,
 } from "../../guards/workspace.guard";
 import { zodPipe } from "../../pipes/zod-validation.pipe";
+import { GoogleCalendarService } from "../calendar/google-calendar.service";
 import { RecurrenceService } from "./recurrence.service";
 import { TasksService } from "./tasks.service";
 
@@ -49,6 +50,7 @@ export class TasksController {
   constructor(
     private readonly tasksService: TasksService,
     private readonly recurrence: RecurrenceService,
+    private readonly googleCalendar: GoogleCalendarService,
   ) {}
 
   @Get()
@@ -71,11 +73,13 @@ export class TasksController {
     @Req() request: WorkspaceRequest,
     @Body(zodPipe(CreateTaskBodySchema)) body: CreateTaskBody,
   ) {
-    return this.tasksService.create(
+    const task = await this.tasksService.create(
       request.workspaceId,
       body,
       request.userId,
     );
+    this.mirrorToGoogle(request, task.id);
+    return task;
   }
 
   @Post(":id/move")
@@ -84,7 +88,9 @@ export class TasksController {
     @Param("id") taskId: string,
     @Body(zodPipe(MoveTaskBodySchema)) body: MoveTaskBody,
   ) {
-    return this.tasksService.move(request.workspaceId, taskId, body);
+    const result = await this.tasksService.move(request.workspaceId, taskId, body);
+    this.mirrorToGoogle(request, taskId);
+    return result;
   }
 
   @Post(":id/series")
@@ -171,7 +177,9 @@ export class TasksController {
     @Param("id") taskId: string,
     @Body(zodPipe(UpdateTaskBodySchema)) body: UpdateTaskBody,
   ) {
-    return this.tasksService.update(request.workspaceId, taskId, body);
+    const task = await this.tasksService.update(request.workspaceId, taskId, body);
+    this.mirrorToGoogle(request, taskId);
+    return task;
   }
 
   @Delete(":id")
@@ -181,7 +189,13 @@ export class TasksController {
     @Body(zodPipe(DeleteTaskBodySchema)) body: DeleteTaskBody,
   ) {
     await this.tasksService.remove(request.workspaceId, taskId, body);
+    this.mirrorToGoogle(request, taskId);
     return { ok: true };
+  }
+
+  /** Keeps the task's "[Task]" events in Google in step; it runs after the response. */
+  private mirrorToGoogle(request: WorkspaceRequest, taskId: string) {
+    void this.googleCalendar.pushTask(request.userId, request.workspaceId, taskId);
   }
 }
 

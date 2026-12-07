@@ -5,7 +5,16 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
-import { and, asc, eq, gte, inArray, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -53,6 +62,8 @@ import {
 
 const INSERT_LIMIT = 30;
 const PREVIEW_DAYS = 30;
+/** How far ahead to look for a series' next occurrence (sparse rules). */
+const NEXT_SEARCH_MS = 800 * 24 * 60 * 60_000;
 
 @Injectable()
 export class RecurrenceService {
@@ -315,6 +326,29 @@ export class RecurrenceService {
       .onConflictDoNothing();
   }
 
+  /**
+   * Takes a task off its series when that series was stopped, so it can start a
+   * new one. false when the series is still running.
+   */
+  async detachFromStopped(workspaceId: string, taskId: string) {
+    return this.db.transaction(async (tx) => {
+      const task = await this.requireTask(tx, workspaceId, taskId);
+      if (!task.seriesId) return false;
+      const series = await this.requireSeries(tx, workspaceId, task.seriesId);
+      if (!series.stoppedAt) return false;
+      await tx
+        .update(tasks)
+        .set({
+          seriesId: null,
+          occurrenceKey: null,
+          occurrenceAnchor: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(tasks.id, task.id));
+      return true;
+    });
+  }
+
   async stop(workspaceId: string, seriesId: string, openTaskId?: string) {
     const now = new Date();
     await this.db.transaction(async (tx) => {
@@ -327,6 +361,15 @@ export class RecurrenceService {
         .select()
         .from(tasks)
         .where(eq(tasks.seriesId, series.id));
+      // A stopped series repeats nowhere: no copy keeps claiming it does.
+      await tx
+        .update(tasks)
+        .set({
+          recurrence: null,
+          version: sql`${tasks.version} + 1`,
+          updatedAt: now,
+        })
+        .where(and(eq(tasks.seriesId, series.id), isNotNull(tasks.recurrence)));
       for (const instance of instances) {
         if (instance.id === openTaskId) continue;
         if (instance.status !== TaskStatus.TODO) continue;
@@ -364,6 +407,7 @@ export class RecurrenceService {
           .set({
             originSeriesId: instance.originSeriesId || series.id,
             seriesId: null,
+            recurrence: null,
             updatedAt: new Date(),
           })
           .where(eq(tasks.id, instance.id));
@@ -434,6 +478,65 @@ export class RecurrenceService {
         .set({ template })
         .where(eq(seriesTemplateVersions.id, row.id));
     }
+  }
+
+  /**
+   * Creates the occurrence after `after` now rather than on its day, so finishing
+   * one task in the cycle hands over the next one to work on. Nothing happens
+   * when the series stopped or ended, or that occurrence already exists or was
+   * skipped; the dated catch-up later sees it as done.
+   */
+  async materializeNext(seriesId: string, after: Date) {
+    await this.db.transaction(async (tx) => {
+      const [series] = await tx
+        .select()
+        .from(recurringSeries)
+        .where(eq(recurringSeries.id, seriesId))
+        .for("update")
+        .limit(1);
+      if (!series || series.stoppedAt) return;
+      if (series.cursorRuleVersion !== series.ruleVersion) return;
+      const rule = readTaskRecurrence(series.rule);
+      if (!rule) return;
+      const from = Math.max(
+        after.getTime() + 1,
+        series.ruleEffectiveAt.getTime(),
+      );
+      const [anchor] = expandRecurrenceStarts({
+        start: series.anchor,
+        rule,
+        rangeStart: new Date(from),
+        rangeEnd: new Date(from + NEXT_SEARCH_MS),
+        limit: 1,
+      });
+      if (!anchor) return;
+      const key = occurrenceKey(series.ruleVersion, anchor, rule.timeZone);
+      const [existing] = await tx
+        .select({ id: tasks.id })
+        .from(tasks)
+        .where(
+          and(
+            eq(tasks.seriesId, series.id),
+            sql`(${tasks.occurrenceKey} = ${key} or ${tasks.occurrenceAnchor} = ${anchor})`,
+          ),
+        )
+        .limit(1);
+      if (existing) return;
+      const [skipped] = await tx
+        .select({ id: seriesExceptions.id })
+        .from(seriesExceptions)
+        .where(
+          and(
+            eq(seriesExceptions.seriesId, series.id),
+            eq(seriesExceptions.occurrenceKey, key),
+          ),
+        )
+        .limit(1);
+      if (skipped) return;
+      const template = templateAt(await this.versions(series.id, tx), anchor);
+      if (!template) return;
+      await this.insertInstance(tx, { series, rule, anchor, template });
+    });
   }
 
   private async materializeSeries(seriesId: string) {

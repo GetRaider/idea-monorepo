@@ -41,8 +41,10 @@ import {
   nestTasks,
   type NestedTask,
   type TaskCreateDraft,
+  newestCachedTask,
 } from "./task-helpers";
 import { COUNTERS_QUERY_KEY } from "./counters/use-counters";
+import type { DeleteTaskScope } from "./delete-task-dialog";
 import {
   applyTaskSelection,
   selectionForContextTarget,
@@ -528,12 +530,19 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   });
 
   const removeTask = useMutation({
-    mutationFn: (taskId: string) => {
+    mutationFn: ({
+      taskId,
+      scope,
+    }: {
+      taskId: string;
+      scope?: DeleteTaskScope;
+    }) => {
       const current = cachedTask(queryClient, taskId);
       if (!current) throw new Error("Task version is missing");
       return todexClient.tasks.remove(taskId, {
         version: current.version,
         transitionId: crypto.randomUUID(),
+        scope,
       });
     },
     onSuccess: () => {
@@ -591,7 +600,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     setSelectedTaskIds(selectedTaskId ? new Set([selectedTaskId]) : new Set());
   }
 
-  function removeTasks(taskIds: string[]) {
+  function removeTasks(taskIds: string[], scope?: DeleteTaskScope) {
     void Promise.all(
       taskIds.map((taskId) => {
         const current = cachedTask(queryClient, taskId);
@@ -599,6 +608,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         return todexClient.tasks.remove(taskId, {
           version: current.version,
           transitionId: crypto.randomUUID(),
+          scope,
         });
       }),
     )
@@ -666,7 +676,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       updateTaskStatus: (taskId, status) =>
         updateTask.mutate({ taskId, body: { status }, optimistic: true }),
       moveTask: (taskId, body) => moveTask.mutate({ taskId, body }),
-      removeTask: (taskId) => removeTask.mutate(taskId),
+      removeTask: (taskId, scope) => removeTask.mutate({ taskId, scope }),
       removeTasks,
     },
     meta: {
@@ -860,8 +870,8 @@ interface TasksContextValue {
     ) => Promise<Task>;
     updateTaskStatus: (taskId: string, status: Task["status"]) => void;
     moveTask: (taskId: string, body: TaskMove) => void;
-    removeTask: (taskId: string) => void;
-    removeTasks: (taskIds: string[]) => void;
+    removeTask: (taskId: string, scope?: DeleteTaskScope) => void;
+    removeTasks: (taskIds: string[], scope?: DeleteTaskScope) => void;
   };
   meta: {
     createInputRef: RefObject<HTMLInputElement>;
@@ -899,11 +909,10 @@ function cachedTask(
   taskId: string,
 ): Task | undefined {
   const lists = queryClient.getQueriesData<Task[]>({ queryKey: ["tasks"] });
-  for (const [, data] of lists) {
-    const found = data?.find((task) => task.id === taskId);
-    if (found) return found;
-  }
-  return undefined;
+  return newestCachedTask(
+    lists.map(([, data]) => (Array.isArray(data) ? data : undefined)),
+    taskId,
+  );
 }
 
 type TaskPatch = Omit<UpdateTaskBody, "version"> & { version?: number };

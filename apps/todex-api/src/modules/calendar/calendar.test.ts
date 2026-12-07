@@ -4,6 +4,7 @@ import {
   UpdateCalendarEventBodySchema,
   expandRecurrenceStarts,
   formatGoogleEventDescription,
+  formatGoogleTaskDescription,
   parseGoogleEventDescription,
   recurrenceToRrule,
   rruleToRecurrence,
@@ -12,6 +13,7 @@ import {
 
 import { mapCalendarEvent } from "../../db/mappers";
 import { assertTaskScope, assertTimedEventRange } from "./calendar-scope";
+import { googleEventDetails, googleScopeTasks } from "./google-calendar.map";
 
 const weekly: TaskRecurrence = {
   frequency: "weekly",
@@ -46,7 +48,7 @@ describe("calendar recurrence", () => {
 describe("google event description", () => {
   it("merges task scope and description, then reads them back", () => {
     const text = formatGoogleEventDescription({
-      taskSummaries: ["Do this", "Do that"],
+      tasks: [{ summary: "Do this" }, { summary: "Do that" }],
       description: "Description Description",
     });
     expect(text).toBe(
@@ -56,6 +58,116 @@ describe("google event description", () => {
       scopeLines: ["Do this", "Do that"],
       description: "Description Description",
     });
+  });
+
+  it("writes the Todex props first and reads only scope and description back", () => {
+    const text = formatGoogleEventDescription({
+      details: ["Space: Personal", "Going: Maybe"],
+      tasks: [{ summary: "Do this" }],
+      description: "Notes",
+    });
+    expect(text).toBe(
+      "# Todex\nSpace: Personal\nGoing: Maybe\n\n# Task Scope\n[] Do this\n\n# Description\nNotes",
+    );
+    expect(parseGoogleEventDescription(text)).toEqual({
+      scopeLines: ["Do this"],
+      description: "Notes",
+    });
+  });
+
+  it("keeps a description headed when only props come before it", () => {
+    const text = formatGoogleEventDescription({
+      details: ["Going: Yes"],
+      tasks: [],
+      description: "Notes",
+    });
+    expect(text).toBe("# Todex\nGoing: Yes\n\n# Description\nNotes");
+    expect(parseGoogleEventDescription(text)).toEqual({
+      scopeLines: [],
+      description: "Notes",
+    });
+  });
+
+  it("writes each scoped task's status, priority and estimate under it", () => {
+    const text = formatGoogleEventDescription({
+      tasks: [
+        {
+          summary: "Apply to new jobs",
+          status: "in_progress",
+          priority: "high",
+          estimation: 90,
+        },
+      ],
+      description: "",
+    });
+    expect(text).toBe(
+      "# Task Scope\n[] Apply to new jobs\n    Status: In Progress · Priority: High · Estimate: 1h 30m",
+    );
+    expect(parseGoogleEventDescription(text).scopeLines).toEqual([
+      "Apply to new jobs",
+    ]);
+  });
+
+  it("ticks a done task and still reads it back by name", () => {
+    const text = formatGoogleEventDescription({
+      tasks: [{ summary: "Send invoice", status: "done" }],
+      description: "",
+    });
+    expect(text).toBe("# Task Scope\n[x] Send invoice\n    Status: Done");
+    expect(parseGoogleEventDescription(text).scopeLines).toEqual([
+      "Send invoice",
+    ]);
+  });
+
+  it("leaves out a repeating task's status on a repeating event", () => {
+    const tasks = [
+      { summary: "Apply", status: "done", priority: "high", estimation: 60, recurrence: {} },
+      { summary: "Invoice", status: "done", priority: "low", estimation: 30, recurrence: null },
+    ];
+    expect(googleScopeTasks(tasks, true)).toEqual([
+      { summary: "Apply", priority: "high", estimation: 60 },
+      { summary: "Invoice", status: "done", priority: "low", estimation: 30 },
+    ]);
+    expect(googleScopeTasks(tasks, false)[0]).toEqual({
+      summary: "Apply",
+      status: "done",
+      priority: "high",
+      estimation: 60,
+    });
+  });
+
+  it("lists an event's space, answer, autoscale mode and buffers", () => {
+    expect(
+      googleEventDetails(
+        {
+          rsvpStatus: null,
+          autoscaleMode: "fixed_length",
+          bufferBeforeMinutes: 15,
+          bufferAfterMinutes: 0,
+        },
+        "Health",
+      ),
+    ).toEqual([
+      "Space: Health",
+      "Going: Yes",
+      "Autoscale: Fixed length",
+      "Buffer: 15m before",
+    ]);
+  });
+
+  it("describes a task with its props and description", () => {
+    expect(
+      formatGoogleTaskDescription({
+        taskKey: "T-3",
+        status: "in_progress",
+        priority: "critical",
+        spaceName: "Personal",
+        estimation: 90,
+        description: "<p>Ship it</p>",
+      }),
+    ).toBe(
+      "# Todex Task\nKey: T-3\nStatus: In Progress\nPriority: Critical\nSpace: Personal\nEstimate: 1h 30m\n\n# Description\n<p>Ship it</p>",
+    );
   });
 });
 
@@ -120,6 +232,10 @@ describe("calendar event rules", () => {
       organizerSelf: false,
       originalStart: null,
       cancelled: false,
+      autoscaleMode: null,
+      bufferBeforeMinutes: 0,
+      bufferAfterMinutes: 0,
+      meetingUrl: null,
       createdAt: new Date(start),
       updatedAt: new Date(start),
     });

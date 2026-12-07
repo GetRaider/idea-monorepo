@@ -1,9 +1,14 @@
 import {
   expandRecurrenceStarts,
+  formatWallDate,
+  resolveAutoscaleMode,
+  type AutoscaleLock,
   type CalendarEvent,
   type CalendarRsvpStatus,
   type ExecutionCalendar,
   type Space,
+  type ResolvedAutoscaleMode,
+  type CalendarTaskLink,
   type Task,
   type TaskCalendarPreview,
 } from "@repo/api/todex";
@@ -12,8 +17,38 @@ import {
   sessionDisplayTitle,
   splitIntervalAtLocalMidnight,
 } from "./calendar-actual";
+import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
+import { formatDuration } from "./time-distribution-helpers";
 
 export const NEUTRAL_BLOCK_COLOR = "#7c7c86";
+
+/**
+ * Hover text for an event block: its Space, autoscale mode and share of the
+ * Space's allocation for that weekday. null for anything but events.
+ */
+export function blockHint(
+  block: CalendarBlock,
+  spaces: { id: string; name: string }[],
+  distribution: { spaceId: string; allocations: { weekday: number; minutes: number }[] }[],
+  timeZone: string,
+): string | null {
+  if (block.kind !== "event" || !block.autoscale) return null;
+  const mode = AUTOSCALE_MODE_LABELS[block.autoscale.mode];
+  const space = spaces.find((item) => item.id === block.spaceId);
+  if (!block.spaceId) return `No Space · ${mode}`;
+  const name = space?.name ?? "Unknown Space";
+  const minutes = Math.round((block.end.getTime() - block.start.getTime()) / 60_000);
+  const weekday = new Date(`${formatWallDate(block.start, timeZone)}T00:00:00.000Z`).getUTCDay();
+  const allocated =
+    distribution
+      .find((item) => item.spaceId === block.spaceId)
+      ?.allocations.find((row) => row.weekday === weekday)?.minutes ?? 0;
+  if (allocated === 0) {
+    return `${name} · ${mode} · ${formatDuration(minutes)}, nothing allocated`;
+  }
+  const share = Math.round((minutes / allocated) * 100);
+  return `${name} · ${mode} · ${formatDuration(minutes)} of ${formatDuration(allocated)} (${share}%)`;
+}
 
 export function blocksForRange(
   events: CalendarEvent[],
@@ -25,9 +60,10 @@ export function blocksForRange(
   now: Date,
   timeZone: string,
   previews: TaskCalendarPreview[] = [],
+  locks: AutoscaleLock[] = [],
 ): CalendarBlock[] {
   return [
-    ...eventBlocks(events, spaces, rangeStart, rangeEnd),
+    ...eventBlocks(events, spaces, rangeStart, rangeEnd, timeZone, locks),
     ...taskBlocks(tasks, events, spaces, rangeStart, rangeEnd),
     ...previewBlocks(previews, rangeStart, rangeEnd),
     ...sessionBlocks(sessions, rangeStart, rangeEnd, now, timeZone),
@@ -39,6 +75,8 @@ export function eventBlocks(
   spaces: Space[],
   rangeStart: Date,
   rangeEnd: Date,
+  timeZone: string,
+  locks: AutoscaleLock[] = [],
 ): CalendarBlock[] {
   const exceptions = events.filter((event) => event.seriesEventId);
   const blocks: CalendarBlock[] = [];
@@ -61,6 +99,7 @@ export function eventBlocks(
         );
         if (exception?.cancelled) continue;
         const source = exception ?? event;
+        const seriesLocks = locks.filter((lock) => lock.eventId === event.id);
         blocks.push(
           plannedBlock({
             key: `${source.id}@${start.toISOString()}`,
@@ -81,6 +120,13 @@ export function eventBlocks(
             series: true,
             seriesEventId: event.id,
             spaceId: source.spaceId,
+            buffer: bufferOf(source),
+            autoscale: resolveAutoscaleMode({
+              event: source,
+              master: exception ? event : null,
+              date: formatWallDate(start, timeZone),
+              locks: seriesLocks,
+            }),
           }),
         );
       }
@@ -107,6 +153,12 @@ export function eventBlocks(
           series: Boolean(event.rawRrule),
           seriesEventId: event.id,
           spaceId: event.spaceId,
+          buffer: bufferOf(event),
+          autoscale: resolveAutoscaleMode({
+            event,
+            date: formatWallDate(start, timeZone),
+            locks: [],
+          }),
         }),
       );
     }
@@ -122,7 +174,7 @@ export function visibleBlocks(
   return blocks.filter((block) => {
     if (mode === "planned" && block.lane === "actual") return false;
     if (mode === "actual" && block.lane === "planned") return false;
-    if (block.kind === "session") return true;
+    if (block.kind === "session" || block.kind === "rescale") return true;
     if (block.kind === "task" || block.kind === "preview") return visibility.tasks;
     return visibility.events;
   });
@@ -253,6 +305,7 @@ function sessionBlocks(
           series: false,
           seriesEventId: null,
           spaceId: session.spaceId,
+          autoscale: null,
         });
       });
     });
@@ -261,16 +314,50 @@ function sessionBlocks(
 }
 
 function plannedBlock(
-  block: Omit<CalendarBlock, "lane" | "sessionId" | "description"> & {
+  block: Omit<CalendarBlock, "lane" | "sessionId" | "description" | "autoscale"> & {
     description?: string;
+    autoscale?: ResolvedAutoscaleMode | null;
   },
 ): CalendarBlock {
   return {
     ...block,
     description: block.description ?? "",
+    autoscale: block.autoscale ?? null,
     lane: "planned",
     sessionId: null,
   };
+}
+
+/** Tasks linked to any event, in any week, live in that event's scope instead of the grid. */
+export function unlinkedTasks(tasks: Task[], links: CalendarTaskLink[]) {
+  if (links.length === 0) return tasks;
+  const linked = new Set(links.map((link) => link.taskId));
+  const series = linkedSeries(links);
+  return tasks.filter(
+    (task) =>
+      !linked.has(task.id) && !(task.seriesId && series.has(task.seriesId)),
+  );
+}
+
+/**
+ * A repeating task linked to a repeating event lives inside that event, so its
+ * upcoming occurrences don't get blocks of their own either.
+ */
+export function unlinkedPreviews(
+  previews: TaskCalendarPreview[],
+  links: CalendarTaskLink[],
+) {
+  const series = linkedSeries(links);
+  if (series.size === 0) return previews;
+  return previews.filter((preview) => !series.has(preview.seriesId));
+}
+
+function linkedSeries(links: CalendarTaskLink[]) {
+  return new Set(
+    links.flatMap((link) =>
+      link.recurring && link.taskSeriesId ? [link.taskSeriesId] : [],
+    ),
+  );
 }
 
 export function taskIdsCoveredByEvents(events: CalendarEvent[]) {
@@ -284,9 +371,45 @@ function spaceColor(spaceId: string | null, spaces: Space[]) {
   return spaces.find((space) => space.id === spaceId)?.color ?? NEUTRAL_BLOCK_COLOR;
 }
 
+/** Read-only striped blocks for the travel time before and after buffered events. */
+export function bufferBlocks(blocks: CalendarBlock[]): CalendarBlock[] {
+  const minute = 60_000;
+  return blocks.flatMap((block) => {
+    if (block.kind !== "event" || block.allDay || !block.buffer) return [];
+    const edge = (side: "before" | "after", start: Date, end: Date) => ({
+      ...block,
+      key: `buffer:${block.key}:${side}`,
+      kind: "buffer" as const,
+      title: "",
+      description: "",
+      start,
+      end,
+      readOnly: true,
+      autoscale: null,
+      buffer: undefined,
+    });
+    const { before, after } = block.buffer;
+    return [
+      ...(before > 0
+        ? [edge("before", new Date(block.start.getTime() - before * minute), block.start)]
+        : []),
+      ...(after > 0
+        ? [edge("after", block.end, new Date(block.end.getTime() + after * minute))]
+        : []),
+    ];
+  });
+}
+
+function bufferOf(event: CalendarEvent) {
+  const before = event.bufferBeforeMinutes ?? 0;
+  const after = event.bufferAfterMinutes ?? 0;
+  return before > 0 || after > 0 ? { before, after } : undefined;
+}
+
 export interface CalendarBlock {
   key: string;
-  kind: "event" | "task" | "session" | "preview";
+  /** "rescale" = where a rescale preview would put an event. */
+  kind: "event" | "task" | "session" | "preview" | "rescale" | "buffer";
   lane: "planned" | "actual";
   eventId: string | null;
   taskId: string | null;
@@ -304,6 +427,10 @@ export interface CalendarBlock {
   series: boolean;
   seriesEventId: string | null;
   spaceId: string | null;
+  /** How autoscale treats this event occurrence; null for anything but events. */
+  autoscale: ResolvedAutoscaleMode | null;
+  /** Travel minutes around an event, drawn as striped edges. */
+  buffer?: { before: number; after: number };
 }
 
 export interface CalendarVisibility {

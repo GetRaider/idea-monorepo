@@ -72,6 +72,7 @@ import {
   RepeatIcon,
 } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
+import { TaskEventsPicker } from "../calendar/calendar-task-events-picker";
 import {
   readTaskPanelWidth,
   readTaskViewMode,
@@ -117,6 +118,7 @@ import {
   STATUS_ORDER,
 } from "./task-helpers";
 import { collectDescendantIds } from "./task-selection";
+import { DeleteTaskDialog, type DeleteTaskScope } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -270,7 +272,8 @@ export function TaskView() {
             onDuplicate={() =>
               void duplicateTask(selectedTask, queryClient, setSelectedTaskId)
             }
-            onDelete={() => removeTask(selectedTask.id)}
+            repeats={Boolean(selectedTask.seriesId)}
+            onDelete={(scope) => removeTask(selectedTask.id, scope)}
           />
           {isLargeScreen ? (
             <PagerButton
@@ -1347,7 +1350,7 @@ function TaskViewBody({
             </Select>
           </DetailRow>
           <DetailRow icon={<CalendarIcon size={16} />} label="Schedule">
-            <div className="flex h-8 w-full min-w-0 flex-nowrap items-center justify-end gap-1.5">
+            <div className="flex min-h-8 min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-1">
               <DatePicker
                 appearance="plain"
                 emptyLabel="None"
@@ -1445,6 +1448,9 @@ function TaskViewBody({
                 })
               }
             />
+          </DetailRow>
+          <DetailRow icon={<LinkIcon size={16} />} label="Events">
+            <TaskEventsPicker task={task} />
           </DetailRow>
           {task.parentTaskId == null ? (
             <DetailRow icon={<RepeatIcon size={16} />} label="Repeat">
@@ -1815,14 +1821,16 @@ function AcceptanceCriterionRow({
 
 function TaskViewMenu({
   summary,
+  repeats,
   onEnqueue,
   onDuplicate,
   onDelete,
 }: {
   summary: string;
+  repeats: boolean;
   onEnqueue: () => void;
   onDuplicate: () => void;
-  onDelete: () => void;
+  onDelete: (scope: DeleteTaskScope) => void;
 }) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
@@ -1849,12 +1857,11 @@ function TaskViewMenu({
         </DropdownMenuContent>
       </DropdownMenu>
       {isDeleteOpen ? (
-        <ConfirmDialog
-          title="Delete task"
+        <DeleteTaskDialog
           description={`Delete "${summary}"?`}
-          confirmLabel="Delete"
+          repeats={repeats}
           onClose={() => setIsDeleteOpen(false)}
-          onConfirm={onDelete}
+          onDelete={onDelete}
         />
       ) : null}
     </>

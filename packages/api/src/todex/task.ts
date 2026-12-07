@@ -213,6 +213,8 @@ export const MoveTaskBodySchema = z.object({
 export const DeleteTaskBodySchema = z.object({
   version: z.number().int().positive(),
   transitionId: z.string().uuid(),
+  /** "series" also removes the other open copies and ends the repeat. */
+  scope: z.enum(["occurrence", "series"]).optional(),
 });
 
 export const TaskCalendarPreviewSchema = z.object({

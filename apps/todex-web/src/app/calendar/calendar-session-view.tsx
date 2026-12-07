@@ -12,6 +12,7 @@ import {
 } from "./calendar-actual";
 import { deviceTimeZone } from "./calendar-datetime";
 import { useCalendar } from "./calendar-provider";
+import { PANEL_ASIDE, PanelHeader } from "./calendar-panel-ui";
 
 export function CalendarSessionView() {
   const {
@@ -49,15 +50,10 @@ function SessionEditor({
   const seconds = unionDurationSeconds(session.slices, now);
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-xs text-muted-foreground">Session</span>
-        <Button type="button" size="sm" variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-      </div>
+    <aside className={PANEL_ASIDE}>
+      <PanelHeader title="Focus session" onClose={onClose} />
       <form
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
+        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-4 py-4"
         onSubmit={(event) => {
           event.preventDefault();
           setPending(true);

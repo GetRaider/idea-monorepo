@@ -1,25 +1,56 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Button, Checkbox, Input, Label, Textarea } from "@repo/ui";
 import {
-  formatTaskRecurrence,
-  type CalendarEvent,
-  type CalendarRsvpStatus,
-  type TaskRecurrence,
+  CalendarDays,
+  Hourglass,
+  Clock,
+  Layers,
+  MoveHorizontal,
+  RefreshCw,
+  Sun,
+  UserCheck,
+  Users,
+} from "lucide-react";
+import { Button } from "@repo/ui";
+import type {
+  AutoscaleMode,
+  CalendarEvent,
+  CalendarRsvpStatus,
+  TaskRecurrence,
 } from "@repo/api/todex";
 
-import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
+import { CalendarAutoscaleRows } from "./calendar-autoscale";
+import { useSaveAndNotifyShortcut } from "./calendar-event-preview";
 import { deviceTimeZone, withAllDay } from "./calendar-datetime";
+import { defaultTaskSpace } from "./calendar-draft";
+import {
+  AutoscaleSelect,
+  DateTimeValue,
+  EVENT_PANEL_ASIDE,
+  InlineText,
+  LabelRow,
+  DeleteEventButton,
+  RepeatValue,
+  RsvpField,
+  SegmentedTabs,
+  SidePanel,
+  SpaceSelect,
+  Switch,
+  TitleField,
+  TravelValue,
+} from "./calendar-panel-ui";
 import { useCalendar, type CalendarComposer } from "./calendar-provider";
-import { TaskScopePicker } from "./calendar-task-scope";
+import { JoinMeetingLink } from "./calendar-meeting-link";
+import { TaskScopeSection } from "./calendar-task-scope";
 import { CalendarWhenFields } from "./calendar-when";
 
 export function CalendarEventView() {
   const {
     state: { selectedEvent, composer },
   } = useCalendar();
-  if (composer) return <CreateEventEditor key={composerKey(composer)} draft={composer} />;
+  if (composer)
+    return <CreateEventEditor key={composerKey(composer)} draft={composer} />;
   if (!selectedEvent) return null;
   return <EventEditor key={selectedEvent.id} event={selectedEvent} />;
 }
@@ -27,479 +58,611 @@ export function CalendarEventView() {
 function EventEditor({ event }: { event: CalendarEvent }) {
   const {
     state: { occurrence, tasks, boards },
-    actions: { closeEvent, updateEvent, removeEvent },
+    actions: { closeEvent, editEvent, removeEvent, openTask },
   } = useCalendar();
   const locked = !event.organizerSelf;
-  const [title, setTitle] = useState(event.title);
-  const [allDay, setAllDay] = useState(event.allDay);
-  const [start, setStart] = useState(event.start);
-  const [end, setEnd] = useState(event.end);
-  const [spaceId, setSpaceId] = useState<string | null>(event.spaceId);
-  const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(event.recurrence);
-  const [participants, setParticipants] = useState(event.participants.join(", "));
-  const [description, setDescription] = useState(event.description);
-  const [taskScope, setTaskScope] = useState(event.taskScope);
+  const repeating = Boolean(event.recurrence || event.rawRrule);
+  const [fields, setFields] = useState<EventFields>(() => ({
+    title: event.title,
+    allDay: event.allDay,
+    start: event.start,
+    end: event.end,
+    spaceId: event.spaceId,
+    recurrence: event.recurrence,
+    participants: event.participants.join(", "),
+    description: event.description,
+    taskScope: event.taskScope,
+  }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const timeZone = event.timeZone || deviceTimeZone();
-  const emails = participants
-    .split(",")
-    .map((email) => email.trim())
-    .filter(Boolean);
+  const emails = parseEmails(fields.participants);
   const emailsValid = emails.every((email) => email.includes("@"));
-  const dirty =
-    title.trim() !== event.title ||
-    allDay !== event.allDay ||
-    start !== event.start ||
-    end !== event.end ||
-    spaceId !== event.spaceId ||
-    JSON.stringify(recurrence) !== JSON.stringify(event.recurrence) ||
-    description !== event.description ||
-    JSON.stringify(taskScope) !== JSON.stringify(event.taskScope) ||
+  const othersDirty =
+    fields.title.trim() !== event.title ||
+    fields.allDay !== event.allDay ||
+    fields.start !== event.start ||
+    fields.end !== event.end ||
+    fields.spaceId !== event.spaceId ||
+    JSON.stringify(fields.recurrence) !== JSON.stringify(event.recurrence) ||
+    fields.description !== event.description ||
     emails.join(",") !== event.participants.join(",");
+  const scopeDirty =
+    JSON.stringify(fields.taskScope) !== JSON.stringify(event.taskScope);
+  const dirty = othersDirty || scopeDirty;
   const canSave = Boolean(
     !locked &&
-      dirty &&
-      title.trim() &&
-      Date.parse(start) < Date.parse(end) &&
-      emailsValid,
+    dirty &&
+    fields.title.trim() &&
+    Date.parse(fields.start) < Date.parse(fields.end) &&
+    emailsValid,
   );
 
-  function changeAllDay(next: boolean) {
-    const range = withAllDay(start, end, next);
-    setAllDay(next);
-    setStart(range.start);
-    setEnd(range.end);
+  function save(notifyGuests = false) {
+    if (!canSave) return;
+    setError(null);
+    setPending(true);
+    const notify = notifyGuests ? { notifyGuests: true } : {};
+    // A scope-only change lets a repeating event ask whether new tasks repeat.
+    const body = othersDirty
+      ? null
+      : { taskScope: fields.taskScope, ...notify };
+    void editEvent(
+      event.id,
+      occurrence ?? null,
+      body ?? {
+        title: fields.title.trim(),
+        start: fields.start,
+        end: fields.end,
+        allDay: fields.allDay,
+        spaceId: fields.spaceId,
+        timeZone,
+        ...(event.rawRrule ? {} : { recurrence: fields.recurrence }),
+        description: fields.description,
+        taskScope: fields.taskScope,
+        participants: emails,
+        ...(notifyGuests ? { notifyGuests: true } : {}),
+      },
+    )
+      .catch(() => setError("Could not save the event"))
+      .finally(() => setPending(false));
   }
 
+  // Going? on a repeating event asks which occurrences, like any other edit.
+  function saveRsvp(status: CalendarRsvpStatus) {
+    void editEvent(event.id, occurrence ?? null, { rsvpStatus: status }).catch(
+      () => undefined,
+    );
+  }
+  useSaveAndNotifyShortcut(() => save(true));
+
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-xs text-muted-foreground">Event</span>
-        <Button type="button" size="sm" variant="ghost" onClick={closeEvent}>
-          Close
-        </Button>
-      </div>
-      <form
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
-        onSubmit={(submitEvent) => {
-          submitEvent.preventDefault();
-          if (!canSave) return;
-          setError(null);
-          setPending(true);
-          const instance = Boolean(occurrence && (event.recurrence || event.rawRrule));
-          void updateEvent(event.id, {
-            title: title.trim(),
-            start,
-            end,
-            allDay,
-            spaceId,
-            timeZone,
-            ...(event.rawRrule ? {} : { recurrence }),
-            description,
-            taskScope,
-            participants: emails,
-            ...(instance
-              ? { scope: "instance", originalStart: occurrence }
-              : { scope: "series" }),
-          })
-            .catch(() => setError("Could not save the event"))
-            .finally(() => setPending(false));
-        }}
-      >
-        <Input
-          value={title}
+    <SidePanel
+      className={EVENT_PANEL_ASIDE}
+      header={
+        <TitleField
+          value={fields.title}
+          placeholder="Event title"
           disabled={locked}
-          aria-label="Title"
-          onChange={(input) => setTitle(input.target.value)}
+          onChange={(title) => setFields((current) => ({ ...current, title }))}
         />
-        <SpaceSelect
-          boards={boards}
-          spaceId={spaceId}
-          disabled={locked}
-          tasksSelected={taskScope.length > 0}
-          onChange={(next) => {
-            if (taskScope.length > 0 && next !== spaceId) {
-              if (!window.confirm("Changing space clears the selected tasks.")) return;
-              setTaskScope([]);
+      }
+      onClose={closeEvent}
+      actions={
+        locked ? null : (
+          <DeleteEventButton
+            repeating={repeating}
+            canDeleteOne={Boolean(occurrence && repeating)}
+            onDelete={(scope) =>
+              void (scope === "instance"
+                ? removeEvent(event.id, "instance", occurrence ?? undefined)
+                : removeEvent(event.id, repeating ? "series" : undefined))
             }
-            setSpaceId(next);
-          }}
-        />
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={allDay}
-            disabled={locked}
-            onCheckedChange={(checked) => changeAllDay(checked === true)}
           />
-          All day
-        </label>
-        <CalendarWhenFields
-          allDay={allDay}
-          start={start}
-          end={end}
-          disabled={locked}
-          onStart={setStart}
-          onEnd={setEnd}
-        />
-        <Field label="Repeat">
-          {locked || event.rawRrule ? (
-            <p className="text-sm">
-              {event.rawRrule
-                ? "Custom repeat from Google Calendar"
-                : event.recurrence
-                  ? formatTaskRecurrence(event.recurrence)
-                  : "Doesn't repeat"}
-            </p>
-          ) : (
-            <TaskRecurrencePicker
-              recurrence={recurrence}
-              scheduleDate={start}
-              dueDate={null}
-              detail=""
-              onChange={setRecurrence}
-            />
-          )}
-        </Field>
-        <div className="flex gap-1">
-          {RSVP_OPTIONS.map((option) => (
+        )
+      }
+      footer={
+        locked ? (
+          <p className="mr-auto text-xs text-muted-foreground">
+            Only the organizer can edit this event.
+          </p>
+        ) : (
+          <>
+            {error ? (
+              <p className="mr-auto text-xs text-destructive">{error}</p>
+            ) : null}
             <Button
-              key={option.status}
               type="button"
               size="sm"
-              variant={event.rsvpStatus === option.status ? "solid" : "ghost"}
-              onClick={() => saveRsvp(option.status)}
+              variant="ghost"
+              onClick={closeEvent}
             >
-              {option.label}
-            </Button>
-          ))}
-        </div>
-        <Field label="Participants">
-          <Input
-            value={participants}
-            disabled={locked}
-            placeholder="name@email.com, …"
-            onChange={(input) => setParticipants(input.target.value)}
-          />
-        </Field>
-        <Field label="Task scope">
-          <TaskScopePicker
-            boards={boards}
-            tasks={tasks}
-            value={taskScope}
-            selection="multiple"
-            spaceId={spaceId}
-            disabled={locked}
-            onChange={setTaskScope}
-          />
-        </Field>
-        <Field label="Description">
-          <Textarea
-            value={description}
-            disabled={locked}
-            rows={5}
-            onChange={(input) => setDescription(input.target.value)}
-          />
-        </Field>
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
-        {emailsValid ? null : (
-          <p className="text-xs text-destructive">Participants need an email address.</p>
-        )}
-        <div className="mt-auto flex flex-wrap items-center gap-2 pb-8 pt-4">
-          {locked ? null : (
-            <Button type="button" size="sm" variant="ghost" onClick={closeEvent}>
               Cancel
             </Button>
-          )}
-          {locked ? null : (
             <Button
-              type="submit"
+              type="button"
               size="sm"
               variant="solid"
               disabled={!canSave || pending}
+              onClick={() => save()}
             >
               Save
             </Button>
-          )}
-          {locked ? null : occurrence && (event.recurrence || event.rawRrule) ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() => void removeEvent(event.id, "instance", occurrence)}
-            >
-              Delete this
-            </Button>
-          ) : null}
-          {locked ? null : (
-            <Button
-              type="button"
-              size="sm"
-              variant="ghost"
-              onClick={() =>
-                void removeEvent(
-                  event.id,
-                  event.recurrence || event.rawRrule ? "series" : undefined,
-                )
-              }
-            >
-              {event.recurrence || event.rawRrule ? "Delete series" : "Delete"}
-            </Button>
-          )}
-        </div>
-      </form>
-    </aside>
+          </>
+        )
+      }
+    >
+      <JoinMeetingLink
+        meetingUrl={event.meetingUrl}
+        description={event.description}
+        className="mx-5 mt-3 self-start"
+      />
+      <EventForm
+        fields={fields}
+        locked={locked}
+        onSubmit={() => save()}
+        onChange={setFields}
+        scope={
+          <TaskScopeSection
+            taskIds={fields.taskScope}
+            tasks={tasks}
+            spaceId={fields.spaceId}
+            locked={locked}
+            onChange={(taskScope) =>
+              setFields((current) => ({ ...current, taskScope }))
+            }
+            onOpen={openTask}
+            eventWindow={{ start: fields.start, end: fields.end }}
+            occurrenceStart={occurrence ?? null}
+          />
+        }
+      >
+        <SpaceRow
+          fields={fields}
+          boards={boards}
+          locked={locked}
+          onChange={setFields}
+        />
+        <TimeRows fields={fields} locked={locked} onChange={setFields} />
+        <LabelRow icon={RefreshCw} label="Repeat">
+          <RepeatValue
+            recurrence={fields.recurrence}
+            start={fields.start}
+            disabled={locked}
+            readOnlyLabel={event.rawRrule ? "Custom (Google Calendar)" : null}
+            onChange={(recurrence) =>
+              setFields((current) => ({ ...current, recurrence }))
+            }
+          />
+        </LabelRow>
+        <CalendarAutoscaleRows event={event} locked={locked} />
+        <EventPeopleRows
+          fields={fields}
+          locked={locked}
+          emailsValid={emailsValid}
+          onChange={setFields}
+        />
+        <LabelRow icon={UserCheck} label="Going">
+          <RsvpField size="sm" value={event.rsvpStatus} onChange={saveRsvp} />
+        </LabelRow>
+      </EventForm>
+    </SidePanel>
   );
-
-  function saveRsvp(status: CalendarRsvpStatus) {
-    void updateEvent(event.id, {
-      rsvpStatus: event.rsvpStatus === status ? null : status,
-      ...(occurrence && (event.recurrence || event.rawRrule)
-        ? { scope: "instance", originalStart: occurrence }
-        : {}),
-    });
-  }
 }
 
 function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
   const {
     state: { tasks, boards },
-    actions: { closeComposer, createEvent, updateTask },
+    actions: { closeComposer, createEvent, createTask },
   } = useCalendar();
   const [kind, setKind] = useState(draft.kind);
-  const [title, setTitle] = useState(draft.title);
-  const [taskId, setTaskId] = useState(draft.taskId);
-  const [allDay, setAllDay] = useState(draft.allDay);
-  const [start, setStart] = useState(draft.start);
-  const [end, setEnd] = useState(draft.end);
-  const [spaceId, setSpaceId] = useState<string | null>(null);
-  const [recurrence, setRecurrence] = useState<TaskRecurrence | null>(null);
-  const [participants, setParticipants] = useState("");
-  const [description, setDescription] = useState("");
-  const [taskScope, setTaskScope] = useState<string[]>([]);
+  const [fields, setFields] = useState<EventFields>({
+    title: draft.title,
+    allDay: draft.allDay,
+    start: draft.start,
+    end: draft.end,
+    spaceId: null,
+    recurrence: null,
+    participants: "",
+    description: "",
+    taskScope: [],
+  });
+  const [taskSpaceId, setTaskSpaceId] = useState<string | null>(() =>
+    defaultTaskSpace(boards),
+  );
+  const [autoscaleMode, setAutoscaleMode] = useState<AutoscaleMode | null>(
+    null,
+  );
+  const [buffers, setBuffers] = useState({
+    bufferBeforeMinutes: 0,
+    bufferAfterMinutes: 0,
+  });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isTask = kind === "task";
   const timeZone = deviceTimeZone();
-  const emails = participants
-    .split(",")
-    .map((email) => email.trim())
-    .filter(Boolean);
+  const emails = parseEmails(fields.participants);
   const emailsValid = emails.every((email) => email.includes("@"));
   const canCreate =
-    Date.parse(start) < Date.parse(end) &&
-    emailsValid &&
-    (kind === "event" ? title.trim().length > 0 : Boolean(taskId));
+    Date.parse(fields.start) < Date.parse(fields.end) &&
+    fields.title.trim().length > 0 &&
+    (isTask ? Boolean(taskSpaceId) : emailsValid);
 
-  function changeAllDay(next: boolean) {
-    const range = withAllDay(start, end, next);
-    setAllDay(next);
-    setStart(range.start);
-    setEnd(range.end);
+  function create() {
+    if (!canCreate) return;
+    setError(null);
+    setPending(true);
+    const request =
+      isTask && taskSpaceId
+        ? createTask({
+            spaceId: taskSpaceId,
+            title: fields.title.trim(),
+            startAt: fields.start,
+            endAt: fields.end,
+            description: fields.description,
+            recurrence: fields.recurrence,
+          })
+        : createEvent({
+            title: fields.title.trim(),
+            start: fields.start,
+            end: fields.end,
+            allDay: fields.allDay,
+            spaceId: fields.spaceId,
+            timeZone,
+            recurrence: fields.recurrence,
+            description: fields.description,
+            taskScope: fields.taskScope,
+            participants: emails,
+            ...(autoscaleMode ? { autoscaleMode } : {}),
+            ...buffers,
+          });
+    void request
+      .then(() => closeComposer())
+      .catch(() =>
+        setError(
+          isTask ? "Could not create the task" : "Could not create the event",
+        ),
+      )
+      .finally(() => setPending(false));
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-xs text-muted-foreground">
-          {kind === "task" ? "New task" : "New event"}
-        </span>
-        <Button type="button" size="sm" variant="ghost" onClick={closeComposer}>
-          Close
-        </Button>
-      </div>
-      <form
-        className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3"
-        onSubmit={(submitEvent) => {
-          submitEvent.preventDefault();
-          if (!canCreate) return;
-          setError(null);
-          setPending(true);
-          const request =
-            kind === "task"
-              ? updateTask(taskId, {
-                  startAt: start,
-                  endAt: end,
-                })
-              : createEvent({
-                  title: title.trim(),
-                  start,
-                  end,
-                  allDay,
-                  spaceId,
-                  timeZone,
-                  recurrence,
-                  description,
-                  taskScope,
-                  participants: emails,
-                });
-          void request
-            .then(() => closeComposer())
-            .catch(() => setError("Could not create the event"))
-            .finally(() => setPending(false));
-        }}
-      >
-        <Field label="Type">
-          <select
-            aria-label="Type"
-            value={kind}
-            className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm"
-            onChange={(event) => setKind(event.target.value === "task" ? "task" : "event")}
-          >
-            <option value="event">Event</option>
-            <option value="task">Task</option>
-          </select>
-        </Field>
-        {kind === "event" ? (
-          <>
-            <Input
-              value={title}
-              aria-label="Title"
-              placeholder="Event title"
-              onChange={(input) => setTitle(input.target.value)}
-            />
-            <SpaceSelect
-              boards={boards}
-              spaceId={spaceId}
-              tasksSelected={taskScope.length > 0}
-              onChange={(next) => {
-                if (taskScope.length > 0 && next !== spaceId) {
-                  if (!window.confirm("Changing space clears the selected tasks.")) return;
-                  setTaskScope([]);
-                }
-                setSpaceId(next);
-              }}
-            />
-          </>
-        ) : (
-          <Field label="Task">
-            <TaskScopePicker
-              boards={boards}
-              tasks={tasks}
-              value={taskId ? [taskId] : []}
-              selection="single"
-              onChange={(taskIds) => setTaskId(taskIds[0] ?? "")}
-            />
-          </Field>
-        )}
-        <label className="flex items-center gap-2 text-sm">
-          <Checkbox
-            checked={allDay}
-            onCheckedChange={(checked) => changeAllDay(checked === true)}
-          />
-          All day
-        </label>
-        <CalendarWhenFields
-          allDay={allDay}
-          start={start}
-          end={end}
-          onStart={setStart}
-          onEnd={setEnd}
+    <SidePanel
+      className={EVENT_PANEL_ASIDE}
+      header={
+        <TitleField
+          autoFocus
+          value={fields.title}
+          placeholder={isTask ? "Task title" : "Event title"}
+          onChange={(title) => setFields((current) => ({ ...current, title }))}
         />
-        {kind === "event" ? (
-          <>
-            <Field label="Repeat">
-              <TaskRecurrencePicker
-                recurrence={recurrence}
-                scheduleDate={start}
-                dueDate={null}
-                detail=""
-                onChange={setRecurrence}
-              />
-            </Field>
-            <Field label="Participants">
-              <Input
-                value={participants}
-                placeholder="name@email.com, …"
-                onChange={(input) => setParticipants(input.target.value)}
-              />
-            </Field>
-            <Field label="Task scope">
-              <TaskScopePicker
-                boards={boards}
-                tasks={tasks}
-                value={taskScope}
-                selection="multiple"
-                spaceId={spaceId}
-                onChange={setTaskScope}
-              />
-            </Field>
-            <Field label="Description">
-              <Textarea
-                value={description}
-                rows={5}
-                onChange={(input) => setDescription(input.target.value)}
-              />
-            </Field>
-          </>
-        ) : null}
-        {error ? <p className="text-xs text-destructive">{error}</p> : null}
-        {emailsValid ? null : (
-          <p className="text-xs text-destructive">Participants need an email address.</p>
-        )}
-        <div className="mt-auto flex items-center gap-2 pb-8 pt-4">
-          <Button type="button" size="sm" variant="ghost" onClick={closeComposer}>
+      }
+      actions={
+        <SegmentedTabs
+          value={kind}
+          options={[
+            { value: "task", label: "Task" },
+            { value: "event", label: "Event" },
+          ]}
+          onChange={setKind}
+        />
+      }
+      onClose={closeComposer}
+      footer={
+        <>
+          {error ? (
+            <p className="mr-auto text-xs text-destructive">{error}</p>
+          ) : null}
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={closeComposer}
+          >
             Cancel
           </Button>
-          <Button type="submit" size="sm" variant="solid" disabled={!canCreate || pending}>
+          <Button
+            type="button"
+            size="sm"
+            variant="solid"
+            disabled={!canCreate || pending}
+            onClick={create}
+          >
             Create
           </Button>
-        </div>
-      </form>
-    </aside>
+        </>
+      }
+    >
+      <EventForm
+        fields={fields}
+        locked={false}
+        onSubmit={create}
+        onChange={setFields}
+        scope={
+          isTask ? null : (
+            <TaskScopeSection
+              taskIds={fields.taskScope}
+              tasks={tasks}
+              spaceId={fields.spaceId}
+              locked={false}
+              onChange={(taskScope) =>
+                setFields((current) => ({ ...current, taskScope }))
+              }
+            />
+          )
+        }
+      >
+        {isTask ? (
+          <LabelRow icon={Layers} label="Space">
+            <SpaceSelect
+              boards={boards}
+              spaceId={taskSpaceId}
+              requireSpace
+              onChange={setTaskSpaceId}
+            />
+          </LabelRow>
+        ) : (
+          <SpaceRow
+            fields={fields}
+            boards={boards}
+            locked={false}
+            onChange={setFields}
+          />
+        )}
+        <TimeRows
+          fields={fields}
+          locked={false}
+          allowAllDay={!isTask}
+          onChange={setFields}
+        />
+        <LabelRow icon={RefreshCw} label="Repeat">
+          <RepeatValue
+            recurrence={fields.recurrence}
+            start={fields.start}
+            onChange={(recurrence) =>
+              setFields((current) => ({ ...current, recurrence }))
+            }
+          />
+        </LabelRow>
+        {isTask ? null : (
+          <>
+            <LabelRow icon={MoveHorizontal} label="Autoscale">
+              <AutoscaleSelect
+                value={autoscaleMode}
+                onChange={setAutoscaleMode}
+              />
+            </LabelRow>
+            <LabelRow icon={Hourglass} label="Buffer">
+              <TravelValue
+                before={buffers.bufferBeforeMinutes}
+                after={buffers.bufferAfterMinutes}
+                onChange={(change) =>
+                  setBuffers((current) => ({ ...current, ...change }))
+                }
+              />
+            </LabelRow>
+            <EventPeopleRows
+              fields={fields}
+              locked={false}
+              emailsValid={emailsValid}
+              onChange={setFields}
+            />
+          </>
+        )}
+      </EventForm>
+    </SidePanel>
   );
+}
+
+/** Title, the detail rows, then the description filling the rest of the panel. */
+function EventForm({
+  fields,
+  locked,
+  top,
+  scope,
+  onSubmit,
+  onChange,
+  children,
+}: {
+  fields: EventFields;
+  locked: boolean;
+  top?: ReactNode;
+  /** Task scope: after the detail rows, before the description. */
+  scope?: ReactNode;
+  onSubmit: () => void;
+  onChange: FieldsSetter;
+  children: ReactNode;
+}) {
+  return (
+    <form
+      className="flex min-h-full flex-1 flex-col"
+      onSubmit={(submitEvent) => {
+        submitEvent.preventDefault();
+        onSubmit();
+      }}
+    >
+      {top ? <div className="px-5 pt-3">{top}</div> : null}
+      <div className="flex flex-col gap-0.5 px-5 py-3">{children}</div>
+      {scope}
+      <textarea
+        value={fields.description}
+        disabled={locked}
+        aria-label="Description"
+        placeholder="Add description..."
+        className="min-h-40 flex-1 resize-none border-t border-border bg-transparent px-5 py-4 text-sm text-foreground outline-none placeholder:text-muted-foreground"
+        onChange={(input) =>
+          onChange((current) => ({
+            ...current,
+            description: input.target.value,
+          }))
+        }
+      />
+    </form>
+  );
+}
+
+function SpaceRow({
+  fields,
+  boards,
+  locked,
+  onChange,
+}: {
+  fields: EventFields;
+  boards: { id: string; name: string; color?: string | null }[];
+  locked: boolean;
+  onChange: FieldsSetter;
+}) {
+  return (
+    <LabelRow icon={Layers} label="Space">
+      <SpaceSelect
+        boards={boards}
+        spaceId={fields.spaceId}
+        disabled={locked}
+        requireSpace={fields.taskScope.length > 0}
+        onChange={(spaceId) => {
+          if (fields.taskScope.length > 0 && spaceId !== fields.spaceId) {
+            if (!window.confirm("Changing space clears the linked tasks."))
+              return;
+            onChange((current) => ({ ...current, spaceId, taskScope: [] }));
+            return;
+          }
+          onChange((current) => ({ ...current, spaceId }));
+        }}
+      />
+    </LabelRow>
+  );
+}
+
+/** Date and Time rows (like the quick card), plus the All day switch. */
+function TimeRows({
+  fields,
+  locked,
+  allowAllDay = true,
+  onChange,
+}: {
+  fields: EventFields;
+  locked: boolean;
+  allowAllDay?: boolean;
+  onChange: FieldsSetter;
+}) {
+  const spansDays =
+    fields.allDay ||
+    Date.parse(fields.end) - Date.parse(fields.start) >= 24 * 60 * 60_000;
+
+  return (
+    <>
+      {spansDays ? null : (
+        <LabelRow icon={CalendarDays} label="Date">
+          <DateTimeValue
+            part="date"
+            start={fields.start}
+            end={fields.end}
+            allDay={false}
+            disabled={locked}
+            onChange={(range) =>
+              onChange((current) => ({ ...current, ...range }))
+            }
+          />
+        </LabelRow>
+      )}
+      <LabelRow icon={Clock} label="Time">
+        {spansDays ? (
+          <div className="flex flex-col gap-1 px-1.5 py-1">
+            <CalendarWhenFields
+              allDay={fields.allDay}
+              start={fields.start}
+              end={fields.end}
+              disabled={locked}
+              onStart={(start) =>
+                onChange((current) => ({ ...current, start }))
+              }
+              onEnd={(end) => onChange((current) => ({ ...current, end }))}
+            />
+          </div>
+        ) : (
+          <DateTimeValue
+            part="time"
+            showDuration
+            start={fields.start}
+            end={fields.end}
+            allDay={false}
+            disabled={locked}
+            onChange={(range) =>
+              onChange((current) => ({ ...current, ...range }))
+            }
+          />
+        )}
+      </LabelRow>
+      {allowAllDay ? (
+        <LabelRow icon={Sun} label="All day">
+          <Switch
+            label="All day"
+            checked={fields.allDay}
+            disabled={locked}
+            onChange={(allDay) =>
+              onChange((current) => ({
+                ...current,
+                allDay,
+                ...withAllDay(current.start, current.end, allDay),
+              }))
+            }
+          />
+        </LabelRow>
+      ) : null}
+    </>
+  );
+}
+
+function EventPeopleRows({
+  fields,
+  locked,
+  emailsValid,
+  onChange,
+}: {
+  fields: EventFields;
+  locked: boolean;
+  emailsValid: boolean;
+  onChange: FieldsSetter;
+}) {
+  return (
+    <>
+      <LabelRow icon={Users} label="Participants">
+        <InlineText
+          label="Participants"
+          value={fields.participants}
+          placeholder="Add people"
+          disabled={locked}
+          invalid={!emailsValid}
+          onChange={(participants) =>
+            onChange((current) => ({ ...current, participants }))
+          }
+        />
+      </LabelRow>
+    </>
+  );
+}
+
+function parseEmails(text: string) {
+  return text
+    .split(",")
+    .map((email) => email.trim())
+    .filter(Boolean);
 }
 
 function composerKey(draft: CalendarComposer) {
   return `${draft.kind}:${draft.start}:${draft.end}:${draft.taskId}:${draft.title}`;
 }
 
-function SpaceSelect({
-  boards,
-  spaceId,
-  disabled,
-  tasksSelected,
-  onChange,
-}: {
-  boards: { id: string; name: string }[];
+type FieldsSetter = (update: (current: EventFields) => EventFields) => void;
+
+interface EventFields {
+  title: string;
+  allDay: boolean;
+  start: string;
+  end: string;
   spaceId: string | null;
-  disabled?: boolean;
-  tasksSelected: boolean;
-  onChange: (spaceId: string | null) => void;
-}) {
-  return (
-    <label className="flex flex-col gap-1 text-sm">
-      Space
-      <select
-        aria-label="Space"
-        disabled={disabled}
-        value={spaceId ?? ""}
-        className="h-9 w-full rounded-md border border-border bg-transparent px-2 text-sm"
-        onChange={(event) => onChange(event.target.value || null)}
-      >
-        <option value="" disabled={tasksSelected}>
-          No space
-        </option>
-        {boards.map((board) => (
-          <option key={board.id} value={board.id}>
-            {board.name}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  recurrence: TaskRecurrence | null;
+  participants: string;
+  description: string;
+  taskScope: string[];
 }
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
-}
-
-const RSVP_OPTIONS: { status: CalendarRsvpStatus; label: string }[] = [
-  { status: "yes", label: "Yes" },
-  { status: "no", label: "No" },
-  { status: "maybe", label: "Maybe" },
-];

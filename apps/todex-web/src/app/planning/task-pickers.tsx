@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   Button,
   Calendar,
@@ -12,6 +12,8 @@ import {
 } from "@repo/ui";
 
 import { CalendarIcon, ClockIcon } from "@components/icons";
+
+import { useBesideCard } from "../calendar/beside-card";
 
 const ESTIMATE_PRESETS = ["15m", "30m", "1h", "2h", "4h", "1d"] as const;
 
@@ -25,6 +27,7 @@ export function DatePicker({
   disabled,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
+  const beside = useBesideCard<HTMLButtonElement>();
   const selected = dateInputToDate(value);
 
   return (
@@ -34,6 +37,7 @@ export function DatePicker({
     >
       <PopoverTrigger asChild>
         <button
+          ref={beside.triggerRef}
           type="button"
           disabled={disabled}
           className={cn(
@@ -49,7 +53,11 @@ export function DatePicker({
           {label ?? (selected ? formatDay(selected) : emptyLabel)}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0" align="start">
+      <PopoverContent
+        className="w-auto p-0"
+        align="start"
+        {...(open ? beside.placement() : null)}
+      >
         <Calendar
           mode="single"
           selected={selected}
@@ -205,7 +213,7 @@ interface DatePickerProps {
   value: string;
   onChange: (value: string) => void;
   appearance?: "chip" | "plain";
-  label?: string;
+  label?: ReactNode;
   triggerClassName?: string;
   disabled?: boolean;
 }

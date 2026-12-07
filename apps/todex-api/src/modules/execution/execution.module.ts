@@ -8,5 +8,6 @@ import { ExecutionService } from "./execution.service";
   imports: [WorkspaceModule],
   controllers: [ExecutionController],
   providers: [ExecutionService],
+  exports: [ExecutionService],
 })
 export class ExecutionModule {}

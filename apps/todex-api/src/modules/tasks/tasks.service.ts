@@ -5,7 +5,18 @@ import {
   Injectable,
   Optional,
 } from "@nestjs/common";
-import { and, asc, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -37,6 +48,7 @@ import {
   executionQueue,
   executionSessions,
   executionSessionTasks,
+  seriesExceptions,
   taskLifecycleLocks,
   taskReferences,
   taskScheduleSlots,
@@ -407,6 +419,9 @@ export class TasksService {
     if (!task) throw new ForbiddenException();
     await this.scheduleIndex(workspaceId, task.id);
     await this.syncRepeat(workspaceId, existing, body.recurrence, repeat);
+    if (closing && body.status === TaskStatus.DONE) {
+      await this.handOverNext(existing);
+    }
     if (
       scheduleSlots !== undefined &&
       existing.seriesId &&
@@ -479,11 +494,20 @@ export class TasksService {
       }
     });
 
+    if (closing && body.status === TaskStatus.DONE) {
+      await this.handOverNext(existing);
+    }
     await this.workspaceService.bumpUpdatedAt(workspaceId);
     const moved = await this.requireTaskInWorkspace(workspaceId, taskId);
     const [task] = await this.withGoalIds([moved]);
     if (!task) throw new ForbiddenException();
     return task;
+  }
+
+  /** Finishing a repeating task creates the cycle's next one right away. */
+  private async handOverNext(task: TaskRow) {
+    if (!this.recurrence || !task.seriesId || !task.occurrenceAnchor) return;
+    await this.recurrence.materializeNext(task.seriesId, task.occurrenceAnchor);
   }
 
   async get(workspaceId: string, taskId: string) {
@@ -640,7 +664,30 @@ export class TasksService {
       await this.relations.deleteTouching(tx, workspaceId, [
         { type: RelationEntityType.TASK, ids: familyIds },
       ]);
+      // A series occurrence is marked deleted, or the catch-up recreates it.
+      if (existing.seriesId && existing.occurrenceKey) {
+        await tx
+          .insert(seriesExceptions)
+          .values({
+            id: randomUUID(),
+            seriesId: existing.seriesId,
+            occurrenceKey: existing.occurrenceKey,
+            kind: "deleted",
+          })
+          .onConflictDoNothing();
+      }
+      if (body.scope === "series" && existing.seriesId) {
+        await this.removeOpenCopies(
+          tx,
+          workspaceId,
+          existing,
+          body.transitionId,
+        );
+      }
     });
+    if (body.scope === "series" && existing.seriesId && this.recurrence) {
+      await this.recurrence.deleteSeries(workspaceId, existing.seriesId);
+    }
     if (!existing.parentTaskId) {
       const ids = (
         await this.rootIds(workspaceId, existing.spaceId, existing.status)
@@ -649,6 +696,40 @@ export class TasksService {
     }
     await this.workspaceService.bumpUpdatedAt(workspaceId);
     await this.scheduleIndex(workspaceId, existing.id, true);
+  }
+
+  /** Deletes the series' other unfinished copies; done ones stay as history. */
+  private async removeOpenCopies(
+    tx: NodePgDatabase,
+    workspaceId: string,
+    task: TaskRow,
+    transitionId: string,
+  ) {
+    const copies = await tx
+      .select()
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.seriesId, task.seriesId!),
+          ne(tasks.id, task.id),
+          notInArray(tasks.status, [TaskStatus.DONE, TaskStatus.CANCELLED]),
+        ),
+      );
+    for (const copy of copies) {
+      await this.commitLifecycle(tx, {
+        workspaceId,
+        task: copy,
+        action: "delete",
+        version: copy.version,
+        transitionId,
+      });
+      await this.relations.deleteTouching(tx, workspaceId, [
+        {
+          type: RelationEntityType.TASK,
+          ids: await this.descendantIds(copy.id),
+        },
+      ]);
+    }
   }
 
   async readIndexText(
@@ -1056,6 +1137,21 @@ export class TasksService {
   ) {
     if (!this.recurrence || recurrence === undefined || existing.parentTaskId) {
       return;
+    }
+    if (recurrence && existing.seriesId && plan) {
+      // Repeat turned back on: the stopped series stays as history, a new one starts.
+      const detached = await this.recurrence.detachFromStopped(
+        workspaceId,
+        existing.id,
+      );
+      if (detached) {
+        await this.recurrence.createSeries(
+          workspaceId,
+          existing.id,
+          new Date(plan.anchor),
+        );
+        return;
+      }
     }
     if (recurrence && !existing.seriesId && plan) {
       await this.recurrence.createSeries(

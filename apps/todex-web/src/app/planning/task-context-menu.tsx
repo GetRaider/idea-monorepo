@@ -4,7 +4,6 @@ import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import {
   Calendar,
   Checkbox,
-  ConfirmDialog,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
@@ -61,6 +60,7 @@ import {
   STATUS_ORDER,
 } from "./task-helpers";
 import { collectDescendantIds } from "./task-selection";
+import { DeleteTaskDialog } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
 
 const ESTIMATE_PRESETS = ["15m", "30m", "1h", "2h", "4h", "1d"] as const;
@@ -104,12 +104,16 @@ export function TaskContextMenu({
         </ContextMenuContent>
       </ContextMenu>
       {deleteOpen ? (
-        <ConfirmDialog
-          title="Delete task"
+        <DeleteTaskDialog
           description={deleteLabel}
-          confirmLabel="Delete"
+          repeats={targets.length === 1 && Boolean(targets[0]?.seriesId)}
           onClose={() => setDeleteOpen(false)}
-          onConfirm={() => removeTasks(targets.map((task) => task.id))}
+          onDelete={(scope) =>
+            removeTasks(
+              targets.map((task) => task.id),
+              scope,
+            )
+          }
         />
       ) : null}
     </>

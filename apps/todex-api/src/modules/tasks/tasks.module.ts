@@ -1,5 +1,6 @@
 import { Module, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
 
+import { CalendarModule } from "../calendar/calendar.module";
 import { EpicsModule } from "../epics/epics.module";
 import { RelationsModule } from "../relations/relations.module";
 import { SpacesModule } from "../spaces/spaces.module";
@@ -9,7 +10,13 @@ import { SeriesController, TasksController } from "./tasks.controller";
 import { TasksService } from "./tasks.service";
 
 @Module({
-  imports: [WorkspaceModule, SpacesModule, EpicsModule, RelationsModule],
+  imports: [
+    WorkspaceModule,
+    SpacesModule,
+    EpicsModule,
+    RelationsModule,
+    CalendarModule,
+  ],
   controllers: [TasksController, SeriesController],
   providers: [TasksService, RecurrenceService],
   exports: [TasksService, RecurrenceService],

@@ -1,122 +1,189 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, cn } from "@repo/ui";
+import { ExternalLink, Trash2 } from "lucide-react";
+import { Button } from "@repo/ui";
+import type { Task } from "@repo/api/todex";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { useCalendar } from "./calendar-provider";
+import {
+  EVENT_PANEL_ASIDE,
+  PanelIconButton,
+  SidePanel,
+  TitleField,
+} from "./calendar-panel-ui";
+import { DeleteTaskDialog } from "../planning/delete-task-dialog";
+import { TaskFieldRows } from "./calendar-task-card";
+import { taskPatch, type TaskDraft } from "./calendar-task-helpers";
 
+/** Full view of a task opened from the calendar: the event panel's layout with task fields. */
 export function CalendarTaskView() {
   const {
-    state: { selectedEvent, selectedTaskId, selectedTask, tasks, boards },
-    actions: { closeTask, openTask },
+    state: { selectedEvent, selectedTaskId, selectedTask },
+  } = useCalendar();
+  if (selectedEvent || !selectedTaskId) return null;
+  if (!selectedTask) return <MissingTask />;
+  return (
+    <TaskEditor
+      key={`${selectedTask.id}:${selectedTask.version}`}
+      task={selectedTask}
+    />
+  );
+}
+
+function TaskEditor({ task }: { task: Task }) {
+  const {
+    state: { boards },
+    actions: { closeTask, updateTask, removeTask },
   } = useCalendar();
   const router = useRouter();
-  const [spaceId, setSpaceId] = useState("");
-  useEffect(() => {
-    setSpaceId("");
-  }, [selectedTaskId]);
-  if (selectedEvent || !selectedTaskId) return null;
-  const activeSpaceId =
-    spaceId ||
-    selectedTask?.spaceId ||
-    boards.find((board) => board.name === "Inbox")?.id ||
-    boards[0]?.id ||
-    "";
-  const board = boards.find((item) => item.id === activeSpaceId);
-  const href =
-    selectedTask && board && selectedTask.spaceId === board.id
-      ? tasksUrlHelper.routing.buildBoardUrl(board.id, selectedTask.taskKey)
-      : null;
-  const spaceTasks = tasks.filter(
-    (task) =>
-      task.spaceId === activeSpaceId &&
-      task.status !== "done" &&
-      task.status !== "cancelled",
-  );
+  const slot = task.scheduleSlots
+    .filter((item) => item.retiredAt == null)
+    .sort(
+      (left, right) => Date.parse(left.startAt) - Date.parse(right.startAt),
+    )[0];
+  // Fixed at open: an unscheduled task's default time must not drift each render.
+  const [saved] = useState(() => savedDraft(task, slot));
+  const [draft, setDraft] = useState<TaskDraft>(saved);
+  const [pending, setPending] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const patch = taskPatch(draft, saved);
+  const dirty = Object.keys(patch).length > 0;
+  const canSave =
+    dirty &&
+    draft.title.trim().length > 0 &&
+    Date.parse(draft.start) < Date.parse(draft.end);
+  const href = tasksUrlHelper.routing.buildBoardUrl(task.spaceId, task.taskKey);
+
+  function save() {
+    if (!canSave || pending) return;
+    setPending(true);
+    void updateTask(task.id, { slotId: slot?.id ?? null, ...patch })
+      .then(() => closeTask())
+      .catch(() => undefined)
+      .finally(() => setPending(false));
+  }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col border-l border-border">
-      <div className="flex items-center justify-between border-b border-border px-3 py-2">
-        <span className="text-xs text-muted-foreground">Task</span>
-        <Button type="button" size="sm" variant="ghost" onClick={closeTask}>
-          Close
-        </Button>
-      </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pb-10">
-        <select
-          aria-label="Space"
-          value={activeSpaceId}
-          className="h-8 w-full rounded-md border border-border bg-transparent px-2 text-sm"
-          onChange={(event) => setSpaceId(event.target.value)}
-        >
-          {boards.map((item) => (
-            <option key={item.id} value={item.id}>
-              {item.name}
-            </option>
-          ))}
-        </select>
-        <ul className="flex max-h-40 flex-col gap-1 overflow-y-auto">
-          {spaceTasks.map((task) => (
-            <li key={task.id}>
-              <button
-                type="button"
-                className={cn(
-                  "w-full truncate rounded-lg border border-border px-2 py-1.5 text-left text-sm",
-                  task.id === selectedTaskId && "bg-accent",
-                )}
-                onClick={() => openTask(task.id)}
-              >
-                <span className="text-muted-foreground">{task.taskKey}</span> {task.summary}
-              </button>
-            </li>
-          ))}
-          {spaceTasks.length === 0 ? (
-            <li className="px-1 text-xs text-muted-foreground">No tasks in this space.</li>
-          ) : null}
-        </ul>
-        {selectedTask ? (
-          <>
-            <h2 className="text-lg font-medium">{selectedTask.summary}</h2>
-            <p className="text-sm text-muted-foreground">
-              {selectedTask.taskKey}
-              {board && selectedTask.spaceId === board.id ? ` · ${board.name}` : ""}
-            </p>
-            <p className="text-sm">
-              {selectedTask.scheduleSlots.find((slot) => slot.retiredAt == null)
-                ? new Date(
-                    selectedTask.scheduleSlots.find(
-                      (slot) => slot.retiredAt == null,
-                    )!.startAt,
-                  ).toLocaleString()
-                : "Unscheduled"}
-            </p>
-            {selectedTask.description.trim() ? (
-              <div
-                className="text-sm leading-relaxed [&_p]:my-1"
-                dangerouslySetInnerHTML={{ __html: selectedTask.description }}
-              />
-            ) : (
-              <p className="text-sm text-muted-foreground">No description</p>
-            )}
-            {href ? (
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                className="w-fit"
-                onClick={() => router.push(href)}
-              >
-                Open in Tasks
-              </Button>
-            ) : null}
-          </>
-        ) : (
-          <p className="text-sm text-muted-foreground">Task is not on a board.</p>
-        )}
-      </div>
-    </aside>
+    <SidePanel
+      className={EVENT_PANEL_ASIDE}
+      header={
+        <TitleField
+          value={draft.title}
+          placeholder="Task title"
+          onChange={(title) => setDraft((current) => ({ ...current, title }))}
+        />
+      }
+      actions={
+        <>
+          <PanelIconButton
+            label="Delete task"
+            onClick={() => setDeleteOpen(true)}
+          >
+            <Trash2 size={15} />
+          </PanelIconButton>
+          <PanelIconButton
+            label="Open in Tasks"
+            onClick={() => router.push(href)}
+          >
+            <ExternalLink size={15} />
+          </PanelIconButton>
+        </>
+      }
+      onClose={closeTask}
+      footer={
+        <>
+          <Button type="button" size="sm" variant="ghost" onClick={closeTask}>
+            Cancel
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="solid"
+            disabled={!canSave || pending}
+            onClick={save}
+          >
+            Save
+          </Button>
+        </>
+      }
+    >
+      <form
+        className="flex min-h-full flex-1 flex-col"
+        onSubmit={(event) => {
+          event.preventDefault();
+          save();
+        }}
+      >
+        <div className="flex flex-col gap-0.5 px-5 py-3">
+          <TaskFieldRows
+            draft={draft}
+            task={task}
+            boards={boards}
+            showKey
+            onChange={(change) =>
+              setDraft((current) => ({ ...current, ...change }))
+            }
+          />
+        </div>
+        <div className="flex-1 border-t border-border px-5 py-4">
+          {task.description.trim() ? (
+            <div
+              className="text-sm leading-relaxed [&_p]:my-1"
+              dangerouslySetInnerHTML={{ __html: task.description }}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">No description</p>
+          )}
+        </div>
+      </form>
+      {deleteOpen ? (
+        <DeleteTaskDialog
+          description={`Delete "${task.summary}"?`}
+          repeats={Boolean(task.seriesId)}
+          onClose={() => setDeleteOpen(false)}
+          onDelete={(scope) =>
+            removeTask(task.id, scope).then(() => closeTask())
+          }
+        />
+      ) : null}
+    </SidePanel>
   );
+}
+
+function MissingTask() {
+  const {
+    actions: { closeTask },
+  } = useCalendar();
+  return (
+    <SidePanel className={EVENT_PANEL_ASIDE} title="Task" onClose={closeTask}>
+      <p className="px-5 py-4 text-sm text-muted-foreground">
+        This task could not be found.
+      </p>
+    </SidePanel>
+  );
+}
+
+function savedDraft(
+  task: Task,
+  slot: { startAt: string; endAt: string } | undefined,
+): TaskDraft {
+  const start = slot?.startAt ?? new Date().toISOString();
+  const end =
+    slot?.endAt ??
+    new Date(
+      Date.parse(start) + (task.estimation ?? 30) * 60_000,
+    ).toISOString();
+  return {
+    title: task.summary,
+    start,
+    end,
+    status: task.status,
+    priority: task.priority,
+    spaceId: task.spaceId,
+    estimation: task.estimation ?? null,
+  };
 }

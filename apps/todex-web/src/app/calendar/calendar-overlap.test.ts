@@ -87,5 +87,6 @@ function block(
     series: false,
     seriesEventId: null,
     spaceId: null,
+    autoscale: null,
   };
 }

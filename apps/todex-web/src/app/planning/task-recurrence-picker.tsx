@@ -20,6 +20,7 @@ import {
 } from "@repo/api/todex";
 import type { TaskRecurrence, TaskWeekday } from "@repo/api/todex";
 
+import { useBesideCard } from "../calendar/beside-card";
 import { DatePicker } from "./task-pickers";
 import { isoToDateInput } from "./task-helpers";
 
@@ -31,8 +32,11 @@ export function TaskRecurrencePicker({
   detail = "Completing the task keeps it done and creates the next one. The count includes this occurrence.",
 }: TaskRecurrencePickerProps) {
   const [open, setOpen] = useState(false);
+  const beside = useBesideCard<HTMLButtonElement>();
   const [draft, setDraft] = useState<TaskRecurrence | null>(recurrence);
-  const label = recurrence ? formatTaskRecurrence(recurrence) : "Doesn't repeat";
+  const label = recurrence
+    ? formatTaskRecurrence(recurrence)
+    : "Doesn't repeat";
 
   function openPicker(nextOpen: boolean) {
     if (nextOpen) {
@@ -52,6 +56,7 @@ export function TaskRecurrencePicker({
     <Popover open={open} onOpenChange={openPicker}>
       <PopoverTrigger asChild>
         <button
+          ref={beside.triggerRef}
           type="button"
           title={label}
           className={cn(
@@ -63,7 +68,11 @@ export function TaskRecurrencePicker({
         </button>
       </PopoverTrigger>
       {draft ? (
-        <PopoverContent className="w-80 p-3" align="start">
+        <PopoverContent
+          className="w-80 p-3"
+          align="start"
+          {...(open ? beside.placement() : null)}
+        >
           <RecurrenceDraft
             draft={draft}
             scheduleDate={scheduleDate}
@@ -249,7 +258,9 @@ function RecurrenceDraft({
           />
         </div>
       ) : null}
-      {detail ? <p className="text-xs text-muted-foreground">{detail}</p> : null}
+      {detail ? (
+        <p className="text-xs text-muted-foreground">{detail}</p>
+      ) : null}
       <div className="flex items-center justify-end gap-2">
         {canRemove ? (
           <Button type="button" variant="ghost" size="sm" onClick={onRemove}>

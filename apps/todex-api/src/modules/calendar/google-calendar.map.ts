@@ -1,5 +1,6 @@
 import { httpClient } from "@repo/api/helpers";
 import {
+  findMeetingUrl,
   formatGoogleEventDescription,
   formatWallDate,
   formatWallDateTime,
@@ -7,6 +8,8 @@ import {
   recurrenceToRrule,
   rruleToRecurrence,
   wallTimeToUtc,
+  type AutoscaleMode,
+  type GoogleScopeTask,
   type CalendarEvent,
   type CalendarRsvpStatus,
   type TaskRecurrence,
@@ -43,11 +46,13 @@ export async function googleCalendarRequest<T>(input: {
 
 export function googleEventBody(
   event: CalendarEvent,
-  taskSummaries: string[],
+  scopeTasks: GoogleScopeTask[],
   selfEmail: string,
+  details: string[] = [],
 ): Record<string, unknown> {
   const description = formatGoogleEventDescription({
-    taskSummaries,
+    details,
+    tasks: scopeTasks,
     description: event.description,
   });
   const when = event.allDay
@@ -82,6 +87,72 @@ export function googleEventBody(
   };
 }
 
+/**
+ * Scope rows for the Google description. One description covers every
+ * occurrence of a repeating event, so a repeating task's status (each day has
+ * its own task) is left out there instead of showing one day's for all.
+ */
+export function googleScopeTasks(
+  tasks: {
+    summary: string;
+    status: string;
+    priority: string;
+    estimation: number | null;
+    recurrence: unknown;
+  }[],
+  eventRepeats: boolean,
+): GoogleScopeTask[] {
+  return tasks.map(({ recurrence, status, ...task }) =>
+    eventRepeats && recurrence ? task : { ...task, status },
+  );
+}
+
+/** Todex-only props shown read-only at the top of the Google description. */
+export function googleEventDetails(
+  event: Pick<
+    CalendarEvent,
+    | "rsvpStatus"
+    | "autoscaleMode"
+    | "bufferBeforeMinutes"
+    | "bufferAfterMinutes"
+  >,
+  spaceName: string | null,
+): string[] {
+  const buffers = [
+    event.bufferBeforeMinutes > 0
+      ? `${minutesLabel(event.bufferBeforeMinutes)} before`
+      : null,
+    event.bufferAfterMinutes > 0
+      ? `${minutesLabel(event.bufferAfterMinutes)} after`
+      : null,
+  ].filter((part): part is string => part != null);
+  return [
+    ...(spaceName ? [`Space: ${spaceName}`] : []),
+    `Going: ${RSVP_LABEL[event.rsvpStatus ?? "yes"]}`,
+    `Autoscale: ${AUTOSCALE_LABEL[event.autoscaleMode ?? "flexible"]}`,
+    ...(buffers.length > 0 ? [`Buffer: ${buffers.join(" · ")}`] : []),
+  ];
+}
+
+const RSVP_LABEL: Record<CalendarRsvpStatus, string> = {
+  yes: "Yes",
+  no: "No",
+  maybe: "Maybe",
+};
+
+const AUTOSCALE_LABEL: Record<AutoscaleMode, string> = {
+  locked: "Locked",
+  fixed_length: "Fixed length",
+  flexible: "Flexible",
+};
+
+function minutesLabel(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
 export function googleInstanceId(
   masterGoogleId: string,
   originalStart: Date,
@@ -98,7 +169,9 @@ export function googleInstanceId(
   return `${masterGoogleId}_${stamp}`;
 }
 
-export function readGoogleEvent(item: GoogleCalendarApiEvent): GoogleEventDraft | null {
+export function readGoogleEvent(
+  item: GoogleCalendarApiEvent,
+): GoogleEventDraft | null {
   if (!item.id || !item.start) return null;
   const timeZone =
     item.start.timeZone ||
@@ -109,7 +182,9 @@ export function readGoogleEvent(item: GoogleCalendarApiEvent): GoogleEventDraft 
   const end = item.end ? readGoogleEndpoint(item.end, timeZone) : null;
   if (!start || !end || end.getTime() <= start.getTime()) return null;
   const parsedDescription = parseGoogleEventDescription(item.description ?? "");
-  const recurrence = item.recurrence?.filter((rule) => rule.startsWith("RRULE:"));
+  const recurrence = item.recurrence?.filter((rule) =>
+    rule.startsWith("RRULE:"),
+  );
   const parsedRule = rruleToRecurrence(recurrence, timeZone);
   const rawRrule =
     recurrence && recurrence.length > 0 && !parsedRule
@@ -145,7 +220,16 @@ export function readGoogleEvent(item: GoogleCalendarApiEvent): GoogleEventDraft 
     originalStart: original,
     etag: item.etag ?? null,
     updated: item.updated ? new Date(item.updated) : new Date(),
+    meetingUrl: readMeetingUrl(item),
   };
+}
+
+/** Google's own Meet link, else a video entry point, else a link in the location. */
+function readMeetingUrl(item: GoogleCalendarApiEvent): string | null {
+  const video = item.conferenceData?.entryPoints?.find(
+    (entry) => entry.entryPointType === "video" && entry.uri,
+  );
+  return item.hangoutLink || video?.uri || findMeetingUrl(item.location);
 }
 
 function googleRecurrence(event: CalendarEvent): string[] | undefined {
@@ -163,7 +247,8 @@ function googleAttendees(
   event: CalendarEvent,
   selfEmail: string,
 ): Array<{ email: string; self?: boolean; responseStatus: string }> {
-  const responseStatus = toGoogleRsvp(event.rsvpStatus);
+  // Our own events count as accepted until we answer otherwise.
+  const responseStatus = toGoogleRsvp(event.rsvpStatus ?? "yes");
   const attendees: Array<{
     email: string;
     self?: boolean;
@@ -176,7 +261,7 @@ function googleAttendees(
   return attendees;
 }
 
-function toGoogleRsvp(status: CalendarRsvpStatus | null): string {
+export function toGoogleRsvp(status: CalendarRsvpStatus | null): string {
   if (status === "yes") return "accepted";
   if (status === "no") return "declined";
   if (status === "maybe") return "tentative";
@@ -235,6 +320,11 @@ export interface GoogleCalendarApiEvent {
     responseStatus?: string;
   }>;
   extendedProperties?: { private?: Record<string, string> };
+  location?: string;
+  hangoutLink?: string;
+  conferenceData?: {
+    entryPoints?: Array<{ entryPointType?: string; uri?: string }>;
+  };
 }
 
 export interface GoogleEventDraft {
@@ -258,6 +348,7 @@ export interface GoogleEventDraft {
   originalStart: Date | null;
   etag: string | null;
   updated: Date;
+  meetingUrl: string | null;
 }
 
 interface GoogleCalendarEndpoint {

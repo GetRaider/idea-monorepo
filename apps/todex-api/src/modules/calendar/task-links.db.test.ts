@@ -216,4 +216,41 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
       "2031-08-01T08:00:00.000Z",
     ]);
   });
+
+  it("starts a new series when repeat is turned back on", async () => {
+    const rule = {
+      frequency: "daily" as const,
+      interval: 1,
+      timeZone: "UTC",
+      end: { type: "never" as const },
+    };
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Apply again",
+        estimation: 60,
+        recurrence: rule,
+        scheduleSlots: [
+          { startAt: "2031-09-01T10:00:00.000Z", endAt: "2031-09-01T11:00:00.000Z" },
+        ],
+      }),
+      userId,
+    );
+    const repeating = await tasksService.get(workspaceId, created.id);
+    const stopped = await tasksService.update(workspaceId, created.id, {
+      version: repeating.version,
+      recurrence: null,
+    });
+    expect(stopped.recurrence).toBeNull();
+    const restarted = await tasksService.update(workspaceId, created.id, {
+      version: (await tasksService.get(workspaceId, created.id)).version,
+      recurrence: rule,
+    });
+    const after = await tasksService.get(workspaceId, restarted.id);
+    expect(after.recurrence).toEqual(rule);
+    expect(after.seriesId).not.toBeNull();
+    expect(after.seriesId).not.toBe(repeating.seriesId);
+  });
 });
+

@@ -1057,6 +1057,21 @@ export class TasksService {
     if (!this.recurrence || recurrence === undefined || existing.parentTaskId) {
       return;
     }
+    if (recurrence && existing.seriesId && plan) {
+      // Repeat turned back on: the stopped series stays as history, a new one starts.
+      const detached = await this.recurrence.detachFromStopped(
+        workspaceId,
+        existing.id,
+      );
+      if (detached) {
+        await this.recurrence.createSeries(
+          workspaceId,
+          existing.id,
+          new Date(plan.anchor),
+        );
+        return;
+      }
+    }
     if (recurrence && !existing.seriesId && plan) {
       await this.recurrence.createSeries(
         workspaceId,

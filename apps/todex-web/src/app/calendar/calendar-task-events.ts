@@ -66,18 +66,21 @@ export function linkedEventPatch(
   return event.spaceId ? { taskScope } : { taskScope, spaceId: task.spaceId };
 }
 
-/** Tasks added to a scope that don't repeat yet, in scope order. */
+/**
+ * Tasks added to a scope that don't repeat, in scope order. Repeat is the task's
+ * own rule: a task left on a stopped series doesn't repeat any more.
+ */
 export function addedOneOffTasks(
   next: string[],
   current: string[],
-  tasks: Pick<Task, "id" | "recurrence" | "seriesId">[],
+  tasks: Pick<Task, "id" | "recurrence">[],
 ): string[] {
   const before = new Set(current);
   const byId = new Map(tasks.map((task) => [task.id, task]));
   return next.filter((id) => {
     if (before.has(id)) return false;
     const task = byId.get(id);
-    return Boolean(task && !task.recurrence && !task.seriesId);
+    return Boolean(task && !task.recurrence);
   });
 }
 
@@ -88,7 +91,7 @@ export function addedOneOffTasks(
 export function repeatCandidates(
   body: Record<string, unknown>,
   currentScope: string[],
-  tasks: Pick<Task, "id" | "recurrence" | "seriesId">[],
+  tasks: Pick<Task, "id" | "recurrence">[],
 ): string[] {
   if (!Array.isArray(body.taskScope)) return [];
   return addedOneOffTasks(body.taskScope as string[], currentScope, tasks);

@@ -119,10 +119,10 @@ describe("addedOneOffTasks", () => {
     { id: "rule", recurrence: { frequency: "daily" }, seriesId: null },
   ] as unknown as Task[];
 
-  it("lists newly linked tasks that don't repeat", () => {
+  it("lists newly linked tasks that don't repeat, stopped series included", () => {
     expect(
       addedOneOffTasks(["old", "one", "repeat", "rule"], ["old"], tasks),
-    ).toEqual(["one"]);
+    ).toEqual(["one", "repeat"]);
   });
 });
 

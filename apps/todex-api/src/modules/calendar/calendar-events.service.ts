@@ -81,12 +81,19 @@ export class CalendarEventsService {
       taskIds.length === 0
         ? []
         : await this.db
-            .select({ id: tasks.id, seriesId: tasks.seriesId })
+            .select({
+              id: tasks.id,
+              seriesId: tasks.seriesId,
+              recurrence: tasks.recurrence,
+            })
             .from(tasks)
             .where(
               and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds)),
             );
-    const seriesByTask = new Map(series.map((row) => [row.id, row.seriesId]));
+    // Only a running repeat hides its occurrences; a stopped series is history.
+    const seriesByTask = new Map(
+      series.map((row) => [row.id, row.recurrence ? row.seriesId : null]),
+    );
     return rows.flatMap((row) =>
       (row.taskScope ?? []).map((taskId) => ({
         taskId,
@@ -224,7 +231,11 @@ export class CalendarEventsService {
   ) {
     if (taskIds.length === 0) return [];
     const rows = await this.db
-      .select({ id: tasks.id, status: tasks.status, seriesId: tasks.seriesId })
+      .select({
+        id: tasks.id,
+        status: tasks.status,
+        recurrence: tasks.recurrence,
+      })
       .from(tasks)
       .where(and(eq(tasks.workspaceId, workspaceId), inArray(tasks.id, taskIds)));
     return rows
@@ -232,7 +243,7 @@ export class CalendarEventsService {
         (row) =>
           row.status !== "done" &&
           row.status !== "cancelled" &&
-          !(eventRepeats && row.seriesId),
+          !(eventRepeats && row.recurrence),
       )
       .map((row) => row.id);
   }

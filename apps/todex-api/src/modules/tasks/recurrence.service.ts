@@ -315,6 +315,29 @@ export class RecurrenceService {
       .onConflictDoNothing();
   }
 
+  /**
+   * Takes a task off its series when that series was stopped, so it can start a
+   * new one. false when the series is still running.
+   */
+  async detachFromStopped(workspaceId: string, taskId: string) {
+    return this.db.transaction(async (tx) => {
+      const task = await this.requireTask(tx, workspaceId, taskId);
+      if (!task.seriesId) return false;
+      const series = await this.requireSeries(tx, workspaceId, task.seriesId);
+      if (!series.stoppedAt) return false;
+      await tx
+        .update(tasks)
+        .set({
+          seriesId: null,
+          occurrenceKey: null,
+          occurrenceAnchor: null,
+          updatedAt: new Date(),
+        })
+        .where(eq(tasks.id, task.id));
+      return true;
+    });
+  }
+
   async stop(workspaceId: string, seriesId: string, openTaskId?: string) {
     const now = new Date();
     await this.db.transaction(async (tx) => {

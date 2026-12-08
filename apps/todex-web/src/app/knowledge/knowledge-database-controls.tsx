@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { MoreHorizontal, X } from "lucide-react";
+import { Copy, FileText, MoreHorizontal, Trash2, X } from "lucide-react";
 import {
   Button,
   ConfirmDialog,
@@ -122,7 +122,7 @@ function PropertyPicker({
   onPick: (property: KnowledgeProperty) => void;
 }) {
   return (
-    <Popover open={open} onOpenChange={onOpenChange}>
+    <Popover modal open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
         <button
           type="button"
@@ -250,7 +250,7 @@ function FilterPill({
 
   return (
     <span className="knowledge-db-pill flex items-center gap-1">
-      <Popover>
+      <Popover modal>
         <PopoverTrigger asChild>
           <button type="button">{summary}</button>
         </PopoverTrigger>
@@ -612,10 +612,20 @@ export function RowMenu({
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onOpen}>Open doc</DropdownMenuItem>
-          <DropdownMenuItem onSelect={onDuplicate}>Duplicate</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onOpen}>
+            <FileText className="size-4" aria-hidden />
+            Open doc
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={onDuplicate}>
+            <Copy className="size-4" aria-hidden />
+            Duplicate
+          </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={() => setConfirming(true)}>
+          <DropdownMenuItem
+            className="text-destructive"
+            onSelect={() => setConfirming(true)}
+          >
+            <Trash2 className="size-4" aria-hidden />
             Delete doc
           </DropdownMenuItem>
         </DropdownMenuContent>

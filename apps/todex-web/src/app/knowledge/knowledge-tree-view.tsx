@@ -2,12 +2,12 @@
 
 import { useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { MoreHorizontal, Table2 } from "lucide-react";
+import { FolderInput, Pencil, Trash2 } from "lucide-react";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
   cn,
 } from "@repo/ui";
 
@@ -206,89 +206,89 @@ function TreeList({
           setDropTarget(row.id);
         };
         return (
-          <div
-            key={`${row.kind}-${row.id}`}
-            role="row"
-            aria-level={row.depth + 1}
-            aria-expanded={
-              isFolder && row.hasChildren ? row.expanded : undefined
-            }
-            draggable
-            onDragStart={(event) => {
-              event.dataTransfer.effectAllowed = "move";
-              onDragStart(item);
-            }}
-            onDragEnd={() => {
-              setDropTarget(null);
-              onDragEnd();
-            }}
-            onDragOver={allowDrop}
-            onDragEnter={allowDrop}
-            onDragLeave={() =>
-              setDropTarget((current) => (current === row.id ? null : current))
-            }
-            onDrop={(event) => {
-              event.preventDefault();
-              setDropTarget(null);
-              const spaceId = isFolder ? folderSpaceId(row.id) : null;
-              if (spaceId) onDrop({ id: row.id, spaceId });
-            }}
-            className={cn(
-              "group grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface",
-              dragged?.id === row.id && "opacity-50",
-              dropTarget === row.id && "bg-surface ring-1 ring-primary",
-            )}
-          >
-            <div
-              role="gridcell"
-              className="flex min-w-0 items-center gap-1.5"
-              style={{ paddingLeft: row.depth * 20 }}
-            >
-              <TreeToggle row={row} onToggle={onToggle} />
-              <Link
-                href={
-                  isFolder
-                    ? `/knowledge/folder/${row.id}`
-                    : `/knowledge/${row.id}`
+          <ContextMenu key={`${row.kind}-${row.id}`}>
+            <ContextMenuTrigger asChild>
+              <div
+                role="row"
+                aria-level={row.depth + 1}
+                aria-expanded={
+                  isFolder && row.hasChildren ? row.expanded : undefined
                 }
-                draggable={false}
-                className="flex min-w-0 flex-1 items-center gap-2 py-2"
+                draggable
+                onDragStart={(event) => {
+                  event.dataTransfer.effectAllowed = "move";
+                  onDragStart(item);
+                }}
+                onDragEnd={() => {
+                  setDropTarget(null);
+                  onDragEnd();
+                }}
+                onDragOver={allowDrop}
+                onDragEnter={allowDrop}
+                onDragLeave={() =>
+                  setDropTarget((current) =>
+                    current === row.id ? null : current,
+                  )
+                }
+                onDrop={(event) => {
+                  event.preventDefault();
+                  setDropTarget(null);
+                  const spaceId = isFolder ? folderSpaceId(row.id) : null;
+                  if (spaceId) onDrop({ id: row.id, spaceId });
+                }}
+                className={cn(
+                  "group grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface",
+                  dragged?.id === row.id && "opacity-50",
+                  dropTarget === row.id && "bg-surface ring-1 ring-primary",
+                )}
               >
-                <RowIcon row={row} />
-                <span className="truncate">{row.name || "Untitled"}</span>
-                {row.path ? (
-                  <span className="truncate text-xs text-muted-foreground">
-                    {row.path}
-                  </span>
-                ) : null}
-              </Link>
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label={`Actions for ${row.name || "Untitled"}`}
-                    className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                <div
+                  role="gridcell"
+                  className="flex min-w-0 items-center gap-1.5"
+                  style={{ paddingLeft: row.depth * 20 }}
+                >
+                  <TreeToggle row={row} onToggle={onToggle} />
+                  <Link
+                    href={
+                      isFolder
+                        ? `/knowledge/folder/${row.id}`
+                        : `/knowledge/${row.id}`
+                    }
+                    draggable={false}
+                    className="flex min-w-0 flex-1 items-center gap-2 py-2"
                   >
-                    <MoreHorizontal size={14} />
-                  </button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={() => onAction("rename", item)}>
-                    Rename
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onAction("move", item)}>
-                    Move to…
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={() => onAction("delete", item)}>
-                    Delete
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </div>
-            <span role="gridcell" className="text-xs text-muted-foreground">
-              {formatUpdated(row.updatedAt)}
-            </span>
-          </div>
+                    <RowIcon row={row} />
+                    <span className="truncate">{row.name || "Untitled"}</span>
+                    {row.path ? (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {row.path}
+                      </span>
+                    ) : null}
+                  </Link>
+                </div>
+                <span role="gridcell" className="text-xs text-muted-foreground">
+                  {formatUpdated(row.updatedAt)}
+                </span>
+              </div>
+            </ContextMenuTrigger>
+            <ContextMenuContent className="w-44">
+              <ContextMenuItem onSelect={() => onAction("rename", item)}>
+                <Pencil className="size-4" aria-hidden />
+                Rename
+              </ContextMenuItem>
+              <ContextMenuItem onSelect={() => onAction("move", item)}>
+                <FolderInput className="size-4" aria-hidden />
+                Move to…
+              </ContextMenuItem>
+              <ContextMenuItem
+                className="text-destructive"
+                onSelect={() => onAction("delete", item)}
+              >
+                <Trash2 className="size-4" aria-hidden />
+                Delete
+              </ContextMenuItem>
+            </ContextMenuContent>
+          </ContextMenu>
         );
       })}
     </div>
@@ -299,11 +299,6 @@ function RowIcon({ row }: { row: RowView }) {
   const className = "shrink-0 text-muted-foreground";
   if (row.kind === "folder")
     return <FolderIcon size={16} className={className} />;
-  if (row.hostsDatabase) {
-    return (
-      <Table2 size={16} className={className} aria-label="Has a database" />
-    );
-  }
   return <FileTextIcon size={16} className={className} />;
 }
 

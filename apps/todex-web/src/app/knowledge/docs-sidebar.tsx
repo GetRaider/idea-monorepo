@@ -6,12 +6,7 @@ import { usePathname } from "next/navigation";
 import type { DocSummary, Space } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import {
-  ClockIcon,
-  DocsIcon,
-  InboxIcon,
-  KnowledgeIcon,
-} from "@components/icons";
+import { DocsIcon, KnowledgeIcon } from "@components/icons";
 import { SpaceSwatch } from "@components/space-swatch";
 import {
   ModuleSidebarFrame,
@@ -36,9 +31,7 @@ export function DocsModuleSidebar() {
   const {
     state: { spaces, docs },
   } = useDocs();
-  const inbox = spaces.find((space) => space.isInbox);
   const docCounts = countTreeDocs(docs);
-  const inboxHref = inbox ? `/knowledge/space/${inbox.id}` : null;
   const { open: isOpen } = useModuleSidebar();
   const [width, setWidth] = useState(TASKS_SIDEBAR_DEFAULT_WIDTH);
 
@@ -65,21 +58,6 @@ export function DocsModuleSidebar() {
             label="Home"
             active={pathname === "/knowledge"}
             icon={<KnowledgeIcon size={16} />}
-          />
-          {inbox && inboxHref ? (
-            <SidebarLink
-              href={inboxHref}
-              label="Inbox"
-              active={pathname === inboxHref}
-              icon={<InboxIcon size={16} />}
-              count={docCounts.get(inbox.id) ?? 0}
-            />
-          ) : null}
-          <SidebarLink
-            href="/knowledge/recent"
-            label="Recent"
-            active={pathname === "/knowledge/recent"}
-            icon={<ClockIcon size={16} />}
           />
           <SidebarLink
             href="/knowledge/templates"

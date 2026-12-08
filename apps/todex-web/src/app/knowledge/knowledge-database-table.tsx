@@ -88,7 +88,6 @@ export function KnowledgeDatabaseTable({
     updateView: (patch) =>
       run(() => todexClient.knowledgeDatabases.updateView(databaseId, patch)),
   };
-  const lastPropertyId = database.properties.at(-1)?.id;
 
   function createOption(property: KnowledgeProperty, option: string) {
     return mutation
@@ -121,25 +120,27 @@ export function KnowledgeDatabaseTable({
 
   return (
     <div
-      className="knowledge-db-shell group/db my-6 rounded-xl border border-border bg-[#171717] text-sm"
+      className="knowledge-db-shell group/db my-6 flex flex-col gap-2 text-sm"
       onMouseDown={(event) => event.stopPropagation()}
     >
-      <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+      <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           <Table2
             size={16}
             className="shrink-0 text-muted-foreground"
             aria-hidden="true"
           />
-          <span className="truncate font-semibold">{database.name}</span>
-          <span className="shrink-0 text-xs text-muted-foreground">
+          <span className="truncate text-base font-semibold">
+            {database.name}
+          </span>
+          <span className="shrink-0 text-[13px] text-[#8a8a8a]">
             {database.docs.length} {database.docs.length === 1 ? "doc" : "docs"}
           </span>
           {busy ? (
             <span className="text-xs text-muted-foreground">Saving…</span>
           ) : null}
         </div>
-        <div className="flex items-center gap-1 opacity-0 transition-opacity focus-within:opacity-100 group-hover/db:opacity-100">
+        <div className="flex items-center gap-0.5 opacity-55 transition-opacity focus-within:opacity-100 group-hover/db:opacity-100">
           <SortButton ctx={ctx} />
           <FilterButton ctx={ctx} />
           <DatabaseMenu
@@ -153,7 +154,7 @@ export function KnowledgeDatabaseTable({
         </div>
       </div>
       <ViewPills ctx={ctx} />
-      <div className="w-full overflow-x-auto border-t border-border">
+      <div className="w-full overflow-x-auto rounded-[10px] border border-[#262626]">
         <table className="knowledge-db-grid w-full min-w-[480px] table-fixed border-collapse text-left">
           <thead>
             <tr>
@@ -161,31 +162,33 @@ export function KnowledgeDatabaseTable({
                 <th
                   key={property.id}
                   scope="col"
-                  className="group/th min-w-[150px] border-b border-r border-border bg-[#1c1c1c] p-0 align-middle last:border-r-0"
+                  className="group/th min-w-[150px] p-0 align-middle"
                 >
-                  <div className="flex items-center gap-1 px-2.5 py-2">
-                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#dedede]">
+                  <div className="flex h-9 items-center gap-1 px-3">
+                    <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#8a8a8a]">
                       {property.name}
                     </span>
                     <ColumnMenu ctx={ctx} property={property} />
-                    {property.id === lastPropertyId ? (
-                      <button
-                        type="button"
-                        aria-label="Add column"
-                        className="shrink-0 rounded p-0.5 text-muted-foreground hover:text-foreground"
-                        onClick={() => setAddingColumn(true)}
-                      >
-                        <Plus size={14} />
-                      </button>
-                    ) : null}
                   </div>
                 </th>
               ))}
+              <th scope="col" className="p-0 align-middle">
+                <div className="flex h-9 items-center justify-center">
+                  <button
+                    type="button"
+                    aria-label="Add property"
+                    className="rounded-md p-1 text-[#8a8a8a] hover:bg-[#242424] hover:text-foreground"
+                    onClick={() => setAddingColumn(true)}
+                  >
+                    <Plus size={14} />
+                  </button>
+                </div>
+              </th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row) => (
-              <tr key={row.id} className="group/row hover:bg-[#202020]">
+              <tr key={row.id} className="group/row hover:bg-[#181818]">
                 {database.properties.map((property) => (
                   <td
                     key={property.id}
@@ -222,24 +225,24 @@ export function KnowledgeDatabaseTable({
                         }
                       />
                     )}
-                    {property.id === lastPropertyId ? (
-                      <div className="absolute right-1 top-1/2 -translate-y-1/2">
-                        <RowMenu
-                          row={row}
-                          onOpen={() => router.push(`/knowledge/${row.id}`)}
-                          onDuplicate={() => duplicate(row)}
-                          onDelete={async () => {
-                            await todexClient.docs.remove(row.id);
-                            queryClient.setQueryData(key, await reload());
-                            void queryClient.invalidateQueries({
-                              queryKey: ["docs"],
-                            });
-                          }}
-                        />
-                      </div>
-                    ) : null}
                   </td>
                 ))}
+                <td className="p-0 align-middle">
+                  <div className="flex justify-center">
+                    <RowMenu
+                      row={row}
+                      onOpen={() => router.push(`/knowledge/${row.id}`)}
+                      onDuplicate={() => duplicate(row)}
+                      onDelete={async () => {
+                        await todexClient.docs.remove(row.id);
+                        queryClient.setQueryData(key, await reload());
+                        void queryClient.invalidateQueries({
+                          queryKey: ["docs"],
+                        });
+                      }}
+                    />
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -249,17 +252,17 @@ export function KnowledgeDatabaseTable({
             {database.docs.length ? "No docs match this view." : "No docs yet."}
           </p>
         ) : null}
+        <button
+          type="button"
+          onClick={() =>
+            run(() => todexClient.knowledgeDatabases.addDoc(databaseId))
+          }
+          disabled={busy}
+          className="flex h-[38px] w-full items-center px-3 text-left text-[13px] text-[#8a8a8a] hover:bg-[#242424] hover:text-foreground"
+        >
+          + New doc
+        </button>
       </div>
-      <button
-        type="button"
-        onClick={() =>
-          run(() => todexClient.knowledgeDatabases.addDoc(databaseId))
-        }
-        disabled={busy}
-        className="w-full rounded-b-xl px-3 py-2 text-left text-xs text-muted-foreground hover:bg-[#202020] hover:text-foreground"
-      >
-        + New doc
-      </button>
       {addingColumn ? (
         <AddPropertyDialog
           onClose={() => setAddingColumn(false)}

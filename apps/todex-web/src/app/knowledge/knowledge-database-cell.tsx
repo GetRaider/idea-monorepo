@@ -2,7 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import {
+  Calendar,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  cn,
+} from "@repo/ui";
 import type { KnowledgeCellValue, KnowledgeProperty } from "@repo/api/todex";
 
 export function KnowledgeCellEditor({
@@ -38,6 +44,16 @@ export function KnowledgeCellEditor({
         disabled={disabled}
         onSave={onSave}
         onCreateOption={onCreateOption}
+      />
+    );
+  }
+  if (property.type === "date") {
+    return (
+      <DateCell
+        value={value}
+        property={property}
+        disabled={disabled}
+        onSave={onSave}
       />
     );
   }
@@ -145,6 +161,7 @@ function OptionCell({
 
   return (
     <Popover
+      modal
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
@@ -221,6 +238,72 @@ function OptionCell({
   );
 }
 
+/** A date reads as text in the cell; picking happens in a calendar popover. */
+function DateCell({
+  value,
+  property,
+  disabled,
+  onSave,
+}: {
+  value: KnowledgeCellValue;
+  property: KnowledgeProperty;
+  disabled: boolean;
+  onSave: (value: KnowledgeCellValue) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const iso = typeof value === "string" && value ? value.slice(0, 10) : null;
+  const selected = iso ? new Date(`${iso}T00:00:00`) : undefined;
+
+  return (
+    <Popover modal open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={property.name}
+          className="flex h-10 w-full items-center px-3 text-left text-[13px] text-[#d4d4d4]"
+        >
+          {selected ? DATE_FORMAT.format(selected) : null}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-auto bg-[#242424] p-0">
+        <Calendar
+          mode="single"
+          selected={selected}
+          onSelect={(date) => {
+            onSave(date ? toIsoDate(date) : null);
+            setOpen(false);
+          }}
+        />
+        {iso ? (
+          <button
+            type="button"
+            className="w-full border-t border-border px-3 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
+            onClick={() => {
+              onSave(null);
+              setOpen(false);
+            }}
+          >
+            Clear
+          </button>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+function toIsoDate(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
 function selectedOptions(value: KnowledgeCellValue) {
   if (Array.isArray(value)) return value;
   return typeof value === "string" && value ? [value] : [];
@@ -233,6 +316,5 @@ function toText(value: KnowledgeCellValue) {
 
 function inputType(type: KnowledgeProperty["type"]) {
   if (type === "number") return "number";
-  if (type === "date") return "date";
   return "text";
 }

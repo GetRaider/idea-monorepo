@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { Checkbox, Collapsible, CollapsibleContent, cn } from "@repo/ui";
 
 import { ChevronIcon, ClockIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -148,41 +148,43 @@ function EpicRow({
           <ChevronIcon
             size={14}
             className={cn(
-              "transition-transform duration-150",
+              "transition-transform duration-base ease-out-soft motion-reduce:transition-none",
               open && "rotate-90",
             )}
           />
         </button>
       </div>
       <EpicProgress done={completedTasks} total={assigned.length} />
-      {open && allowTasks ? (
-        <div
-          className="mt-3 flex flex-col gap-2"
-          onClick={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          {row.tasks.map((task) => (
-            <EpicTaskCard key={task.id} task={task} />
-          ))}
-          <TaskComposer
-            open={adding}
-            defaultBoardId={spaceId}
-            onOpenChange={setAdding}
-            onCreate={(values) =>
-              createTask(values.summary, null, {
-                estimation: values.estimation,
-                status: values.status,
-                priority: values.priority,
-                spaceId,
-                sectionId: row.epic.sectionId,
-                epicId: row.epic.id,
-                scheduleDate: values.scheduleDate,
-                dueDate: values.dueDate,
-              })
-            }
-          />
-        </div>
-      ) : null}
+      <Collapsible open={open && allowTasks}>
+        <CollapsibleContent>
+          <div
+            className="mt-3 flex flex-col gap-2"
+            onClick={(event) => event.stopPropagation()}
+            onPointerDown={(event) => event.stopPropagation()}
+          >
+            {row.tasks.map((task) => (
+              <EpicTaskCard key={task.id} task={task} />
+            ))}
+            <TaskComposer
+              open={adding}
+              defaultBoardId={spaceId}
+              onOpenChange={setAdding}
+              onCreate={(values) =>
+                createTask(values.summary, null, {
+                  estimation: values.estimation,
+                  status: values.status,
+                  priority: values.priority,
+                  spaceId,
+                  sectionId: row.epic.sectionId,
+                  epicId: row.epic.id,
+                  scheduleDate: values.scheduleDate,
+                  dueDate: values.dueDate,
+                })
+              }
+            />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

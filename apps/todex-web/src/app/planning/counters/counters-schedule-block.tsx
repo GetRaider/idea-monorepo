@@ -4,7 +4,12 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { addDaysToDate } from "@repo/api/todex";
 import type { Counter } from "@repo/api/todex";
-import { cn } from "@repo/ui";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  cn,
+} from "@repo/ui";
 
 import { ChevronIcon } from "@components/icons";
 
@@ -64,42 +69,39 @@ export function CountersScheduleBlock({
   if (counters.length === 0) return null;
 
   return (
-    <section
-      aria-labelledby="schedule-counters-heading"
-      className="mt-6 flex shrink-0 flex-col gap-2"
-    >
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          aria-expanded={!collapsed}
-          className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold hover:bg-surface"
-          onClick={onToggleCollapsed}
-        >
-          <ChevronIcon
-            size={14}
-            className={cn(
-              "text-muted-foreground transition-transform",
-              !collapsed && "rotate-90",
-            )}
-          />
-          <span id="schedule-counters-heading">Counters</span>
-          <span className="text-muted-foreground">{counters.length}</span>
-        </button>
-        <Link
-          href="/planning/counters"
-          className="px-1 text-xs text-muted-foreground hover:text-foreground"
-        >
-          All
-        </Link>
-      </div>
-      {collapsed ? null : (
-        <ul className="flex flex-col gap-2">
-          {counters.map((counter) => (
-            <CounterRow key={counter.id} counter={counter} />
-          ))}
-        </ul>
-      )}
-    </section>
+    <Collapsible open={!collapsed} onOpenChange={onToggleCollapsed} asChild>
+      <section
+        aria-labelledby="schedule-counters-heading"
+        className="mt-6 flex shrink-0 flex-col gap-2"
+      >
+        <div className="flex items-center gap-2">
+          <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold hover:bg-surface">
+            <ChevronIcon
+              size={14}
+              className={cn(
+                "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+                !collapsed && "rotate-90",
+              )}
+            />
+            <span id="schedule-counters-heading">Counters</span>
+            <span className="text-muted-foreground">{counters.length}</span>
+          </CollapsibleTrigger>
+          <Link
+            href="/planning/counters"
+            className="px-1 text-xs text-muted-foreground hover:text-foreground"
+          >
+            All
+          </Link>
+        </div>
+        <CollapsibleContent>
+          <ul className="flex flex-col gap-2">
+            {counters.map((counter) => (
+              <CounterRow key={counter.id} counter={counter} />
+            ))}
+          </ul>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 

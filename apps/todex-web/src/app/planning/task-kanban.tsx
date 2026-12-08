@@ -95,8 +95,7 @@ export function TaskKanban({
       {STATUS_ORDER.map((status) => {
         const nodes = groups[status] ?? [];
         const collapsed = collapsedStatuses.has(status);
-        const count =
-          nodes.length + (epicColumns?.[status].epics.length ?? 0);
+        const count = nodes.length + (epicColumns?.[status].epics.length ?? 0);
         return (
           <section
             key={status}
@@ -114,7 +113,7 @@ export function TaskKanban({
               <ChevronIcon
                 size={14}
                 className={cn(
-                  "text-muted-foreground",
+                  "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
                   !collapsed && "rotate-90",
                 )}
               />
@@ -146,93 +145,93 @@ export function TaskKanban({
               </div>
             ) : null}
             {!collapsed ? (
-            <div
-              className={cn(
-                "flex min-h-24 flex-col",
-                layout === "fill" && "min-h-0 flex-1 overflow-auto",
-              )}
-            >
-              {spaceId && spaceName && epicColumns ? (
-                <EpicRows
-                  rows={epicColumns[status].epics}
-                  spaceName={spaceName}
-                  spaceId={spaceId}
-                  allowTasks={allowEpicTasks}
-                />
-              ) : null}
-              {reorderEnabled ? (
-                nodes.length === 0 ? (
-                  <BoardDropZone
-                    kind="empty"
-                    status={status}
-                    index={0}
+              <div
+                className={cn(
+                  "flex min-h-24 flex-col",
+                  layout === "fill" && "min-h-0 flex-1 overflow-auto",
+                )}
+              >
+                {spaceId && spaceName && epicColumns ? (
+                  <EpicRows
+                    rows={epicColumns[status].epics}
+                    spaceName={spaceName}
                     spaceId={spaceId}
+                    allowTasks={allowEpicTasks}
                   />
-                ) : (
-                  <>
-                    {nodes.map((node, index) => (
-                      <div key={node.id}>
-                        <BoardDropZone
-                          kind="gap"
-                          status={status}
-                          index={index}
-                          spaceId={spaceId}
-                        />
-                        <BoardDropZone
-                          kind="card"
-                          status={status}
-                          index={index}
-                          spaceId={spaceId}
-                        >
-                          <KanbanCard
-                            node={node}
-                            selected={selectedTaskIds.has(node.id)}
-                            spaceNameById={spaceNameById}
-                            showBoardName={showBoardName}
-                            onToggleDone={() =>
-                              updateTaskStatus(
-                                node.id,
-                                statusAfterDoneToggle(node.status),
-                              )
-                            }
-                          />
-                        </BoardDropZone>
-                      </div>
-                    ))}
+                ) : null}
+                {reorderEnabled ? (
+                  nodes.length === 0 ? (
                     <BoardDropZone
-                      kind="fill"
+                      kind="empty"
                       status={status}
-                      index={nodes.length}
+                      index={0}
                       spaceId={spaceId}
                     />
-                  </>
-                )
-              ) : (
-                <BoardDropZone
-                  kind="column"
-                  status={status}
-                  index={null}
-                  spaceId={spaceId}
-                  className="flex min-h-24 flex-1 flex-col gap-1"
-                >
-                  {nodes.map((node) => (
-                    <KanbanCard
-                      key={node.id}
-                      node={node}
-                      selected={selectedTaskIds.has(node.id)}
-                      spaceNameById={spaceNameById}
-                      showBoardName={showBoardName}
-                      onToggleDone={() =>
-                        updateTaskStatus(
-                          node.id,
-                          statusAfterDoneToggle(node.status),
-                        )
-                      }
-                    />
-                  ))}
-                </BoardDropZone>
-              )}
-            </div>
+                  ) : (
+                    <>
+                      {nodes.map((node, index) => (
+                        <div key={node.id}>
+                          <BoardDropZone
+                            kind="gap"
+                            status={status}
+                            index={index}
+                            spaceId={spaceId}
+                          />
+                          <BoardDropZone
+                            kind="card"
+                            status={status}
+                            index={index}
+                            spaceId={spaceId}
+                          >
+                            <KanbanCard
+                              node={node}
+                              selected={selectedTaskIds.has(node.id)}
+                              spaceNameById={spaceNameById}
+                              showBoardName={showBoardName}
+                              onToggleDone={() =>
+                                updateTaskStatus(
+                                  node.id,
+                                  statusAfterDoneToggle(node.status),
+                                )
+                              }
+                            />
+                          </BoardDropZone>
+                        </div>
+                      ))}
+                      <BoardDropZone
+                        kind="fill"
+                        status={status}
+                        index={nodes.length}
+                        spaceId={spaceId}
+                      />
+                    </>
+                  )
+                ) : (
+                  <BoardDropZone
+                    kind="column"
+                    status={status}
+                    index={null}
+                    spaceId={spaceId}
+                    className="flex min-h-24 flex-1 flex-col gap-1"
+                  >
+                    {nodes.map((node) => (
+                      <KanbanCard
+                        key={node.id}
+                        node={node}
+                        selected={selectedTaskIds.has(node.id)}
+                        spaceNameById={spaceNameById}
+                        showBoardName={showBoardName}
+                        onToggleDone={() =>
+                          updateTaskStatus(
+                            node.id,
+                            statusAfterDoneToggle(node.status),
+                          )
+                        }
+                      />
+                    ))}
+                  </BoardDropZone>
+                )}
+              </div>
             ) : null}
           </section>
         );

@@ -235,7 +235,10 @@ export function CounterSections({
                 <CollapsibleTrigger className="flex min-w-0 items-center gap-2 py-1 text-sm font-semibold">
                   <ChevronIcon
                     size={12}
-                    className={cn("text-muted-foreground", open && "rotate-90")}
+                    className={cn(
+                      "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+                      open && "rotate-90",
+                    )}
                   />
                   <span className="truncate">{group.name}</span>
                   <span className="font-normal text-muted-foreground">

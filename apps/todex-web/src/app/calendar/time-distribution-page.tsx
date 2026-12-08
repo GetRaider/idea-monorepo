@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Button,
+  Collapsible,
+  CollapsibleContent,
   Select,
   SelectContent,
   SelectItem,
@@ -418,8 +420,8 @@ function SpaceRows({
           <ChevronIcon
             size={12}
             className={cn(
-              "shrink-0 text-muted-foreground transition-transform",
-              expanded ? "rotate-90" : "",
+              "shrink-0 text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+              expanded && "rotate-90",
             )}
           />
           <SpaceDot color={space?.color} />
@@ -495,8 +497,9 @@ function SpaceRows({
           </span>
         </div>
       ) : null}
-      {expanded
-        ? (["minMinutes", "maxMinutes"] as const).map((limit) => (
+      <Collapsible open={expanded}>
+        <CollapsibleContent>
+          {(["minMinutes", "maxMinutes"] as const).map((limit) => (
             <div
               key={limit}
               className={cn(GRID_COLUMNS, "text-xs text-muted-foreground")}
@@ -535,8 +538,9 @@ function SpaceRows({
               })}
               <span />
             </div>
-          ))
-        : null}
+          ))}
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

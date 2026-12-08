@@ -850,7 +850,7 @@ function ListSection({
       <ChevronIcon
         size={14}
         className={cn(
-          "text-muted-foreground transition-transform",
+          "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
           open && "rotate-90",
         )}
       />

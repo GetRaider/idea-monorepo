@@ -9,6 +9,8 @@ import {
 } from "@tanstack/react-query";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import {
+  Collapsible,
+  CollapsibleContent,
   Select,
   SelectContent,
   SelectItem,
@@ -115,102 +117,106 @@ export function ExecutionSuggestionsPanel({
           <HeaderChevron open={filtersOpen} />
         </button>
       </header>
-      {filtersOpen ? (
-        <div className="grid grid-cols-2 items-center gap-2 px-4 pb-1">
-          <FilterSelect
-            label="Sort"
-            value={filters.sort}
-            options={SORT_OPTIONS}
-            onChange={(sort) =>
-              update({ sort: sort as SuggestionFilters["sort"] })
-            }
-          />
-          <FilterSelect
-            label="Priority"
-            value={filters.priority}
-            options={PRIORITY_OPTIONS}
-            onChange={(priority) =>
-              update({ priority: priority as SuggestionFilters["priority"] })
-            }
-          />
-          <FilterSelect
-            label="Space"
-            value={filters.spaceId}
-            options={[
-              { value: "all", label: "Any" },
-              ...boards.map((board) => ({
-                value: board.id,
-                label: board.name,
-              })),
-            ]}
-            onChange={(spaceId) => update({ spaceId })}
-          />
-          {areas.length > 0 ? (
+      <Collapsible open={filtersOpen}>
+        <CollapsibleContent>
+          <div className="grid grid-cols-2 items-center gap-2 px-4 pb-1">
             <FilterSelect
-              label="Area"
-              value={filters.sectionName}
+              label="Sort"
+              value={filters.sort}
+              options={SORT_OPTIONS}
+              onChange={(sort) =>
+                update({ sort: sort as SuggestionFilters["sort"] })
+              }
+            />
+            <FilterSelect
+              label="Priority"
+              value={filters.priority}
+              options={PRIORITY_OPTIONS}
+              onChange={(priority) =>
+                update({ priority: priority as SuggestionFilters["priority"] })
+              }
+            />
+            <FilterSelect
+              label="Space"
+              value={filters.spaceId}
               options={[
                 { value: "all", label: "Any" },
-                ...areas.map((area) => ({ value: area, label: area })),
+                ...boards.map((board) => ({
+                  value: board.id,
+                  label: board.name,
+                })),
               ]}
-              onChange={(sectionName) => update({ sectionName })}
+              onChange={(spaceId) => update({ spaceId })}
             />
-          ) : null}
-          <FilterSelect
-            label="Estimation"
-            value={filters.estimation}
-            options={ESTIMATION_OPTIONS}
-            onChange={(estimation) =>
-              update({
-                estimation: estimation as SuggestionFilters["estimation"],
-              })
-            }
-          />
-          <FilterSelect
-            label="Schedule"
-            value={filters.schedule}
-            options={SCHEDULE_OPTIONS}
-            onChange={(schedule) =>
-              update({ schedule: schedule as SuggestionFilters["schedule"] })
-            }
-          />
-          <FilterSelect
-            label="Due"
-            value={filters.due}
-            options={DUE_OPTIONS}
-            onChange={(due) => update({ due: due as SuggestionFilters["due"] })}
-          />
-          <FilterSelect
-            label="Stage"
-            value={filters.stage}
-            options={[
-              { value: "all", label: "Any" },
-              { value: "none", label: "No stage" },
-              ...stages.map((stage) => ({ value: stage, label: stage })),
-            ]}
-            onChange={(stage) => update({ stage })}
-          />
-          <label className="col-span-2 flex cursor-pointer items-center gap-2 py-1 text-xs text-[#cfcfcc]">
-            <input
-              type="checkbox"
-              checked={showDone}
-              onChange={(event) => onShowDoneChange(event.target.checked)}
-              className="size-4 accent-white"
+            {areas.length > 0 ? (
+              <FilterSelect
+                label="Area"
+                value={filters.sectionName}
+                options={[
+                  { value: "all", label: "Any" },
+                  ...areas.map((area) => ({ value: area, label: area })),
+                ]}
+                onChange={(sectionName) => update({ sectionName })}
+              />
+            ) : null}
+            <FilterSelect
+              label="Estimation"
+              value={filters.estimation}
+              options={ESTIMATION_OPTIONS}
+              onChange={(estimation) =>
+                update({
+                  estimation: estimation as SuggestionFilters["estimation"],
+                })
+              }
             />
-            Show completed tasks
-          </label>
-          <button
-            type="button"
-            className="h-7 justify-self-start px-1 text-xs text-[#8f8f8c] hover:text-[#f2f2f0]"
-            onClick={() => {
-              setFilters(EMPTY_SUGGESTION_FILTERS);
-              onShowDoneChange(false);
-            }}
-          >
-            Reset
-          </button>
-        </div>
-      ) : null}
+            <FilterSelect
+              label="Schedule"
+              value={filters.schedule}
+              options={SCHEDULE_OPTIONS}
+              onChange={(schedule) =>
+                update({ schedule: schedule as SuggestionFilters["schedule"] })
+              }
+            />
+            <FilterSelect
+              label="Due"
+              value={filters.due}
+              options={DUE_OPTIONS}
+              onChange={(due) =>
+                update({ due: due as SuggestionFilters["due"] })
+              }
+            />
+            <FilterSelect
+              label="Stage"
+              value={filters.stage}
+              options={[
+                { value: "all", label: "Any" },
+                { value: "none", label: "No stage" },
+                ...stages.map((stage) => ({ value: stage, label: stage })),
+              ]}
+              onChange={(stage) => update({ stage })}
+            />
+            <label className="col-span-2 flex cursor-pointer items-center gap-2 py-1 text-xs text-[#cfcfcc]">
+              <input
+                type="checkbox"
+                checked={showDone}
+                onChange={(event) => onShowDoneChange(event.target.checked)}
+                className="size-4 accent-white"
+              />
+              Show completed tasks
+            </label>
+            <button
+              type="button"
+              className="h-7 justify-self-start px-1 text-xs text-[#8f8f8c] hover:text-[#f2f2f0]"
+              onClick={() => {
+                setFilters(EMPTY_SUGGESTION_FILTERS);
+                onShowDoneChange(false);
+              }}
+            >
+              Reset
+            </button>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
       <div className="h-px w-full bg-white/[0.06]" />
       {suggestions.isLoading ? (
         <Spinner delay={150} className="flex-1" />

@@ -13,6 +13,9 @@ import { toast } from "sonner";
 import {
   Button,
   Checkbox,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
   ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
@@ -1928,24 +1931,26 @@ function Fold({
   children: ReactNode;
 }) {
   return (
-    <section className="mt-6">
-      <button
-        type="button"
-        className="flex items-center gap-3 text-base font-semibold text-muted-foreground"
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        {title}
-        {count != null ? (
-          <span className="font-normal text-muted-foreground">{count}</span>
-        ) : null}
-        <ChevronIcon
-          size={14}
-          className={cn("text-muted-foreground", open && "rotate-90")}
-        />
-      </button>
-      {open ? <div className="mt-2">{children}</div> : null}
-    </section>
+    <Collapsible open={open} onOpenChange={onToggle} className="mt-6" asChild>
+      <section>
+        <CollapsibleTrigger className="flex items-center gap-3 text-base font-semibold text-muted-foreground">
+          {title}
+          {count != null ? (
+            <span className="font-normal text-muted-foreground">{count}</span>
+          ) : null}
+          <ChevronIcon
+            size={14}
+            className={cn(
+              "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+              open && "rotate-90",
+            )}
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="mt-2">{children}</div>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 
@@ -1961,24 +1966,23 @@ function SideGroup({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-xl border border-border bg-background">
-      <button
-        type="button"
-        className="flex w-full items-center px-4 py-3 text-base font-semibold"
-        aria-expanded={open}
-        onClick={onToggle}
-      >
-        {title}
-        <ChevronIcon
-          size={16}
-          className={cn(
-            "ml-auto text-muted-foreground transition-transform",
-            open ? "-rotate-90" : "rotate-90",
-          )}
-        />
-      </button>
-      {open ? <div className="flex flex-col px-4 pb-3">{children}</div> : null}
-    </section>
+    <Collapsible open={open} onOpenChange={onToggle} asChild>
+      <section className="rounded-xl border border-border bg-background">
+        <CollapsibleTrigger className="flex w-full items-center px-4 py-3 text-base font-semibold">
+          {title}
+          <ChevronIcon
+            size={16}
+            className={cn(
+              "ml-auto text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+              open ? "-rotate-90" : "rotate-90",
+            )}
+          />
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="flex flex-col px-4 pb-3">{children}</div>
+        </CollapsibleContent>
+      </section>
+    </Collapsible>
   );
 }
 

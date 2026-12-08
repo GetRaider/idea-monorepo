@@ -1,8 +1,12 @@
 "use client";
 
 import {
+  createContext,
+  use,
+  useEffect,
   useLayoutEffect,
   useRef,
+  type MutableRefObject,
   useState,
   type ReactNode,
   type Ref,
@@ -26,6 +30,7 @@ import {
   SelectValue,
   cn,
 } from "@repo/ui";
+import { usePresence } from "@repo/ui/lib/use-presence";
 import {
   formatTaskRecurrence,
   type AutoscaleMode,
@@ -724,11 +729,48 @@ export function Disclosure({
         <span>{title}</span>
         <ChevronRight
           size={14}
-          className="transition-transform group-open:rotate-90"
+          className="transition-transform duration-base ease-out-soft motion-reduce:transition-none group-open:rotate-90"
         />
       </summary>
       <div className="flex flex-col gap-2 pb-2 pl-7 pt-1">{children}</div>
     </details>
+  );
+}
+
+const PopupMotionContext = createContext<PopupMotion | null>(null);
+
+const POPUP_EXIT_MS = 200;
+
+export const popupMotionClassName =
+  "origin-top-left data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:ease-out-soft data-[state=closed]:ease-in-soft duration-base fill-mode-both motion-reduce:animate-none";
+
+/** Keeps a floating card mounted long enough to fade and scale out. */
+export function usePopupMotion() {
+  return use(PopupMotionContext);
+}
+
+export function PopupExit({
+  dismissRef,
+  onExited,
+  children,
+}: {
+  dismissRef: MutableRefObject<(() => void) | null>;
+  onExited: () => void;
+  children: ReactNode;
+}) {
+  const presence = usePresence({ onExited, exitMs: POPUP_EXIT_MS });
+  useEffect(() => {
+    dismissRef.current = presence.requestClose;
+    return () => {
+      dismissRef.current = null;
+    };
+  }, [dismissRef, presence.requestClose]);
+  return (
+    <PopupMotionContext.Provider
+      value={{ state: presence.state, ref: presence.ref }}
+    >
+      {children}
+    </PopupMotionContext.Provider>
   );
 }
 
@@ -758,6 +800,7 @@ export function QuickCard({
 }) {
   const formRef = useRef<HTMLFormElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
+  const motion = use(PopupMotionContext);
   const [fit, setFit] = useState<{ top: number; maxHeight: number } | null>(
     null,
   );
@@ -780,6 +823,7 @@ export function QuickCard({
   }, [position]);
   const setRefs = (node: HTMLFormElement | null) => {
     formRef.current = node;
+    motion?.ref(node);
     if (typeof ref === "function") ref(node);
     else if (ref) (ref as { current: HTMLFormElement | null }).current = node;
   };
@@ -787,9 +831,11 @@ export function QuickCard({
     <BesideCardContext.Provider value={formRef}>
       <form
         ref={setRefs}
+        data-state={motion?.state}
         className={cn(
           className,
           "absolute z-30 flex w-[23rem] max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-popover shadow-2xl",
+          motion && popupMotionClassName,
         )}
         style={{ left: position.left, ...(fit ?? position) }}
         onMouseDown={(event) => event.stopPropagation()}
@@ -903,3 +949,8 @@ const RSVP: { value: CalendarRsvpStatus; label: string }[] = [
   { value: "no", label: "No" },
   { value: "maybe", label: "Maybe" },
 ];
+
+interface PopupMotion {
+  state: "open" | "closed";
+  ref: (node: HTMLElement | null) => void;
+}

@@ -12,6 +12,8 @@ import {
 import type { CalendarRsvpStatus } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
+import { popupMotionClassName, usePopupMotion } from "./calendar-panel-ui";
+
 /** Right-click menu for the selected blocks, or for an empty slot (paste only). */
 export function CalendarContextMenu({
   menu,
@@ -46,10 +48,15 @@ export function CalendarContextMenu({
   onDelete: () => void;
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const menuNode = useRef<{ node: HTMLDivElement | null }>({ node: null });
+  const motion = usePopupMotion();
   useEffect(() => {
     function onPointerDown(event: PointerEvent) {
-      if (event.target instanceof Node && ref.current?.contains(event.target)) return;
+      if (
+        event.target instanceof Node &&
+        menuNode.current.node?.contains(event.target)
+      )
+        return;
       onClose();
     }
     function onKey(event: KeyboardEvent) {
@@ -65,9 +72,16 @@ export function CalendarContextMenu({
 
   return (
     <div
-      ref={ref}
+      ref={(node) => {
+        menuNode.current.node = node;
+        motion?.ref(node);
+      }}
       role="menu"
-      className="calendar-context-menu absolute z-50 flex w-52 flex-col gap-0.5 rounded-xl border border-border bg-popover p-1 text-sm shadow-2xl"
+      data-state={motion?.state}
+      className={cn(
+        "calendar-context-menu absolute z-50 flex w-52 flex-col gap-0.5 rounded-xl border border-border bg-popover p-1 text-sm shadow-2xl",
+        motion && popupMotionClassName,
+      )}
       style={{ left: menu.left, top: menu.top }}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -78,7 +92,9 @@ export function CalendarContextMenu({
       ) : null}
       {canRsvp ? (
         <div className="flex items-center gap-1 px-1 py-1">
-          <span className="mr-auto pl-1 text-xs text-muted-foreground">Going?</span>
+          <span className="mr-auto pl-1 text-xs text-muted-foreground">
+            Going?
+          </span>
           {RSVP.map((option) => (
             <button
               key={option.value}
@@ -98,14 +114,32 @@ export function CalendarContextMenu({
           ))}
         </div>
       ) : null}
-      {canRsvp && count > 0 ? <div className="mx-1 my-0.5 h-px bg-border" /> : null}
+      {canRsvp && count > 0 ? (
+        <div className="mx-1 my-0.5 h-px bg-border" />
+      ) : null}
       {count > 0 ? (
         <>
           <MenuItem icon={Copy} label="Copy" shortcut="⌘C" onClick={onCopy} />
-          <MenuItem icon={Scissors} label="Cut" shortcut="⌘X" disabled={!canCut} onClick={onCut} />
-          <MenuItem icon={CopyPlus} label="Duplicate" shortcut="⌘D" onClick={onDuplicate} />
+          <MenuItem
+            icon={Scissors}
+            label="Cut"
+            shortcut="⌘X"
+            disabled={!canCut}
+            onClick={onCut}
+          />
+          <MenuItem
+            icon={CopyPlus}
+            label="Duplicate"
+            shortcut="⌘D"
+            onClick={onDuplicate}
+          />
           {count === 1 ? (
-            <MenuItem icon={Link2} label="Copy link" shortcut="⌘L" onClick={onCopyLink} />
+            <MenuItem
+              icon={Link2}
+              label="Copy link"
+              shortcut="⌘L"
+              onClick={onCopyLink}
+            />
           ) : null}
         </>
       ) : null}
@@ -119,7 +153,12 @@ export function CalendarContextMenu({
       {count > 0 && canCut ? (
         <>
           <div className="mx-1 my-0.5 h-px bg-border" />
-          <MenuItem icon={Trash2} label="Delete" shortcut="⌘⌫" onClick={onDelete} />
+          <MenuItem
+            icon={Trash2}
+            label="Delete"
+            shortcut="⌘⌫"
+            onClick={onDelete}
+          />
         </>
       ) : null}
     </div>
@@ -152,7 +191,9 @@ function MenuItem({
     >
       <Icon size={14} className="text-muted-foreground" />
       <span className="flex-1">{label}</span>
-      <kbd className="font-sans text-[11px] text-muted-foreground">{shortcut}</kbd>
+      <kbd className="font-sans text-[11px] text-muted-foreground">
+        {shortcut}
+      </kbd>
     </button>
   );
 }

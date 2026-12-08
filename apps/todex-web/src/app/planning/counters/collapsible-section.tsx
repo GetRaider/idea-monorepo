@@ -29,7 +29,10 @@ export function CollapsibleSection({
             <CollapsibleTrigger className="flex items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <ChevronIcon
                 size={12}
-                className={cn("text-muted-foreground", open && "rotate-90")}
+                className={cn(
+                  "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+                  open && "rotate-90",
+                )}
               />
               {title}
               <span className="font-normal text-muted-foreground">{count}</span>

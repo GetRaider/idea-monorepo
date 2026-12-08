@@ -58,7 +58,7 @@ export default function GoalsPage() {
         />
       </div>
       {goalsQuery.isPending ? (
-        <Spinner className="flex-1" />
+        <Spinner delay={150} className="flex-1" />
       ) : goalsQuery.isError ? (
         <p className="text-sm text-muted-foreground">Goals are unavailable.</p>
       ) : (

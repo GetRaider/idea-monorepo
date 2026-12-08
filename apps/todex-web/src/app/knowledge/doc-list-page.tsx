@@ -1,7 +1,10 @@
 "use client";
 
-import { Spinner } from "@repo/ui";
 import type { DocSummary } from "@repo/api/todex";
+import { cn } from "@repo/ui";
+
+import { ListSkeleton } from "@components/list-skeleton";
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { DocRows, docsSectionClassName, filterDocs } from "./doc-collection";
 import { DocsCanvasHeader, type DocsCrumb } from "./docs-header";
@@ -24,21 +27,24 @@ export function DocListPage({
     state: { docs, search, isLoading },
   } = useDocs();
   const visibleDocs = filterDocs(docs, search).filter(match);
+  const gate = useSkeletonGate(isLoading);
 
   return (
     <section className={docsSectionClassName()}>
-      <DocsCanvasHeader
-        crumbs={crumbs}
-        spaceId={spaceId}
-        folderId={folderId}
-      />
-      {isLoading ? (
-        <Spinner className="flex-1" />
+      <DocsCanvasHeader crumbs={crumbs} spaceId={spaceId} folderId={folderId} />
+      {gate.hold ? (
+        <div className="flex-1" />
+      ) : gate.showSkeleton ? (
+        <ListSkeleton rows={8} />
       ) : (
-        <DocRows
-          docs={visibleDocs}
-          emptyLabel={search.trim() ? "Nothing matches this search." : emptyLabel}
-        />
+        <div className={cn("flex flex-col", gate.contentClassName)}>
+          <DocRows
+            docs={visibleDocs}
+            emptyLabel={
+              search.trim() ? "Nothing matches this search." : emptyLabel
+            }
+          />
+        </div>
       )}
     </section>
   );

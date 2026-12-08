@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { Button, Spinner } from "@repo/ui";
+import { Button, Skeleton, cn } from "@repo/ui";
 import { formatCounterRule } from "@repo/api/todex";
 import type { CounterDetail } from "@repo/api/todex";
+
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { CounterFormDialog } from "../counter-form-dialog";
 import { formatLocalDate } from "../counter-helpers";
@@ -26,8 +28,10 @@ export default function CounterPage() {
   const { counterId } = useParams<{ counterId: string }>();
   const week = useWeekWindow();
   const { data, isPending, isError } = useCounter(counterId, week.until);
+  const gate = useSkeletonGate(isPending);
 
-  if (isPending) return <Spinner className="flex-1" />;
+  if (gate.hold) return <div className="flex-1" />;
+  if (gate.showSkeleton) return <CounterDetailSkeleton />;
   if (isError) {
     return (
       <p className="px-6 py-3 text-sm text-muted-foreground">
@@ -38,7 +42,48 @@ export default function CounterPage() {
       </p>
     );
   }
-  return <CounterCard counter={data} week={week} />;
+  return (
+    <div
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col",
+        gate.contentClassName,
+      )}
+    >
+      <CounterCard counter={data} week={week} />
+    </div>
+  );
+}
+
+function CounterDetailSkeleton() {
+  return (
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-8 overflow-auto px-6 pb-6 pt-3"
+      aria-busy="true"
+      aria-label="Loading"
+    >
+      <Skeleton className="h-8 w-72" />
+      <Skeleton className="h-4 w-56" />
+      <div className="flex flex-wrap gap-4 rounded-2xl border border-border p-3">
+        <div className="grid min-w-0 flex-[1_1_22rem] grid-cols-3 gap-2">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Skeleton key={index} className="h-16 rounded-xl" />
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-[999_1_22rem] flex-col gap-3 py-1">
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: 7 }, (_, index) => (
+              <Skeleton key={index} className="mx-auto size-9 rounded-full" />
+            ))}
+          </div>
+          <div className="grid grid-cols-7 gap-2">
+            {Array.from({ length: 7 }, (_, index) => (
+              <Skeleton key={index} className="mx-auto size-9 rounded-full" />
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
 }
 
 function CounterCard({

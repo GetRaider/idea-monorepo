@@ -11,15 +11,17 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Spinner,
+  Skeleton,
   SpinnerRing,
   cn,
 } from "@repo/ui";
 import { toast } from "sonner";
 
+import { ListSkeleton } from "@components/list-skeleton";
 import { NewButton } from "@components/new-button";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { TaskComposer } from "./task-composer";
 import {
@@ -104,6 +106,7 @@ export default function TasksRootPage() {
 
   const creatingEpic = createEpic.isPending;
   const creatingGoal = createGoal.isPending;
+  const pageGate = useSkeletonGate(isLoading || isTasksLoading);
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3">
@@ -151,10 +154,17 @@ export default function TasksRootPage() {
           />
         </div>
       ) : null}
-      {isLoading || isTasksLoading ? (
-        <Spinner className="flex-1" />
+      {pageGate.hold ? (
+        <div className="flex-1" />
+      ) : pageGate.showSkeleton ? (
+        <PlanningSkeleton />
       ) : (
-        <div className="flex w-full flex-col gap-8">
+        <div
+          className={cn(
+            "flex w-full flex-col gap-8",
+            pageGate.contentClassName,
+          )}
+        >
           <GoalsSection
             goals={goals}
             isLoading={goalsQuery.isPending}
@@ -250,6 +260,8 @@ function GoalsSection({
   isError: boolean;
   emptyLabel: string;
 }) {
+  const gate = useSkeletonGate(isLoading);
+
   return (
     <section>
       <div className="mb-2 flex items-center justify-between gap-3">
@@ -261,33 +273,41 @@ function GoalsSection({
           Open
         </Link>
       </div>
-      {isLoading ? (
-        <Spinner className="py-2" />
-      ) : isError ? (
-        <p className="px-2 py-2 text-sm text-muted-foreground">
-          Goals are unavailable.
-        </p>
-      ) : goals.length === 0 ? (
-        <p className="px-2 py-2 text-sm text-muted-foreground">{emptyLabel}</p>
+      {gate.hold ? null : gate.showSkeleton ? (
+        <ListSkeleton rows={3} />
       ) : (
-        <ul className="flex flex-col">
-          {goals.map((goal) => (
-            <li key={goal.id}>
-              <Link
-                href={`/planning/goals/${goal.id}`}
-                className="flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-surface"
-              >
-                <span className="min-w-0 flex-1 truncate">{goal.title}</span>
-                <span className="w-16 shrink-0 text-muted-foreground">
-                  {GOAL_STATUS_LABEL[goal.goalStatus ?? GoalStatus.ACTIVE]}
-                </span>
-                <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">
-                  {goal.progressPercent ?? 0}%
-                </span>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <div className={gate.contentClassName}>
+          {isError ? (
+            <p className="px-2 py-2 text-sm text-muted-foreground">
+              Goals are unavailable.
+            </p>
+          ) : goals.length === 0 ? (
+            <p className="px-2 py-2 text-sm text-muted-foreground">
+              {emptyLabel}
+            </p>
+          ) : (
+            <ul className="flex flex-col">
+              {goals.map((goal) => (
+                <li key={goal.id}>
+                  <Link
+                    href={`/planning/goals/${goal.id}`}
+                    className="flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-surface"
+                  >
+                    <span className="min-w-0 flex-1 truncate">
+                      {goal.title}
+                    </span>
+                    <span className="w-16 shrink-0 text-muted-foreground">
+                      {GOAL_STATUS_LABEL[goal.goalStatus ?? GoalStatus.ACTIVE]}
+                    </span>
+                    <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">
+                      {goal.progressPercent ?? 0}%
+                    </span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       )}
     </section>
   );
@@ -404,6 +424,46 @@ const QUICK_ACCESS: QuickAccessItem[] = [
     match: () => true,
   },
 ];
+
+function PlanningSkeleton() {
+  return (
+    <div
+      className="flex w-full flex-col gap-8"
+      aria-busy="true"
+      aria-label="Loading"
+    >
+      <section>
+        <h2 className="mb-2 text-lg font-semibold tracking-tight">Goals</h2>
+        <ListSkeleton rows={3} />
+      </section>
+      <section className="flex flex-col gap-8">
+        <div>
+          <h2 className="mb-3 text-lg font-semibold tracking-tight">Tasks</h2>
+          <h3 className="mb-3 text-sm font-medium text-muted-foreground">
+            Quick Access
+          </h3>
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] gap-2">
+            {Array.from({ length: 4 }, (_, index) => (
+              <Skeleton key={index} className="h-16 rounded-lg" />
+            ))}
+          </div>
+        </div>
+        <section>
+          <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+            Recently Created
+          </h2>
+          <ListSkeleton rows={4} />
+        </section>
+        <section>
+          <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+            Recently Completed
+          </h2>
+          <ListSkeleton rows={3} />
+        </section>
+      </section>
+    </div>
+  );
+}
 
 function PendingLabel({
   pending,

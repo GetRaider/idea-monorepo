@@ -5,6 +5,7 @@ export * from "./components/Dialog";
 export * from "./components/Header/Header.component";
 export { default as Header } from "./components/Header/Header.component";
 export * from "./components/Input/Input";
+export * from "./components/Skeleton";
 export * from "./components/Spinner";
 export * from "./components/Tooltip";
 export * from "./components/ui";

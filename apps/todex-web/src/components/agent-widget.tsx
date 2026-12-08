@@ -14,6 +14,7 @@ import { toast } from "sonner";
 import {
   Button,
   cn,
+  Spinner,
   SpinnerRing,
   Tooltip,
   TooltipContent,
@@ -153,9 +154,7 @@ function AgentConversationList({
       <WidgetHeader title="Chats" />
       <div className="min-h-0 flex-1 overflow-y-auto p-2">
         {conversations.isLoading ? (
-          <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-            Loading chats…
-          </p>
+          <Spinner delay={150} className="py-6" />
         ) : null}
         {conversations.isError ? (
           <p className="px-2 py-6 text-center text-sm text-destructive">
@@ -387,9 +386,7 @@ function AgentThread({
         className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"
       >
         {conversation.isLoading ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            Loading…
-          </p>
+          <Spinner delay={150} className="py-6" />
         ) : null}
         {conversation.data?.messages.length === 0 ? (
           <p className="py-6 text-center text-sm text-muted-foreground">

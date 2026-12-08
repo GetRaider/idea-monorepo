@@ -111,7 +111,7 @@ export function ExecutionActivity() {
         />
       </div>
       {query.isLoading ? (
-        <Spinner className="py-10" />
+        <Spinner delay={150} className="py-10" />
       ) : query.isError || !report ? (
         <p className="text-sm text-muted-foreground">
           Could not load activity.

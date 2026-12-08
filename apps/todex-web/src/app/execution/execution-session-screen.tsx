@@ -23,7 +23,7 @@ interface StoredSelection {
 
 export function ExecutionSessionScreen() {
   return (
-    <Suspense fallback={<Spinner className="flex-1" />}>
+    <Suspense fallback={<Spinner delay={150} className="flex-1" />}>
       <SessionScreenBody />
     </Suspense>
   );
@@ -40,7 +40,9 @@ function SessionScreenBody() {
 
   const [finishOpen, setFinishOpen] = useState(false);
   const [stored, setStored] = useState<StoredSelection | null>(null);
-  const [pickedTaskId, setPickedTaskId] = useState<string | null | undefined>(undefined);
+  const [pickedTaskId, setPickedTaskId] = useState<string | null | undefined>(
+    undefined,
+  );
   const isFocusView = params.get("view") === "focus";
 
   const storedSelection = session
@@ -52,11 +54,15 @@ function SessionScreenBody() {
         taskIds: tasks.map((task) => task.id),
       })
     : null;
-  const visibleTaskId = pickedTaskId === undefined ? storedSelection : pickedTaskId;
+  const visibleTaskId =
+    pickedTaskId === undefined ? storedSelection : pickedTaskId;
   const selectedTask =
     tasks.find((task) => task.id === visibleTaskId) ??
     focused ??
-    tasks.find((task) => task.status !== TaskStatus.DONE && task.status !== TaskStatus.CANCELLED) ??
+    tasks.find(
+      (task) =>
+        task.status !== TaskStatus.DONE && task.status !== TaskStatus.CANCELLED,
+    ) ??
     tasks[0] ??
     null;
   const activeTask = selectedTask;
@@ -75,7 +81,9 @@ function SessionScreenBody() {
     const next = new URLSearchParams(params.toString());
     if (enabled) next.set("view", "focus");
     else next.delete("view");
-    router.replace("/execution/session" + (next.size ? "?" + next.toString() : ""));
+    router.replace(
+      "/execution/session" + (next.size ? "?" + next.toString() : ""),
+    );
   }
 
   function select(taskId: string, openDetails = false) {
@@ -99,7 +107,7 @@ function SessionScreenBody() {
     );
   }
 
-  if (!session) return <Spinner className="flex-1" />;
+  if (!session) return <Spinner delay={150} className="flex-1" />;
 
   const sessionTitle = executionSessionTitle({
     startedAt: session.startedAt,
@@ -111,7 +119,9 @@ function SessionScreenBody() {
     elapsedSeconds: sessionElapsedSeconds,
     goalMinutes,
   });
-  const completedTasks = tasks.filter((task) => task.status === TaskStatus.DONE).length;
+  const completedTasks = tasks.filter(
+    (task) => task.status === TaskStatus.DONE,
+  ).length;
 
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 pb-6 pt-3 sm:px-6">

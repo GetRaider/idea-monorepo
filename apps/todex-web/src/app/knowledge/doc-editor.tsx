@@ -118,7 +118,7 @@ export function DocEditor({ docId }: { docId: string }) {
   if (docQuery.isLoading || !doc || doc.type === DocType.GOAL || !draft) {
     return (
       <section className={docsSectionClassName()}>
-        <Spinner className="flex-1" />
+        <Spinner delay={150} className="flex-1" />
       </section>
     );
   }

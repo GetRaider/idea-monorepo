@@ -119,7 +119,7 @@ export function TimeDistributionPage() {
   if (!draft || !spacesQuery.data) {
     return (
       <PageShell>
-        <Spinner className="flex-1" />
+        <Spinner delay={150} className="flex-1" />
       </PageShell>
     );
   }

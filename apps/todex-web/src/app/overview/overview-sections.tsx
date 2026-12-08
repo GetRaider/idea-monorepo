@@ -4,11 +4,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DocType, TaskStatus, type Task } from "@repo/api/todex";
-import { Checkbox, Spinner, buttonVariants, cn } from "@repo/ui";
+import { Checkbox, Skeleton, buttonVariants, cn } from "@repo/ui";
 import { toast } from "sonner";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { eventBlocks, type CalendarBlock } from "../calendar/calendar-blocks";
 import { useExecution } from "../execution/execution-provider";
@@ -117,6 +118,7 @@ function ContinueWorkSection() {
     isPending || (session == null && !isError && sessionsQuery.isPending);
   const failed = isError || (session == null && sessionsQuery.isError);
   const hasWork = session != null || recent != null;
+  const gate = useSkeletonGate(waiting);
 
   return (
     <Section
@@ -124,47 +126,59 @@ function ContinueWorkSection() {
       title="Continue Work"
       action={
         hasWork ? (
-          <Link
-            href="/execution"
-            className={buttonVariants({ size: "sm" })}
-          >
+          <Link href="/execution" className={buttonVariants({ size: "sm" })}>
             Continue
           </Link>
         ) : null
       }
     >
       <div className="px-4 py-3">
-        {waiting ? (
-          <Spinner className="py-2" />
-        ) : failed ? (
-          <p className="text-sm text-muted-foreground">
-            Could not load execution.
-          </p>
-        ) : session ? (
-          <div className="flex items-baseline justify-between gap-4">
-            <p className="min-w-0 truncate text-sm">
-              {focused?.summary ?? "Active execution"}
-            </p>
-            {shownSeconds == null ? null : (
-              <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {formatClock(shownSeconds)}
-              </p>
-            )}
-          </div>
-        ) : recent ? (
-          <div className="flex items-baseline justify-between gap-4">
-            <div className="min-w-0">
-              <p className="truncate text-sm">{sessionSummary(recent.tasks)}</p>
-              <p className="text-xs text-muted-foreground">
-                {formatWhen(recent.startedAt)}
-              </p>
-            </div>
-            <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {recent.endedAt ? formatDuration(recent.duration) : "In progress"}
-            </p>
+        {gate.hold ? null : gate.showSkeleton ? (
+          <div
+            className="flex items-center justify-between gap-4"
+            aria-busy="true"
+            aria-label="Loading"
+          >
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-3 w-12" />
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No execution yet.</p>
+          <div className={gate.contentClassName}>
+            {failed ? (
+              <p className="text-sm text-muted-foreground">
+                Could not load execution.
+              </p>
+            ) : session ? (
+              <div className="flex items-baseline justify-between gap-4">
+                <p className="min-w-0 truncate text-sm">
+                  {focused?.summary ?? "Active execution"}
+                </p>
+                {shownSeconds == null ? null : (
+                  <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {formatClock(shownSeconds)}
+                  </p>
+                )}
+              </div>
+            ) : recent ? (
+              <div className="flex items-baseline justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm">
+                    {sessionSummary(recent.tasks)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatWhen(recent.startedAt)}
+                  </p>
+                </div>
+                <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {recent.endedAt
+                    ? formatDuration(recent.duration)
+                    : "In progress"}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No execution yet.</p>
+            )}
+          </div>
         )}
       </div>
     </Section>
@@ -193,7 +207,12 @@ function UpcomingSection() {
   const toggleDone = useToggleTaskDone();
   const tasks = overviewTasks(tasksQuery.data ?? []);
   const events = sortEvents(
-    eventBlocks(eventsQuery.data ?? [], boardsQuery.data ?? [], bounds.from, bounds.to),
+    eventBlocks(
+      eventsQuery.data ?? [],
+      boardsQuery.data ?? [],
+      bounds.from,
+      bounds.to,
+    ),
   );
   const spaceNameById = new Map(
     (boardsQuery.data ?? []).map((board) => [board.id, board.name]),
@@ -439,14 +458,32 @@ function QueryState({
   emptyLabel: string;
   children: ReactNode;
 }) {
-  if (isLoading) return <Spinner className="py-2" />;
+  const gate = useSkeletonGate(isLoading);
+  if (gate.hold) return null;
+  if (gate.showSkeleton) {
+    return (
+      <div
+        className="flex flex-col gap-2"
+        aria-busy="true"
+        aria-label="Loading"
+      >
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="flex items-center gap-2 py-1.5">
+            <Skeleton className="size-4 shrink-0 rounded" />
+            <Skeleton className="h-3 w-10" />
+            <Skeleton className="h-3 min-w-0 flex-1" />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (isError) {
     return <p className="text-sm text-muted-foreground">Could not load.</p>;
   }
   if (empty) {
     return <p className="text-sm text-muted-foreground">{emptyLabel}</p>;
   }
-  return children;
+  return <div className={gate.contentClassName}>{children}</div>;
 }
 
 function TaskRows({

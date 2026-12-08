@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { DocType, type DocFolder, type Space } from "@repo/api/todex";
-import { Spinner } from "@repo/ui";
+import { ListSkeleton } from "@components/list-skeleton";
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { DocRows, docsSectionClassName, filterDocs } from "./doc-collection";
 import { DocsCanvasHeader } from "./docs-header";
@@ -18,14 +19,17 @@ export default function DocsPage() {
   );
   const recentDocs = visibleDocs.slice(0, RECENT_LIMIT);
   const visibleFolders = filterFolders(folders, spaces, search);
+  const gate = useSkeletonGate(isLoading);
 
   return (
     <section className={docsSectionClassName()}>
       <DocsCanvasHeader crumbs={[{ label: "Knowledge" }]} />
-      {isLoading ? (
-        <Spinner className="flex-1" />
+      {gate.hold ? (
+        <div className="flex-1" />
+      ) : gate.showSkeleton ? (
+        <KnowledgeHomeSkeleton />
       ) : (
-        <>
+        <div className={gate.contentClassName}>
           {folders.length > 0 ? (
             <section className="mb-8">
               <h2 className="mb-2 text-sm font-medium text-muted-foreground">
@@ -45,9 +49,28 @@ export default function DocsPage() {
               }
             />
           </section>
-        </>
+        </div>
       )}
     </section>
+  );
+}
+
+function KnowledgeHomeSkeleton() {
+  return (
+    <div aria-busy="true" aria-label="Loading">
+      <section className="mb-8">
+        <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+          Folders
+        </h2>
+        <ListSkeleton rows={3} />
+      </section>
+      <section>
+        <h2 className="mb-2 text-sm font-medium text-muted-foreground">
+          Recently Updated
+        </h2>
+        <ListSkeleton rows={6} />
+      </section>
+    </div>
   );
 }
 
@@ -81,11 +104,7 @@ function DocFolderRows({ folders, spaces }: DocFolderRowsProps) {
   );
 }
 
-function filterFolders(
-  folders: DocFolder[],
-  spaces: Space[],
-  search: string,
-) {
+function filterFolders(folders: DocFolder[], spaces: Space[], search: string) {
   const spaceNameById = new Map(spaces.map((space) => [space.id, space.name]));
   const query = search.trim().toLowerCase();
   const matched = query

@@ -213,7 +213,7 @@ export function ExecutionSuggestionsPanel({
       ) : null}
       <div className="h-px w-full bg-white/[0.06]" />
       {suggestions.isLoading ? (
-        <Spinner className="flex-1" />
+        <Spinner delay={150} className="flex-1" />
       ) : suggestions.isError ? (
         <p className="px-4 py-6 text-sm text-[#8f8f8c]">
           Could not load suggestions.

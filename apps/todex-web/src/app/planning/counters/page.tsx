@@ -8,12 +8,13 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Spinner,
+  Skeleton,
   cn,
 } from "@repo/ui";
 import type { Counter, CounterStatus } from "@repo/api/todex";
 
 import { NewButton } from "@components/new-button";
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { CounterFormDialog } from "./counter-form-dialog";
 import { dayShare, formatLocalDate } from "./counter-helpers";
@@ -40,6 +41,7 @@ export default function CountersPage() {
   const [selectedColumn, setSelectedColumn] = useState<number | null>(null);
   const { data, isPending, isError } = useCounterList(status, until);
   const sectionsQuery = useCounterSections();
+  const listGate = useSkeletonGate(isPending || sectionsQuery.isPending);
   const sectionActions = useSectionActions();
   const createCounter = useCreateCounter((counterId) => {
     setCreating(null);
@@ -56,12 +58,16 @@ export default function CountersPage() {
   }
 
   function renderList() {
-    if (isPending || sectionsQuery.isPending) {
-      return <Spinner className="flex-1" />;
-    }
+    if (listGate.hold) return <div className="flex-1" />;
+    if (listGate.showSkeleton) return <CountersSkeleton />;
     if (isError || sectionsQuery.isError) {
       return (
-        <p className="text-sm text-muted-foreground">
+        <p
+          className={cn(
+            "text-sm text-muted-foreground",
+            listGate.contentClassName,
+          )}
+        >
           Could not load counters.
         </p>
       );
@@ -80,11 +86,13 @@ export default function CountersPage() {
     }
     if (status === "archived") {
       return (
-        <CounterSections
-          counters={data}
-          sections={sections}
-          renderAction={(counter) => <RestoreButton counter={counter} />}
-        />
+        <div className={listGate.contentClassName}>
+          <CounterSections
+            counters={data}
+            sections={sections}
+            renderAction={(counter) => <RestoreButton counter={counter} />}
+          />
+        </div>
       );
     }
     const selectedDate =
@@ -93,7 +101,7 @@ export default function CountersPage() {
       selectedColumn === null ||
       data.some((counter) => counter.week[selectedColumn]?.tracked);
     return (
-      <div className="flex flex-col gap-4">
+      <div className={cn("flex flex-col gap-4", listGate.contentClassName)}>
         {days ? (
           <CounterWeekHeader
             days={days}
@@ -237,6 +245,32 @@ export default function CountersPage() {
         />
       ) : null}
     </section>
+  );
+}
+
+function CountersSkeleton() {
+  return (
+    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
+      <div className="grid grid-cols-7 gap-2 py-3">
+        {Array.from({ length: 7 }, (_, index) => (
+          <Skeleton key={index} className="mx-auto size-9 rounded-full" />
+        ))}
+      </div>
+      {Array.from({ length: 4 }, (_, index) => (
+        <div
+          key={index}
+          className="flex items-center gap-4 rounded-2xl border border-border px-3 py-3"
+        >
+          <Skeleton className="size-10 shrink-0 rounded-full" />
+          <Skeleton className="h-3 w-40" />
+          <div className="ml-auto grid w-[15.75rem] shrink-0 grid-cols-7">
+            {Array.from({ length: 7 }, (_, day) => (
+              <Skeleton key={day} className="mx-auto size-7 rounded-full" />
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
   );
 }
 

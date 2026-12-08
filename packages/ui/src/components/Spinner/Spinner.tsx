@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { cn } from "../../lib/cn";
 import type { UiProps } from "../../lib/ui-props";
 
@@ -16,7 +18,10 @@ export function SpinnerRing({ className, ref, ...props }: UiProps<"div">) {
   );
 }
 
-export function Spinner({ className, ref, ...props }: UiProps<"div">) {
+export function Spinner({ className, ref, delay = 0, ...props }: SpinnerProps) {
+  const visible = useDelayedVisible(delay);
+  if (!visible) return null;
+
   return (
     <div
       ref={ref}
@@ -26,4 +31,20 @@ export function Spinner({ className, ref, ...props }: UiProps<"div">) {
       <SpinnerRing />
     </div>
   );
+}
+
+function useDelayedVisible(delay: number) {
+  const [visible, setVisible] = useState(delay <= 0);
+
+  useEffect(() => {
+    if (delay <= 0) return;
+    const handle = window.setTimeout(() => setVisible(true), delay);
+    return () => window.clearTimeout(handle);
+  }, [delay]);
+
+  return visible;
+}
+
+interface SpinnerProps extends UiProps<"div"> {
+  delay?: number;
 }

@@ -157,7 +157,7 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
 - Depends on: Slice 1 (tokens)
 - Acceptance: on a throttled network the listed screens show skeletons matching the final layout (no jump on load); on fast loads no loader appears; reduced motion disables pulse
 - Verify: `pnpm turbo run lint typecheck test --filter=@repo/ui --filter=todex-web`, manual check with DevTools "Fast 3G"
-- Status: todo
+- Status: done
 
 ### Slice 6: Navigation keeps content on screen
 

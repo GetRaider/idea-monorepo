@@ -48,7 +48,9 @@ export default function ExecutionPage() {
   const [showDone, setShowDone] = useState(false);
   const [focusModeOn, setFocusModeOn] = useState(false);
   const [pendingStart, setPendingStart] = useState(false);
-  const visibleQueue = showDone ? queue : queue.filter((item) => item.task.status !== TaskStatus.DONE);
+  const visibleQueue = showDone
+    ? queue
+    : queue.filter((item) => item.task.status !== TaskStatus.DONE);
   const queueIds = visibleQueue.map((item) => item.taskId);
   const selectedInQueue = selectedIds.filter((taskId) =>
     queueIds.includes(taskId),
@@ -59,12 +61,21 @@ export default function ExecutionPage() {
     return item ? [item.task] : [];
   });
   const startBoards = new Set(startTasks.map((task) => task.spaceId));
-  const defaultGoalMinutes = startTasks.reduce((sum, task) => sum + task.estimation, 0);
+  const defaultGoalMinutes = startTasks.reduce(
+    (sum, task) => sum + task.estimation,
+    0,
+  );
   const preparedGoalMinutes = goalMinutes ?? (defaultGoalMinutes || null);
   const mixedSpace = startBoards.size > 1;
-  const hasCompletedSelection = startTasks.some((task) => task.status === TaskStatus.DONE);
+  const hasCompletedSelection = startTasks.some(
+    (task) => task.status === TaskStatus.DONE,
+  );
   const canStart =
-    startIds.length > 0 && startBoards.size <= 1 && !hasCompletedSelection && !isExecuting && !session;
+    startIds.length > 0 &&
+    startBoards.size <= 1 &&
+    !hasCompletedSelection &&
+    !isExecuting &&
+    !session;
   const scheduledMinutes = visibleQueue.reduce(
     (total, item) => total + item.task.estimation,
     0,
@@ -114,7 +125,9 @@ export default function ExecutionPage() {
   }
 
   function reorderVisible(taskIds: string[]) {
-    const hidden = queue.map((item) => item.taskId).filter((id) => !queueIds.includes(id));
+    const hidden = queue
+      .map((item) => item.taskId)
+      .filter((id) => !queueIds.includes(id));
     reorder([...taskIds, ...hidden]);
   }
 
@@ -130,12 +143,15 @@ export default function ExecutionPage() {
         }
       >
         {isLoading ? (
-          <Spinner className="flex-1" />
+          <Spinner delay={150} className="flex-1" />
         ) : isError ? (
           <p className="text-sm text-[#8f8f8c]">Could not load execution.</p>
         ) : (
           <div className="flex min-h-0 flex-1 gap-3">
-            <ExecutionSuggestionsPanel showDone={showDone} onShowDoneChange={setShowDone} />
+            <ExecutionSuggestionsPanel
+              showDone={showDone}
+              onShowDoneChange={setShowDone}
+            />
             <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-white/[0.06] bg-[#121212]">
               <header className="flex items-center justify-between px-4 pt-3">
                 <div className="flex items-center gap-2">
@@ -145,7 +161,8 @@ export default function ExecutionPage() {
                   <span className="flex h-5 min-w-5 items-center justify-center rounded-md bg-white/10 px-1 font-mono text-xs text-[#f2f2f0]">
                     {visibleQueue.length}
                   </span>
-                  {queueIds.length > 0 && startIds.length !== queueIds.length ? (
+                  {queueIds.length > 0 &&
+                  startIds.length !== queueIds.length ? (
                     <button
                       type="button"
                       className="text-xs text-[#a3a3a0] hover:text-[#f2f2f0]"
@@ -154,7 +171,11 @@ export default function ExecutionPage() {
                       Select all
                     </button>
                   ) : startIds.length > 0 ? (
-                    <button type="button" className="text-xs text-[#a3a3a0] hover:text-[#f2f2f0]" onClick={clearSelection}>
+                    <button
+                      type="button"
+                      className="text-xs text-[#a3a3a0] hover:text-[#f2f2f0]"
+                      onClick={clearSelection}
+                    >
                       Clear
                     </button>
                   ) : null}

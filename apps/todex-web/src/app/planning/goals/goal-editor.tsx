@@ -109,7 +109,7 @@ export function GoalEditor({ goalId }: { goalId: string }) {
   if (goalQuery.isLoading || !goal || !draft) {
     return (
       <section className={docsSectionClassName()}>
-        <Spinner className="flex-1" />
+        <Spinner delay={150} className="flex-1" />
       </section>
     );
   }

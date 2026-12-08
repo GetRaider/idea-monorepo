@@ -294,6 +294,79 @@ export class DocsService {
     for (const id of removedIds) await this.scheduleIndex(workspaceId, id, true);
   }
 
+  /**
+   * Where a doc lives and what it holds, by name: "Space / Folder / …" (for a
+   * database doc, through its host doc and database), its property values and
+   * the databases it hosts.
+   */
+  async describe(workspaceId: string, docId: string): Promise<DocDescription> {
+    const row = await this.requireInWorkspace(workspaceId, docId);
+    const [space] = await this.db
+      .select({ name: spaces.name })
+      .from(spaces)
+      .where(eq(spaces.id, row.spaceId))
+      .limit(1);
+    const path = [space?.name ?? "Space"];
+    let properties: Record<string, KnowledgeCellValue> = {};
+    let folderId = row.folderId;
+    if (row.databaseId) {
+      const [database] = await this.db
+        .select({ name: knowledgeDatabases.name, host: docs })
+        .from(knowledgeDatabases)
+        .innerJoin(docs, eq(docs.id, knowledgeDatabases.hostDocId))
+        .where(eq(knowledgeDatabases.id, row.databaseId))
+        .limit(1);
+      folderId = database?.host.folderId ?? null;
+      const definitions = await this.db
+        .select()
+        .from(knowledgeDatabaseProperties)
+        .where(eq(knowledgeDatabaseProperties.databaseId, row.databaseId))
+        .orderBy(asc(knowledgeDatabaseProperties.position));
+      properties = Object.fromEntries(
+        definitions
+          .filter((definition) => definition.type !== "title")
+          .map((definition) => [
+            definition.name,
+            row.properties[definition.id] ?? null,
+          ]),
+      );
+      path.push(
+        ...(await this.folderNames(folderId)),
+        ...(database ? [database.host.title, database.name] : []),
+      );
+    } else {
+      path.push(...(await this.folderNames(folderId)));
+    }
+    path.push(row.title);
+
+    const hosted = await this.db
+      .select()
+      .from(knowledgeDatabases)
+      .where(eq(knowledgeDatabases.hostDocId, row.id))
+      .orderBy(asc(knowledgeDatabases.createdAt));
+    const databases = [];
+    for (const database of hosted) {
+      const [names, [stats]] = await Promise.all([
+        this.db
+          .select({ name: knowledgeDatabaseProperties.name })
+          .from(knowledgeDatabaseProperties)
+          .where(eq(knowledgeDatabaseProperties.databaseId, database.id))
+          .orderBy(asc(knowledgeDatabaseProperties.position)),
+        this.db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(docs)
+          .where(eq(docs.databaseId, database.id)),
+      ]);
+      databases.push({
+        id: database.id,
+        name: database.name,
+        docCount: stats?.count ?? 0,
+        properties: names.map((item) => item.name),
+      });
+    }
+    return { path: path.join(" / "), properties, databases };
+  }
+
   async readIndexText(
     workspaceId: string,
     docId: string,
@@ -304,27 +377,21 @@ export class DocsService {
       .where(and(eq(docs.id, docId), eq(docs.workspaceId, workspaceId)))
       .limit(1);
     if (!row) return null;
-    const parts = [row.plainText.content, row.plainText.why].filter(
-      (part): part is string => Boolean(part),
-    );
-    const hosted = await this.db
-      .select()
-      .from(knowledgeDatabases)
-      .where(eq(knowledgeDatabases.hostDocId, row.id))
-      .orderBy(asc(knowledgeDatabases.createdAt));
-    for (const database of hosted) {
-      const [properties, [stats]] = await Promise.all([
-        this.db.select({ name: knowledgeDatabaseProperties.name })
-          .from(knowledgeDatabaseProperties)
-          .where(eq(knowledgeDatabaseProperties.databaseId, database.id))
-          .orderBy(asc(knowledgeDatabaseProperties.position)),
-        this.db.select({ count: sql<number>`count(*)::int` })
-          .from(docs)
-          .where(eq(docs.databaseId, database.id)),
-      ]);
+    const description = await this.describe(workspaceId, row.id);
+    const parts = [
+      `Path: ${description.path}`,
+      ...Object.entries(description.properties)
+        .filter(([, value]) => value !== null && value !== "")
+        .map(([name, value]) =>
+          `${name}: ${Array.isArray(value) ? value.join(", ") : String(value)}`,
+        ),
+      row.plainText.content,
+      row.plainText.why,
+    ].filter((part): part is string => Boolean(part));
+    for (const database of description.databases) {
       parts.push(
-        `Database: ${database.name} (${stats?.count ?? 0} docs)\n` +
-          `Properties: ${properties.map((p) => p.name).join(", ")}`,
+        `Database: ${database.name} (${database.docCount} docs)\n` +
+          `Properties: ${database.properties.join(", ")}`,
       );
     }
     if (row.type === DocType.GOAL) {
@@ -360,6 +427,24 @@ export class DocsService {
       );
     }
     return progress;
+  }
+
+  private async folderNames(folderId: string | null) {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let current = folderId;
+    while (current && !seen.has(current)) {
+      seen.add(current);
+      const [folder] = await this.db
+        .select({ name: docFolders.name, parentId: docFolders.parentId })
+        .from(docFolders)
+        .where(eq(docFolders.id, current))
+        .limit(1);
+      if (!folder) break;
+      names.unshift(folder.name);
+      current = folder.parentId;
+    }
+    return names;
   }
 
   private async scheduleIndex(
@@ -783,4 +868,15 @@ type DocsWriter = NodePgDatabase;
 interface DatabasePlacement {
   databaseId: string;
   position: number;
+}
+
+export interface DocDescription {
+  path: string;
+  properties: Record<string, KnowledgeCellValue>;
+  databases: {
+    id: string;
+    name: string;
+    docCount: number;
+    properties: string[];
+  }[];
 }

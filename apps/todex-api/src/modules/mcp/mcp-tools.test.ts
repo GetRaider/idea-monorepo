@@ -1,12 +1,11 @@
+import { knowledgeToolSchemas } from "../agent/tools/knowledge-tool-handler";
 import { describe, expect, it, vi } from "vitest";
 
 import { hasScope, type McpCaller } from "./mcp-auth";
 import {
   callMcpTool,
-  createDocumentSchema,
   listTasksSchema,
   submitExecutionResultSchema,
-  updateDocumentSchema,
   updateTaskSchema,
   type McpToolDeps,
 } from "./mcp-tools";
@@ -26,9 +25,9 @@ describe("mcp tool schemas", () => {
       false,
     );
     expect(updateTaskSchema.safeParse({ taskId: "task-1" }).success).toBe(true);
-    expect(updateDocumentSchema.safeParse({ docId: "doc-1" }).success).toBe(true);
+    expect(knowledgeToolSchemas.update_document.safeParse({ docId: "doc-1" }).success).toBe(true);
     expect(
-      createDocumentSchema.safeParse({ title: "Notes", content: "x".repeat(20_001) })
+      knowledgeToolSchemas.create_document.safeParse({ title: "Notes", content: "x".repeat(20_001) })
         .success,
     ).toBe(false);
     expect(

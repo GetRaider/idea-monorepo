@@ -129,7 +129,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
   - `create_database_doc` with an unknown property returns an error listing valid names.
   - `get_document` on a database doc returns its properties; `search_knowledge` finds it by a property value.
 - Verify: `pnpm --filter todex-api test`, `pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ## PRD deviations
 

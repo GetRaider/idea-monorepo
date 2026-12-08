@@ -22,6 +22,9 @@ import { DocsService } from "../src/modules/docs/docs.service";
 import { EpicsService } from "../src/modules/epics/epics.service";
 import { ExecutionResultsService } from "../src/modules/mcp/execution-results.service";
 import { KnowledgeSearch } from "../src/modules/mcp/knowledge-search";
+import { KnowledgeToolHandler } from "../src/modules/agent/tools/knowledge-tool-handler";
+import { DocFoldersService } from "../src/modules/folders/doc-folders.service";
+import { KnowledgeDatabasesService } from "../src/modules/knowledge-databases/knowledge-databases.service";
 import { McpAuthService } from "../src/modules/mcp/mcp-auth";
 import { McpHttp } from "../src/modules/mcp/mcp-http";
 import { TaskContextService } from "../src/modules/mcp/task-context.service";
@@ -70,13 +73,22 @@ describe("MCP server (e2e)", () => {
     const chunks = new ChunksRepository(database);
     const embeddings = { embed: async () => [] as number[][] };
     const results = new ExecutionResultsService(database);
+    const knowledgeSearch = new KnowledgeSearch(chunks, embeddings);
+    const knowledgeTools = new KnowledgeToolHandler(
+      docs,
+      new DocFoldersService(database, workspaceService, relations),
+      new KnowledgeDatabasesService(database, docs),
+      spaces,
+      relations,
+      knowledgeSearch,
+    );
     const mcp = new McpHttp(
       new McpAuthService(database),
       docs,
       relations,
       tasksService,
       spaces,
-      new KnowledgeSearch(chunks, embeddings),
+      knowledgeSearch,
       new TaskContextService(
         database,
         tasksService,
@@ -88,6 +100,7 @@ describe("MCP server (e2e)", () => {
         embeddings,
       ),
       results,
+      knowledgeTools,
     );
     const app = express();
     app.all("/mcp", (req, res) => {

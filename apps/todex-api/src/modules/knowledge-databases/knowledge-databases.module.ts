@@ -8,5 +8,6 @@ import { KnowledgeDatabasesService } from "./knowledge-databases.service";
   imports: [DocsModule],
   controllers: [KnowledgeDatabasesController],
   providers: [KnowledgeDatabasesService],
+  exports: [KnowledgeDatabasesService],
 })
 export class KnowledgeDatabasesModule {}

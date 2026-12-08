@@ -33,15 +33,25 @@ import { ChunkIngestor } from "./chunks/chunk-ingestor";
 import { ChunkWorker } from "./chunks/chunk.worker";
 import { ChunksRepository } from "./chunks/chunks.repository";
 import { CalendarToolHandler } from "./tools/calendar-tool-handler";
-import { DocToolHandler } from "./tools/doc-tool-handler";
-import { FolderToolHandler } from "./tools/folder-tool-handler";
+import { KnowledgeToolHandler } from "./tools/knowledge-tool-handler";
+import { KnowledgeSearch } from "../mcp/knowledge-search";
+import { KnowledgeDatabasesModule } from "../knowledge-databases/knowledge-databases.module";
+import { SpacesModule } from "../spaces/spaces.module";
 import { TaskToolHandler } from "./tools/task-tool-handler";
 import { WebSearchToolHandler } from "./tools/web-search-tool-handler";
 import { ToolExecutionLayer } from "./tools/tool-execution-layer";
 import { ToolRegistry } from "./tools/tool-registry";
 
 @Module({
-  imports: [TasksModule, DocsModule, FoldersModule, CalendarModule, RelationsModule],
+  imports: [
+    TasksModule,
+    DocsModule,
+    FoldersModule,
+    KnowledgeDatabasesModule,
+    SpacesModule,
+    CalendarModule,
+    RelationsModule,
+  ],
   controllers: [ConversationsController, JobsController],
   providers: [
     ConversationsRepository,
@@ -60,8 +70,8 @@ import { ToolRegistry } from "./tools/tool-registry";
     ContextService,
     ToolRegistry,
     TaskToolHandler,
-    DocToolHandler,
-    FolderToolHandler,
+    KnowledgeToolHandler,
+    KnowledgeSearch,
     CalendarToolHandler,
     WebSearchToolHandler,
     ToolExecutionLayer,
@@ -87,22 +97,19 @@ import { ToolRegistry } from "./tools/tool-registry";
       inject: [
         ToolRegistry,
         TaskToolHandler,
-        DocToolHandler,
-        FolderToolHandler,
+        KnowledgeToolHandler,
         CalendarToolHandler,
         WebSearchToolHandler,
       ],
       useFactory: (
         registry: ToolRegistry,
         tasks: TaskToolHandler,
-        docs: DocToolHandler,
-        folders: FolderToolHandler,
+        knowledge: KnowledgeToolHandler,
         calendar: CalendarToolHandler,
         webSearch: WebSearchToolHandler,
       ) => {
         registry.register(tasks.handlers());
-        registry.register(docs.handlers());
-        registry.register(folders.handlers());
+        registry.register(knowledge.handlers());
         registry.register(calendar.handlers());
         registry.register(webSearch.handlers());
         return true;

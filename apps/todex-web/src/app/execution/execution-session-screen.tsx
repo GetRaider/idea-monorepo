@@ -124,48 +124,53 @@ function SessionScreenBody() {
   ).length;
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 pb-6 pt-3 sm:px-6">
-      {isFocusView ? (
-        <ExecutionFocusView
-          sessionTitle={sessionTitle}
-          tasks={tasks}
-          activeTask={activeTask}
-          mode={mode}
-          goalMinutes={goalMinutes}
-          clockSeconds={clockSeconds}
-          elapsedSeconds={sessionElapsedSeconds}
-          tracking={tracking}
-          isCompleting={isCompleting}
-          completedTasks={completedTasks}
-          onExit={() => setFocusView(false)}
-          onOpenDetails={(taskId) => select(taskId, true)}
-          onSwitchTask={(taskId) => {
-            if (taskId) select(taskId);
-          }}
-          onExtend={extend}
-          onPause={pause}
-          onResume={resume}
-          onFinish={() => setFinishOpen(true)}
-        />
-      ) : (
-        <ExecutionWorkspaceView
-          sessionTitle={sessionTitle}
-          tasks={tasks}
-          selectedTask={selectedTask}
-          mode={mode}
-          goalMinutes={goalMinutes}
-          clockSeconds={clockSeconds}
-          elapsedSeconds={sessionElapsedSeconds}
-          tracking={tracking}
-          isCompleting={isCompleting}
-          onSelectTask={select}
-          onPause={pause}
-          onResume={resume}
-          onFinish={() => setFinishOpen(true)}
-          onEnterFocus={() => setFocusView(true)}
-          onExtend={extend}
-        />
-      )}
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 pb-6 pt-3 animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none sm:px-6">
+      <div
+        key={isFocusView ? "focus" : "workspace"}
+        className="flex min-h-0 min-w-0 flex-1 flex-col animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
+      >
+        {isFocusView ? (
+          <ExecutionFocusView
+            sessionTitle={sessionTitle}
+            tasks={tasks}
+            activeTask={activeTask}
+            mode={mode}
+            goalMinutes={goalMinutes}
+            clockSeconds={clockSeconds}
+            elapsedSeconds={sessionElapsedSeconds}
+            tracking={tracking}
+            isCompleting={isCompleting}
+            completedTasks={completedTasks}
+            onExit={() => setFocusView(false)}
+            onOpenDetails={(taskId) => select(taskId, true)}
+            onSwitchTask={(taskId) => {
+              if (taskId) select(taskId);
+            }}
+            onExtend={extend}
+            onPause={pause}
+            onResume={resume}
+            onFinish={() => setFinishOpen(true)}
+          />
+        ) : (
+          <ExecutionWorkspaceView
+            sessionTitle={sessionTitle}
+            tasks={tasks}
+            selectedTask={selectedTask}
+            mode={mode}
+            goalMinutes={goalMinutes}
+            clockSeconds={clockSeconds}
+            elapsedSeconds={sessionElapsedSeconds}
+            tracking={tracking}
+            isCompleting={isCompleting}
+            onSelectTask={select}
+            onPause={pause}
+            onResume={resume}
+            onFinish={() => setFinishOpen(true)}
+            onEnterFocus={() => setFocusView(true)}
+            onExtend={extend}
+          />
+        )}
+      </div>
       {finishOpen ? (
         <ConfirmDialog
           title="Finish execution"

@@ -66,7 +66,10 @@ export function ReadyExecutionPanel({
           </div>
         </div>
         <div className="flex items-center justify-between rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2.5">
-          <label htmlFor="start-focus-mode" className="cursor-pointer text-sm text-[#d7d7d4]">
+          <label
+            htmlFor="start-focus-mode"
+            className="cursor-pointer text-sm text-[#d7d7d4]"
+          >
             Focus Mode
           </label>
           <Switch
@@ -111,7 +114,9 @@ export function ReadyExecutionPanel({
                   <p className="flex items-center gap-1.5 truncate text-sm font-medium text-[#f2f2f0]">
                     <StatusGlyph status={task.status} />
                     <PriorityGlyph priority={task.priority} />
-                    <span className="truncate">{index + 1}. {task.summary}</span>
+                    <span className="truncate">
+                      {index + 1}. {task.summary}
+                    </span>
                   </p>
                   <p className="mt-0.5 truncate text-xs text-[#8f8f8c]">
                     {workContext(task)} · {STATUS_LABEL[task.status]}
@@ -255,7 +260,9 @@ export function RunningExecutionPanel({
                     <span className="flex items-center gap-1.5 text-sm font-medium text-[#f2f2f0]">
                       <StatusGlyph status={task.status} />
                       <PriorityGlyph priority={task.priority} />
-                      <span className="truncate">{index + 1}. {task.summary}</span>
+                      <span className="truncate">
+                        {index + 1}. {task.summary}
+                      </span>
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-[#8f8f8c]">
                       {workContext(task)} ·{" "}
@@ -276,8 +283,13 @@ export function RunningExecutionPanel({
             className="flex h-11 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] text-sm font-medium text-[#f2f2f0] hover:bg-white/10"
             onClick={() => (tracking ? onPause() : onResume())}
           >
-            {tracking ? <PauseIcon /> : <PlayIcon />}
-            {tracking ? "Pause" : "Resume"}
+            <span
+              key={tracking ? "pause" : "resume"}
+              className="flex items-center justify-center gap-2 animate-in fade-in duration-fast ease-out-soft fill-mode-both motion-reduce:animate-none"
+            >
+              {tracking ? <PauseIcon /> : <PlayIcon />}
+              {tracking ? "Pause" : "Resume"}
+            </span>
           </button>
           <button
             type="button"

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
-import { ConfirmDialog, Spinner } from "@repo/ui";
+import { ConfirmDialog, Spinner, cn } from "@repo/ui";
 
 import { applyTaskSelection, isToggleClick } from "../planning/task-selection";
 import { useExecution } from "./execution-provider";
@@ -97,8 +97,11 @@ export default function ExecutionPage() {
 
   useEffect(() => {
     if (!pendingStart || !session) return;
-    setPendingStart(false);
-    router.push("/execution/session" + (focusModeOn ? "?view=focus" : ""));
+    const timeout = window.setTimeout(() => {
+      setPendingStart(false);
+      router.push("/execution/session" + (focusModeOn ? "?view=focus" : ""));
+    }, 200);
+    return () => window.clearTimeout(timeout);
   }, [pendingStart, session, focusModeOn, router]);
 
   function selectQueued(
@@ -147,7 +150,12 @@ export default function ExecutionPage() {
         ) : isError ? (
           <p className="text-sm text-[#8f8f8c]">Could not load execution.</p>
         ) : (
-          <div className="flex min-h-0 flex-1 gap-3">
+          <div
+            className={cn(
+              "flex min-h-0 flex-1 gap-3 transition-opacity duration-base ease-in-soft motion-reduce:transition-none",
+              pendingStart && session && "opacity-0",
+            )}
+          >
             <ExecutionSuggestionsPanel
               showDone={showDone}
               onShowDoneChange={setShowDone}
@@ -217,44 +225,49 @@ export default function ExecutionPage() {
                 </h2>
                 <ExecutionModeSwitch />
               </header>
-              {session ? (
-                <RunningExecutionPanel
-                  tasks={tasks}
-                  sessionTitle={executionSessionTitle({
-                    startedAt: session.startedAt,
-                    spaceName: tasks[0]?.spaceName ?? null,
-                    title: session.title,
-                  })}
-                  tracking={tracking}
-                  mode={mode}
-                  goalMinutes={goalMinutes}
-                  elapsedSeconds={sessionElapsedSeconds}
-                  isCompleting={isCompleting}
-                  onOpen={() => router.push("/execution/session")}
-                  onOpenTask={(taskId) => {
-                    writeSelectedTask(session.id, taskId);
-                    router.push(
-                      `/execution/session?task=${encodeURIComponent(taskId)}`,
-                    );
-                  }}
-                  onPause={pause}
-                  onResume={resume}
-                  onFinish={() => setFinishOpen(true)}
-                />
-              ) : (
-                <ReadyExecutionPanel
-                  tasks={startTasks}
-                  goalMinutes={preparedGoalMinutes}
-                  mode={mode}
-                  focusModeOn={focusModeOn}
-                  onFocusModeChange={setFocusModeOn}
-                  canStart={canStart}
-                  onMode={setMode}
-                  onGoalMinutes={setGoalMinutes}
-                  onRemove={removeQueued}
-                  onStart={start}
-                />
-              )}
+              <div
+                key={session ? "running" : "ready"}
+                className="flex min-h-0 min-w-0 flex-1 flex-col animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
+              >
+                {session ? (
+                  <RunningExecutionPanel
+                    tasks={tasks}
+                    sessionTitle={executionSessionTitle({
+                      startedAt: session.startedAt,
+                      spaceName: tasks[0]?.spaceName ?? null,
+                      title: session.title,
+                    })}
+                    tracking={tracking}
+                    mode={mode}
+                    goalMinutes={goalMinutes}
+                    elapsedSeconds={sessionElapsedSeconds}
+                    isCompleting={isCompleting}
+                    onOpen={() => router.push("/execution/session")}
+                    onOpenTask={(taskId) => {
+                      writeSelectedTask(session.id, taskId);
+                      router.push(
+                        `/execution/session?task=${encodeURIComponent(taskId)}`,
+                      );
+                    }}
+                    onPause={pause}
+                    onResume={resume}
+                    onFinish={() => setFinishOpen(true)}
+                  />
+                ) : (
+                  <ReadyExecutionPanel
+                    tasks={startTasks}
+                    goalMinutes={preparedGoalMinutes}
+                    mode={mode}
+                    focusModeOn={focusModeOn}
+                    onFocusModeChange={setFocusModeOn}
+                    canStart={canStart}
+                    onMode={setMode}
+                    onGoalMinutes={setGoalMinutes}
+                    onRemove={removeQueued}
+                    onStart={start}
+                  />
+                )}
+              </div>
             </section>
           </div>
         )}

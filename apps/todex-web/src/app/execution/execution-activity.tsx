@@ -119,7 +119,13 @@ export function ExecutionActivity() {
           Could not load activity.
         </p>
       ) : (
-        <div className={cn(query.isPlaceholderData && staleContentClassName)}>
+        <div
+          key={`${preset}:${from}:${to}:${spaceId ?? ""}`}
+          className={cn(
+            "animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none",
+            query.isPlaceholderData && staleContentClassName,
+          )}
+        >
           <div className="grid gap-3 sm:grid-cols-2">
             <Stat
               label="Execution time"

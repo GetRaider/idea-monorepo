@@ -648,7 +648,12 @@ export function TaskList() {
             onDragCancel={() => setActiveTaskId(null)}
             onDragEnd={handleDragEnd}
           >
-            {renderBoardSurface()}
+            <div
+              key={viewMode}
+              className="animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
+            >
+              {renderBoardSurface()}
+            </div>
             <DragOverlay dropAnimation={null}>
               {activeTask ? (
                 <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">

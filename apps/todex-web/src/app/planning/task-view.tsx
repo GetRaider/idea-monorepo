@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePresence } from "@repo/ui/lib/use-presence";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -146,11 +147,18 @@ export function TaskView() {
   const isLargeScreen = useMinWidthLg();
   const [mode, setMode] = useState<TaskViewMode>("docked");
   const [panelWidth, setPanelWidth] = useState(TASK_PANEL_DEFAULT_WIDTH);
+  const [heldTask, setHeldTask] = useState<Task | null>(null);
+  const previousTaskId = useRef<string | null>(null);
+  const taskMotion = useRef<string | null>(null);
 
   useEffect(() => {
     setMode(readTaskViewMode());
     setPanelWidth(readTaskPanelWidth());
   }, []);
+
+  useEffect(() => {
+    if (selectedTask) setHeldTask(selectedTask);
+  }, [selectedTask]);
 
   if (openedEpic) {
     return (
@@ -166,169 +174,231 @@ export function TaskView() {
     );
   }
 
-  if (!selectedTask) return null;
+  const visibleTask = selectedTask ?? heldTask;
+  if (!visibleTask) return null;
 
   const isDocked = isLargeScreen && mode === "docked";
 
   const orderedTasks = [...tasks].sort(compareTasksForNavigation);
   const taskIndex = orderedTasks.findIndex(
-    (item) => item.id === selectedTask.id,
+    (item) => item.id === visibleTask.id,
   );
+  if (previousTaskId.current !== visibleTask.id) {
+    if (previousTaskId.current) {
+      const previousIndex = orderedTasks.findIndex(
+        (item) => item.id === previousTaskId.current,
+      );
+      taskMotion.current =
+        taskIndex >= previousIndex
+          ? "animate-in fade-in slide-in-from-right-4 duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
+          : "animate-in fade-in slide-in-from-left-4 duration-base ease-out-soft fill-mode-both motion-reduce:animate-none";
+    }
+    previousTaskId.current = visibleTask.id;
+  }
   const previousTask = taskIndex > 0 ? orderedTasks[taskIndex - 1] : null;
   const nextTask =
     taskIndex >= 0 && taskIndex < orderedTasks.length - 1
       ? orderedTasks[taskIndex + 1]
       : null;
 
-  const board = boards.find((item) => item.id === selectedTask.spaceId);
+  const board = boards.find((item) => item.id === visibleTask.spaceId);
   const spaceName = board?.name ?? "Space";
-  const parentTask = selectedTask.parentTaskId
-    ? tasks.find((task) => task.id === selectedTask.parentTaskId)
+  const parentTask = visibleTask.parentTaskId
+    ? tasks.find((task) => task.id === visibleTask.parentTaskId)
     : null;
 
   return (
-    <div
-      className={
-        isDocked
-          ? "relative flex min-h-0 shrink-0 flex-col border-l border-border bg-canvas text-foreground"
-          : "absolute inset-0 z-20 flex min-h-0 flex-col bg-canvas text-foreground"
-      }
-      style={isDocked ? { width: panelWidth } : undefined}
+    <TaskPanelPresence
+      open={selectedTask != null}
+      onExited={() => setHeldTask(null)}
     >
-      {isDocked ? (
-        <ResizeHandle
-          label="Resize task panel"
-          edge="leading"
-          width={panelWidth}
-          min={TASK_PANEL_MIN_WIDTH}
-          max={TASK_PANEL_MAX_WIDTH}
-          onWidth={setPanelWidth}
-          onCommit={writeTaskPanelWidth}
-        />
-      ) : null}
-      <header
-        className={cn(
-          "flex items-center gap-3 border-b border-border",
-          isDocked ? "px-3 py-1.5" : "px-6 py-3",
-        )}
-      >
-        {isDocked ? (
-          <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-medium tabular-nums text-muted-foreground">
-            {parentTask ? (
-              <button
-                type="button"
-                className="truncate hover:text-foreground"
-                onClick={() => setSelectedTaskId(parentTask.id)}
-              >
-                {parentTask.taskKey}
-              </button>
-            ) : null}
-            {parentTask ? <span>›</span> : null}
-            <span className="truncate">{selectedTask.taskKey}</span>
-          </span>
-        ) : (
-          <TasksBreadcrumb
-            className="min-w-0 flex-1 text-2xl font-semibold tracking-tight"
-            spaceName={spaceName}
-            boardHref={
-              board ? tasksUrlHelper.routing.buildBoardUrl(board.id) : undefined
-            }
-            taskKey={selectedTask.taskKey}
-            parentTaskKey={parentTask?.taskKey}
-            onOpenParent={
-              parentTask ? () => setSelectedTaskId(parentTask.id) : undefined
-            }
-            trailing={<BoardGlyph />}
-          />
-        )}
-        <div className="flex shrink-0 items-center gap-1">
-          <Button size="sm" onClick={() => execute(selectedTask.id)}>
-            Execute
-          </Button>
-          {taskIndex >= 0 ? (
-            <>
-              <PagerButton
-                label="Previous task"
-                disabled={!previousTask}
-                onClick={() => {
-                  if (previousTask) setSelectedTaskId(previousTask.id);
-                }}
-              >
-                <ChevronIcon size={14} className="rotate-180" />
-              </PagerButton>
-              <span className="min-w-8 text-center text-[11px] tabular-nums text-muted-foreground">
-                {taskIndex + 1}/{orderedTasks.length}
-              </span>
-              <PagerButton
-                label="Next task"
-                disabled={!nextTask}
-                onClick={() => {
-                  if (nextTask) setSelectedTaskId(nextTask.id);
-                }}
-              >
-                <ChevronIcon size={14} />
-              </PagerButton>
-            </>
+      {(state, panelRef) => (
+        <div
+          ref={panelRef}
+          data-state={state}
+          className={cn(
+            isDocked
+              ? "relative flex min-h-0 shrink-0 flex-col border-l border-border bg-canvas text-foreground"
+              : "absolute inset-0 z-20 flex min-h-0 flex-col bg-canvas text-foreground",
+            panelMotion(isDocked),
+          )}
+          style={isDocked ? { width: panelWidth } : undefined}
+        >
+          {isDocked ? (
+            <ResizeHandle
+              label="Resize task panel"
+              edge="leading"
+              width={panelWidth}
+              min={TASK_PANEL_MIN_WIDTH}
+              max={TASK_PANEL_MAX_WIDTH}
+              onWidth={setPanelWidth}
+              onCommit={writeTaskPanelWidth}
+            />
           ) : null}
-          <TaskViewMenu
-            summary={selectedTask.summary}
-            onEnqueue={() => enqueue(selectedTask.id)}
-            onDuplicate={() =>
-              void duplicateTask(selectedTask, queryClient, setSelectedTaskId)
-            }
-            repeats={Boolean(selectedTask.seriesId)}
-            onDelete={(scope) => removeTask(selectedTask.id, scope)}
-          />
-          {isLargeScreen ? (
-            <PagerButton
-              label={isDocked ? "Expand task" : "Dock task to the side"}
-              onClick={() => {
-                const nextMode = isDocked ? "fullscreen" : "docked";
-                setMode(nextMode);
-                writeTaskViewMode(nextMode);
-              }}
-            >
-              {isDocked ? (
-                <ExpandIcon size={14} />
-              ) : (
-                <DockRightIcon size={14} />
-              )}
-            </PagerButton>
-          ) : null}
-          <PagerButton
-            label="Close task"
-            onClick={() => setSelectedTaskId(null)}
+          <header
+            className={cn(
+              "flex items-center gap-3 border-b border-border",
+              isDocked ? "px-3 py-1.5" : "px-6 py-3",
+            )}
           >
-            <CloseIcon size={14} />
-          </PagerButton>
+            {isDocked ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2 truncate text-sm font-medium tabular-nums text-muted-foreground">
+                {parentTask ? (
+                  <button
+                    type="button"
+                    className="truncate hover:text-foreground"
+                    onClick={() => setSelectedTaskId(parentTask.id)}
+                  >
+                    {parentTask.taskKey}
+                  </button>
+                ) : null}
+                {parentTask ? <span>›</span> : null}
+                <span className="truncate">{visibleTask.taskKey}</span>
+              </span>
+            ) : (
+              <TasksBreadcrumb
+                className="min-w-0 flex-1 text-2xl font-semibold tracking-tight"
+                spaceName={spaceName}
+                boardHref={
+                  board
+                    ? tasksUrlHelper.routing.buildBoardUrl(board.id)
+                    : undefined
+                }
+                taskKey={visibleTask.taskKey}
+                parentTaskKey={parentTask?.taskKey}
+                onOpenParent={
+                  parentTask
+                    ? () => setSelectedTaskId(parentTask.id)
+                    : undefined
+                }
+                trailing={<BoardGlyph />}
+              />
+            )}
+            <div className="flex shrink-0 items-center gap-1">
+              <Button size="sm" onClick={() => execute(visibleTask.id)}>
+                Execute
+              </Button>
+              {taskIndex >= 0 ? (
+                <>
+                  <PagerButton
+                    label="Previous task"
+                    disabled={!previousTask}
+                    onClick={() => {
+                      if (previousTask) setSelectedTaskId(previousTask.id);
+                    }}
+                  >
+                    <ChevronIcon size={14} className="rotate-180" />
+                  </PagerButton>
+                  <span className="min-w-8 text-center text-[11px] tabular-nums text-muted-foreground">
+                    {taskIndex + 1}/{orderedTasks.length}
+                  </span>
+                  <PagerButton
+                    label="Next task"
+                    disabled={!nextTask}
+                    onClick={() => {
+                      if (nextTask) setSelectedTaskId(nextTask.id);
+                    }}
+                  >
+                    <ChevronIcon size={14} />
+                  </PagerButton>
+                </>
+              ) : null}
+              <TaskViewMenu
+                summary={visibleTask.summary}
+                onEnqueue={() => enqueue(visibleTask.id)}
+                onDuplicate={() =>
+                  void duplicateTask(
+                    visibleTask,
+                    queryClient,
+                    setSelectedTaskId,
+                  )
+                }
+                repeats={Boolean(visibleTask.seriesId)}
+                onDelete={(scope) => removeTask(visibleTask.id, scope)}
+              />
+              {isLargeScreen ? (
+                <PagerButton
+                  label={isDocked ? "Expand task" : "Dock task to the side"}
+                  onClick={() => {
+                    const nextMode = isDocked ? "fullscreen" : "docked";
+                    setMode(nextMode);
+                    writeTaskViewMode(nextMode);
+                  }}
+                >
+                  {isDocked ? (
+                    <ExpandIcon size={14} />
+                  ) : (
+                    <DockRightIcon size={14} />
+                  )}
+                </PagerButton>
+              ) : null}
+              <PagerButton
+                label="Close task"
+                onClick={() => setSelectedTaskId(null)}
+              >
+                <CloseIcon size={14} />
+              </PagerButton>
+            </div>
+          </header>
+          <div
+            key={visibleTask.id}
+            className={cn("flex min-h-0 flex-1 flex-col", taskMotion.current)}
+          >
+            <TaskViewBody
+              task={visibleTask}
+              tasks={tasks}
+              boards={boards}
+              stacked={isDocked}
+              onUpdate={(body) =>
+                updateTask(visibleTask.id, body, { quiet: true })
+              }
+              onUpdateStatus={(taskId, status) =>
+                updateTaskStatus(taskId, status)
+              }
+              onOpenTask={setSelectedTaskId}
+              onCreateSubtask={(values) =>
+                createTask(values.summary, visibleTask.id, {
+                  estimation: values.estimation,
+                  status: values.status,
+                  priority: values.priority,
+                  spaceId: visibleTask.spaceId,
+                  sectionId: visibleTask.sectionId,
+                  epicId: visibleTask.epicId,
+                  scheduleDate: values.scheduleDate,
+                  dueDate: values.dueDate,
+                  ...(values.status === TaskStatus.IN_PROGRESS
+                    ? { progressStageId: visibleTask.progressStageId }
+                    : {}),
+                })
+              }
+            />
+          </div>
         </div>
-      </header>
-      <TaskViewBody
-        key={selectedTask.id}
-        task={selectedTask}
-        tasks={tasks}
-        boards={boards}
-        stacked={isDocked}
-        onUpdate={(body) => updateTask(selectedTask.id, body, { quiet: true })}
-        onUpdateStatus={(taskId, status) => updateTaskStatus(taskId, status)}
-        onOpenTask={setSelectedTaskId}
-        onCreateSubtask={(values) =>
-          createTask(values.summary, selectedTask.id, {
-            estimation: values.estimation,
-            status: values.status,
-            priority: values.priority,
-            spaceId: selectedTask.spaceId,
-            sectionId: selectedTask.sectionId,
-            epicId: selectedTask.epicId,
-            scheduleDate: values.scheduleDate,
-            dueDate: values.dueDate,
-            ...(values.status === TaskStatus.IN_PROGRESS
-              ? { progressStageId: selectedTask.progressStageId }
-              : {}),
-          })
-        }
-      />
-    </div>
+      )}
+    </TaskPanelPresence>
+  );
+}
+
+function TaskPanelPresence({
+  open,
+  onExited,
+  children,
+}: TaskPanelPresenceProps) {
+  const { state, requestClose, ref } = usePresence({ onExited, exitMs: 200 });
+
+  useEffect(() => {
+    if (!open) requestClose();
+  }, [open, requestClose]);
+
+  return children(state, ref);
+}
+
+function panelMotion(docked: boolean) {
+  return cn(
+    "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-base data-[state=open]:ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none",
+    docked
+      ? "data-[state=open]:slide-in-from-right data-[state=closed]:slide-out-to-right"
+      : "data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95",
   );
 }
 
@@ -368,11 +438,13 @@ function OpenedEpicView({
 
   return (
     <div
-      className={
+      data-state="open"
+      className={cn(
         isDocked
           ? "relative flex min-h-0 shrink-0 flex-col border-l border-border bg-canvas text-foreground"
-          : "absolute inset-0 z-20 flex min-h-0 flex-col bg-canvas text-foreground"
-      }
+          : "absolute inset-0 z-20 flex min-h-0 flex-col bg-canvas text-foreground",
+        panelMotion(isDocked),
+      )}
       style={isDocked ? { width: panelWidth } : undefined}
     >
       {isDocked ? (
@@ -2264,6 +2336,15 @@ const PRIORITY_PILL: Record<Task["priority"], string> = {
   [TaskPriority.HIGH]: "bg-red-600 text-white",
   [TaskPriority.CRITICAL]: "bg-red-700 text-white",
 };
+
+interface TaskPanelPresenceProps {
+  open: boolean;
+  onExited: () => void;
+  children: (
+    state: "open" | "closed",
+    panelRef: (node: HTMLElement | null) => void,
+  ) => ReactNode;
+}
 
 const COMPLEXITY_OPTIONS = [
   { value: "low", label: "Low", priority: TaskPriority.LOW },

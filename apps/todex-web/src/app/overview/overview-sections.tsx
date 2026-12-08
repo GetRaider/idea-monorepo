@@ -8,7 +8,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { DocType, TaskStatus, type Task } from "@repo/api/todex";
+import { TaskStatus, type Task } from "@repo/api/todex";
 import { Checkbox, Skeleton, buttonVariants, cn } from "@repo/ui";
 import { toast } from "sonner";
 
@@ -21,6 +21,7 @@ import { eventBlocks, type CalendarBlock } from "../calendar/calendar-blocks";
 import { useExecution } from "../execution/execution-provider";
 import { formatClock, formatDuration } from "../execution/execution-time";
 import { docTypeLabel } from "../knowledge/doc-collection";
+import { isTreeDoc } from "../knowledge/tree-doc";
 import {
   isoToLocalTimeInput,
   localDayScheduleQuery,
@@ -352,7 +353,7 @@ function RecentDocsSection() {
     queryFn: () => todexClient.docs.list(),
   });
   const docs = (docsQuery.data ?? [])
-    .filter((doc) => doc.type === DocType.COMMON)
+    .filter(isTreeDoc)
     .slice(0, RECENT_DOCS_LIMIT);
 
   return (

@@ -1,33 +1,41 @@
 "use client";
 
 import { use } from "react";
-import { DocType } from "@repo/api/todex";
 
-import { DocListPage } from "../../doc-list-page";
 import { useDocs } from "../../docs-provider";
+import { folderPath } from "../../knowledge-tree";
+import { KnowledgeTreeView } from "../../knowledge-tree-view";
 
-export default function FolderDocsPage({
+export default function KnowledgeFolderPage({
   params,
 }: {
   params: Promise<{ folderId: string }>;
 }) {
   const { folderId } = use(params);
   const {
-    state: { folders },
+    state: { folders, spaces },
   } = useDocs();
   const folder = folders.find((item) => item.id === folderId);
+  const space = folder
+    ? spaces.find((item) => item.id === folder.spaceId)
+    : undefined;
+  const path = folderPath(folders, folderId);
 
   return (
-    <DocListPage
+    <KnowledgeTreeView
       crumbs={[
         { label: "Knowledge", href: "/knowledge" },
-        { label: folder?.name ?? "Folder" },
+        ...(space
+          ? [{ label: space.name, href: `/knowledge/space/${space.id}` }]
+          : []),
+        ...path.map((item) =>
+          item.id === folderId
+            ? { label: item.name }
+            : { label: item.name, href: `/knowledge/folder/${item.id}` },
+        ),
       ]}
+      spaceId={folder?.spaceId ?? null}
       folderId={folderId}
-      emptyLabel="Nothing in this folder."
-      match={(doc) =>
-        doc.folderId === folderId && doc.type === DocType.COMMON
-      }
     />
   );
 }

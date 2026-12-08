@@ -6,12 +6,12 @@ import { TaskDescriptionEditor } from "../planning/task-description-editor";
 
 export function KnowledgeContentEditor({
   docId,
-  spaceId,
+  canHoldDatabase,
   document,
   onChange,
 }: {
   docId: string;
-  spaceId: string;
+  canHoldDatabase: boolean;
   document: ProseDoc;
   onChange: (next: ProseDoc) => void;
 }) {
@@ -21,7 +21,7 @@ export function KnowledgeContentEditor({
       content=""
       appearance="plain"
       knowledgeMode
-      knowledgeSpaceId={spaceId}
+      knowledgeHostDocId={canHoldDatabase ? docId : undefined}
       excludeDocId={docId}
       document={
         (document.content ?? []).length > 0

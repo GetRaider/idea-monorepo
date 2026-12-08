@@ -1,10 +1,10 @@
 "use client";
 
-import { use } from "react";
-import { DocType } from "@repo/api/todex";
+import { use, useEffect } from "react";
 
-import { DocListPage } from "../../doc-list-page";
 import { useDocs } from "../../docs-provider";
+import { useKnowledgeSpaceId } from "../../knowledge-tree-prefs";
+import { KnowledgeTreeView } from "../../knowledge-tree-view";
 
 export default function KnowledgeSpacePage({
   params,
@@ -16,16 +16,19 @@ export default function KnowledgeSpacePage({
     state: { spaces },
   } = useDocs();
   const space = spaces.find((item) => item.id === spaceId);
+  const { setSpaceId } = useKnowledgeSpaceId();
+
+  useEffect(() => {
+    setSpaceId(spaceId);
+  }, [setSpaceId, spaceId]);
 
   return (
-    <DocListPage
+    <KnowledgeTreeView
       crumbs={[
         { label: "Knowledge", href: "/knowledge" },
         { label: space?.name ?? "Space" },
       ]}
       spaceId={spaceId}
-      emptyLabel="No docs yet."
-      match={(doc) => doc.spaceId === spaceId && doc.type === DocType.COMMON}
     />
   );
 }

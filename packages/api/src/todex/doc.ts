@@ -4,6 +4,7 @@ import { AcceptanceCriteriaSchema } from "./task.ts";
 import { DocType, GoalStatus } from "./enums.ts";
 import { EMPTY_PROSE_DOC, ProseDocSchema } from "./prose.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
+import { KnowledgePropertyValuesSchema } from "./knowledge-database.ts";
 
 const TitleSchema = z.string().trim().min(1).max(200);
 
@@ -69,6 +70,8 @@ const DocSummaryFields = {
   workspaceId: z.string(),
   spaceId: z.string(),
   folderId: z.string().nullable(),
+  databaseId: z.string().nullable(),
+  properties: KnowledgePropertyValuesSchema,
   docKey: z.string(),
   title: z.string(),
   createdAt: IsoDateTimeSchema,
@@ -81,6 +84,8 @@ export const DocSummarySchema = z.object({
   goalStatus: GoalStatusSchema.nullable(),
   goalDeadline: GoalDeadlineSchema.nullable(),
   progressPercent: z.number().int().min(0).max(100).nullable(),
+  /** True when the doc hosts at least one database. */
+  hostsDatabase: z.boolean(),
 });
 
 export const CommonDocSchema = z.object({
@@ -105,6 +110,7 @@ export const ListDocsQuerySchema = z.object({
   type: z.enum([DocType.COMMON, DocType.GOAL]).optional(),
   spaceId: z.string().min(1).optional(),
   folderId: z.string().min(1).optional(),
+  databaseId: z.string().min(1).optional(),
 });
 
 export const CreateDocBodySchema = z.discriminatedUnion("type", [
@@ -112,7 +118,8 @@ export const CreateDocBodySchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal(DocType.COMMON),
       title: TitleSchema,
-      spaceId: z.string().min(1),
+      /** Omitted: the doc lands in Inbox. */
+      spaceId: z.string().min(1).optional(),
       folderId: z.string().min(1).nullable().optional(),
       body: CommonDocBodySchema.optional(),
     })
@@ -136,6 +143,7 @@ export const UpdateDocBodySchema = z
     folderId: z.string().min(1).nullable().optional(),
     body: z.unknown().optional(),
     linkedTaskIds: LinkedTaskIdsSchema.optional(),
+    properties: KnowledgePropertyValuesSchema.optional(),
   })
   .strict()
   .refine((value) => Object.values(value).some((item) => item !== undefined), {

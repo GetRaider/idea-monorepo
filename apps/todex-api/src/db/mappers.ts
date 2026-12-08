@@ -85,6 +85,7 @@ export function mapDocFolder(row: DocFolderRow): DocFolder {
     id: row.id,
     workspaceId: row.workspaceId,
     spaceId: row.spaceId,
+    parentId: row.parentId,
     name: row.name,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -134,17 +135,21 @@ export function mapSpaceProgressStage(
 export function mapDocSummary(
   row: DocSummaryRow,
   progressPercent: number | null = null,
+  hostsDatabase = false,
 ): DocSummary {
   const summary = {
     id: row.id,
     workspaceId: row.workspaceId,
     spaceId: row.spaceId,
     folderId: row.folderId,
+    databaseId: row.databaseId,
+    properties: row.properties,
     type: row.type,
     docKey: row.docKey,
     title: row.title,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    hostsDatabase,
   };
   if (row.type !== DocType.GOAL) {
     return {
@@ -316,6 +321,8 @@ interface DocSummaryRow {
   workspaceId: string;
   spaceId: string;
   folderId: string | null;
+  databaseId: string | null;
+  properties: DocRow["properties"];
   type: DocRow["type"];
   docKey: string;
   title: string;

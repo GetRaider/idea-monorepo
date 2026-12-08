@@ -16,8 +16,9 @@ import { SpacesService } from "../spaces/spaces.service";
 import { TasksService } from "../tasks/tasks.service";
 import { ExecutionResultsService } from "./execution-results.service";
 import { KnowledgeSearch } from "./knowledge-search";
+import { KnowledgeToolHandler } from "../agent/tools/knowledge-tool-handler";
 import { McpAuthService, WWW_AUTHENTICATE, type McpCaller } from "./mcp-auth";
-import { callMcpTool, MCP_TOOL_DEFINITIONS } from "./mcp-tools";
+import { callMcpTool, mcpToolDefinitions } from "./mcp-tools";
 import { TaskContextService } from "./task-context.service";
 
 const SCOPES = [
@@ -55,6 +56,7 @@ export class McpHttp {
     private readonly knowledge: KnowledgeSearch,
     private readonly context: TaskContextService,
     private readonly results: ExecutionResultsService,
+    private readonly knowledgeTools: KnowledgeToolHandler,
   ) {}
 
   async handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -92,13 +94,15 @@ export class McpHttp {
     }
 
     const server = new McpServer({ name: "todex", version: "0.0.0" });
-    for (const tool of MCP_TOOL_DEFINITIONS) {
+    const knowledgeTools = this.knowledgeTools.handlers();
+    for (const tool of mcpToolDefinitions(knowledgeTools)) {
       server.registerTool(
         tool.name,
         { description: tool.description, inputSchema: tool.schema },
         async (args) => {
           const result = await callMcpTool(
             {
+              knowledgeTools,
               docs: this.docs,
               relations: this.relations,
               tasks: this.tasks,

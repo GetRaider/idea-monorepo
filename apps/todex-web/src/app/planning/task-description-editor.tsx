@@ -28,6 +28,7 @@ import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { MentionMenu, useMentionCandidates } from "./editor-mentions.ui";
 import { MentionNode } from "./mention-node";
 import { normalizeDescriptionHtml } from "./task-helpers";
+import { TextDialog } from "../knowledge/knowledge-database-controls";
 
 const DESCRIPTION_PLACEHOLDER = "Type / for formatting, @ to mention";
 const SLASH_MENU_MAX_HEIGHT = 320;
@@ -176,19 +177,22 @@ const DOCUMENT_SLASH_COMMANDS: SlashCommandItem[] = [
     title: "Image from URL",
     aliases: ["image", "picture", "media", "photo"],
     command: (editor, range) => {
-      const src = window.prompt("Image URL (https://)");
-      if (!src) return;
-      try {
-        const url = new URL(src);
-        if (url.protocol !== "https:" && url.protocol !== "http:") return;
-        editor.chain().focus().deleteRange(range)
-          .setImage({ src: url.toString() }).run();
-      } catch {
-        // Invalid URLs are ignored; do not persist unsafe image sources.
-      }
+      requestImageUrl?.((src) => {
+        try {
+          const url = new URL(src);
+          if (url.protocol !== "https:" && url.protocol !== "http:") return;
+          editor.chain().focus().deleteRange(range)
+            .setImage({ src: url.toString() }).run();
+        } catch {
+          // Invalid URLs are ignored; do not persist unsafe image sources.
+        }
+      });
     },
   },
 ];
+
+/** Set by the mounted editor so the slash command can ask for a URL in a Todex dialog. */
+let requestImageUrl: ((insert: (src: string) => void) => void) | null = null;
 
 export function TaskDescriptionEditor({
   content,
@@ -199,8 +203,19 @@ export function TaskDescriptionEditor({
   appearance = "field",
   contentClassName,
   knowledgeMode = false,
-  knowledgeSpaceId,
+  knowledgeHostDocId,
 }: TaskDescriptionEditorProps) {
+  const [imageInsert, setImageInsert] = useState<
+    ((src: string) => void) | null
+  >(null);
+  useEffect(() => {
+    const request = (insert: (src: string) => void) =>
+      setImageInsert(() => insert);
+    requestImageUrl = request;
+    return () => {
+      if (requestImageUrl === request) requestImageUrl = null;
+    };
+  }, []);
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
   const onDocumentChangeRef = useRef(onDocumentChange);
@@ -285,13 +300,13 @@ export function TaskDescriptionEditor({
   const slashCommands = useMemo(() => {
     if (!knowledgeMode) return SLASH_COMMANDS;
     const commands = [...SLASH_COMMANDS, ...DOCUMENT_SLASH_COMMANDS];
-    if (knowledgeSpaceId) commands.push({
+    if (knowledgeHostDocId) commands.push({
       title: "Database table",
       shortcut: "Properties",
       aliases: ["database", "database table", "data table", "notion", "properties"],
       command: (currentEditor, range) => {
         void todexClient.knowledgeDatabases.create({
-          spaceId: knowledgeSpaceId, name: "Untitled database",
+          hostDocId: knowledgeHostDocId, name: "Untitled database",
         }).then((database) => {
           if (!currentEditor.isDestroyed) {
             currentEditor.chain().focus().deleteRange(range).insertContent({
@@ -305,7 +320,7 @@ export function TaskDescriptionEditor({
       },
     });
     return commands;
-  }, [knowledgeMode, knowledgeSpaceId]);
+  }, [knowledgeMode, knowledgeHostDocId]);
   const visibleSlashItems = useMemo(() => {
     if (!slashMenu) return [];
     return slashCommands.filter((item) =>
@@ -570,6 +585,16 @@ export function TaskDescriptionEditor({
             applyMentionEntry(editor, mentionMenu.range, item);
             if (item.kind === "target") setMentionMenu(null);
           }}
+        />
+      ) : null}
+      {imageInsert ? (
+        <TextDialog
+          title="Image from URL"
+          label="Image URL"
+          placeholder="https://"
+          confirmLabel="Insert"
+          onClose={() => setImageInsert(null)}
+          onSubmit={imageInsert}
         />
       ) : null}
     </div>
@@ -840,7 +865,8 @@ interface TaskDescriptionEditorProps {
   appearance?: "field" | "plain";
   contentClassName?: string;
   knowledgeMode?: boolean;
-  knowledgeSpaceId?: string;
+  /** Lets /database create a database hosted by this doc; omit inside a database doc. */
+  knowledgeHostDocId?: string;
 }
 
 interface MentionMenuState {

@@ -99,10 +99,12 @@ export function DocsCanvasHeader({
           onClose={() => setPicker(null)}
           onCreateDoc={createDocument}
           onCreateFolder={async (targetSpaceId, name) => {
+            if (targetSpaceId === spaceId) {
+              await createFolder(name, targetSpaceId, folderId);
+              return;
+            }
             const folder = await createFolder(name, targetSpaceId);
-            router.push(
-              `/knowledge/space/${targetSpaceId}/folder/${folder.id}`,
-            );
+            router.push(`/knowledge/folder/${folder.id}`);
           }}
         />
       ) : null}

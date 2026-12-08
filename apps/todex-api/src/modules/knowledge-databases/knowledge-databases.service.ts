@@ -1,7 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
-  ForbiddenException,
   Inject,
   Injectable,
   NotFoundException,
@@ -10,192 +8,254 @@ import {
 import { and, asc, eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
+import { DocType } from "@repo/api/todex";
 import type {
   CreateKnowledgeDatabase,
-  RenameKnowledgeDatabase,
   CreateKnowledgeProperty,
   KnowledgeCellValue,
+  KnowledgeDatabase,
   KnowledgePropertyType,
-  PatchKnowledgeCell,
+  RenameKnowledgeDatabase,
   UpdateKnowledgeProperty,
   UpdateKnowledgeView,
-  UpdateKnowledgeDatabasePage,
 } from "@repo/api/todex";
+
 import {
-  knowledgeDatabases,
-  knowledgeDatabaseProperties,
-  knowledgeDatabaseRows,
-  knowledgeDatabaseViews,
   docs,
-  spaces,
+  knowledgeDatabaseProperties,
+  knowledgeDatabases,
+  knowledgeDatabaseViews,
 } from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
 import { ContentIndexQueue } from "../content-index/content-index.queue";
+import { DocsService } from "../docs/docs.service";
+import { validateKnowledgeCell } from "./knowledge-cell";
 
-type PropertyRow = typeof knowledgeDatabaseProperties.$inferSelect;
-
-export function validateKnowledgeCell(
-  property: Pick<PropertyRow, "type" | "options">,
-  value: KnowledgeCellValue,
-): KnowledgeCellValue {
-  if (value === null) return null;
-  switch (property.type) {
-    case "title":
-    case "text":
-      if (typeof value === "string") return value;
-      break;
-    case "number":
-      if (typeof value === "number" && Number.isFinite(value)) return value;
-      break;
-    case "checkbox":
-      if (typeof value === "boolean") return value;
-      break;
-    case "date":
-      if (typeof value === "string" &&
-          /^\d{4}-\d{2}-\d{2}$/.test(value) &&
-          !Number.isNaN(Date.parse(value)) &&
-          new Date(value).toISOString().slice(0, 10) === value) return value;
-      break;
-    case "select":
-      if (typeof value === "string" && property.options.includes(value)) return value;
-      break;
-    case "multi_select":
-      if (Array.isArray(value) && value.every(
-        (v) => typeof v === "string" && property.options.includes(v),
-      ) && new Set(value).size === value.length) return value;
-      break;
-  }
-  throw new BadRequestException("Cell value does not match its property type or options");
-}
+const MAX_DATABASE_DOCS = 5000;
 
 function validateOptions(options: string[]) {
-  if (new Set(options.map((item) => item.toLowerCase())).size !== options.length) {
+  if (
+    new Set(options.map((item) => item.toLowerCase())).size !== options.length
+  ) {
     throw new BadRequestException("Property options must be unique");
   }
+}
+
+function hasValue(value: KnowledgeCellValue | undefined) {
+  return (
+    value !== undefined &&
+    value !== null &&
+    value !== "" &&
+    (!Array.isArray(value) || value.length > 0)
+  );
 }
 
 @Injectable()
 export class KnowledgeDatabasesService {
   constructor(
     @Inject(DRIZZLE_DB) private readonly db: NodePgDatabase,
+    private readonly docsService: DocsService,
     @Optional() private readonly contentIndex?: ContentIndexQueue,
   ) {}
 
   private async requireDatabase(workspaceId: string, databaseId: string) {
-    const [database] = await this.db.select().from(knowledgeDatabases)
-      .where(and(eq(knowledgeDatabases.id, databaseId), eq(knowledgeDatabases.workspaceId, workspaceId)))
+    const [database] = await this.db
+      .select()
+      .from(knowledgeDatabases)
+      .where(
+        and(
+          eq(knowledgeDatabases.id, databaseId),
+          eq(knowledgeDatabases.workspaceId, workspaceId),
+        ),
+      )
       .limit(1);
     if (!database) throw new NotFoundException("Knowledge database not found");
     return database;
   }
 
-  private async requireProperty(databaseId: string, propertyId: string) {
-    const [property] = await this.db.select().from(knowledgeDatabaseProperties)
-      .where(and(
-        eq(knowledgeDatabaseProperties.databaseId, databaseId),
-        eq(knowledgeDatabaseProperties.id, propertyId),
-      )).limit(1);
-    if (!property) throw new NotFoundException("Property not found");
-    return property;
-  }
-
-  async get(workspaceId: string, databaseId: string) {
+  async get(
+    workspaceId: string,
+    databaseId: string,
+  ): Promise<KnowledgeDatabase> {
     const database = await this.requireDatabase(workspaceId, databaseId);
     const [properties, rows, views] = await Promise.all([
-      this.db.select().from(knowledgeDatabaseProperties)
+      this.db
+        .select()
+        .from(knowledgeDatabaseProperties)
         .where(eq(knowledgeDatabaseProperties.databaseId, databaseId))
         .orderBy(asc(knowledgeDatabaseProperties.position)),
-      this.db.select().from(knowledgeDatabaseRows)
-        .where(eq(knowledgeDatabaseRows.databaseId, databaseId))
-        .orderBy(asc(knowledgeDatabaseRows.position)),
-      this.db.select().from(knowledgeDatabaseViews)
+      this.db
+        .select({
+          id: docs.id,
+          title: docs.title,
+          properties: docs.properties,
+          position: docs.position,
+          updatedAt: docs.updatedAt,
+        })
+        .from(docs)
+        .where(eq(docs.databaseId, databaseId))
+        .orderBy(asc(docs.position)),
+      this.db
+        .select()
+        .from(knowledgeDatabaseViews)
         .where(eq(knowledgeDatabaseViews.databaseId, databaseId)),
     ]);
     const view = views[0];
     if (!view) throw new NotFoundException("Database view not found");
+    const titleProperty = properties.find((p) => p.type === "title");
     return {
       id: database.id,
       workspaceId: database.workspaceId,
       spaceId: database.spaceId,
+      hostDocId: database.hostDocId,
       name: database.name,
       properties: properties.map((p) => ({
-        id: p.id, databaseId: p.databaseId, name: p.name, type: p.type,
-        options: p.options, position: p.position,
+        id: p.id,
+        databaseId: p.databaseId,
+        name: p.name,
+        type: p.type,
+        options: p.options,
+        position: p.position,
       })),
-      rows: rows.map((row) => ({
-        id: row.id, databaseId: row.databaseId, cells: row.cells,
-        position: row.position, updatedAt: row.updatedAt.toISOString(),
+      docs: rows.map((row) => ({
+        id: row.id,
+        databaseId,
+        title: row.title,
+        cells: titleProperty
+          ? { ...row.properties, [titleProperty.id]: row.title }
+          : row.properties,
+        position: row.position,
+        updatedAt: row.updatedAt.toISOString(),
       })),
       view: {
-        id: view.id, databaseId: view.databaseId, name: view.name,
-        kind: view.kind, sorts: view.sorts, filters: view.filters,
+        id: view.id,
+        databaseId: view.databaseId,
+        name: view.name,
+        kind: view.kind,
+        sorts: view.sorts,
+        filters: view.filters,
       },
     };
   }
 
   async create(workspaceId: string, body: CreateKnowledgeDatabase) {
-    const [space] = await this.db.select({ id: spaces.id }).from(spaces)
-      .where(and(eq(spaces.id, body.spaceId), eq(spaces.workspaceId, workspaceId))).limit(1);
-    if (!space) throw new ForbiddenException("Space is outside this workspace");
+    const [host] = await this.db
+      .select({
+        id: docs.id,
+        spaceId: docs.spaceId,
+        type: docs.type,
+        databaseId: docs.databaseId,
+      })
+      .from(docs)
+      .where(
+        and(eq(docs.id, body.hostDocId), eq(docs.workspaceId, workspaceId)),
+      )
+      .limit(1);
+    if (!host) throw new NotFoundException("Host doc not found");
+    if (host.type !== DocType.COMMON) {
+      throw new BadRequestException("Only Knowledge docs can hold a database");
+    }
+    if (host.databaseId) {
+      throw new BadRequestException("A database doc cannot hold a database");
+    }
     const id = randomUUID();
     await this.db.transaction(async (tx) => {
       await tx.insert(knowledgeDatabases).values({
-        id, workspaceId, spaceId: body.spaceId, name: body.name,
+        id,
+        workspaceId,
+        spaceId: host.spaceId,
+        hostDocId: host.id,
+        name: body.name,
       });
       await tx.insert(knowledgeDatabaseProperties).values({
-        id: randomUUID(), databaseId: id, name: "Name",
-        type: "title", options: [], position: 0,
+        id: randomUUID(),
+        databaseId: id,
+        name: "Name",
+        type: "title",
+        options: [],
+        position: 0,
       });
       await tx.insert(knowledgeDatabaseViews).values({
-        id: randomUUID(), databaseId: id, name: "Table", kind: "table",
-        sorts: [], filters: [],
+        id: randomUUID(),
+        databaseId: id,
+        name: "Table",
+        kind: "table",
+        sorts: [],
+        filters: [],
       });
     });
+    await this.reindexHostDoc(workspaceId, host.id);
     return this.get(workspaceId, id);
   }
 
-  async rename(workspaceId: string, databaseId: string, body: RenameKnowledgeDatabase) {
-    await this.requireDatabase(workspaceId, databaseId);
-    await this.db.update(knowledgeDatabases)
+  async rename(
+    workspaceId: string,
+    databaseId: string,
+    body: RenameKnowledgeDatabase,
+  ) {
+    const database = await this.requireDatabase(workspaceId, databaseId);
+    await this.db
+      .update(knowledgeDatabases)
       .set({ name: body.name, updatedAt: new Date() })
-      .where(and(eq(knowledgeDatabases.id, databaseId),
-        eq(knowledgeDatabases.workspaceId, workspaceId)));
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
+      .where(eq(knowledgeDatabases.id, databaseId));
+    await this.reindexHostDoc(workspaceId, database.hostDocId);
     return this.get(workspaceId, databaseId);
   }
 
-  async addProperty(workspaceId: string, databaseId: string, body: CreateKnowledgeProperty) {
-    await this.requireDatabase(workspaceId, databaseId);
+  async addProperty(
+    workspaceId: string,
+    databaseId: string,
+    body: CreateKnowledgeProperty,
+  ) {
+    const database = await this.requireDatabase(workspaceId, databaseId);
     validateOptions(body.options);
-    const propertyId = randomUUID();
     await this.db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${databaseId}))`);
-      const props = await tx.select().from(knowledgeDatabaseProperties)
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${databaseId}))`,
+      );
+      const props = await tx
+        .select()
+        .from(knowledgeDatabaseProperties)
         .where(eq(knowledgeDatabaseProperties.databaseId, databaseId));
-      if (props.length >= 50) throw new BadRequestException("Maximum 50 properties");
+      if (props.length >= 50)
+        throw new BadRequestException("Maximum 50 properties");
       if (props.some((p) => p.name.toLowerCase() === body.name.toLowerCase())) {
         throw new BadRequestException("Property name already exists");
       }
       await tx.insert(knowledgeDatabaseProperties).values({
-        id: propertyId, databaseId, name: body.name,
-        type: body.type, options: body.options,
+        id: randomUUID(),
+        databaseId,
+        name: body.name,
+        type: body.type,
+        options: body.options,
         position: Math.max(-1, ...props.map((p) => p.position)) + 1,
       });
     });
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
+    await this.reindexHostDoc(workspaceId, database.hostDocId);
     return this.get(workspaceId, databaseId);
   }
 
   async updateProperty(
-    workspaceId: string, databaseId: string, propertyId: string,
+    workspaceId: string,
+    databaseId: string,
+    propertyId: string,
     body: UpdateKnowledgeProperty,
   ) {
-    await this.requireDatabase(workspaceId, databaseId);
+    const database = await this.requireDatabase(workspaceId, databaseId);
     await this.db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${databaseId}))`);
-      const [property] = await tx.select().from(knowledgeDatabaseProperties)
-        .where(and(eq(knowledgeDatabaseProperties.id, propertyId),
-          eq(knowledgeDatabaseProperties.databaseId, databaseId))).limit(1);
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${databaseId}))`,
+      );
+      const [property] = await tx
+        .select()
+        .from(knowledgeDatabaseProperties)
+        .where(
+          and(
+            eq(knowledgeDatabaseProperties.id, propertyId),
+            eq(knowledgeDatabaseProperties.databaseId, databaseId),
+          ),
+        )
+        .limit(1);
       if (!property) throw new NotFoundException("Property not found");
       if (property.type === "title" && body.type) {
         throw new BadRequestException("Title property type cannot be changed");
@@ -204,219 +264,195 @@ export class KnowledgeDatabasesService {
       const nextOptions = body.options ?? property.options;
       validateOptions(nextOptions);
       if (body.name && body.name !== property.name) {
-        const other = await tx.select().from(knowledgeDatabaseProperties)
+        const other = await tx
+          .select()
+          .from(knowledgeDatabaseProperties)
           .where(eq(knowledgeDatabaseProperties.databaseId, databaseId));
-        if (other.some((p) => p.id !== propertyId && p.name.toLowerCase() === body.name!.toLowerCase())) {
+        if (
+          other.some(
+            (p) =>
+              p.id !== propertyId &&
+              p.name.toLowerCase() === body.name!.toLowerCase(),
+          )
+        ) {
           throw new BadRequestException("Property name already exists");
         }
       }
-      if (nextType !== property.type) {
-        const rows = await tx.select().from(knowledgeDatabaseRows)
-          .where(eq(knowledgeDatabaseRows.databaseId, databaseId));
-        if (rows.some((row) => {
-          const value = row.cells[propertyId];
-          return value !== undefined && value !== null && value !== "" &&
-            (!Array.isArray(value) || value.length > 0);
-        })) throw new BadRequestException("Clear existing cell values before changing the property type");
-      }
-      const rows = await tx.select().from(knowledgeDatabaseRows)
-        .where(eq(knowledgeDatabaseRows.databaseId, databaseId));
-      for (const row of rows) {
-        const value = row.cells[propertyId];
-        if (value !== undefined && value !== null) {
-          validateKnowledgeCell({ type: nextType, options: nextOptions }, value);
+      if (property.type !== "title") {
+        const rows = await tx
+          .select({ properties: docs.properties })
+          .from(docs)
+          .where(eq(docs.databaseId, databaseId));
+        if (
+          nextType !== property.type &&
+          rows.some((row) => hasValue(row.properties[propertyId]))
+        ) {
+          throw new BadRequestException(
+            "Clear existing cell values before changing the property type",
+          );
+        }
+        for (const row of rows) {
+          const value = row.properties[propertyId];
+          if (value !== undefined && value !== null) {
+            validateKnowledgeCell(
+              { type: nextType, options: nextOptions },
+              value,
+            );
+          }
         }
       }
-      await tx.update(knowledgeDatabaseProperties)
-        .set({ ...(body.name ? { name: body.name } : {}), type: nextType, options: nextOptions })
+      await tx
+        .update(knowledgeDatabaseProperties)
+        .set({
+          ...(body.name ? { name: body.name } : {}),
+          type: nextType,
+          options: nextOptions,
+        })
         .where(eq(knowledgeDatabaseProperties.id, propertyId));
     });
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
+    await this.reindexHostDoc(workspaceId, database.hostDocId);
     return this.get(workspaceId, databaseId);
   }
 
-  async deleteProperty(workspaceId: string, databaseId: string, propertyId: string) {
-    await this.requireDatabase(workspaceId, databaseId);
-    await this.db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${databaseId}))`);
-      const [property] = await tx.select().from(knowledgeDatabaseProperties)
-        .where(and(eq(knowledgeDatabaseProperties.id, propertyId),
-          eq(knowledgeDatabaseProperties.databaseId, databaseId))).limit(1);
-      if (!property) throw new NotFoundException("Property not found");
-      if (property.type === "title") throw new BadRequestException("Cannot remove title property");
-      await tx.delete(knowledgeDatabaseProperties).where(eq(knowledgeDatabaseProperties.id, propertyId));
-      const rows = await tx.select().from(knowledgeDatabaseRows)
-        .where(eq(knowledgeDatabaseRows.databaseId, databaseId));
-      for (const row of rows) {
-        if (!(propertyId in row.cells)) continue;
-        const cells = { ...row.cells };
-        delete cells[propertyId];
-        await tx.update(knowledgeDatabaseRows).set({ cells })
-          .where(eq(knowledgeDatabaseRows.id, row.id));
-      }
-      const views = await tx.select().from(knowledgeDatabaseViews)
-        .where(eq(knowledgeDatabaseViews.databaseId, databaseId));
-      for (const view of views) {
-        await tx.update(knowledgeDatabaseViews).set({
-          sorts: view.sorts.filter((s) => s.propertyId !== propertyId),
-          filters: view.filters.filter((f) => f.propertyId !== propertyId),
-        }).where(eq(knowledgeDatabaseViews.id, view.id));
-      }
-    });
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
-    return this.get(workspaceId, databaseId);
-  }
-
-  async addRow(workspaceId: string, databaseId: string) {
-    await this.requireDatabase(workspaceId, databaseId);
-    await this.db.transaction(async (tx) => {
-      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext(${databaseId}))`);
-      const rows = await tx.select({ position: knowledgeDatabaseRows.position })
-        .from(knowledgeDatabaseRows).where(eq(knowledgeDatabaseRows.databaseId, databaseId));
-      if (rows.length >= 5000) throw new BadRequestException("Maximum 5000 rows");
-      await tx.insert(knowledgeDatabaseRows).values({
-        id: randomUUID(), databaseId, cells: {},
-        position: Math.max(-1, ...rows.map((row) => row.position)) + 1,
-      });
-    });
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
-    return this.get(workspaceId, databaseId);
-  }
-
-  // A row is a page; load content separately so grid loads stay lightweight.
-  async getRowPage(workspaceId: string, databaseId: string, rowId: string) {
-    const db = await this.requireDatabase(workspaceId, databaseId);
-    const [row] = await this.db.select().from(knowledgeDatabaseRows)
-      .where(and(eq(knowledgeDatabaseRows.id, rowId),
-        eq(knowledgeDatabaseRows.databaseId, databaseId))).limit(1);
-    if (!row) throw new NotFoundException("Database page not found");
-    const properties = await this.db.select().from(knowledgeDatabaseProperties)
-      .where(eq(knowledgeDatabaseProperties.databaseId, databaseId))
-      .orderBy(asc(knowledgeDatabaseProperties.position));
-    return {
-      databaseId,
-      spaceId: db.spaceId,
-      row: {
-        id: row.id, databaseId: row.databaseId, cells: row.cells,
-        position: row.position, updatedAt: row.updatedAt.toISOString(),
-      },
-      properties: properties.map((p) => ({
-        id: p.id, databaseId: p.databaseId, name: p.name, type: p.type,
-        options: p.options, position: p.position,
-      })),
-      content: row.content,
-      icon: row.icon,
-      cover: row.cover,
-      version: row.version,
-    };
-  }
-
-  async updateRowPage(
+  async deleteProperty(
     workspaceId: string,
     databaseId: string,
-    rowId: string,
-    body: UpdateKnowledgeDatabasePage,
+    propertyId: string,
   ) {
-    await this.requireDatabase(workspaceId, databaseId);
-    const updated = await this.db.update(knowledgeDatabaseRows)
-      .set({
-        ...(body.content !== undefined ? { content: body.content } : {}),
-        ...(body.icon !== undefined ? { icon: body.icon } : {}),
-        ...(body.cover !== undefined ? { cover: body.cover } : {}),
-        version: sql`${knowledgeDatabaseRows.version} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(and(eq(knowledgeDatabaseRows.databaseId, databaseId),
-        eq(knowledgeDatabaseRows.id, rowId),
-        eq(knowledgeDatabaseRows.version, body.expectedVersion)))
-      .returning({ id: knowledgeDatabaseRows.id });
-    if (updated.length === 0) {
-      const [existing] = await this.db.select({ id: knowledgeDatabaseRows.id })
-        .from(knowledgeDatabaseRows)
-        .where(and(eq(knowledgeDatabaseRows.databaseId, databaseId),
-          eq(knowledgeDatabaseRows.id, rowId))).limit(1);
-      if (!existing) throw new NotFoundException("Database page not found");
-      throw new ConflictException("This page changed elsewhere. Reload to resolve the conflict.");
-    }
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
-    return this.getRowPage(workspaceId, databaseId, rowId);
-  }
-
-  async patchCell(
-    workspaceId: string, databaseId: string, rowId: string, body: PatchKnowledgeCell,
-  ) {
-    await this.requireDatabase(workspaceId, databaseId);
-    const property = await this.requireProperty(databaseId, body.propertyId);
-    const value = validateKnowledgeCell(property, body.value);
+    const database = await this.requireDatabase(workspaceId, databaseId);
     await this.db.transaction(async (tx) => {
-      const [row] = await tx.select().from(knowledgeDatabaseRows)
-        .where(and(eq(knowledgeDatabaseRows.id, rowId),
-          eq(knowledgeDatabaseRows.databaseId, databaseId))).limit(1).for("update");
-      if (!row) throw new NotFoundException("Database row not found");
-      await tx.update(knowledgeDatabaseRows)
-        .set({ cells: { ...row.cells, [body.propertyId]: value }, updatedAt: new Date() })
-        .where(eq(knowledgeDatabaseRows.id, rowId));
+      await tx.execute(
+        sql`SELECT pg_advisory_xact_lock(hashtext(${databaseId}))`,
+      );
+      const [property] = await tx
+        .select()
+        .from(knowledgeDatabaseProperties)
+        .where(
+          and(
+            eq(knowledgeDatabaseProperties.id, propertyId),
+            eq(knowledgeDatabaseProperties.databaseId, databaseId),
+          ),
+        )
+        .limit(1);
+      if (!property) throw new NotFoundException("Property not found");
+      if (property.type === "title")
+        throw new BadRequestException("Cannot remove title property");
+      await tx
+        .delete(knowledgeDatabaseProperties)
+        .where(eq(knowledgeDatabaseProperties.id, propertyId));
+      await tx
+        .update(docs)
+        .set({ properties: sql`${docs.properties} - ${propertyId}::text` })
+        .where(eq(docs.databaseId, databaseId));
+      const views = await tx
+        .select()
+        .from(knowledgeDatabaseViews)
+        .where(eq(knowledgeDatabaseViews.databaseId, databaseId));
+      for (const view of views) {
+        await tx
+          .update(knowledgeDatabaseViews)
+          .set({
+            sorts: view.sorts.filter((s) => s.propertyId !== propertyId),
+            filters: view.filters.filter((f) => f.propertyId !== propertyId),
+          })
+          .where(eq(knowledgeDatabaseViews.id, view.id));
+      }
     });
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
+    await this.reindexHostDoc(workspaceId, database.hostDocId);
     return this.get(workspaceId, databaseId);
   }
 
-  async removeRow(workspaceId: string, databaseId: string, rowId: string) {
-    await this.requireDatabase(workspaceId, databaseId);
-    const removed = await this.db.delete(knowledgeDatabaseRows)
-      .where(and(eq(knowledgeDatabaseRows.id, rowId),
-        eq(knowledgeDatabaseRows.databaseId, databaseId))).returning({ id: knowledgeDatabaseRows.id });
-    if (removed.length === 0) throw new NotFoundException("Database row not found");
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
+  /** Deletes the database and its docs; each doc's relations and index entry go with it. */
+  async remove(workspaceId: string, databaseId: string) {
+    const database = await this.requireDatabase(workspaceId, databaseId);
+    const rows = await this.db
+      .select({ id: docs.id })
+      .from(docs)
+      .where(eq(docs.databaseId, databaseId));
+    for (const row of rows) await this.docsService.remove(workspaceId, row.id);
+    await this.db
+      .delete(knowledgeDatabases)
+      .where(eq(knowledgeDatabases.id, databaseId));
+    await this.reindexHostDoc(workspaceId, database.hostDocId);
+  }
+
+  async addDoc(workspaceId: string, databaseId: string) {
+    const database = await this.requireDatabase(workspaceId, databaseId);
+    const [stats] = await this.db
+      .select({
+        count: sql<number>`count(*)::int`,
+        maxPosition: sql<number>`coalesce(max(${docs.position}), -1)::int`,
+      })
+      .from(docs)
+      .where(eq(docs.databaseId, databaseId));
+    if ((stats?.count ?? 0) >= MAX_DATABASE_DOCS) {
+      throw new BadRequestException(
+        `Maximum ${MAX_DATABASE_DOCS} docs per database`,
+      );
+    }
+    await this.docsService.create(
+      workspaceId,
+      {
+        type: DocType.COMMON,
+        title: "Untitled",
+        spaceId: database.spaceId,
+      },
+      { databaseId, position: (stats?.maxPosition ?? -1) + 1 },
+    );
+    await this.reindexHostDoc(workspaceId, database.hostDocId);
     return this.get(workspaceId, databaseId);
   }
 
-  async updateView(workspaceId: string, databaseId: string, body: UpdateKnowledgeView) {
+  async updateView(
+    workspaceId: string,
+    databaseId: string,
+    body: UpdateKnowledgeView,
+  ) {
     const database = await this.get(workspaceId, databaseId);
     const propertyIds = new Set(database.properties.map((p) => p.id));
     for (const sort of body.sorts ?? []) {
-      if (!propertyIds.has(sort.propertyId)) throw new BadRequestException("Unknown sort property");
+      if (!propertyIds.has(sort.propertyId))
+        throw new BadRequestException("Unknown sort property");
     }
     for (const filter of body.filters ?? []) {
-      if (!propertyIds.has(filter.propertyId)) throw new BadRequestException("Unknown filter property");
-      if (filter.operator !== "is_empty" && filter.operator !== "not_empty" &&
-          filter.value === undefined) {
+      if (!propertyIds.has(filter.propertyId))
+        throw new BadRequestException("Unknown filter property");
+      if (
+        filter.operator !== "is_empty" &&
+        filter.operator !== "not_empty" &&
+        filter.value === undefined
+      ) {
         throw new BadRequestException("Filter value is required");
       }
-      if (filter.operator === "greater_than" || filter.operator === "less_than") {
-        const property = database.properties.find((p) => p.id === filter.propertyId);
+      if (
+        filter.operator === "greater_than" ||
+        filter.operator === "less_than"
+      ) {
+        const property = database.properties.find(
+          (p) => p.id === filter.propertyId,
+        );
         if (property?.type !== "date" && property?.type !== "number") {
-          throw new BadRequestException("Comparison requires number or date property");
+          throw new BadRequestException(
+            "Comparison requires number or date property",
+          );
         }
       }
     }
-    await this.db.update(knowledgeDatabaseViews).set({
-      ...(body.sorts ? { sorts: body.sorts } : {}),
-      ...(body.filters ? { filters: body.filters } : {}),
-    }).where(eq(knowledgeDatabaseViews.id, database.view.id));
-    await this.reindexEmbeddingDocs(workspaceId, databaseId);
+    await this.db
+      .update(knowledgeDatabaseViews)
+      .set({
+        ...(body.sorts ? { sorts: body.sorts } : {}),
+        ...(body.filters ? { filters: body.filters } : {}),
+      })
+      .where(eq(knowledgeDatabaseViews.id, database.view.id));
     return this.get(workspaceId, databaseId);
   }
-  private async reindexEmbeddingDocs(workspaceId: string, databaseId: string) {
-    if (!this.contentIndex) return;
-    // A database block may be nested inside columns or toggles; search recursively.
-    const referencing = await this.db.select({ id: docs.id }).from(docs)
-      .where(and(eq(docs.workspaceId, workspaceId), docReferencesDatabase(databaseId)));
-    for (const doc of referencing) {
-      await this.contentIndex.enqueue({
-        workspaceId, sourceType: "doc", sourceId: doc.id,
-      });
-    }
+
+  private async reindexHostDoc(workspaceId: string, hostDocId: string) {
+    await this.contentIndex?.enqueue({
+      workspaceId,
+      sourceType: "doc",
+      sourceId: hostDocId,
+    });
   }
-
-}
-
-/**
- * Matches docs whose body embeds the database at any depth. The id must be cast:
- * Postgres cannot infer the type of an untyped parameter inside jsonb_build_object.
- */
-export function docReferencesDatabase(databaseId: string) {
-  return sql`jsonb_path_exists(${docs.body},
-    '$.** ? (@.type == "databaseView" && @.attrs.databaseId == $databaseId)'::jsonpath,
-    jsonb_build_object('databaseId', ${databaseId}::text))`;
 }

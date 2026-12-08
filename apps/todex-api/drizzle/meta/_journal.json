@@ -386,6 +386,20 @@
       "when": 1795982401000,
       "tag": "0054_calendar_event_meeting_url",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796745600000,
+      "tag": "0055_knowledge_v2",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1796745601000,
+      "tag": "0056_doc_folder_tree",
+      "breakpoints": true
     }
   ]
 }

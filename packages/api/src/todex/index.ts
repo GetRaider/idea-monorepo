@@ -2,34 +2,30 @@ export {
   KnowledgePropertyTypeSchema,
   KnowledgeCellValueSchema,
   KnowledgePropertySchema,
-  KnowledgeRowSchema,
+  KnowledgeDatabaseDocSchema,
   KnowledgeSortSchema,
   KnowledgeFilterSchema,
   KnowledgeViewSchema,
   KnowledgeDatabaseSchema,
-  KnowledgeDatabasePageSchema,
-  UpdateKnowledgeDatabasePageSchema,
   CreateKnowledgeDatabaseSchema,
   RenameKnowledgeDatabaseSchema,
   CreateKnowledgePropertySchema,
   UpdateKnowledgePropertySchema,
-  PatchKnowledgeCellSchema,
+  KnowledgePropertyValuesSchema,
   UpdateKnowledgeViewSchema,
 } from "./knowledge-database.ts";
 export type {
   KnowledgePropertyType,
   KnowledgeCellValue,
   KnowledgeProperty,
-  KnowledgeRow,
+  KnowledgeDatabaseDoc,
   KnowledgeView,
   KnowledgeDatabase,
-  KnowledgeDatabasePage,
-  UpdateKnowledgeDatabasePage,
   CreateKnowledgeDatabase,
   RenameKnowledgeDatabase,
   CreateKnowledgeProperty,
   UpdateKnowledgeProperty,
-  PatchKnowledgeCell,
+  KnowledgePropertyValues,
   UpdateKnowledgeView,
 } from "./knowledge-database.ts";
 export {
@@ -99,12 +95,14 @@ export type {
 } from "./space-folder.ts";
 export {
   CreateDocFolderBodySchema,
+  DeleteDocFolderPreviewSchema,
   DocFolderSchema,
   ListDocFoldersQuerySchema,
   UpdateDocFolderBodySchema,
 } from "./doc-folder.ts";
 export type {
   CreateDocFolderBody,
+  DeleteDocFolderPreview,
   DocFolder,
   ListDocFoldersQuery,
   UpdateDocFolderBody,
@@ -488,3 +486,5 @@ export type {
   TimeOverview,
   TimeOverviewQuery,
 } from "./time-overview.ts";
+export { applyKnowledgeView } from "./knowledge-query.ts";
+export type { KnowledgeViewItem } from "./knowledge-query.ts";

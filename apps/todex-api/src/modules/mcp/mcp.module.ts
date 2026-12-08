@@ -4,6 +4,9 @@ import { ChunksRepository } from "../agent/chunks/chunks.repository";
 import { EMBEDDING_CLIENT } from "../agent/llm/embedding-client";
 import { OpenAiCompatibleEmbeddingClient } from "../agent/llm/openai-compatible-embedding-client";
 import { DocsModule } from "../docs/docs.module";
+import { FoldersModule } from "../folders/folders.module";
+import { KnowledgeDatabasesModule } from "../knowledge-databases/knowledge-databases.module";
+import { KnowledgeToolHandler } from "../agent/tools/knowledge-tool-handler";
 import { RelationsModule } from "../relations/relations.module";
 import { EpicsModule } from "../epics/epics.module";
 import { SpacesModule } from "../spaces/spaces.module";
@@ -15,7 +18,15 @@ import { McpHttp } from "./mcp-http";
 import { TaskContextService } from "./task-context.service";
 
 @Module({
-  imports: [DocsModule, TasksModule, SpacesModule, EpicsModule, RelationsModule],
+  imports: [
+    DocsModule,
+    FoldersModule,
+    KnowledgeDatabasesModule,
+    TasksModule,
+    SpacesModule,
+    EpicsModule,
+    RelationsModule,
+  ],
   providers: [
     ChunksRepository,
     OpenAiCompatibleEmbeddingClient,
@@ -25,6 +36,7 @@ import { TaskContextService } from "./task-context.service";
     },
     ExecutionResultsService,
     KnowledgeSearch,
+    KnowledgeToolHandler,
     TaskContextService,
     McpAuthService,
     McpHttp,

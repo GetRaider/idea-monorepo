@@ -1,7 +1,11 @@
 "use client";
 
 import { mergeAttributes, Node } from "@tiptap/core";
-import { NodeViewWrapper, ReactNodeViewRenderer, type NodeViewProps } from "@tiptap/react";
+import {
+  NodeViewWrapper,
+  ReactNodeViewRenderer,
+  type NodeViewProps,
+} from "@tiptap/react";
 
 import { KnowledgeDatabaseTable } from "./knowledge-database-table";
 
@@ -17,11 +21,13 @@ export const KnowledgeDatabaseNode = Node.create({
     return {
       databaseId: {
         default: "",
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-knowledge-database-id"),
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-knowledge-database-id"),
       },
       viewId: {
         default: "",
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-knowledge-view-id"),
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-knowledge-view-id"),
       },
     };
   },
@@ -31,10 +37,13 @@ export const KnowledgeDatabaseNode = Node.create({
   },
 
   renderHTML({ HTMLAttributes, node }) {
-    return ["div", mergeAttributes(HTMLAttributes, {
-      "data-knowledge-database-id": node.attrs.databaseId,
-      "data-knowledge-view-id": node.attrs.viewId,
-    })];
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, {
+        "data-knowledge-database-id": node.attrs.databaseId,
+        "data-knowledge-view-id": node.attrs.viewId,
+      }),
+    ];
   },
 
   addNodeView() {
@@ -42,14 +51,20 @@ export const KnowledgeDatabaseNode = Node.create({
   },
 });
 
-function KnowledgeDatabaseView({ node }: NodeViewProps) {
+function KnowledgeDatabaseView({ node, deleteNode }: NodeViewProps) {
   const databaseId = String(node.attrs.databaseId ?? "");
   return (
     <NodeViewWrapper as="div" className="my-6" contentEditable={false}>
-      {databaseId ? <KnowledgeDatabaseTable databaseId={databaseId} /> :
+      {databaseId ? (
+        <KnowledgeDatabaseTable
+          databaseId={databaseId}
+          onDeleted={deleteNode}
+        />
+      ) : (
         <div className="rounded-md border border-border p-3 text-sm text-muted-foreground">
           Missing database reference
-        </div>}
+        </div>
+      )}
     </NodeViewWrapper>
   );
 }

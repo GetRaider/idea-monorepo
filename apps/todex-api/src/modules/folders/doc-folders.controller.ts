@@ -49,6 +49,14 @@ export class DocFoldersController {
     return this.folders.create(request.workspaceId, body);
   }
 
+  @Get(":id/delete-preview")
+  async deletePreview(
+    @Req() request: WorkspaceRequest,
+    @Param("id") folderId: string,
+  ) {
+    return this.folders.deletePreview(request.workspaceId, folderId);
+  }
+
   @Patch(":id")
   async update(
     @Req() request: WorkspaceRequest,

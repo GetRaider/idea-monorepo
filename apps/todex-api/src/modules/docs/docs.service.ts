@@ -27,6 +27,7 @@ import type {
   DocMentionRef,
   DocPlainText,
   GoalDocBody,
+  KnowledgeCellValue,
   ListDocsQuery,
   ProseDoc,
   UpdateCommonDocBody,
@@ -41,7 +42,6 @@ import {
   docs,
   knowledgeDatabases,
   knowledgeDatabaseProperties,
-  knowledgeDatabaseRows,
   docTasks,
   epics,
   spaces,
@@ -49,11 +49,36 @@ import {
   workspaces,
 } from "../../db/schema";
 import type { DocRow } from "../../db/schema";
+import { validateKnowledgeCell } from "../knowledge-databases/knowledge-cell";
 import { mapDoc, mapDocSummary } from "../../db/mappers";
 import { planningProgress } from "../epics/progress";
 import { ContentIndexQueue } from "../content-index/content-index.queue";
 import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
+
+/** A host doc's databases and their docs follow it to another Space. */
+export async function moveHostedDatabases(
+  tx: Pick<NodePgDatabase, "select" | "update">,
+  hostDocIds: string[],
+  spaceId: string,
+) {
+  if (hostDocIds.length === 0) return;
+  const hosted = await tx
+    .update(knowledgeDatabases)
+    .set({ spaceId })
+    .where(inArray(knowledgeDatabases.hostDocId, hostDocIds))
+    .returning({ id: knowledgeDatabases.id });
+  if (hosted.length === 0) return;
+  await tx
+    .update(docs)
+    .set({ spaceId })
+    .where(
+      inArray(
+        docs.databaseId,
+        hosted.map((database) => database.id),
+      ),
+    );
+}
 
 @Injectable()
 export class DocsService {
@@ -69,6 +94,7 @@ export class DocsService {
     if (query.type) filters.push(eq(docs.type, query.type));
     if (query.spaceId) filters.push(eq(docs.spaceId, query.spaceId));
     if (query.folderId) filters.push(eq(docs.folderId, query.folderId));
+    if (query.databaseId) filters.push(eq(docs.databaseId, query.databaseId));
 
     const rows = await this.db
       .select({
@@ -76,6 +102,8 @@ export class DocsService {
         workspaceId: docs.workspaceId,
         spaceId: docs.spaceId,
         folderId: docs.folderId,
+        databaseId: docs.databaseId,
+        properties: docs.properties,
         type: docs.type,
         docKey: docs.docKey,
         title: docs.title,
@@ -90,8 +118,22 @@ export class DocsService {
       row.type === DocType.GOAL ? [row.id] : [],
     );
     const progressByGoalId = await this.progressByGoal(goalIds);
+    const hostIds = new Set(
+      rows.length === 0
+        ? []
+        : (
+            await this.db
+              .selectDistinct({ id: knowledgeDatabases.hostDocId })
+              .from(knowledgeDatabases)
+              .where(eq(knowledgeDatabases.workspaceId, workspaceId))
+          ).map((row) => row.id),
+    );
     return rows.map((row) =>
-      mapDocSummary(row, progressByGoalId.get(row.id) ?? null),
+      mapDocSummary(
+        row,
+        progressByGoalId.get(row.id) ?? null,
+        hostIds.has(row.id),
+      ),
     );
   }
 
@@ -102,11 +144,20 @@ export class DocsService {
     return mapDoc(row, linkedTaskIds);
   }
 
-  async create(workspaceId: string, body: CreateDocBody) {
-    await this.requireSpace(workspaceId, body.spaceId);
+  /** placement puts the new doc inside a database instead of the folder tree. */
+  async create(
+    workspaceId: string,
+    body: CreateDocBody,
+    placement?: DatabasePlacement,
+  ) {
+    const spaceId = body.spaceId ?? (await this.inboxId(workspaceId));
+    await this.requireSpace(workspaceId, spaceId);
+    if (placement && body.folderId) {
+      throw new BadRequestException("A database doc cannot be in a folder");
+    }
     const folderId = body.folderId ?? null;
     if (folderId) {
-      await this.requireDocsFolder(workspaceId, folderId, body.spaceId);
+      await this.requireDocsFolder(workspaceId, folderId, spaceId);
     }
 
     const linkedTaskIds =
@@ -137,8 +188,10 @@ export class DocsService {
       await tx.insert(docs).values({
         id: docId,
         workspaceId,
-        spaceId: body.spaceId,
+        spaceId,
         folderId,
+        databaseId: placement?.databaseId ?? null,
+        position: placement?.position ?? 0,
         type: body.type,
         docKey: formatDocKey(workspace.docSeq),
         title: body.title,
@@ -163,6 +216,20 @@ export class DocsService {
     if (existing.type === DocType.COMMON && body.linkedTaskIds) {
       throw new BadRequestException("Common docs cannot link tasks");
     }
+
+    if (existing.databaseId) {
+      if (body.spaceId !== undefined && body.spaceId !== existing.spaceId) {
+        throw new BadRequestException("A database doc moves with its database");
+      }
+      if (body.folderId) {
+        throw new BadRequestException("A database doc cannot be in a folder");
+      }
+    } else if (body.properties) {
+      throw new BadRequestException("Only database docs have properties");
+    }
+    const properties = body.properties
+      ? await this.mergeProperties(existing, body.properties)
+      : null;
 
     const nextSpaceId = body.spaceId ?? existing.spaceId;
     if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
@@ -189,9 +256,13 @@ export class DocsService {
             ? { folderId }
             : {}),
           ...(stored ? { body: stored.body, plainText: stored.plainText } : {}),
+          ...(properties ? { properties } : {}),
           updatedAt: new Date(),
         })
         .where(eq(docs.id, existing.id));
+      if (nextSpaceId !== existing.spaceId) {
+        await moveHostedDatabases(tx, [existing.id], nextSpaceId);
+      }
       if (stored) await this.writeMentions(tx, existing.id, stored.mentions);
       if (body.linkedTaskIds) {
         await this.writeLinkedTasks(tx, existing.id, body.linkedTaskIds);
@@ -203,16 +274,97 @@ export class DocsService {
     return this.get(workspaceId, docId);
   }
 
+  /** Deleting a host doc also deletes its databases and their docs (FK cascade). */
   async remove(workspaceId: string, docId: string) {
     const existing = await this.requireInWorkspace(workspaceId, docId);
-    await this.db.transaction(async (tx) => {
+    const removedIds = await this.db.transaction(async (tx) => {
+      const hosted = await tx
+        .select({ id: docs.id })
+        .from(docs)
+        .innerJoin(knowledgeDatabases, eq(knowledgeDatabases.id, docs.databaseId))
+        .where(eq(knowledgeDatabases.hostDocId, existing.id));
+      const ids = [existing.id, ...hosted.map((row) => row.id)];
       await this.relations.deleteTouching(tx, workspaceId, [
-        { type: RelationEntityType.DOC, ids: [existing.id] },
+        { type: RelationEntityType.DOC, ids },
       ]);
       await tx.delete(docs).where(eq(docs.id, existing.id));
+      return ids;
     });
     await this.workspaceService.bumpUpdatedAt(workspaceId);
-    await this.scheduleIndex(workspaceId, docId, true);
+    for (const id of removedIds) await this.scheduleIndex(workspaceId, id, true);
+  }
+
+  /**
+   * Where a doc lives and what it holds, by name: "Space / Folder / …" (for a
+   * database doc, through its host doc and database), its property values and
+   * the databases it hosts.
+   */
+  async describe(workspaceId: string, docId: string): Promise<DocDescription> {
+    const row = await this.requireInWorkspace(workspaceId, docId);
+    const [space] = await this.db
+      .select({ name: spaces.name })
+      .from(spaces)
+      .where(eq(spaces.id, row.spaceId))
+      .limit(1);
+    const path = [space?.name ?? "Space"];
+    let properties: Record<string, KnowledgeCellValue> = {};
+    let folderId = row.folderId;
+    if (row.databaseId) {
+      const [database] = await this.db
+        .select({ name: knowledgeDatabases.name, host: docs })
+        .from(knowledgeDatabases)
+        .innerJoin(docs, eq(docs.id, knowledgeDatabases.hostDocId))
+        .where(eq(knowledgeDatabases.id, row.databaseId))
+        .limit(1);
+      folderId = database?.host.folderId ?? null;
+      const definitions = await this.db
+        .select()
+        .from(knowledgeDatabaseProperties)
+        .where(eq(knowledgeDatabaseProperties.databaseId, row.databaseId))
+        .orderBy(asc(knowledgeDatabaseProperties.position));
+      properties = Object.fromEntries(
+        definitions
+          .filter((definition) => definition.type !== "title")
+          .map((definition) => [
+            definition.name,
+            row.properties[definition.id] ?? null,
+          ]),
+      );
+      path.push(
+        ...(await this.folderNames(folderId)),
+        ...(database ? [database.host.title, database.name] : []),
+      );
+    } else {
+      path.push(...(await this.folderNames(folderId)));
+    }
+    path.push(row.title);
+
+    const hosted = await this.db
+      .select()
+      .from(knowledgeDatabases)
+      .where(eq(knowledgeDatabases.hostDocId, row.id))
+      .orderBy(asc(knowledgeDatabases.createdAt));
+    const databases = [];
+    for (const database of hosted) {
+      const [names, [stats]] = await Promise.all([
+        this.db
+          .select({ name: knowledgeDatabaseProperties.name })
+          .from(knowledgeDatabaseProperties)
+          .where(eq(knowledgeDatabaseProperties.databaseId, database.id))
+          .orderBy(asc(knowledgeDatabaseProperties.position)),
+        this.db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(docs)
+          .where(eq(docs.databaseId, database.id)),
+      ]);
+      databases.push({
+        id: database.id,
+        name: database.name,
+        docCount: stats?.count ?? 0,
+        properties: names.map((item) => item.name),
+      });
+    }
+    return { path: path.join(" / "), properties, databases };
   }
 
   async readIndexText(
@@ -225,50 +377,22 @@ export class DocsService {
       .where(and(eq(docs.id, docId), eq(docs.workspaceId, workspaceId)))
       .limit(1);
     if (!row) return null;
-    const parts = [row.plainText.content, row.plainText.why].filter(
-      (part): part is string => Boolean(part),
-    );
-    if (row.type === DocType.COMMON) {
-      const body = row.body as CommonDocBody;
-      const ids = new Set<string>();
-      const walk = (nodes: ProseDoc["content"]): void => {
-        for (const node of nodes ?? []) {
-          const id = node.type === "databaseView" ? node.attrs?.databaseId : null;
-          if (typeof id === "string" && ids.size < 5) ids.add(id);
-          walk(node.content);
-        }
-      };
-      walk(body.content.content);
-      for (const databaseId of ids) {
-        const [database] = await this.db.select().from(knowledgeDatabases)
-          .where(and(eq(knowledgeDatabases.id, databaseId),
-            eq(knowledgeDatabases.workspaceId, workspaceId))).limit(1);
-        if (!database) continue;
-        const [properties, records] = await Promise.all([
-          this.db.select().from(knowledgeDatabaseProperties)
-            .where(eq(knowledgeDatabaseProperties.databaseId, databaseId))
-            .orderBy(asc(knowledgeDatabaseProperties.position)),
-          this.db.select().from(knowledgeDatabaseRows)
-            .where(eq(knowledgeDatabaseRows.databaseId, databaseId))
-            .orderBy(asc(knowledgeDatabaseRows.position)).limit(30),
-        ]);
-        const fields = properties.slice(0, 20);
-        const lines = [
-          `Database: ${database.name}`,
-          fields.map((p) => `${p.name} (${p.type})`).join(" | "),
-          ...records.map((record) => {
-            const propertyText = fields.map((p) => {
-              const cell = record.cells[p.id];
-              return (Array.isArray(cell) ? cell.join(", ") : String(cell ?? ""))
-                .replace(/[\r\n|]/g, " ").slice(0, 120);
-            }).join(" | ");
-            const pageText = projectProse(record.content, () => true, () => "")
-              .plainText.slice(0, 350);
-            return pageText ? `${propertyText}\n${pageText}` : propertyText;
-          }),
-        ];
-        parts.push(lines.join("\n").slice(0, 4000));
-      }
+    const description = await this.describe(workspaceId, row.id);
+    const parts = [
+      `Path: ${description.path}`,
+      ...Object.entries(description.properties)
+        .filter(([, value]) => value !== null && value !== "")
+        .map(([name, value]) =>
+          `${name}: ${Array.isArray(value) ? value.join(", ") : String(value)}`,
+        ),
+      row.plainText.content,
+      row.plainText.why,
+    ].filter((part): part is string => Boolean(part));
+    for (const database of description.databases) {
+      parts.push(
+        `Database: ${database.name} (${database.docCount} docs)\n` +
+          `Properties: ${database.properties.join(", ")}`,
+      );
     }
     if (row.type === DocType.GOAL) {
       const body = readGoalDocBody(row.body);
@@ -305,6 +429,24 @@ export class DocsService {
     return progress;
   }
 
+  private async folderNames(folderId: string | null) {
+    const names: string[] = [];
+    const seen = new Set<string>();
+    let current = folderId;
+    while (current && !seen.has(current)) {
+      seen.add(current);
+      const [folder] = await this.db
+        .select({ name: docFolders.name, parentId: docFolders.parentId })
+        .from(docFolders)
+        .where(eq(docFolders.id, current))
+        .limit(1);
+      if (!folder) break;
+      names.unshift(folder.name);
+      current = folder.parentId;
+    }
+    return names;
+  }
+
   private async scheduleIndex(
     workspaceId: string,
     docId: string,
@@ -316,6 +458,27 @@ export class DocsService {
       sourceId: docId,
       removed,
     });
+  }
+
+  private async mergeProperties(
+    existing: DocRow,
+    patch: Record<string, KnowledgeCellValue>,
+  ) {
+    const definitions = await this.db
+      .select()
+      .from(knowledgeDatabaseProperties)
+      .where(eq(knowledgeDatabaseProperties.databaseId, existing.databaseId!));
+    const byId = new Map(definitions.map((item) => [item.id, item]));
+    const next = { ...existing.properties };
+    for (const [propertyId, value] of Object.entries(patch)) {
+      const definition = byId.get(propertyId);
+      if (!definition) throw new BadRequestException("Unknown property");
+      if (definition.type === "title") {
+        throw new BadRequestException("Rename the doc to change its Name");
+      }
+      next[propertyId] = validateKnowledgeCell(definition, value);
+    }
+    return next;
   }
 
   private mergeBody(existing: DocRow, patch: unknown): DocBody | null {
@@ -475,6 +638,16 @@ export class DocsService {
       .where(eq(docFolders.id, existing.folderId))
       .limit(1);
     return folder?.spaceId === nextSpaceId ? existing.folderId : null;
+  }
+
+  private async inboxId(workspaceId: string) {
+    const [inbox] = await this.db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(and(eq(spaces.workspaceId, workspaceId), eq(spaces.isInbox, true)))
+      .limit(1);
+    if (!inbox) throw new BadRequestException("This workspace has no Inbox");
+    return inbox.id;
   }
 
   private async requireInWorkspace(workspaceId: string, docId: string) {
@@ -691,3 +864,19 @@ function formatDocKey(sequence: number) {
   return `D-${sequence}`;
 }
 type DocsWriter = NodePgDatabase;
+
+interface DatabasePlacement {
+  databaseId: string;
+  position: number;
+}
+
+export interface DocDescription {
+  path: string;
+  properties: Record<string, KnowledgeCellValue>;
+  databases: {
+    id: string;
+    name: string;
+    docCount: number;
+    properties: string[];
+  }[];
+}

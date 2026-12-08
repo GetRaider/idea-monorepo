@@ -344,15 +344,15 @@
   .knowledge-doc-editor .knowledge-db-shell .knowledge-db-grid th,
   .knowledge-doc-editor .knowledge-db-shell .knowledge-db-grid td {
     min-width: 145px;
-    border-bottom: 1px solid var(--border);
-    border-right: 1px solid var(--border);
+    border-bottom: 1px solid #1f1f1f;
+    border-right: 1px solid #1f1f1f;
     padding: 0;
     vertical-align: middle;
     background: transparent;
   }
 
   .knowledge-doc-editor .knowledge-db-shell .knowledge-db-grid th {
-    background: #1c1c1c;
+    background: transparent;
   }
 
   .knowledge-doc-editor .knowledge-db-shell .knowledge-db-grid th:last-child,
@@ -411,6 +411,21 @@
     font-size: 0.75rem;
   }
 
+  .knowledge-db-chip {
+    display: inline-flex;
+    max-width: 100%;
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: 0.25rem;
+    background: #333333;
+    color: #e5e5e5;
+    padding: 0.125rem 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
   .knowledge-db-input {
     border: 1px solid var(--border);
     border-radius: 0.375rem;
@@ -425,8 +440,8 @@
 
   .knowledge-db-input:focus,
   .knowledge-db-cell:focus {
-    border-color: #777;
-    outline: 1px solid #777;
+    border-color: #3a3a3a;
+    outline: 1px solid #3a3a3a;
     outline-offset: -1px;
   }
 
@@ -441,6 +456,17 @@
     color: var(--foreground);
     font-size: 0.8125rem;
     outline: none;
+  }
+
+  .knowledge-db-cell[type="number"] {
+    appearance: textfield;
+    -moz-appearance: textfield;
+  }
+
+  .knowledge-db-cell::-webkit-outer-spin-button,
+  .knowledge-db-cell::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
   }
 
   .knowledge-db-cell::placeholder {

@@ -121,7 +121,7 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
   - Reduced motion: dialogs open/close instantly
   - Unit test for `usePresence`: calls `onExited` on `animationend`, and on fallback timeout when no animation
 - Verify: `pnpm turbo run lint typecheck test --filter=@repo/ui --filter=todex-web --filter=take-and-do --filter=todex-landing`, then manual check in `pnpm --filter todex-web dev`
-- Status: todo
+- Status: done
 
 ### Slice 2: Controls feel soft
 

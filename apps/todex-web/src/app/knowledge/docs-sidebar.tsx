@@ -14,6 +14,7 @@ import {
   Button,
   Dialog,
   DialogActions,
+  DialogCancelButton,
   Input,
   Label,
   Tooltip,
@@ -255,9 +256,7 @@ function CreateKnowledgeDialog({ onClose }: { onClose: () => void }) {
           </Field>
         ) : null}
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isSubmitting || !canSubmit}>
             Create
           </Button>

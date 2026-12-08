@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, DialogActions, Input, Label } from "@repo/ui";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogCancelButton,
+  Input,
+  Label,
+} from "@repo/ui";
 
 /** Names a new section or renames one. */
 export function SectionNameDialog({
@@ -45,9 +52,7 @@ export function SectionNameDialog({
           />
         </div>
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isPending || !trimmed}>
             {isNew ? "Create" : "Save"}
           </Button>

@@ -5,6 +5,7 @@ import {
   Button,
   Dialog,
   DialogActions,
+  DialogCancelButton,
   Input,
   Label,
   Select,
@@ -128,9 +129,7 @@ export function CounterFormDialog({
           <SpaceColorPicker value={color} onChange={setColor} />
         </div>
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isPending || !isValid}>
             {counter ? "Save" : "Create"}
           </Button>

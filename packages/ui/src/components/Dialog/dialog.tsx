@@ -1,8 +1,12 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
+  type ComponentProps,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useEffect,
   useId,
   useMemo,
@@ -11,7 +15,9 @@ import {
 import { createPortal } from "react-dom";
 
 import { cn } from "../../lib/cn";
+import { usePresence } from "../../lib/use-presence";
 import type { UiProps } from "../../lib/ui-props";
+import { Button } from "../Button/Button.component";
 
 function CloseIcon({
   size = 16,
@@ -61,7 +67,7 @@ export function DialogOverlay({ className, ref, ...props }: UiProps<"div">) {
     <div
       ref={ref}
       className={cn(
-        "fixed inset-0 z-[4000] flex items-center justify-center bg-black/40 p-5 backdrop-blur-md sm:p-5 max-[600px]:p-2.5",
+        "fixed inset-0 z-[4000] flex items-center justify-center bg-black/40 p-5 backdrop-blur-md data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:ease-out-soft data-[state=closed]:ease-in-soft duration-base fill-mode-both sm:p-5 max-[600px]:p-2.5",
         className,
       )}
       {...props}
@@ -91,7 +97,7 @@ export function DialogContainer({
         ...(minHeight !== undefined ? { minHeight } : {}),
       }}
       className={cn(
-        "flex max-h-[90vh] w-full flex-col overflow-y-auto rounded-xl border border-white/10 bg-zinc-950/95 p-6 shadow-2xl backdrop-blur-xl max-[600px]:max-h-[95vh] max-[600px]:rounded-lg",
+        "flex max-h-[90vh] w-full flex-col overflow-y-auto rounded-xl border border-white/10 bg-zinc-950/95 p-6 shadow-2xl backdrop-blur-xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 data-[state=open]:slide-in-from-bottom-2 data-[state=closed]:slide-out-to-bottom-2 data-[state=open]:ease-out-soft data-[state=closed]:ease-in-soft duration-base fill-mode-both max-[600px]:max-h-[95vh] max-[600px]:rounded-lg",
         className,
       )}
       {...props}
@@ -213,6 +219,39 @@ export function ConfirmDangerBtn({
   );
 }
 
+const DialogCloseContext = createContext<(() => void) | null>(null);
+
+export function useDialogClose() {
+  const requestClose = useContext(DialogCloseContext);
+  if (!requestClose) {
+    throw new Error("useDialogClose must be used within Dialog");
+  }
+  return requestClose;
+}
+
+export function DialogCancelButton({
+  children = "Cancel",
+  type = "button",
+  variant = "ghost",
+  onClick,
+  ...props
+}: DialogCancelButtonProps) {
+  const requestClose = useDialogClose();
+  return (
+    <Button
+      type={type}
+      variant={variant}
+      onClick={(event) => {
+        onClick?.(event);
+        if (!event.defaultPrevented) requestClose();
+      }}
+      {...props}
+    >
+      {children}
+    </Button>
+  );
+}
+
 export function Dialog({
   title,
   subtitle,
@@ -224,9 +263,16 @@ export function Dialog({
 }: DialogProps) {
   const titleId = useId();
   const subtitleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  const dialogRef = useRef<{ node: HTMLDivElement | null }>({ node: null });
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const presence = usePresence({
+    onExited: () => onCloseRef.current(),
+    exitMs: DIALOG_EXIT_MS,
+  });
+  const { requestClose, ref: presenceRef, state } = presence;
+  const requestCloseRef = useRef(requestClose);
+  requestCloseRef.current = requestClose;
 
   const focusSelectors = useMemo(
     () =>
@@ -234,12 +280,12 @@ export function Dialog({
     [],
   );
 
-  const handleOverlayClick = (e: MouseEvent<HTMLDivElement>) => {
-    if (e.target === e.currentTarget) onClose();
+  const handleOverlayClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target === event.currentTarget) requestClose();
   };
 
   useEffect(() => {
-    const dialogEl = dialogRef.current;
+    const dialogEl = dialogRef.current.node;
     if (!dialogEl) return;
 
     const prevFocused = document.activeElement as HTMLElement | null;
@@ -263,13 +309,13 @@ export function Dialog({
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
         e.preventDefault();
-        onCloseRef.current();
+        requestCloseRef.current();
         return;
       }
 
       if (e.key !== "Tab") return;
 
-      const root = dialogRef.current;
+      const root = dialogRef.current.node;
       if (!root) return;
 
       const focusables = Array.from(
@@ -310,41 +356,54 @@ export function Dialog({
     };
   }, [focusSelectors]);
 
+  const setDialogNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      dialogRef.current.node = node;
+      presenceRef(node);
+    },
+    [presenceRef],
+  );
+
   const dialogTree = (
-    <DialogOverlay onClick={handleOverlayClick}>
-      <DialogContainer
-        ref={dialogRef}
-        onClick={(e) => e.stopPropagation()}
-        maxWidth={maxWidth}
-        minHeight={minHeight}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={subtitle ? subtitleId : undefined}
-        tabIndex={-1}
-      >
-        <DialogHeader>
-          <div className="min-w-0 flex-1">
-            <DialogTitle id={titleId}>{title}</DialogTitle>
-            {subtitle && (
-              <DialogSubtitle id={subtitleId}>{subtitle}</DialogSubtitle>
+    <DialogCloseContext.Provider value={requestClose}>
+      <DialogOverlay data-state={state} onClick={handleOverlayClick}>
+        <DialogContainer
+          ref={setDialogNode}
+          data-state={state}
+          onClick={(event) => event.stopPropagation()}
+          maxWidth={maxWidth}
+          minHeight={minHeight}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={titleId}
+          aria-describedby={subtitle ? subtitleId : undefined}
+          tabIndex={-1}
+        >
+          <DialogHeader>
+            <div className="min-w-0 flex-1">
+              <DialogTitle id={titleId}>{title}</DialogTitle>
+              {subtitle && (
+                <DialogSubtitle id={subtitleId}>{subtitle}</DialogSubtitle>
+              )}
+            </div>
+            {showCloseButton && (
+              <DialogCloseButton onClick={requestClose} aria-label="Close">
+                <CloseIcon />
+              </DialogCloseButton>
             )}
-          </div>
-          {showCloseButton && (
-            <DialogCloseButton onClick={onClose}>
-              <CloseIcon />
-            </DialogCloseButton>
-          )}
-        </DialogHeader>
-        <DialogBody>{children}</DialogBody>
-      </DialogContainer>
-    </DialogOverlay>
+          </DialogHeader>
+          <DialogBody>{children}</DialogBody>
+        </DialogContainer>
+      </DialogOverlay>
+    </DialogCloseContext.Provider>
   );
 
   if (typeof document === "undefined") return null;
 
   return createPortal(dialogTree, document.body);
 }
+
+const DIALOG_EXIT_MS = 200;
 
 interface DialogProps {
   title: string;
@@ -355,3 +414,5 @@ interface DialogProps {
   maxWidth?: number;
   minHeight?: number;
 }
+
+type DialogCancelButtonProps = ComponentProps<typeof Button>;

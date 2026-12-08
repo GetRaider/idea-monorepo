@@ -1,7 +1,14 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { Button, Dialog, DialogActions, Label, Textarea } from "@repo/ui";
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogCancelButton,
+  Label,
+  Textarea,
+} from "@repo/ui";
 import { COUNTER_SKIP_REASON_MAX_LENGTH } from "@repo/api/todex";
 
 import { formatLocalDate } from "./counter-helpers";
@@ -41,9 +48,7 @@ export function SkipDialog({
           onChange={(event) => setReason(event.target.value)}
         />
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isPending || !reason.trim()}>
             Skip
           </Button>

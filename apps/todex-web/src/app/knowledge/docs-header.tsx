@@ -7,6 +7,7 @@ import {
   Button,
   Dialog,
   DialogActions,
+  DialogCancelButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -183,9 +184,7 @@ function CreateKnowledgeItemDialog({
           </div>
         ) : null}
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isSubmitting || !canSubmit}>
             Create
           </Button>

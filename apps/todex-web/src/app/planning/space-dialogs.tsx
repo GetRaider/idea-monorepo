@@ -13,6 +13,7 @@ import {
   ConfirmDialog,
   Dialog,
   DialogActions,
+  DialogCancelButton,
   Input,
   Label,
   Select,
@@ -261,9 +262,7 @@ function CreateSpaceDialog({
           </Field>
         ) : null}
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isSubmitting || !name.trim()}>
             Create
           </Button>
@@ -314,9 +313,7 @@ function RenameSpaceDialog({
         </div>
         <SpaceColorPicker value={color} onChange={setColor} />
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isSubmitting || !name.trim()}>
             Save
           </Button>
@@ -363,9 +360,7 @@ function NameDialog({
           />
         </Field>
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isSubmitting || !name.trim()}>
             Save
           </Button>
@@ -424,9 +419,7 @@ function MoveBoardDialog({
           </Select>
         </Field>
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
+          <DialogCancelButton />
           <Button type="submit" disabled={isSubmitting}>
             Move
           </Button>

@@ -8,6 +8,8 @@
     "clean": "rm -rf dist && rm -rf .turbo",
     "clean:hard": "pnpm run clean && rm -rf node_modules",
     "lint": "eslint . --max-warnings 0",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
     "generate:component": "turbo gen react-component"
   },
   "exports": {
@@ -22,6 +24,8 @@
   "devDependencies": {
     "@repo/eslint-config": "workspace:*",
     "@repo/typescript-config": "workspace:*",
+    "@repo/vitest-config": "workspace:*",
+    "@testing-library/react": "catalog:",
     "@turbo/gen": "catalog:",
     "@types/eslint": "catalog:",
     "@types/node": "catalog:",
@@ -30,8 +34,10 @@
     "@types/styled-components": "catalog:",
     "eslint": "catalog:",
     "react": "catalog:",
+    "react-dom": "catalog:",
     "tailwindcss": "^3.4.17",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "vitest": "catalog:"
   },
   "dependencies": {
     "@radix-ui/react-checkbox": "catalog:",

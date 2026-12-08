@@ -1,11 +1,5 @@
 import styled from "styled-components";
-import {
-  Avatar,
-  Button,
-  DropdownMenu,
-  Link,
-  IconButton,
-} from "@radix-ui/themes";
+import { Link, IconButton } from "@radix-ui/themes";
 
 export const HeaderContainer = styled.header`
   position: sticky;

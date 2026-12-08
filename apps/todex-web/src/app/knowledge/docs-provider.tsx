@@ -82,6 +82,9 @@ export function DocsProvider({ children }: { children: ReactNode }) {
       search,
       isLoading:
         docsQuery.isLoading || spacesQuery.isLoading || foldersQuery.isLoading,
+      creatingDoc: createDoc.isPending,
+      creatingFolder: createFolder.isPending,
+      creatingSpace: createSpace.isPending,
     },
     actions: {
       setSearch,
@@ -110,6 +113,9 @@ interface DocsContextValue {
     folders: DocFolder[];
     search: string;
     isLoading: boolean;
+    creatingDoc: boolean;
+    creatingFolder: boolean;
+    creatingSpace: boolean;
   };
   actions: {
     setSearch: (search: string) => void;

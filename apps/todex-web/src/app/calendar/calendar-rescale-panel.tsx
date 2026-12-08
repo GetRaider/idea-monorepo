@@ -48,10 +48,7 @@ export function CalendarRescalePanel() {
   }
 
   return (
-    <aside
-      className={PANEL_ASIDE}
-      aria-label="Rescale preview"
-    >
+    <aside className={PANEL_ASIDE} aria-label="Rescale preview">
       <PanelHeader
         title={`Rescale ${formatClock(rescaleWindowStart(rescale, new Date()))}–${formatClock(rescale.window.end)}`}
         closeLabel="Close rescale preview"
@@ -184,7 +181,8 @@ export function CalendarRescalePanel() {
             type="button"
             size="sm"
             variant="solid"
-            disabled={applyBlocked !== null || applying}
+            loading={applying}
+            disabled={applyBlocked !== null}
             title={applyBlocked ?? undefined}
             aria-describedby={applyBlocked ? "rescale-apply-note" : undefined}
             onClick={() => {
@@ -192,7 +190,7 @@ export function CalendarRescalePanel() {
               void applyRescale().finally(() => setApplying(false));
             }}
           >
-            {applying ? "Applying…" : "Apply"}
+            Apply
           </Button>
         </div>
       </div>

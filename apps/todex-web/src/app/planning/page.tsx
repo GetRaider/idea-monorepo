@@ -12,6 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
   Spinner,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import { toast } from "sonner";
@@ -101,29 +102,30 @@ export default function TasksRootPage() {
     setIsComposerOpen(true);
   }
 
+  const creatingEpic = createEpic.isPending;
+  const creatingGoal = createGoal.isPending;
+
   return (
     <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3">
       <div className="mb-6 flex items-center justify-between gap-4">
         <h1 className="text-2xl font-semibold tracking-tight">Planning</h1>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <NewButton
-              disabled={createGoal.isPending || createEpic.isPending}
-            />
+            <NewButton loading={creatingEpic || creatingGoal} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             <DropdownMenuItem onSelect={openComposer}>Task</DropdownMenuItem>
             <DropdownMenuItem
-              disabled={!inboxBoardId || createEpic.isPending}
+              disabled={!inboxBoardId || creatingEpic}
               onSelect={() => createEpic.mutate()}
             >
-              Epic
+              <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
             </DropdownMenuItem>
             <DropdownMenuItem
-              disabled={!inboxBoardId || createGoal.isPending}
+              disabled={!inboxBoardId || creatingGoal}
               onSelect={() => createGoal.mutate()}
             >
-              Goal
+              <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -402,6 +404,23 @@ const QUICK_ACCESS: QuickAccessItem[] = [
     match: () => true,
   },
 ];
+
+function PendingLabel({
+  pending,
+  children,
+}: {
+  pending: boolean;
+  children: string;
+}) {
+  return (
+    <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
+      <span className={pending ? "invisible" : undefined}>{children}</span>
+      {pending ? (
+        <SpinnerRing className="size-4 self-center justify-self-center border-2" />
+      ) : null}
+    </span>
+  );
+}
 
 type QuickAccess = "inbox" | "unscheduled" | "overdue" | "all";
 

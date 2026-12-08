@@ -47,11 +47,14 @@ export default function GoalsPage() {
       <div className="mb-6 flex items-center justify-between gap-4">
         <DocsBreadcrumb
           className="min-w-0"
-          crumbs={[{ label: "Planning", href: "/planning" }, { label: "Goals" }]}
+          crumbs={[
+            { label: "Planning", href: "/planning" },
+            { label: "Goals" },
+          ]}
         />
         <NewButton
           onClick={() => createGoal.mutate()}
-          disabled={createGoal.isPending}
+          loading={createGoal.isPending}
         />
       </div>
       {goalsQuery.isPending ? (
@@ -59,10 +62,7 @@ export default function GoalsPage() {
       ) : goalsQuery.isError ? (
         <p className="text-sm text-muted-foreground">Goals are unavailable.</p>
       ) : (
-        <GoalRows
-          goals={goals}
-          emptyLabel="No goals yet."
-        />
+        <GoalRows goals={goals} emptyLabel="No goals yet." />
       )}
     </section>
   );

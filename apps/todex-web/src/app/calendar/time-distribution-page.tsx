@@ -105,6 +105,7 @@ export function TimeDistributionPage() {
     },
     onError: (error) => toast.error(error.message),
   });
+  const savingDistribution = save.isPending;
 
   if (distributionQuery.isError || spacesQuery.isError) {
     return (
@@ -193,17 +194,18 @@ export function TimeDistributionPage() {
           <Button
             variant="ghost"
             size="sm"
-            disabled={!dirty || save.isPending}
+            disabled={!dirty || savingDistribution}
             onClick={() => setDraft(distributionQuery.data ?? null)}
           >
             Discard
           </Button>
           <Button
             size="sm"
-            disabled={!dirty || save.isPending}
+            loading={save.isPending}
+            disabled={!dirty}
             onClick={() => save.mutate(draft)}
           >
-            {save.isPending ? "Saving…" : "Save"}
+            Save
           </Button>
         </>
       }

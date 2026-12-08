@@ -192,6 +192,7 @@ function CreateKnowledgeDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const {
+    state: { creatingSpace },
     actions: { createSpace },
   } = useDocs();
   const [kind, setKind] = useState<"space" | "folder">("space");
@@ -257,7 +258,11 @@ function CreateKnowledgeDialog({ onClose }: { onClose: () => void }) {
         ) : null}
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isSubmitting || !canSubmit}>
+          <Button
+            type="submit"
+            loading={isSubmitting || creatingSpace}
+            disabled={!canSubmit}
+          >
             Create
           </Button>
         </DialogActions>

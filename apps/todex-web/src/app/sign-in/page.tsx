@@ -107,9 +107,9 @@ function DevLoginForm({ callbackPath }: { callbackPath: string }) {
         type="submit"
         variant="outline"
         className="w-full"
-        disabled={pending}
+        loading={pending}
       >
-        {pending ? "Signing in…" : "Sign in as test user"}
+        Sign in as test user
       </Button>
     </form>
   );

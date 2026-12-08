@@ -41,7 +41,7 @@ export function DocsCanvasHeader({
   trailing?: ReactNode;
 }) {
   const {
-    state: { spaces },
+    state: { spaces, creatingDoc, creatingFolder },
     actions: { createDoc, createFolder },
   } = useDocs();
   const router = useRouter();
@@ -65,7 +65,7 @@ export function DocsCanvasHeader({
           {showNew ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <NewButton />
+                <NewButton loading={creatingDoc || creatingFolder} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
@@ -185,7 +185,7 @@ function CreateKnowledgeItemDialog({
         ) : null}
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isSubmitting || !canSubmit}>
+          <Button type="submit" loading={isSubmitting} disabled={!canSubmit}>
             Create
           </Button>
         </DialogActions>

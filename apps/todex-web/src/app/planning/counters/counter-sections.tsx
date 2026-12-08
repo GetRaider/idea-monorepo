@@ -19,6 +19,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import type { Counter, CounterSection } from "@repo/api/todex";
@@ -164,6 +165,7 @@ export function CounterSections({
   function sectionMenu(group: CounterGroup) {
     if (renderAction || group.sectionId === null) return null;
     const sectionId = group.sectionId;
+    const deleting = sectionActions.remove.isPending;
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -188,10 +190,15 @@ export function CounterSections({
             Rename
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={sectionActions.remove.isPending}
+            disabled={deleting}
             onSelect={() => sectionActions.remove.mutate(sectionId)}
           >
-            Delete
+            <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
+              <span className={deleting ? "invisible" : undefined}>Delete</span>
+              {deleting ? (
+                <SpinnerRing className="size-4 self-center justify-self-center border-2" />
+              ) : null}
+            </span>
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>

@@ -18,6 +18,7 @@ import { cn } from "../../lib/cn";
 import { usePresence } from "../../lib/use-presence";
 import type { UiProps } from "../../lib/ui-props";
 import { Button } from "../Button/Button.component";
+import { SpinnerRing } from "../Spinner";
 
 function CloseIcon({
   size = 16,
@@ -203,19 +204,33 @@ export function ConfirmCancelBtn({
 export function ConfirmDangerBtn({
   className,
   type = "button",
+  pending = false,
+  disabled,
+  children,
   ref,
   ...props
-}: UiProps<"button">) {
+}: ConfirmDangerBtnProps) {
   return (
     <button
       ref={ref}
       type={type}
+      aria-busy={pending || undefined}
+      disabled={disabled || pending}
       className={cn(
         "cursor-pointer rounded-lg border-0 bg-red-900 px-5 py-2.5 text-sm font-medium text-[color:var(--text-primary,#e5e5e5)] transition-colors duration-200 hover:bg-red-950 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-900/50 disabled:cursor-not-allowed disabled:opacity-60 hover:disabled:bg-red-900",
         className,
       )}
       {...props}
-    />
+    >
+      {pending ? (
+        <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
+          <span className="invisible">{children}</span>
+          <SpinnerRing className="size-4 self-center justify-self-center border-2" />
+        </span>
+      ) : (
+        children
+      )}
+    </button>
   );
 }
 
@@ -416,3 +431,7 @@ interface DialogProps {
 }
 
 type DialogCancelButtonProps = ComponentProps<typeof Button>;
+
+interface ConfirmDangerBtnProps extends UiProps<"button"> {
+  pending?: boolean;
+}

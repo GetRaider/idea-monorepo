@@ -49,7 +49,7 @@ export function SkipDialog({
         />
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isPending || !reason.trim()}>
+          <Button type="submit" loading={isPending} disabled={!reason.trim()}>
             Skip
           </Button>
         </DialogActions>

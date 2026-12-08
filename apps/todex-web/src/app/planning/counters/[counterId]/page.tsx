@@ -81,7 +81,7 @@ function CounterCard({
             <Button
               size="sm"
               variant="ghost"
-              disabled={isPending}
+              loading={isPending}
               onClick={() =>
                 setStatus.mutate(isArchived ? "active" : "archived")
               }

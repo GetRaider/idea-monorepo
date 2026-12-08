@@ -5,14 +5,19 @@ import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatEstimation, parseEstimation, TaskStatus } from "@repo/api/todex";
 import type { ExecutionCurrent, Task } from "@repo/api/todex";
-import { buttonVariants, Checkbox, cn } from "@repo/ui";
+import { buttonVariants, Checkbox, SpinnerRing, cn } from "@repo/ui";
 import { toast } from "sonner";
 
 import { ChevronIcon, ExternalLinkIcon, LinkIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
-import { PriorityMenu, StatusMenu, PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
+import {
+  PriorityMenu,
+  StatusMenu,
+  PriorityGlyph,
+  StatusGlyph,
+} from "../planning/task-board.ui";
 import { DatePicker, EstimatePicker } from "../planning/task-pickers";
 import { TaskDescriptionEditor } from "../planning/task-description-editor";
 import {
@@ -81,10 +86,14 @@ export function ExecutionTaskDetails({ task }: { task: ExecutionCurrent }) {
               priority={loaded?.priority ?? task.priority}
               onSelect={(priority) => {
                 if (!loaded || priority === loaded.priority) return;
-                void todexClient.tasks.update(loaded.id, {
-                  priority,
-                  version: loaded.version,
-                }).then(refresh, () => toast.error("Could not update task priority"));
+                void todexClient.tasks
+                  .update(loaded.id, {
+                    priority,
+                    version: loaded.version,
+                  })
+                  .then(refresh, () =>
+                    toast.error("Could not update task priority"),
+                  );
               }}
             />
             <h3
@@ -157,8 +166,12 @@ export function ExecutionTaskDetails({ task }: { task: ExecutionCurrent }) {
                       <span className="flex items-center gap-2">
                         <StatusGlyph status={subtask.status} />
                         <PriorityGlyph priority={subtask.priority} />
-                        <span className="min-w-0 flex-1 truncate">{subtask.summary}</span>
-                        <span className="text-xs text-[#8f8f8c]">{formatEstimation(subtask.estimation)}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {subtask.summary}
+                        </span>
+                        <span className="text-xs text-[#8f8f8c]">
+                          {formatEstimation(subtask.estimation)}
+                        </span>
                       </span>
                     </li>
                   ))
@@ -299,14 +312,20 @@ function SubtaskRow({
   parentTaskKey: string;
   onSaved: () => void;
 }) {
-  const [estimationText, setEstimationText] = useState(formatEstimation(subtask.estimation));
+  const [estimationText, setEstimationText] = useState(
+    formatEstimation(subtask.estimation),
+  );
 
   useEffect(() => {
     setEstimationText(formatEstimation(subtask.estimation));
   }, [subtask.estimation]);
 
   const update = useMutation({
-    mutationFn: async (patch: Partial<Pick<Task, "status" | "priority" | "estimation" | "dueDate">>) => {
+    mutationFn: async (
+      patch: Partial<
+        Pick<Task, "status" | "priority" | "estimation" | "dueDate">
+      >,
+    ) => {
       if (patch.status !== undefined) {
         await saveTaskStatus(subtask, patch.status);
       } else {
@@ -323,24 +342,33 @@ function SubtaskRow({
     },
   });
 
+  const saving = update.isPending;
+
   return (
-    <li className="flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2 text-sm">
+    <li
+      className="relative flex flex-wrap items-center gap-x-2 gap-y-1.5 py-2 pr-6 text-sm"
+      aria-busy={saving || undefined}
+    >
       <Checkbox
         checked={subtask.status === TaskStatus.DONE}
-        disabled={update.isPending}
+        disabled={saving}
         aria-label={`Mark ${subtask.summary} done`}
-        onCheckedChange={() => update.mutate({ status: statusAfterDoneToggle(subtask.status) })}
+        onCheckedChange={() =>
+          update.mutate({ status: statusAfterDoneToggle(subtask.status) })
+        }
       />
       <StatusMenu
         status={subtask.status}
         onSelect={(status) => {
-          if (!update.isPending && status !== subtask.status) update.mutate({ status });
+          if (!update.isPending && status !== subtask.status)
+            update.mutate({ status });
         }}
       />
       <PriorityMenu
         priority={subtask.priority}
         onSelect={(priority) => {
-          if (!update.isPending && priority !== subtask.priority) update.mutate({ priority });
+          if (!update.isPending && priority !== subtask.priority)
+            update.mutate({ priority });
         }}
       />
       <span
@@ -374,19 +402,26 @@ function SubtaskRow({
         emptyLabel="Due"
         appearance="plain"
         value={isoToDateInput(subtask.dueDate)}
-        disabled={update.isPending}
+        disabled={saving}
         onChange={(value) => {
           update.mutate({ dueDate: dateInputToLocalDayStartIso(value) });
         }}
       />
       <Link
-        href={tasksUrlHelper.routing.buildBoardUrl(subtask.spaceId, subtask.taskKey, parentTaskKey)}
+        href={tasksUrlHelper.routing.buildBoardUrl(
+          subtask.spaceId,
+          subtask.taskKey,
+          parentTaskKey,
+        )}
         aria-label={`Open subtask ${subtask.summary} in Planning`}
         title="Open subtask in Planning"
         className="shrink-0 text-[#8f8f8c] hover:text-[#f2f2f0]"
       >
         <ExternalLinkIcon size={14} />
       </Link>
+      {saving ? (
+        <SpinnerRing className="absolute right-0 top-1/2 size-4 -translate-y-1/2 border-2" />
+      ) : null}
     </li>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Checkbox } from "@repo/ui";
+import { Checkbox, SpinnerRing } from "@repo/ui";
 import { toast } from "sonner";
 
 import { todexClient } from "@lib/todex-client";
@@ -26,6 +26,8 @@ export function CountersModuleSettings() {
       ),
   });
   const checked = preferences.data?.countersEnabled === true;
+  const saving = update.isPending;
+  const preferencesLoading = preferences.isPending;
 
   return (
     <section className="mt-6 max-w-lg rounded-xl border border-border p-4">
@@ -36,10 +38,14 @@ export function CountersModuleSettings() {
       <label className="mt-4 flex items-center gap-2 text-sm">
         <Checkbox
           checked={checked}
-          disabled={preferences.isPending || update.isPending}
+          disabled={preferencesLoading || saving}
+          aria-busy={saving || undefined}
           onCheckedChange={(value) => update.mutate(value === true)}
         />
         Show Counters
+        {saving ? (
+          <SpinnerRing className="size-4 border-2" aria-hidden />
+        ) : null}
       </label>
     </section>
   );

@@ -36,6 +36,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import { DocType, TaskStatus } from "@repo/api/todex";
@@ -524,6 +525,8 @@ export function TaskList() {
     () => [...new Set(tasks.map((task) => task.spaceId))],
     [tasks],
   );
+  const creatingEpic = createEpic.isPending;
+  const creatingGoal = createGoal.isPending;
 
   return (
     <StageNameProvider spaceIds={stageBoardIds}>
@@ -573,11 +576,8 @@ export function TaskList() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <NewButton
-                    disabled={
-                      !createBoardId ||
-                      createEpic.isPending ||
-                      createGoal.isPending
-                    }
+                    disabled={!createBoardId}
+                    loading={creatingEpic || creatingGoal}
                   />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -585,16 +585,16 @@ export function TaskList() {
                     Task
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={!spaceId || createEpic.isPending}
+                    disabled={!spaceId || creatingEpic}
                     onSelect={() => createEpic.mutate()}
                   >
-                    Epic
+                    <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={!spaceId || createGoal.isPending}
+                    disabled={!spaceId || creatingGoal}
                     onSelect={() => createGoal.mutate()}
                   >
-                    Goal
+                    <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1329,6 +1329,23 @@ class BoardPointerSensor extends PointerSensor {
       },
     },
   ];
+}
+
+function PendingLabel({
+  pending,
+  children,
+}: {
+  pending: boolean;
+  children: string;
+}) {
+  return (
+    <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
+      <span className={pending ? "invisible" : undefined}>{children}</span>
+      {pending ? (
+        <SpinnerRing className="size-4 self-center justify-self-center border-2" />
+      ) : null}
+    </span>
+  );
 }
 
 interface ViewSettingsMenuProps {

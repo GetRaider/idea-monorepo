@@ -263,7 +263,7 @@ function CreateSpaceDialog({
         ) : null}
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isSubmitting || !name.trim()}>
+          <Button type="submit" loading={isSubmitting} disabled={!name.trim()}>
             Create
           </Button>
         </DialogActions>
@@ -314,7 +314,7 @@ function RenameSpaceDialog({
         <SpaceColorPicker value={color} onChange={setColor} />
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isSubmitting || !name.trim()}>
+          <Button type="submit" loading={isSubmitting} disabled={!name.trim()}>
             Save
           </Button>
         </DialogActions>
@@ -361,7 +361,7 @@ function NameDialog({
         </Field>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isSubmitting || !name.trim()}>
+          <Button type="submit" loading={isSubmitting} disabled={!name.trim()}>
             Save
           </Button>
         </DialogActions>
@@ -420,7 +420,7 @@ function MoveBoardDialog({
         </Field>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isSubmitting}>
+          <Button type="submit" loading={isSubmitting}>
             Move
           </Button>
         </DialogActions>

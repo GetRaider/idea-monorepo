@@ -256,7 +256,8 @@ export function CalendarDayBounds() {
                 size="sm"
                 variant="ghost"
                 className="whitespace-nowrap"
-                disabled={!valid || save.isPending}
+                loading={save.isPending}
+                disabled={!valid}
                 onClick={() => void submit(false)}
               >
                 Save
@@ -266,7 +267,8 @@ export function CalendarDayBounds() {
                 size="sm"
                 variant="solid"
                 className="whitespace-nowrap"
-                disabled={!valid || save.isPending}
+                loading={save.isPending}
+                disabled={!valid}
               >
                 Save &amp; rescale
               </Button>

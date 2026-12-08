@@ -11,7 +11,14 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
-import { Button, cn, Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
+import {
+  Button,
+  cn,
+  SpinnerRing,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 
 import { env } from "@lib/env";
@@ -139,6 +146,7 @@ function AgentConversationList({
     },
     onError: (error) => toast.error(readError(error)),
   });
+  const deleting = remove.isPending;
 
   return (
     <>
@@ -180,11 +188,17 @@ function AgentConversationList({
                 {confirmId === conversation.id ? (
                   <button
                     type="button"
-                    disabled={remove.isPending}
+                    aria-busy={deleting || undefined}
+                    disabled={deleting}
                     onClick={() => remove.mutate(conversation.id)}
-                    className="mr-1 shrink-0 rounded-md px-2 py-1 text-xs text-destructive hover:bg-white/5"
+                    className="relative mr-1 shrink-0 rounded-md px-2 py-1 text-xs text-destructive hover:bg-white/5"
                   >
-                    Delete
+                    <span className={deleting ? "invisible" : undefined}>
+                      Delete
+                    </span>
+                    {deleting ? (
+                      <SpinnerRing className="absolute inset-0 m-auto size-4 border-2" />
+                    ) : null}
                   </button>
                 ) : (
                   <button
@@ -202,7 +216,7 @@ function AgentConversationList({
         </ul>
       </div>
       <div className="border-t border-border p-3">
-        <Button className="w-full" disabled={creating} onClick={onNew}>
+        <Button className="w-full" loading={creating} onClick={onNew}>
           New chat
         </Button>
       </div>
@@ -341,6 +355,7 @@ function AgentThread({
     postMessage.mutate({ message, mode, webResearch });
   }
 
+  const sending = postMessage.isPending;
   const title = conversationTitle(
     conversation.data?.title ??
       conversation.data?.messages.find((message) => message.role === "user")
@@ -355,11 +370,15 @@ function AgentThread({
         action={
           <button
             type="button"
+            aria-busy={creating || undefined}
             disabled={creating}
             onClick={onNew}
-            className="rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+            className="relative rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground disabled:opacity-50"
           >
-            New
+            <span className={creating ? "invisible" : undefined}>New</span>
+            {creating ? (
+              <SpinnerRing className="absolute inset-0 m-auto size-4 border-2" />
+            ) : null}
           </button>
         }
       />
@@ -425,7 +444,7 @@ function AgentThread({
                 type="button"
                 size="sm"
                 variant="ghost"
-                disabled={confirm.isPending}
+                loading={confirm.isPending}
                 onClick={() => confirm.mutate("reject")}
               >
                 Reject
@@ -434,7 +453,7 @@ function AgentThread({
                 type="button"
                 size="sm"
                 variant="ghost"
-                disabled={confirm.isPending}
+                loading={confirm.isPending}
                 onClick={() => confirm.mutate("allow")}
               >
                 Allow
@@ -442,7 +461,7 @@ function AgentThread({
               <Button
                 type="button"
                 size="sm"
-                disabled={confirm.isPending}
+                loading={confirm.isPending}
                 onClick={() => confirm.mutate("approve")}
               >
                 Approve
@@ -469,7 +488,7 @@ function AgentThread({
           }}
           rows={2}
           placeholder="Message"
-          disabled={postMessage.isPending || working || awaiting}
+          disabled={sending || working || awaiting}
           className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
         />
         <div className="mt-2 flex items-center justify-between gap-2">
@@ -480,7 +499,7 @@ function AgentThread({
                   key={option}
                   type="button"
                   aria-pressed={mode === option}
-                  disabled={postMessage.isPending || working || awaiting}
+                  disabled={sending || working || awaiting}
                   onClick={() => setMode(option)}
                   className={cn(
                     "rounded px-2 py-1 disabled:opacity-50",
@@ -529,9 +548,8 @@ function AgentThread({
           <Button
             type="submit"
             size="sm"
-            disabled={
-              postMessage.isPending || working || awaiting || !draft.trim()
-            }
+            loading={sending}
+            disabled={working || awaiting || !draft.trim()}
           >
             Send
           </Button>

@@ -6,7 +6,7 @@ import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { Task, UpdateEpicBody } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { Checkbox, SpinnerRing, cn } from "@repo/ui";
 
 import { ChevronIcon, ClockIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -124,17 +124,28 @@ function EpicRow({
       {...draggable.attributes}
       {...draggable.listeners}
     >
-      <div className="flex items-center gap-2">
+      <div
+        className="flex items-center gap-2"
+        aria-busy={updateEpic.isPending || undefined}
+      >
         <EpicMark />
         <PriorityMenu
           priority={row.epic.priority}
           onSelect={(priority) => updateEpic.mutate({ priority })}
         />
-        <InlineTitle
-          value={row.epic.name}
-          className="flex-1 text-sm font-medium"
-          onSave={(name) => updateEpic.mutate({ name })}
-        />
+        <div className="relative min-w-0 flex-1">
+          <InlineTitle
+            value={row.epic.name}
+            className={cn(
+              "text-sm font-medium",
+              updateEpic.isPending && "invisible",
+            )}
+            onSave={(name) => updateEpic.mutate({ name })}
+          />
+          {updateEpic.isPending ? (
+            <SpinnerRing className="absolute left-0 top-1/2 size-4 -translate-y-1/2 border-2" />
+          ) : null}
+        </div>
         <button
           type="button"
           aria-expanded={open}

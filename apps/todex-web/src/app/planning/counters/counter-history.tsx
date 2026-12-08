@@ -38,7 +38,7 @@ export function CounterHistory({ counter }: { counter: CounterDetail }) {
                   variant="ghost"
                   className="h-7 w-7 text-muted-foreground"
                   aria-label={`Remove ${STATUS_LABEL[occurrence.status]} entry of ${formatLocalDate(occurrence.date)}`}
-                  disabled={remove.isPending}
+                  loading={remove.isPending}
                   onClick={() => remove.mutate(occurrence.id)}
                 >
                   <CloseIcon size={14} />

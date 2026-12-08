@@ -534,6 +534,19 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  const saving =
+    createEvent.isPending ||
+    updateEvent.isPending ||
+    removeEvent.isPending ||
+    createTemplate.isPending ||
+    updateTemplate.isPending ||
+    removeTemplate.isPending ||
+    createTask.isPending ||
+    updateTask.isPending ||
+    removeTask.isPending ||
+    createLock.isPending ||
+    removeLock.isPending;
+
   const value = useMemo<CalendarContextValue>(
     () => ({
       state: {
@@ -563,6 +576,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         selectedTask,
         occurrence,
         isLoading: eventsQuery.isLoading,
+        saving,
       },
       actions: {
         setRange: (next) => {
@@ -746,6 +760,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       createTask,
       updateTask,
       removeTask,
+      saving,
       queryClient,
     ],
   );
@@ -866,6 +881,8 @@ interface CalendarContextValue {
     selectedTask: Task | null;
     occurrence: string | null;
     isLoading: boolean;
+    /** A calendar create, update, or delete is in flight. */
+    saving: boolean;
   };
   actions: {
     setRange: (range: { from: string; to: string }) => void;

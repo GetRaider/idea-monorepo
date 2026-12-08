@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import { toast } from "sonner";
@@ -124,14 +125,19 @@ export function GoalEditor({ goalId }: { goalId: string }) {
             { label: draft.title.trim() || "Untitled" },
           ]}
         />
-        <Button
-          size="sm"
-          variant="ghost"
-          className="shrink-0 text-muted-foreground hover:text-foreground"
-          onClick={() => setConfirmDelete(true)}
-        >
-          Delete
-        </Button>
+        <span className="flex shrink-0 items-center gap-2">
+          {save.isPending ? (
+            <SpinnerRing className="size-4 border-2" aria-label="Saving" />
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete
+          </Button>
+        </span>
       </div>
       <input
         aria-label="Title"

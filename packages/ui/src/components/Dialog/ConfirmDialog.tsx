@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import {
   ConfirmActions,
@@ -40,6 +40,8 @@ function ConfirmDialogBody({
 }: ConfirmDialogBodyProps) {
   const requestClose = useDialogClose();
   const mountedRef = useRef(true);
+  const pendingRef = useRef(false);
+  const [pending, setPending] = useState(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -49,6 +51,9 @@ function ConfirmDialogBody({
   }, []);
 
   const handleConfirm = async () => {
+    if (pendingRef.current) return;
+    pendingRef.current = true;
+    setPending(true);
     try {
       await onConfirm();
     } finally {
@@ -63,7 +68,11 @@ function ConfirmDialogBody({
         <ConfirmCancelBtn type="button" onClick={requestClose}>
           {cancelLabel}
         </ConfirmCancelBtn>
-        <ConfirmDangerBtn type="button" onClick={handleConfirm}>
+        <ConfirmDangerBtn
+          type="button"
+          pending={pending}
+          onClick={handleConfirm}
+        >
           {confirmLabel}
         </ConfirmDangerBtn>
       </ConfirmActions>

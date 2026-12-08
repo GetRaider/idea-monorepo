@@ -130,7 +130,7 @@ export function CounterFormDialog({
         </div>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isPending || !isValid}>
+          <Button type="submit" loading={isPending} disabled={!isValid}>
             {counter ? "Save" : "Create"}
           </Button>
         </DialogActions>

@@ -246,7 +246,7 @@ function RestoreButton({ counter }: { counter: Counter }) {
     <Button
       size="sm"
       variant="outline"
-      disabled={isPending}
+      loading={isPending}
       onClick={() => setStatus.mutate("active")}
     >
       Restore
@@ -260,5 +260,4 @@ const STATUS_TABS = [
 ] as const;
 
 type Creating =
-  | { kind: "section" }
-  | { kind: "counter"; sectionId: string | null };
+  { kind: "section" } | { kind: "counter"; sectionId: string | null };

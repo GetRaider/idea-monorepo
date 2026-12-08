@@ -123,7 +123,8 @@ export function CalendarDraft({
           type="submit"
           size="sm"
           variant="solid"
-          disabled={!canCreate || pending}
+          loading={pending}
+          disabled={!canCreate}
         >
           Create
         </Button>

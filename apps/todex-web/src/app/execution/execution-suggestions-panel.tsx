@@ -15,6 +15,7 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import { toast } from "sonner";
@@ -67,6 +68,7 @@ export function ExecutionSuggestionsPanel({
       queryFn: () => todexClient.spaces.get(space.id),
     })),
   });
+  const enqueueing = enqueue.isPending;
   const tasks = suggestions.data ?? [];
   const boards = suggestionBoards(tasks);
   const areas = suggestionAreas(tasks, filters.spaceId);
@@ -244,11 +246,16 @@ export function ExecutionSuggestionsPanel({
               <button
                 type="button"
                 aria-label={`Add ${task.summary} to the queue`}
+                aria-busy={enqueueing || undefined}
                 className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/10 text-[#e6e6e3] hover:bg-white/10 disabled:opacity-40"
-                disabled={enqueue.isPending}
+                disabled={enqueueing}
                 onClick={() => enqueue.mutate(task.id)}
               >
-                <PlusIcon />
+                {enqueueing ? (
+                  <SpinnerRing className="size-4 border-2" />
+                ) : (
+                  <PlusIcon />
+                )}
               </button>
             </li>
           ))}

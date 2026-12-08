@@ -399,7 +399,8 @@ function CreatePalette({
               type="submit"
               size="sm"
               className="pointer-events-auto h-7 px-3 text-xs"
-              disabled={pending || !canSubmit}
+              loading={pending}
+              disabled={!canSubmit}
             >
               Create
             </Button>

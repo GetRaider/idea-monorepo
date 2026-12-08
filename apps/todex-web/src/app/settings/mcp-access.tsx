@@ -99,7 +99,8 @@ export function McpAccessSettings() {
         <Button
           type="submit"
           size="sm"
-          disabled={createToken.isPending || name.trim().length === 0}
+          loading={createToken.isPending}
+          disabled={name.trim().length === 0}
         >
           Create token
         </Button>
@@ -156,7 +157,7 @@ export function McpAccessSettings() {
                   type="button"
                   size="sm"
                   variant="ghost"
-                  disabled={revokeToken.isPending}
+                  loading={revokeToken.isPending}
                   onClick={() => {
                     if (
                       window.confirm(`Revoke ${token.name ?? "this token"}?`)

@@ -53,7 +53,7 @@ export function SectionNameDialog({
         </div>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={isPending || !trimmed}>
+          <Button type="submit" loading={isPending} disabled={!trimmed}>
             {isNew ? "Create" : "Save"}
           </Button>
         </DialogActions>

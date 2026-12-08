@@ -183,7 +183,8 @@ function EventEditor({ event }: { event: CalendarEvent }) {
               type="button"
               size="sm"
               variant="solid"
-              disabled={!canSave || pending}
+              loading={pending}
+              disabled={!canSave}
               onClick={() => save()}
             >
               Save
@@ -365,7 +366,8 @@ function CreateEventEditor({ draft }: { draft: CalendarComposer }) {
             type="button"
             size="sm"
             variant="solid"
-            disabled={!canCreate || pending}
+            loading={pending}
+            disabled={!canCreate}
             onClick={create}
           >
             Create

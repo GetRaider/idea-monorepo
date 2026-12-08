@@ -148,7 +148,7 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
 - Depends on: none (can run parallel to 2–3)
 - Acceptance: every mutation-triggering button shows an inline spinner without changing width; `aria-busy="true"` while pending; `grep -rnE "disabled=\{[^}]*isPending" apps/todex-web/src` leaves only intentional cases
 - Verify: `pnpm turbo run lint typecheck test --filter=@repo/ui --filter=todex-web`
-- Status: todo
+- Status: done
 
 ### Slice 5: Skeletons instead of spinner flashes
 

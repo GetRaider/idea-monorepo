@@ -175,6 +175,7 @@ export function TaskList() {
   );
   const visibleGroups = useMemo(() => {
     if (view.kind !== "board") return groups;
+    if (selectedBoard?.isInbox) return groups;
     if (!selectedAreaId) {
       return {
         [TaskStatus.TODO]: [],
@@ -184,7 +185,7 @@ export function TaskList() {
       };
     }
     return filterStatusGroups(groups, selectedAreaId);
-  }, [groups, selectedAreaId, view.kind]);
+  }, [groups, selectedAreaId, selectedBoard?.isInbox, view.kind]);
   const sortedGroups = useMemo(
     () => sortGroupsByListSort(visibleGroups, listSort),
     [listSort, visibleGroups],
@@ -546,7 +547,7 @@ export function TaskList() {
               spaceName={title}
               trailing={view.kind === "board" ? <BoardGlyph /> : null}
             />
-            {isBoard && selectedBoard ? (
+            {isBoard && selectedBoard && !selectedBoard.isInbox ? (
               <BoardAxes
                 spaceId={selectedBoard.id}
                 sectionId={selectedAreaId}

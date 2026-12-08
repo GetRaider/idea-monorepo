@@ -67,6 +67,11 @@ export const UpdateGoalDocBodySchema = z
   })
   .strict();
 
+export const DocResearchSchema = z.object({
+  name: z.string().trim().min(1).max(TEXT_LIMITS.name),
+  url: z.string().trim().url().max(TEXT_LIMITS.url),
+});
+
 const DocSummaryFields = {
   id: z.string(),
   workspaceId: z.string(),
@@ -76,6 +81,7 @@ const DocSummaryFields = {
   properties: DocDatabasePropertyValuesSchema,
   docKey: z.string(),
   title: z.string(),
+  research: DocResearchSchema.nullable(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 };
@@ -146,6 +152,7 @@ export const UpdateDocBodySchema = z
     body: z.unknown().optional(),
     linkedTaskIds: LinkedTaskIdsSchema.optional(),
     properties: DocDatabasePropertyValuesSchema.optional(),
+    research: DocResearchSchema.nullable().optional(),
   })
   .strict()
   .refine((value) => Object.values(value).some((item) => item !== undefined), {
@@ -211,6 +218,7 @@ export type StoredGoalDocBody = z.infer<typeof StoredGoalDocBodySchema>;
 export type DocBody = CommonDocBody | GoalDocBody;
 export type UpdateCommonDocBody = z.infer<typeof UpdateCommonDocBodySchema>;
 export type UpdateGoalDocBody = z.infer<typeof UpdateGoalDocBodySchema>;
+export type DocResearch = z.infer<typeof DocResearchSchema>;
 export type DocSummary = z.infer<typeof DocSummarySchema>;
 export type CommonDoc = z.infer<typeof CommonDocSchema>;
 export type GoalDoc = z.infer<typeof GoalDocSchema>;

@@ -579,12 +579,17 @@ CREATE TABLE "docs" (
 	"goal_status" "goal_status",
 	"goal_deadline" date,
 	"plain_text" jsonb NOT NULL,
+	"research_name" text,
+	"research_url" text,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "docs_title_length" CHECK (length("docs"."title") <= 200),
 	CONSTRAINT "docs_goal_status_matches_type" CHECK (("docs"."type" = 'goal') = ("docs"."goal_status" is not null)),
 	CONSTRAINT "docs_goal_deadline_requires_goal" CHECK ("docs"."goal_deadline" is null OR "docs"."type" = 'goal'),
-	CONSTRAINT "docs_database_doc_has_no_folder" CHECK ("docs"."database_id" is null OR "docs"."folder_id" is null)
+	CONSTRAINT "docs_database_doc_has_no_folder" CHECK ("docs"."database_id" is null OR "docs"."folder_id" is null),
+	CONSTRAINT "docs_research_pair" CHECK (("docs"."research_name" is null) = ("docs"."research_url" is null)),
+	CONSTRAINT "docs_research_name_length" CHECK (length("docs"."research_name") <= 200),
+	CONSTRAINT "docs_research_url_length" CHECK (length("docs"."research_url") <= 2048)
 );
 --> statement-breakpoint
 CREATE TABLE "entity_relations" (
@@ -757,12 +762,15 @@ CREATE TABLE "spaces" (
 	"emoji" text,
 	"color" text DEFAULT '#B8A4D1' NOT NULL,
 	"position" double precision DEFAULT 0 NOT NULL,
+	"task_key_prefix" text,
+	"task_seq" integer DEFAULT 0 NOT NULL,
 	"allocation_tier" "allocation_tier",
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "spaces_color_known" CHECK ("spaces"."color" in ('#B8A4D1', '#AD8570', '#93B7CC', '#A1B6A1', '#C9A2AD', '#CEBD8C', '#8FBAB5', '#A5A9B0')),
 	CONSTRAINT "spaces_name_length" CHECK (length("spaces"."name") <= 200),
-	CONSTRAINT "spaces_emoji_length" CHECK (length("spaces"."emoji") <= 16)
+	CONSTRAINT "spaces_emoji_length" CHECK (length("spaces"."emoji") <= 16),
+	CONSTRAINT "spaces_task_key_prefix_length" CHECK ("spaces"."task_key_prefix" is null OR length("spaces"."task_key_prefix") <= 16)
 );
 --> statement-breakpoint
 CREATE TABLE "task_agent_reports" (
@@ -886,7 +894,6 @@ CREATE TABLE "workspace_members" (
 CREATE TABLE "workspaces" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
-	"task_seq" integer DEFAULT 0 NOT NULL,
 	"doc_seq" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
@@ -1108,6 +1115,7 @@ CREATE UNIQUE INDEX "space_sections_space_name_unique" ON "space_sections" USING
 CREATE UNIQUE INDEX "space_sections_default_unique" ON "space_sections" USING btree ("space_id") WHERE "space_sections"."is_default" = true;--> statement-breakpoint
 CREATE INDEX "spaces_workspace_folder_idx" ON "spaces" USING btree ("workspace_id","space_folder_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "spaces_workspace_inbox_unique" ON "spaces" USING btree ("workspace_id") WHERE "spaces"."is_inbox" = true;--> statement-breakpoint
+CREATE UNIQUE INDEX "spaces_workspace_task_key_prefix_unique" ON "spaces" USING btree ("workspace_id","task_key_prefix") WHERE "spaces"."task_key_prefix" is not null;--> statement-breakpoint
 CREATE INDEX "task_agent_reports_workspace_task_created_idx" ON "task_agent_reports" USING btree ("workspace_id","task_id","created_at");--> statement-breakpoint
 CREATE INDEX "task_references_task_id_idx" ON "task_references" USING btree ("task_id");--> statement-breakpoint
 CREATE INDEX "task_references_workspace_id_idx" ON "task_references" USING btree ("workspace_id");--> statement-breakpoint

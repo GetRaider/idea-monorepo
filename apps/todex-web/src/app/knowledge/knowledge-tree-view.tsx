@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, type DragEvent, type ReactNode } from "react";
+import type { DocSummary } from "@repo/api/todex";
 import Link from "next/link";
-import { FolderInput, Pencil, Trash2 } from "lucide-react";
+import { FolderInput, Link2, Pencil, Trash2 } from "lucide-react";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -192,9 +193,10 @@ function TreeList({
     <div role="treegrid" aria-label="Knowledge" className="flex flex-col">
       <div
         role="row"
-        className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3 mb-2 border-b border-border px-2 pb-3 text-xs font-medium text-muted-foreground"
+        className="mb-2 grid grid-cols-[minmax(0,1fr)_10rem_7rem] gap-3 border-b border-border px-2 pb-3 text-xs font-medium text-muted-foreground"
       >
         <span role="columnheader">Name</span>
+        <span role="columnheader">Research</span>
         <span role="columnheader">Updated</span>
       </div>
       {rows.map((row) => {
@@ -237,7 +239,7 @@ function TreeList({
                   if (spaceId) onDrop({ id: row.id, spaceId });
                 }}
                 className={cn(
-                  "group grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface",
+                  "group grid grid-cols-[minmax(0,1fr)_10rem_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface",
                   dragged?.id === row.id && "opacity-50",
                   dropTarget === row.id && "bg-surface ring-1 ring-primary",
                 )}
@@ -266,6 +268,9 @@ function TreeList({
                     ) : null}
                   </Link>
                 </div>
+                <span role="gridcell" className="min-w-0">
+                  <ResearchLink research={row.research} />
+                </span>
                 <span role="gridcell" className="text-xs text-muted-foreground">
                   {formatUpdated(row.updatedAt)}
                 </span>
@@ -292,6 +297,27 @@ function TreeList({
         );
       })}
     </div>
+  );
+}
+
+function ResearchLink({
+  research,
+}: {
+  research: RowView["research"];
+}) {
+  if (!research) return null;
+  return (
+    <a
+      href={research.url}
+      target="_blank"
+      rel="noreferrer"
+      title={research.url}
+      className="flex min-w-0 items-center gap-1.5 text-xs text-foreground hover:underline"
+      onClick={(event) => event.stopPropagation()}
+    >
+      <Link2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+      <span className="truncate">{research.name}</span>
+    </a>
   );
 }
 
@@ -354,6 +380,7 @@ interface RowView {
   expanded: boolean;
   hostsDatabase: boolean;
   path: string | null;
+  research: DocSummary["research"];
 }
 
 interface TreeDialog {

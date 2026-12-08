@@ -108,6 +108,8 @@ export class DocsService {
         type: docs.type,
         docKey: docs.docKey,
         title: docs.title,
+        researchName: docs.researchName,
+        researchUrl: docs.researchUrl,
         body: docs.body,
         goalStatus: docs.goalStatus,
         goalDeadline: docs.goalDeadline,
@@ -262,6 +264,12 @@ export class DocsService {
             ? { ...splitDocBody(stored.body), plainText: stored.plainText }
             : {}),
           ...(properties ? { properties } : {}),
+          ...(body.research !== undefined
+            ? {
+                researchName: body.research?.name ?? null,
+                researchUrl: body.research?.url ?? null,
+              }
+            : {}),
           updatedAt: new Date(),
         })
         .where(eq(docs.id, existing.id));

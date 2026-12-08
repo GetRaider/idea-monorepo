@@ -52,6 +52,8 @@ function row(
     type,
     docKey: "D-1",
     title: "Notes",
+    researchName: null,
+    researchUrl: null,
     body,
     goalStatus: goal.goalStatus ?? null,
     goalDeadline: goal.goalDeadline ?? null,

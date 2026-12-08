@@ -117,7 +117,7 @@ export function BoardAxes({
             key={area.id}
             name={area.name}
             active={sectionId === area.id}
-            menu={!area.isDefault}
+            canDelete={!area.isDefault}
             onSelect={() => onAreaId(area.id)}
             onRename={() => setRenamingAreaId(area.id)}
             onDelete={() => removeSection.mutate(area.id)}
@@ -306,14 +306,14 @@ function useStageNames(spaceIds: string[]) {
 function SectionChip({
   name,
   active,
-  menu,
+  canDelete,
   onSelect,
   onRename,
   onDelete,
 }: {
   name: string;
   active: boolean;
-  menu: boolean;
+  canDelete: boolean;
   onSelect: () => void;
   onRename: () => void;
   onDelete: () => void;
@@ -332,13 +332,14 @@ function SectionChip({
       </AxisChip>
     </span>
   );
-  if (!menu) return chip;
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuItem onSelect={onRename}>Rename</ContextMenuItem>
-        <ContextMenuItem onSelect={onDelete}>Delete</ContextMenuItem>
+        {canDelete ? (
+          <ContextMenuItem onSelect={onDelete}>Delete</ContextMenuItem>
+        ) : null}
       </ContextMenuContent>
     </ContextMenu>
   );

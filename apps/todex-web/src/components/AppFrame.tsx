@@ -30,7 +30,11 @@ import { PlatformSearchProvider, SearchButton } from "./platform-search";
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
-  if (pathname === "/sign-in") {
+  if (
+    pathname === "/sign-in" ||
+    pathname.startsWith("/sign-in/") ||
+    pathname === "/sign-up"
+  ) {
     return <TooltipProvider>{children}</TooltipProvider>;
   }
 

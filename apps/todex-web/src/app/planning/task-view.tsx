@@ -534,12 +534,14 @@ function OpenedEpicBody({
   stacked: boolean;
 }) {
   const {
-    state: { tasks },
+    state: { tasks, boards },
     actions: { createTask },
   } = useTasks();
   const [name, setName] = useState(epic.name);
   const [addingTask, setAddingTask] = useState(false);
   const sections = useBoardAxes(epic.spaceId).data?.sections ?? [];
+  const isInbox =
+    boards.find((board) => board.id === epic.spaceId)?.isInbox ?? false;
   const pendingUpdateRef = useRef<UpdateEpicBody>({});
   const saveTimerRef = useRef<number | null>(null);
   const epicTasks = tasks
@@ -763,6 +765,7 @@ function OpenedEpicBody({
             <DetailRow icon={<BoardMark />} label="Space">
               <span className="text-sm">{spaceName}</span>
             </DetailRow>
+            {isInbox ? null : (
             <DetailRow icon={<AreaMark />} label="Section">
               {sections.some((section) => section.id === epic.sectionId) ? (
                 <Select
@@ -786,6 +789,7 @@ function OpenedEpicBody({
                 <span className="text-sm text-muted-foreground">General</span>
               )}
             </DetailRow>
+            )}
           </div>
         </section>
       </aside>
@@ -1335,6 +1339,7 @@ function TaskViewBody({
               <span>{spaceName}</span>
             )}
           </DetailRow>
+          {board?.isInbox ? null : (
           <DetailRow icon={<LayersIcon size={16} />} label="Section">
             {areas.some((area) => area.id === task.sectionId) ? (
               <Select
@@ -1356,6 +1361,7 @@ function TaskViewBody({
               <span>General</span>
             )}
           </DetailRow>
+          )}
           <DetailRow icon={<FolderIcon size={16} />} label="Epic">
             <Select
               value={task.epicId ?? "none"}

@@ -47,6 +47,7 @@ const envSchema = z.object({
     .optional()
     .transform((value) => value?.toLowerCase() === "true"),
   TODEX_DEV_PASSWORD: z.string().optional(),
+  TODEX_ALLOWED_EMAILS: z.string().optional().default(""),
 });
 
 const parsedEnv = envSchema.parse(process.env);
@@ -70,6 +71,7 @@ export const env = {
     secret: parsedEnv.BETTER_AUTH_SECRET,
     devLogin: parsedEnv.TODEX_DEV_LOGIN === true,
     devPassword: parsedEnv.TODEX_DEV_PASSWORD ?? "",
+    allowedEmails: parseAllowedEmails(parsedEnv.TODEX_ALLOWED_EMAILS),
   },
   db: {
     connectionString: parsedEnv.DATABASE_URL,
@@ -102,6 +104,15 @@ export const env = {
     maxTokens: parsedEnv.AGENT_MAX_TOKENS,
   },
 };
+
+function parseAllowedEmails(value: string) {
+  return new Set(
+    value
+      .split(",")
+      .map((email) => email.trim().toLowerCase())
+      .filter((email) => email.length > 0),
+  );
+}
 
 function resolveAiBaseUrl(parsed: z.infer<typeof envSchema>): string {
   return parsed.AI_BASE_URL ?? "http://localhost:11434/v1";

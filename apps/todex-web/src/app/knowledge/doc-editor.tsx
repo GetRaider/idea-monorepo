@@ -31,6 +31,7 @@ import {
   DatabaseDocProperties,
   useDocDatabase,
 } from "./database-doc-properties";
+import { DocResearchProperty } from "./doc-research";
 
 export function DocEditor({ docId }: { docId: string }) {
   const router = useRouter();
@@ -232,6 +233,7 @@ export function DocEditor({ docId }: { docId: string }) {
             setDraft((current) => (current ? { ...current, title } : current));
           }}
         />
+        <DocResearchProperty docId={doc.id} research={doc.research} />
         {doc.databaseId ? (
           <DatabaseDocProperties docId={doc.id} databaseId={doc.databaseId} />
         ) : null}

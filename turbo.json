@@ -35,6 +35,7 @@
     "PORT",
     "WEB_ORIGIN",
     "WEB_BASE_URL",
+    "TODEX_ALLOWED_EMAILS",
     "TODEX_API_URL",
     "TODEX_WEB_URL",
     "LOG_LEVEL",

@@ -33,7 +33,6 @@ export async function ensureOwnerWorkspace(
     await tx.insert(workspaces).values({
       id: workspaceId,
       name,
-      taskSeq: 0,
       docSeq: 0,
       createdAt: now,
       updatedAt: now,

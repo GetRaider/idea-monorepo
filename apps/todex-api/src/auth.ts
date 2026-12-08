@@ -1,8 +1,10 @@
 import { betterAuth } from "better-auth";
+import { APIError } from "better-auth/api";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { apiKey } from "@better-auth/api-key";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { jwt } from "better-auth/plugins";
+import { eq } from "drizzle-orm";
 
 import { db } from "./db/client";
 import {
@@ -24,7 +26,6 @@ import { ensureOwnerWorkspace } from "./db/ensure-workspace";
 import { env } from "./env/env";
 import { mcpTokenPlugin } from "./mcp-token.plugin";
 
-const isDevelopment = env.nodeEnv !== "production";
 const crossSiteSession = env.api.baseUrl.startsWith("https://");
 
 export const MCP_RESOURCE = `${env.api.baseUrl}/mcp`;
@@ -53,6 +54,9 @@ export const auth = betterAuth({
   secret: env.auth.secret,
   trustedOrigins: [env.web.baseUrl],
   basePath: "/api/auth",
+  onAPIError: {
+    errorURL: `${env.web.baseUrl}/sign-in/restricted`,
+  },
   disabledPaths: ["/token"],
   advanced: {
     useSecureCookies: crossSiteSession,
@@ -74,8 +78,8 @@ export const auth = betterAuth({
       },
     },
   },
-  // Local-only email login for seeded test users (see dev-users.ts). Sign-up stays disabled.
-  emailAndPassword: { enabled: env.auth.devLogin, disableSignUp: true },
+  // Sign-up stays off while Todex is in development. Email login is for accounts that already exist.
+  emailAndPassword: { enabled: true, disableSignUp: true },
   plugins: [
     jwt(),
     oauthProvider({
@@ -124,16 +128,39 @@ export const auth = betterAuth({
       accessType: "offline",
       prompt: "select_account consent",
       scope: ["https://www.googleapis.com/auth/calendar.events"],
-      ...(isDevelopment ? {} : { disableSignUp: true }),
     },
   },
   databaseHooks: {
     user: {
       create: {
+        before: async (user) => {
+          assertAllowedEmail(user.email);
+        },
         after: async (user) => {
           await ensureOwnerWorkspace(db, user.id, user.name);
         },
       },
     },
+    session: {
+      create: {
+        before: async (session) => {
+          const [row] = await db
+            .select({ email: users.email })
+            .from(users)
+            .where(eq(users.id, session.userId))
+            .limit(1);
+          assertAllowedEmail(row?.email);
+        },
+      },
+    },
   },
 });
+
+function assertAllowedEmail(email: string | null | undefined) {
+  const normalized = email?.trim().toLowerCase() ?? "";
+  if (env.auth.allowedEmails.has(normalized)) return;
+  throw new APIError("FORBIDDEN", {
+    code: "access_restricted",
+    message: "This account is not allowed to sign in.",
+  });
+}

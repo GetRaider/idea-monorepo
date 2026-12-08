@@ -41,6 +41,7 @@ export function buildTreeRows({
         depth,
         hasChildren,
         expanded: isExpanded,
+        research: null,
       });
       if (isExpanded) visit(folder.id, depth + 1);
     }
@@ -56,6 +57,7 @@ export function buildTreeRows({
         updatedAt: doc.updatedAt,
         depth,
         hostsDatabase: doc.hostsDatabase,
+        research: doc.research,
       });
     }
   };
@@ -77,6 +79,7 @@ export function inboxRows(docs: DocSummary[], inboxId: string): TreeRow[] {
       updatedAt: doc.updatedAt,
       depth: 0,
       hostsDatabase: doc.hostsDatabase,
+      research: doc.research,
     }));
 }
 
@@ -119,6 +122,7 @@ export function searchTree({
       path: pathOf(folder.spaceId, folder.parentId),
       updatedAt: folder.updatedAt,
       hostsDatabase: false,
+      research: null,
     });
   }
   for (const doc of docs) {
@@ -134,6 +138,7 @@ export function searchTree({
       path: pathOf(doc.spaceId, doc.folderId),
       updatedAt: doc.updatedAt,
       hostsDatabase: doc.hostsDatabase,
+      research: doc.research,
     });
   }
   return sortByName(results, (result) => result.name);
@@ -230,6 +235,7 @@ export type TreeRow =
       depth: number;
       hasChildren: boolean;
       expanded: boolean;
+      research: null;
     }
   | {
       kind: "doc";
@@ -238,6 +244,7 @@ export type TreeRow =
       updatedAt: string;
       depth: number;
       hostsDatabase: boolean;
+      research: DocSummary["research"];
     };
 
 export interface SearchResult {
@@ -247,6 +254,7 @@ export interface SearchResult {
   path: string;
   updatedAt: string;
   hostsDatabase: boolean;
+  research: DocSummary["research"];
 }
 
 export interface MoveDestination {

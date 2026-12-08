@@ -2,6 +2,7 @@ import { Injectable, Logger, OnModuleDestroy } from "@nestjs/common";
 import { Queue } from "bullmq";
 
 import { env } from "../../env/env";
+import { PreferencesService } from "../preferences/preferences.service";
 
 const CONTENT_INDEX_QUEUE_NAME = "agent-chunks";
 
@@ -11,11 +12,17 @@ export class ContentIndexQueue implements OnModuleDestroy {
   private readonly queue =
     env.nodeEnv === "test"
       ? null
-      : new Queue(CONTENT_INDEX_QUEUE_NAME, { connection: { url: env.redis.url } });
+      : new Queue(CONTENT_INDEX_QUEUE_NAME, {
+          connection: { url: env.redis.url },
+        });
+
+  constructor(private readonly preferences: PreferencesService) {}
 
   async enqueue(input: ContentIndexJob): Promise<void> {
     if (!this.queue) return;
     try {
+      if (!(await this.preferences.isAiEnabledForWorkspace(input.workspaceId)))
+        return;
       await this.queue.add("index", input, {
         jobId: `${input.sourceType}-${input.sourceId}`,
         removeOnComplete: true,

@@ -27,6 +27,7 @@ import {
   mapSpaceProgressStage,
   mapSpace,
 } from "../../db/mappers";
+import { uniqueTaskKeyPrefix } from "../../helpers/parent-cycle.helper";
 import {
   docFolders,
   docs,
@@ -157,6 +158,10 @@ export class SpacesService {
         : folderId
           ? await nextFolderSpacePosition(tx, workspaceId, folderId)
           : await nextTopLevelPosition(tx, workspaceId);
+      const prefixes = await tx
+        .select({ prefix: spaces.taskKeyPrefix })
+        .from(spaces)
+        .where(eq(spaces.workspaceId, workspaceId));
       const [board] = await tx
         .insert(spaces)
         .values({
@@ -168,6 +173,12 @@ export class SpacesService {
           emoji: body.emoji ?? null,
           color: body.color ?? DEFAULT_SPACE_COLOR,
           position,
+          taskKeyPrefix: uniqueTaskKeyPrefix(
+            body.name,
+            new Set(
+              prefixes.flatMap((row) => (row.prefix ? [row.prefix] : [])),
+            ),
+          ),
           createdAt: now,
           updatedAt: now,
         })
@@ -198,10 +209,17 @@ export class SpacesService {
     if (body.folderId) {
       await this.spaceFolders.requireInWorkspace(workspaceId, body.folderId);
     }
+    const taskKeyPrefix =
+      body.name !== undefined &&
+      body.name !== existing.name &&
+      existing.taskSeq === 0
+        ? await this.taskKeyPrefixFor(workspaceId, body.name, existing.id)
+        : undefined;
     const [updated] = await this.db
       .update(spaces)
       .set({
         ...(body.name !== undefined ? { name: body.name } : {}),
+        ...(taskKeyPrefix !== undefined ? { taskKeyPrefix } : {}),
         ...(body.folderId !== undefined
           ? { spaceFolderId: body.folderId }
           : {}),
@@ -283,7 +301,10 @@ export class SpacesService {
     spaceId: string,
     body: CreateSpaceSectionBody,
   ) {
-    await this.requireInWorkspace(workspaceId, spaceId);
+    const space = await this.requireInWorkspace(workspaceId, spaceId);
+    if (space.isInbox) {
+      throw new BadRequestException("Inbox does not use sections");
+    }
     const areas = await this.sectionRows(spaceId);
     this.assertUniqueSectionName(areas, body.name);
     const now = new Date();
@@ -479,6 +500,25 @@ export class SpacesService {
       .from(table)
       .where(where);
     return row?.total ?? 0;
+  }
+
+  private async taskKeyPrefixFor(
+    workspaceId: string,
+    name: string,
+    spaceId: string,
+  ) {
+    const rows = await this.db
+      .select({ id: spaces.id, prefix: spaces.taskKeyPrefix })
+      .from(spaces)
+      .where(eq(spaces.workspaceId, workspaceId));
+    return uniqueTaskKeyPrefix(
+      name,
+      new Set(
+        rows.flatMap((row) =>
+          row.id !== spaceId && row.prefix ? [row.prefix] : [],
+        ),
+      ),
+    );
   }
 
   async requireInWorkspace(workspaceId: string, spaceId: string) {

@@ -6,7 +6,6 @@ import { IsoDateTimeSchema } from "./iso.ts";
 export const WorkspaceSchema = z.object({
   id: z.string(),
   name: z.string(),
-  taskSeq: z.number().int().nonnegative(),
   createdAt: IsoDateTimeSchema,
   updatedAt: IsoDateTimeSchema,
 });

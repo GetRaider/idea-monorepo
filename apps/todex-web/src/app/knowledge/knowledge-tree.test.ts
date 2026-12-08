@@ -39,6 +39,7 @@ function doc(id: string, title: string, overrides: Partial<DocSummary> = {}) {
     goalDeadline: null,
     progressPercent: null,
     hostsDatabase: false,
+    research: null,
     createdAt: "2026-12-08T00:00:00.000Z",
     updatedAt: "2026-12-08T00:00:00.000Z",
     ...overrides,

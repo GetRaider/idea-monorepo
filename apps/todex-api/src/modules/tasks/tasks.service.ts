@@ -52,15 +52,12 @@ import {
   taskReferences,
   taskScheduleSlots,
   tasks,
-  workspaces,
   type TaskRow,
 } from "../../db/schema";
 import { mapTask, parseIsoDate, toIso } from "../../db/mappers";
 import { lockWorkspaceTasks } from "../calendar/calendar-scope";
-import {
-  formatTaskKey,
-  hasParentCycle,
-} from "../../helpers/parent-cycle.helper";
+import { hasParentCycle } from "../../helpers/parent-cycle.helper";
+import { allocateTaskKey } from "../../helpers/task-key.helper";
 import { sanitizeTaskHtml } from "../../helpers/sanitize-task-html.helper";
 import { EpicsService } from "../epics/epics.service";
 import { resolveTaskEpicLink } from "../epics/task-epic-link";
@@ -142,16 +139,7 @@ export class TasksService {
         await this.assertTaskDepth(tx, workspaceId, null, body.parentTaskId);
         await assertNoLiveLifecycleLock(tx, [body.parentTaskId]);
       }
-      const [workspace] = await tx
-        .update(workspaces)
-        .set({
-          taskSeq: sql`${workspaces.taskSeq} + 1`,
-          updatedAt: new Date(),
-        })
-        .where(eq(workspaces.id, workspaceId))
-        .returning();
-      if (!workspace) throw new ForbiddenException();
-
+      const taskKey = await allocateTaskKey(tx, body.spaceId);
       const now = new Date();
       const status = body.status ?? TaskStatus.TODO;
       const parentTaskId = body.parentTaskId ?? null;
@@ -164,7 +152,7 @@ export class TasksService {
           id: randomUUID(),
           workspaceId,
           spaceId: body.spaceId,
-          taskKey: formatTaskKey(workspace.taskSeq),
+          taskKey,
           summary: body.summary,
           description: sanitizeTaskHtml(body.description ?? ""),
           outcome: body.outcome?.trim() ?? "",

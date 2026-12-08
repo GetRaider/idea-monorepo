@@ -49,10 +49,9 @@ import {
   taskReferences,
   taskScheduleSlots,
   tasks,
-  workspaces,
   type TaskRow,
 } from "../../db/schema";
-import { formatTaskKey } from "../../helpers/parent-cycle.helper";
+import { allocateTaskKey } from "../../helpers/task-key.helper";
 import {
   satisfiedPrefix,
   unsatisfiedDue,
@@ -656,24 +655,16 @@ export class RecurrenceService {
       input.anchor,
       input.rule.timeZone,
     );
-    const [workspace] = await tx
-      .update(workspaces)
-      .set({
-        taskSeq: sql`${workspaces.taskSeq} + 1`,
-        updatedAt: new Date(),
-      })
-      .where(eq(workspaces.id, input.series.workspaceId))
-      .returning();
-    if (!workspace) return false;
     const now = new Date();
     const taskId = randomUUID();
+    const taskKey = await allocateTaskKey(tx, input.template.spaceId);
     const inserted = await tx
       .insert(tasks)
       .values({
         ...taskValues(input.template, {
           id: taskId,
           workspaceId: input.series.workspaceId,
-          taskKey: formatTaskKey(workspace.taskSeq),
+          taskKey,
           parentTaskId: null,
           seriesId: input.series.id,
           occurrenceKey: key,
@@ -699,19 +690,14 @@ export class RecurrenceService {
       timeZone: input.rule.timeZone,
       now,
     });
-    let sequence = workspace.taskSeq;
     for (const subtask of input.template.subtasks) {
-      sequence += 1;
-      await tx
-        .update(workspaces)
-        .set({ taskSeq: sequence, updatedAt: now })
-        .where(eq(workspaces.id, input.series.workspaceId));
       const subtaskId = randomUUID();
+      const subtaskKey = await allocateTaskKey(tx, subtask.spaceId);
       await tx.insert(tasks).values({
         ...taskValues(subtask, {
           id: subtaskId,
           workspaceId: input.series.workspaceId,
-          taskKey: formatTaskKey(sequence),
+          taskKey: subtaskKey,
           parentTaskId: taskId,
           seriesId: null,
           occurrenceKey: null,

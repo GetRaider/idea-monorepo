@@ -50,7 +50,6 @@ export function mapWorkspace(row: WorkspaceRow): Workspace {
   return {
     id: row.id,
     name: row.name,
-    taskSeq: row.taskSeq,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -146,6 +145,10 @@ export function mapDocSummary(
     type: row.type,
     docKey: row.docKey,
     title: row.title,
+    research:
+      row.researchName && row.researchUrl
+        ? { name: row.researchName, url: row.researchUrl }
+        : null,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     hostsDatabase,
@@ -333,6 +336,8 @@ interface DocSummaryRow {
   type: DocRow["type"];
   docKey: string;
   title: string;
+  researchName: string | null;
+  researchUrl: string | null;
   body: unknown;
   goalStatus: DocRow["goalStatus"];
   goalDeadline: DocRow["goalDeadline"];

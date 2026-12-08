@@ -1,8 +1,14 @@
-import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from "@nestjs/common";
+import {
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit,
+} from "@nestjs/common";
 import { Worker } from "bullmq";
 
 import { env } from "../../../env/env";
 import { CONTENT_INDEX_QUEUE_NAME } from "../../content-index/content-index.queue";
+import { PreferencesService } from "../../preferences/preferences.service";
 import { ChunkIngestor } from "./chunk-ingestor";
 
 @Injectable()
@@ -10,7 +16,10 @@ export class ChunkWorker implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(ChunkWorker.name);
   private worker: Worker | null = null;
 
-  constructor(private readonly ingestor: ChunkIngestor) {}
+  constructor(
+    private readonly ingestor: ChunkIngestor,
+    private readonly preferences: PreferencesService,
+  ) {}
 
   onModuleInit(): void {
     if (env.nodeEnv === "test") return;
@@ -19,6 +28,11 @@ export class ChunkWorker implements OnModuleInit, OnModuleDestroy {
       async (bullJob) => {
         const request = readRequest(bullJob.data);
         if (!request) return;
+        if (
+          !(await this.preferences.isAiEnabledForWorkspace(request.workspaceId))
+        ) {
+          return;
+        }
         await this.ingestor.ingest(request);
       },
       { connection: { url: env.redis.url } },

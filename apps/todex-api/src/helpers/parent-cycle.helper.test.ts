@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { formatTaskKey, hasParentCycle } from "./parent-cycle.helper";
+import {
+  boardTaskKeyPrefix,
+  formatTaskKey,
+  hasParentCycle,
+  uniqueTaskKeyPrefix,
+} from "./parent-cycle.helper";
 
 describe("hasParentCycle", () => {
   it("allows detaching", () => {
@@ -28,9 +33,25 @@ describe("hasParentCycle", () => {
   });
 });
 
+describe("boardTaskKeyPrefix", () => {
+  it("takes the start of one word and the initials of several", () => {
+    expect(boardTaskKeyPrefix("Inbox")).toBe("INB");
+    expect(boardTaskKeyPrefix("Product")).toBe("PRO");
+    expect(boardTaskKeyPrefix("Take and Do")).toBe("TAD");
+    expect(boardTaskKeyPrefix("!!!")).toBe("T");
+  });
+});
+
+describe("uniqueTaskKeyPrefix", () => {
+  it("keeps the name prefix until that prefix is taken", () => {
+    expect(uniqueTaskKeyPrefix("Product", new Set())).toBe("PRO");
+    expect(uniqueTaskKeyPrefix("Product", new Set(["PRO"]))).toBe("PRO2");
+  });
+});
+
 describe("formatTaskKey", () => {
-  it("uses workspace sequence", () => {
-    expect(formatTaskKey(1)).toBe("T-1");
-    expect(formatTaskKey(12)).toBe("T-12");
+  it("formats a board prefix and sequence", () => {
+    expect(formatTaskKey("INB", 1)).toBe("INB-1");
+    expect(formatTaskKey("PRO", 12)).toBe("PRO-12");
   });
 });

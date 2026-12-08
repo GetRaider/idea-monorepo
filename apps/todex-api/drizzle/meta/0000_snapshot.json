@@ -5193,6 +5193,18 @@
           "primaryKey": false,
           "notNull": true
         },
+        "research_name": {
+          "name": "research_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "research_url": {
+          "name": "research_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -5385,6 +5397,18 @@
         "docs_database_doc_has_no_folder": {
           "name": "docs_database_doc_has_no_folder",
           "value": "\"docs\".\"database_id\" is null OR \"docs\".\"folder_id\" is null"
+        },
+        "docs_research_pair": {
+          "name": "docs_research_pair",
+          "value": "(\"docs\".\"research_name\" is null) = (\"docs\".\"research_url\" is null)"
+        },
+        "docs_research_name_length": {
+          "name": "docs_research_name_length",
+          "value": "length(\"docs\".\"research_name\") <= 200"
+        },
+        "docs_research_url_length": {
+          "name": "docs_research_url_length",
+          "value": "length(\"docs\".\"research_url\") <= 2048"
         }
       },
       "isRLSEnabled": false
@@ -7220,6 +7244,19 @@
           "notNull": true,
           "default": 0
         },
+        "task_key_prefix": {
+          "name": "task_key_prefix",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "task_seq": {
+          "name": "task_seq",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "allocation_tier": {
           "name": "allocation_tier",
           "type": "allocation_tier",
@@ -7279,6 +7316,28 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "spaces_workspace_task_key_prefix_unique": {
+          "name": "spaces_workspace_task_key_prefix_unique",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "task_key_prefix",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"spaces\".\"task_key_prefix\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -7324,6 +7383,10 @@
         "spaces_emoji_length": {
           "name": "spaces_emoji_length",
           "value": "length(\"spaces\".\"emoji\") <= 16"
+        },
+        "spaces_task_key_prefix_length": {
+          "name": "spaces_task_key_prefix_length",
+          "value": "\"spaces\".\"task_key_prefix\" is null OR length(\"spaces\".\"task_key_prefix\") <= 16"
         }
       },
       "isRLSEnabled": false
@@ -8686,13 +8749,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "task_seq": {
-          "name": "task_seq",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "doc_seq": {
           "name": "doc_seq",

@@ -161,7 +161,6 @@ export const workspaces = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
-    taskSeq: integer("task_seq").notNull().default(0),
     docSeq: integer("doc_seq").notNull().default(0),
     createdAt: createdAtColumn,
     updatedAt: updatedAtColumn,
@@ -255,6 +254,9 @@ export const spaces = pgTable(
       .notNull()
       .default(DEFAULT_SPACE_COLOR),
     position: doublePrecision("position").notNull().default(0),
+    /** Stable key prefix from the board name, assigned when the board is created. */
+    taskKeyPrefix: text("task_key_prefix"),
+    taskSeq: integer("task_seq").notNull().default(0),
     /** Calendar autoscale priority; null = no tier (cut as P3). */
     allocationTier: allocationTierEnum("allocation_tier"),
     createdAt: createdAtColumn,
@@ -268,7 +270,14 @@ export const spaces = pgTable(
     uniqueIndex("spaces_workspace_inbox_unique")
       .on(table.workspaceId)
       .where(sql`${table.isInbox} = true`),
+    uniqueIndex("spaces_workspace_task_key_prefix_unique")
+      .on(table.workspaceId, table.taskKeyPrefix)
+      .where(sql`${table.taskKeyPrefix} is not null`),
     check("spaces_color_known", colorCheck(table.color)),
+    check(
+      "spaces_task_key_prefix_length",
+      sql`${table.taskKeyPrefix} is null OR length(${table.taskKeyPrefix}) <= 16`,
+    ),
     check("spaces_name_length", maxLength(table.name, TEXT_LIMITS.name)),
     check("spaces_emoji_length", maxLength(table.emoji, TEXT_LIMITS.emoji)),
   ],
@@ -749,6 +758,8 @@ export const docs = pgTable(
     /** Goals only, and a day rather than an instant. */
     goalDeadline: date("goal_deadline", { mode: "string" }),
     plainText: jsonb("plain_text").$type<DocPlainText>().notNull(),
+    researchName: text("research_name"),
+    researchUrl: text("research_url"),
     createdAt: createdAtColumn,
     updatedAt: updatedAtColumn,
   },
@@ -773,6 +784,18 @@ export const docs = pgTable(
     check(
       "docs_database_doc_has_no_folder",
       sql`${table.databaseId} is null OR ${table.folderId} is null`,
+    ),
+    check(
+      "docs_research_pair",
+      sql`(${table.researchName} is null) = (${table.researchUrl} is null)`,
+    ),
+    check(
+      "docs_research_name_length",
+      maxLength(table.researchName, TEXT_LIMITS.name),
+    ),
+    check(
+      "docs_research_url_length",
+      maxLength(table.researchUrl, TEXT_LIMITS.url),
     ),
     index("docs_workspace_goal_status_idx").on(
       table.workspaceId,

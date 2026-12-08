@@ -4,11 +4,11 @@ import type {
   UpdateUserPreferencesBody,
   UserPreferences,
 } from "@repo/api/todex";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { DRIZZLE_DB } from "../../db/tokens";
-import { userPreferences } from "../../db/schema";
+import { userPreferences, workspaceMembers } from "../../db/schema";
 
 @Injectable()
 export class PreferencesService {
@@ -36,6 +36,25 @@ export class PreferencesService {
       })
       .returning();
     return toPreferences(row ?? { ...DEFAULTS, ...body });
+  }
+
+  async isAiEnabledForWorkspace(workspaceId: string): Promise<boolean> {
+    const [row] = await this.db
+      .select({ userId: workspaceMembers.userId })
+      .from(workspaceMembers)
+      .innerJoin(
+        userPreferences,
+        eq(userPreferences.userId, workspaceMembers.userId),
+      )
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.role, "owner"),
+          eq(userPreferences.aiEnabled, true),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 }
 

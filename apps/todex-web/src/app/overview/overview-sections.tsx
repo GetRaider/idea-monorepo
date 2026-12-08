@@ -20,7 +20,6 @@ import { useSkeletonGate } from "@lib/use-skeleton-gate";
 import { eventBlocks, type CalendarBlock } from "../calendar/calendar-blocks";
 import { useExecution } from "../execution/execution-provider";
 import { formatClock, formatDuration } from "../execution/execution-time";
-import { docTypeLabel } from "../knowledge/doc-collection";
 import { isTreeDoc } from "../knowledge/tree-doc";
 import {
   isoToLocalTimeInput,
@@ -384,9 +383,6 @@ function RecentDocsSection() {
                     {doc.docKey}
                   </span>
                   <span className="min-w-0 flex-1 truncate">{doc.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">
-                    {docTypeLabel(doc.type)}
-                  </span>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
                     {formatWhen(doc.updatedAt)}
                   </span>

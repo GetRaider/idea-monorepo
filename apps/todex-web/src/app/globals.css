@@ -411,6 +411,21 @@
     font-size: 0.75rem;
   }
 
+  .knowledge-db-chip {
+    display: inline-flex;
+    max-width: 100%;
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: 0.25rem;
+    background: #333333;
+    color: #e5e5e5;
+    padding: 0.125rem 0.375rem;
+    font-size: 0.75rem;
+    line-height: 1rem;
+  }
+
   .knowledge-db-input {
     border: 1px solid var(--border);
     border-radius: 0.375rem;

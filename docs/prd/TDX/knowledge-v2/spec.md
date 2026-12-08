@@ -117,7 +117,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
   - `rg "window\.(confirm|prompt)" apps/todex-web/src/app/knowledge apps/todex-web/src/app/planning/task-description-editor.tsx` returns nothing.
   - Unit tests for `applyKnowledgeView` in `@repo/api`.
 - Verify: `pnpm --filter @repo/api test`, `pnpm --filter todex-web test`, `pnpm verify:affected --e2e`
-- Status: todo
+- Status: done
 
 ### Slice 6: Agent, MCP and search
 

@@ -44,6 +44,12 @@ export class KnowledgeDatabasesController {
     return this.service.rename(request.workspaceId, id, body);
   }
 
+  @Delete(":id")
+  async remove(@Req() request: WorkspaceRequest, @Param("id") id: string) {
+    await this.service.remove(request.workspaceId, id);
+    return { ok: true };
+  }
+
   @Post(":id/properties")
   addProperty(@Req() request: WorkspaceRequest, @Param("id") id: string,
     @Body(zodPipe(CreateKnowledgePropertySchema)) body: CreateKnowledgeProperty) {

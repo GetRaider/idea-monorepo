@@ -362,6 +362,20 @@ export class KnowledgeDatabasesService {
     return this.get(workspaceId, databaseId);
   }
 
+  /** Deletes the database and its docs; each doc's relations and index entry go with it. */
+  async remove(workspaceId: string, databaseId: string) {
+    const database = await this.requireDatabase(workspaceId, databaseId);
+    const rows = await this.db
+      .select({ id: docs.id })
+      .from(docs)
+      .where(eq(docs.databaseId, databaseId));
+    for (const row of rows) await this.docsService.remove(workspaceId, row.id);
+    await this.db
+      .delete(knowledgeDatabases)
+      .where(eq(knowledgeDatabases.id, databaseId));
+    await this.reindexHostDoc(workspaceId, database.hostDocId);
+  }
+
   async addDoc(workspaceId: string, databaseId: string) {
     const database = await this.requireDatabase(workspaceId, databaseId);
     const [stats] = await this.db

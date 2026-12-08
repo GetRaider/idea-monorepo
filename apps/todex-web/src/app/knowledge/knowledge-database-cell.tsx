@@ -1,77 +1,238 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
+import { Check } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
 import type { KnowledgeCellValue, KnowledgeProperty } from "@repo/api/todex";
 
 export function KnowledgeCellEditor({
-  value, property, disabled, onSave,
+  value,
+  property,
+  disabled,
+  onSave,
+  onCreateOption,
+}: {
+  value: KnowledgeCellValue;
+  property: KnowledgeProperty;
+  disabled: boolean;
+  onSave: (value: KnowledgeCellValue) => void;
+  onCreateOption: (option: string) => Promise<void>;
+}) {
+  if (property.type === "checkbox") {
+    return (
+      <input
+        type="checkbox"
+        aria-label={property.name}
+        className="ml-3 size-4 accent-white"
+        checked={value === true}
+        disabled={disabled}
+        onChange={(event) => onSave(event.target.checked)}
+      />
+    );
+  }
+  if (property.type === "select" || property.type === "multi_select") {
+    return (
+      <OptionCell
+        value={value}
+        property={property}
+        disabled={disabled}
+        onSave={onSave}
+        onCreateOption={onCreateOption}
+      />
+    );
+  }
+  return (
+    <TextCell
+      value={value}
+      property={property}
+      disabled={disabled}
+      onSave={onSave}
+    />
+  );
+}
+
+function TextCell({
+  value,
+  property,
+  disabled,
+  onSave,
 }: {
   value: KnowledgeCellValue;
   property: KnowledgeProperty;
   disabled: boolean;
   onSave: (value: KnowledgeCellValue) => void;
 }) {
-  const [draft, setDraft] = useState(value === null ? "" : Array.isArray(value) ? value.join(", ") : String(value));
+  const [draft, setDraft] = useState(toText(value));
   const before = useRef(value);
   useEffect(() => {
     before.current = value;
-    setDraft(value === null ? "" : Array.isArray(value) ? value.join(", ") : String(value));
+    setDraft(toText(value));
   }, [value]);
+  const type = inputType(property.type);
 
-  if (property.type === "checkbox") {
-    return <input type="checkbox" aria-label={property.name} className="ml-3 size-4 accent-white"
-      checked={value === true} disabled={disabled} onChange={(event) => onSave(event.target.checked)} />;
-  }
-  if (property.type === "select") {
-    return <select aria-label={property.name} className="knowledge-db-cell"
-      value={typeof value === "string" ? value : ""} disabled={disabled}
-      onChange={(event) => onSave(event.target.value || null)}>
-      <option value="">Empty</option>
-      {property.options.map((item) => <option key={item} value={item}>{item}</option>)}
-    </select>;
-  }
-  if (property.type === "multi_select") {
-    const selected = Array.isArray(value) ? value : [];
-    return (
-      <Popover>
-        <PopoverTrigger asChild>
-          <button type="button" disabled={disabled}
-            className="h-9 w-full truncate px-3 text-left text-xs hover:bg-surface">
-            {selected.length ? selected.join(", ") :
-              <span className="text-muted-foreground">Choose…</span>}
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-48 bg-[#242424] p-2" sideOffset={4}>
-          {property.options.length ? property.options.map((option) =>
-            <label key={option} className="flex items-center gap-2 rounded px-1 py-1.5 text-xs hover:bg-surface">
-              <input type="checkbox" checked={selected.includes(option)} disabled={disabled}
-                onChange={(event) => onSave(event.target.checked
-                  ? [...selected, option] : selected.filter((item) => item !== option))} />
-              {option}
-            </label>) : <span className="text-xs text-muted-foreground">Configure options first</span>}
-        </PopoverContent>
-      </Popover>
-    );
-  }
-
-  const type = property.type === "number" ? "number" : property.type === "date" ? "date" : "text";
   function commit() {
-    const next = type === "number" ? (draft.trim() === "" ? null : Number(draft))
-      : (draft.trim() === "" ? null : draft);
-    const prev = before.current;
-    if (JSON.stringify(next) !== JSON.stringify(prev)) {
+    const trimmed = draft.trim();
+    let next: KnowledgeCellValue = trimmed === "" ? null : draft;
+    if (type === "number" && trimmed !== "") next = Number(draft);
+    if (JSON.stringify(next) !== JSON.stringify(before.current)) {
       onSave(next);
       before.current = next;
     }
   }
-  return <input type={type} className="knowledge-db-cell"
-    aria-label={property.name} disabled={disabled} value={draft}
-    onChange={(event) => setDraft(event.target.value)}
-    onBlur={commit}
-    onKeyDown={(event) => {
-      if (event.key === "Enter") event.currentTarget.blur();
-    }}
-    placeholder={property.type === "title" ? "Untitled" : ""}
-  />;
+
+  return (
+    <input
+      type={type}
+      className="knowledge-db-cell"
+      aria-label={property.name}
+      disabled={disabled}
+      value={draft}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        if (event.key === "Enter") event.currentTarget.blur();
+      }}
+    />
+  );
+}
+
+/** Chips in the cell; the popover searches, picks and creates options. Empty cells stay blank. */
+function OptionCell({
+  value,
+  property,
+  disabled,
+  onSave,
+  onCreateOption,
+}: {
+  value: KnowledgeCellValue;
+  property: KnowledgeProperty;
+  disabled: boolean;
+  onSave: (value: KnowledgeCellValue) => void;
+  onCreateOption: (option: string) => Promise<void>;
+}) {
+  const multi = property.type === "multi_select";
+  const selected = selectedOptions(value);
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const needle = query.trim();
+  const visible = property.options.filter((option) =>
+    option.toLowerCase().includes(needle.toLowerCase()),
+  );
+  const canCreate =
+    needle !== "" &&
+    !property.options.some(
+      (option) => option.toLowerCase() === needle.toLowerCase(),
+    );
+
+  function pick(option: string) {
+    if (!multi) {
+      onSave(selected.includes(option) ? null : option);
+      setOpen(false);
+      return;
+    }
+    onSave(
+      selected.includes(option)
+        ? selected.filter((item) => item !== option)
+        : [...selected, option],
+    );
+  }
+
+  async function create() {
+    await onCreateOption(needle);
+    pick(needle);
+    setQuery("");
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setQuery("");
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          aria-label={property.name}
+          className="flex h-10 w-full items-center gap-1 overflow-hidden px-3 text-left"
+        >
+          {selected.map((option) => (
+            <span key={option} className="knowledge-db-chip">
+              {option}
+            </span>
+          ))}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        className="w-56 bg-[#242424] p-1.5"
+        sideOffset={4}
+      >
+        <input
+          autoFocus
+          aria-label={`Search ${property.name} options`}
+          placeholder="Search or create…"
+          className="knowledge-db-input mb-1 w-full"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            if (visible[0]) pick(visible[0]);
+            else if (canCreate) void create();
+          }}
+        />
+        <ul
+          role="listbox"
+          aria-multiselectable={multi}
+          className="max-h-56 overflow-auto"
+        >
+          {visible.map((option) => (
+            <li key={option}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={selected.includes(option)}
+                className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-surface"
+                onClick={() => pick(option)}
+              >
+                <span className="knowledge-db-chip">{option}</span>
+                {selected.includes(option) ? <Check size={12} /> : null}
+              </button>
+            </li>
+          ))}
+        </ul>
+        {canCreate ? (
+          <button
+            type="button"
+            className={cn(
+              "w-full rounded px-2 py-1.5 text-left text-xs hover:bg-surface",
+              visible.length > 0 && "border-t border-border",
+            )}
+            onClick={() => void create()}
+          >
+            Create “{needle}”
+          </button>
+        ) : null}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function selectedOptions(value: KnowledgeCellValue) {
+  if (Array.isArray(value)) return value;
+  return typeof value === "string" && value ? [value] : [];
+}
+
+function toText(value: KnowledgeCellValue) {
+  if (value === null) return "";
+  return Array.isArray(value) ? value.join(", ") : String(value);
+}
+
+function inputType(type: KnowledgeProperty["type"]) {
+  if (type === "number") return "number";
+  if (type === "date") return "date";
+  return "text";
 }

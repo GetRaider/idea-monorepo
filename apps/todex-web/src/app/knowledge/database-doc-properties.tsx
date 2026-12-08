@@ -64,6 +64,18 @@ export function DatabaseDocProperties({
               onSave={(value) =>
                 save.mutate({ propertyId: property.id, value })
               }
+              onCreateOption={async (option) => {
+                const next =
+                  await todexClient.knowledgeDatabases.updateProperty(
+                    databaseId,
+                    property.id,
+                    { options: [...property.options, option] },
+                  );
+                queryClient.setQueryData(
+                  ["knowledge-database", databaseId],
+                  next,
+                );
+              }}
             />
           </dd>
         </div>

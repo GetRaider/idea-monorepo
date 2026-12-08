@@ -677,6 +677,12 @@ export const todexClient = {
     deleteProperty: (id: string, propertyId: string) =>
       call("delete", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
         KnowledgeDatabaseSchema),
+    remove: (id: string) =>
+      call(
+        "delete",
+        `/v1/knowledge-databases/${id}`,
+        z.object({ ok: z.boolean() }),
+      ),
     addDoc: (id: string) =>
       call("post", `/v1/knowledge-databases/${encodeURIComponent(id)}/docs`,
         KnowledgeDatabaseSchema),

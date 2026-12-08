@@ -200,5 +200,22 @@ describe.skipIf(!databaseUrl)(
           .where(eq(entityRelations.targetId, docId)),
       ).toEqual([]);
     });
+
+    it("deletes a database with its docs and keeps the host doc", async () => {
+      const { host, databaseId, docId } = await hostWithDatabase();
+      await databases.remove(workspaceId, databaseId);
+      expect(
+        await database
+          .select()
+          .from(knowledgeDatabases)
+          .where(eq(knowledgeDatabases.id, databaseId)),
+      ).toEqual([]);
+      expect(
+        await database.select().from(docs).where(eq(docs.id, docId)),
+      ).toEqual([]);
+      expect(await docsService.get(workspaceId, host.id)).toMatchObject({
+        id: host.id,
+      });
+    });
   },
 );

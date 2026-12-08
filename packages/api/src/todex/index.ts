@@ -486,3 +486,5 @@ export type {
   TimeOverview,
   TimeOverviewQuery,
 } from "./time-overview.ts";
+export { applyKnowledgeView } from "./knowledge-query.ts";
+export type { KnowledgeViewItem } from "./knowledge-query.ts";

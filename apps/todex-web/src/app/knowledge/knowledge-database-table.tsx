@@ -20,6 +20,7 @@ import {
   RowMenu,
   SortButton,
   ViewPills,
+  PropertyIcon,
   type DatabaseContext,
 } from "./knowledge-database-controls";
 
@@ -164,7 +165,8 @@ export function KnowledgeDatabaseTable({
                   scope="col"
                   className="group/th min-w-[150px] p-0 align-middle"
                 >
-                  <div className="flex h-9 items-center gap-1 px-3">
+                  <div className="flex h-9 items-center gap-1.5 px-3 text-[#8a8a8a]">
+                    <PropertyIcon type={property.type} />
                     <span className="min-w-0 flex-1 truncate text-xs font-medium text-[#8a8a8a]">
                       {property.name}
                     </span>

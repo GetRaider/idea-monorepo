@@ -1,7 +1,20 @@
 "use client";
 
 import { useState, type FormEvent, type ReactNode } from "react";
-import { Copy, FileText, MoreHorizontal, Trash2, X } from "lucide-react";
+import {
+  AlignLeft,
+  CalendarDays,
+  CircleDot,
+  Copy,
+  FileText,
+  Hash,
+  List,
+  MoreHorizontal,
+  SquareCheck,
+  Trash2,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import {
   Button,
   ConfirmDialog,
@@ -50,6 +63,21 @@ const OPERATORS: Record<Operator, string> = {
   greater_than: ">",
   less_than: "<",
 };
+
+const PROPERTY_ICONS: Record<KnowledgePropertyType, LucideIcon> = {
+  title: FileText,
+  text: AlignLeft,
+  number: Hash,
+  select: CircleDot,
+  multi_select: List,
+  date: CalendarDays,
+  checkbox: SquareCheck,
+};
+
+export function PropertyIcon({ type }: { type: KnowledgePropertyType }) {
+  const Icon = PROPERTY_ICONS[type];
+  return <Icon size={14} className="shrink-0" aria-hidden />;
+}
 
 export function typeLabel(type: KnowledgePropertyType) {
   if (type === "multi_select") return "Multi-select";

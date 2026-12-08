@@ -192,7 +192,7 @@ function TreeList({
     <div role="treegrid" aria-label="Knowledge" className="flex flex-col">
       <div
         role="row"
-        className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3 border-b border-border px-2 pb-2 text-xs font-medium text-muted-foreground"
+        className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3 mb-2 border-b border-border px-2 pb-3 text-xs font-medium text-muted-foreground"
       >
         <span role="columnheader">Name</span>
         <span role="columnheader">Updated</span>

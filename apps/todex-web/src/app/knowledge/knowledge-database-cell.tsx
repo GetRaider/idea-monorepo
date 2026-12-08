@@ -176,7 +176,11 @@ function OptionCell({
           className="flex h-10 w-full items-center gap-1 overflow-hidden px-3 text-left"
         >
           {selected.map((option) => (
-            <span key={option} className="knowledge-db-chip">
+            <span
+              key={option}
+              className="knowledge-db-chip"
+              style={optionStyle(option)}
+            >
               {option}
             </span>
           ))}
@@ -215,7 +219,9 @@ function OptionCell({
                 className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-surface"
                 onClick={() => pick(option)}
               >
-                <span className="knowledge-db-chip">{option}</span>
+                <span className="knowledge-db-chip" style={optionStyle(option)}>
+                  {option}
+                </span>
                 {selected.includes(option) ? <Check size={12} /> : null}
               </button>
             </li>
@@ -303,6 +309,26 @@ function toIsoDate(date: Date) {
   const day = String(date.getDate()).padStart(2, "0");
   return `${date.getFullYear()}-${month}-${day}`;
 }
+
+/** Same option, same colour: picked from the option's text so it needs no stored colour. */
+export function optionStyle(option: string) {
+  let hash = 0;
+  for (const char of option) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  const [background, color] = OPTION_COLORS[hash % OPTION_COLORS.length]!;
+  return { background, color };
+}
+
+const OPTION_COLORS: [string, string][] = [
+  ["#1c3350", "#9cc7fb"],
+  ["#1d3b2a", "#8fd6a8"],
+  ["#43301b", "#f3b77a"],
+  ["#34264d", "#c8a8f5"],
+  ["#45233a", "#f2a5cf"],
+  ["#163b3b", "#86d8d0"],
+  ["#4a2222", "#f5a3a3"],
+  ["#403a17", "#e8d77d"],
+  ["#2a2a2a", "#d4d4d4"],
+];
 
 function selectedOptions(value: KnowledgeCellValue) {
   if (Array.isArray(value)) return value;

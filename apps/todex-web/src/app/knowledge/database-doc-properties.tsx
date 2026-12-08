@@ -6,6 +6,7 @@ import type { KnowledgeCellValue } from "@repo/api/todex";
 
 import { todexClient } from "@lib/todex-client";
 import { KnowledgeCellEditor } from "./knowledge-database-cell";
+import { PropertyIcon } from "./knowledge-database-controls";
 
 /** The database a doc belongs to. The table uses the same query, so both stay in sync. */
 export function useKnowledgeDatabase(databaseId: string | null) {
@@ -50,13 +51,17 @@ export function DatabaseDocProperties({
   if (!data || !row || properties.length === 0) return null;
 
   return (
-    <dl className="mb-6 grid grid-cols-[minmax(120px,180px)_1fr] gap-x-3 gap-y-1 text-sm">
+    <dl className="mb-6 flex flex-col gap-1.5 border-b border-[#222] pb-6 text-sm">
       {properties.map((property) => (
-        <div key={property.id} className="contents">
-          <dt className="truncate py-2 text-muted-foreground">
-            {property.name}
+        <div
+          key={property.id}
+          className="grid grid-cols-[160px_minmax(0,1fr)] items-center gap-3"
+        >
+          <dt className="flex min-w-0 items-center gap-2 text-[#8a8a8a]">
+            <PropertyIcon type={property.type} />
+            <span className="truncate">{property.name}</span>
           </dt>
-          <dd className="min-h-9 rounded-md hover:bg-surface">
+          <dd className="min-h-9 rounded-md border-b border-[#262626] hover:bg-surface">
             <KnowledgeCellEditor
               value={row.cells[property.id] ?? null}
               property={property}

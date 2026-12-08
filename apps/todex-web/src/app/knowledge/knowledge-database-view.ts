@@ -3,7 +3,7 @@ import type {
   KnowledgeDatabase,
 } from "@repo/api/todex";
 
-type Row = KnowledgeDatabase["rows"][number];
+type Row = KnowledgeDatabase["docs"][number];
 type Filter = KnowledgeDatabase["view"]["filters"][number];
 
 function isEmpty(value: KnowledgeCellValue | undefined): boolean {
@@ -53,7 +53,7 @@ function matches(row: Row, filter: Filter): boolean {
 }
 
 export function visibleKnowledgeRows(data: KnowledgeDatabase): Row[] {
-  const filtered = data.rows.filter((row) =>
+  const filtered = data.docs.filter((row) =>
     data.view.filters.every((filter) => matches(row, filter)),
   );
   return [...filtered].sort((a, b) => {

@@ -27,6 +27,7 @@ import type {
   DocMentionRef,
   DocPlainText,
   GoalDocBody,
+  KnowledgeCellValue,
   ListDocsQuery,
   ProseDoc,
   UpdateCommonDocBody,
@@ -41,7 +42,6 @@ import {
   docs,
   knowledgeDatabases,
   knowledgeDatabaseProperties,
-  knowledgeDatabaseRows,
   docTasks,
   epics,
   spaces,
@@ -49,6 +49,7 @@ import {
   workspaces,
 } from "../../db/schema";
 import type { DocRow } from "../../db/schema";
+import { validateKnowledgeCell } from "../knowledge-databases/knowledge-cell";
 import { mapDoc, mapDocSummary } from "../../db/mappers";
 import { planningProgress } from "../epics/progress";
 import { ContentIndexQueue } from "../content-index/content-index.queue";
@@ -69,6 +70,7 @@ export class DocsService {
     if (query.type) filters.push(eq(docs.type, query.type));
     if (query.spaceId) filters.push(eq(docs.spaceId, query.spaceId));
     if (query.folderId) filters.push(eq(docs.folderId, query.folderId));
+    if (query.databaseId) filters.push(eq(docs.databaseId, query.databaseId));
 
     const rows = await this.db
       .select({
@@ -76,6 +78,8 @@ export class DocsService {
         workspaceId: docs.workspaceId,
         spaceId: docs.spaceId,
         folderId: docs.folderId,
+        databaseId: docs.databaseId,
+        properties: docs.properties,
         type: docs.type,
         docKey: docs.docKey,
         title: docs.title,
@@ -102,8 +106,16 @@ export class DocsService {
     return mapDoc(row, linkedTaskIds);
   }
 
-  async create(workspaceId: string, body: CreateDocBody) {
+  /** placement puts the new doc inside a database instead of the folder tree. */
+  async create(
+    workspaceId: string,
+    body: CreateDocBody,
+    placement?: DatabasePlacement,
+  ) {
     await this.requireSpace(workspaceId, body.spaceId);
+    if (placement && body.folderId) {
+      throw new BadRequestException("A database doc cannot be in a folder");
+    }
     const folderId = body.folderId ?? null;
     if (folderId) {
       await this.requireDocsFolder(workspaceId, folderId, body.spaceId);
@@ -139,6 +151,8 @@ export class DocsService {
         workspaceId,
         spaceId: body.spaceId,
         folderId,
+        databaseId: placement?.databaseId ?? null,
+        position: placement?.position ?? 0,
         type: body.type,
         docKey: formatDocKey(workspace.docSeq),
         title: body.title,
@@ -163,6 +177,20 @@ export class DocsService {
     if (existing.type === DocType.COMMON && body.linkedTaskIds) {
       throw new BadRequestException("Common docs cannot link tasks");
     }
+
+    if (existing.databaseId) {
+      if (body.spaceId !== undefined && body.spaceId !== existing.spaceId) {
+        throw new BadRequestException("A database doc moves with its database");
+      }
+      if (body.folderId) {
+        throw new BadRequestException("A database doc cannot be in a folder");
+      }
+    } else if (body.properties) {
+      throw new BadRequestException("Only database docs have properties");
+    }
+    const properties = body.properties
+      ? await this.mergeProperties(existing, body.properties)
+      : null;
 
     const nextSpaceId = body.spaceId ?? existing.spaceId;
     if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
@@ -189,6 +217,7 @@ export class DocsService {
             ? { folderId }
             : {}),
           ...(stored ? { body: stored.body, plainText: stored.plainText } : {}),
+          ...(properties ? { properties } : {}),
           updatedAt: new Date(),
         })
         .where(eq(docs.id, existing.id));
@@ -203,16 +232,24 @@ export class DocsService {
     return this.get(workspaceId, docId);
   }
 
+  /** Deleting a host doc also deletes its databases and their docs (FK cascade). */
   async remove(workspaceId: string, docId: string) {
     const existing = await this.requireInWorkspace(workspaceId, docId);
-    await this.db.transaction(async (tx) => {
+    const removedIds = await this.db.transaction(async (tx) => {
+      const hosted = await tx
+        .select({ id: docs.id })
+        .from(docs)
+        .innerJoin(knowledgeDatabases, eq(knowledgeDatabases.id, docs.databaseId))
+        .where(eq(knowledgeDatabases.hostDocId, existing.id));
+      const ids = [existing.id, ...hosted.map((row) => row.id)];
       await this.relations.deleteTouching(tx, workspaceId, [
-        { type: RelationEntityType.DOC, ids: [existing.id] },
+        { type: RelationEntityType.DOC, ids },
       ]);
       await tx.delete(docs).where(eq(docs.id, existing.id));
+      return ids;
     });
     await this.workspaceService.bumpUpdatedAt(workspaceId);
-    await this.scheduleIndex(workspaceId, docId, true);
+    for (const id of removedIds) await this.scheduleIndex(workspaceId, id, true);
   }
 
   async readIndexText(
@@ -228,47 +265,25 @@ export class DocsService {
     const parts = [row.plainText.content, row.plainText.why].filter(
       (part): part is string => Boolean(part),
     );
-    if (row.type === DocType.COMMON) {
-      const body = row.body as CommonDocBody;
-      const ids = new Set<string>();
-      const walk = (nodes: ProseDoc["content"]): void => {
-        for (const node of nodes ?? []) {
-          const id = node.type === "databaseView" ? node.attrs?.databaseId : null;
-          if (typeof id === "string" && ids.size < 5) ids.add(id);
-          walk(node.content);
-        }
-      };
-      walk(body.content.content);
-      for (const databaseId of ids) {
-        const [database] = await this.db.select().from(knowledgeDatabases)
-          .where(and(eq(knowledgeDatabases.id, databaseId),
-            eq(knowledgeDatabases.workspaceId, workspaceId))).limit(1);
-        if (!database) continue;
-        const [properties, records] = await Promise.all([
-          this.db.select().from(knowledgeDatabaseProperties)
-            .where(eq(knowledgeDatabaseProperties.databaseId, databaseId))
-            .orderBy(asc(knowledgeDatabaseProperties.position)),
-          this.db.select().from(knowledgeDatabaseRows)
-            .where(eq(knowledgeDatabaseRows.databaseId, databaseId))
-            .orderBy(asc(knowledgeDatabaseRows.position)).limit(30),
-        ]);
-        const fields = properties.slice(0, 20);
-        const lines = [
-          `Database: ${database.name}`,
-          fields.map((p) => `${p.name} (${p.type})`).join(" | "),
-          ...records.map((record) => {
-            const propertyText = fields.map((p) => {
-              const cell = record.cells[p.id];
-              return (Array.isArray(cell) ? cell.join(", ") : String(cell ?? ""))
-                .replace(/[\r\n|]/g, " ").slice(0, 120);
-            }).join(" | ");
-            const pageText = projectProse(record.content, () => true, () => "")
-              .plainText.slice(0, 350);
-            return pageText ? `${propertyText}\n${pageText}` : propertyText;
-          }),
-        ];
-        parts.push(lines.join("\n").slice(0, 4000));
-      }
+    const hosted = await this.db
+      .select()
+      .from(knowledgeDatabases)
+      .where(eq(knowledgeDatabases.hostDocId, row.id))
+      .orderBy(asc(knowledgeDatabases.createdAt));
+    for (const database of hosted) {
+      const [properties, [stats]] = await Promise.all([
+        this.db.select({ name: knowledgeDatabaseProperties.name })
+          .from(knowledgeDatabaseProperties)
+          .where(eq(knowledgeDatabaseProperties.databaseId, database.id))
+          .orderBy(asc(knowledgeDatabaseProperties.position)),
+        this.db.select({ count: sql<number>`count(*)::int` })
+          .from(docs)
+          .where(eq(docs.databaseId, database.id)),
+      ]);
+      parts.push(
+        `Database: ${database.name} (${stats?.count ?? 0} docs)\n` +
+          `Properties: ${properties.map((p) => p.name).join(", ")}`,
+      );
     }
     if (row.type === DocType.GOAL) {
       const body = readGoalDocBody(row.body);
@@ -316,6 +331,27 @@ export class DocsService {
       sourceId: docId,
       removed,
     });
+  }
+
+  private async mergeProperties(
+    existing: DocRow,
+    patch: Record<string, KnowledgeCellValue>,
+  ) {
+    const definitions = await this.db
+      .select()
+      .from(knowledgeDatabaseProperties)
+      .where(eq(knowledgeDatabaseProperties.databaseId, existing.databaseId!));
+    const byId = new Map(definitions.map((item) => [item.id, item]));
+    const next = { ...existing.properties };
+    for (const [propertyId, value] of Object.entries(patch)) {
+      const definition = byId.get(propertyId);
+      if (!definition) throw new BadRequestException("Unknown property");
+      if (definition.type === "title") {
+        throw new BadRequestException("Rename the doc to change its Name");
+      }
+      next[propertyId] = validateKnowledgeCell(definition, value);
+    }
+    return next;
   }
 
   private mergeBody(existing: DocRow, patch: unknown): DocBody | null {
@@ -691,3 +727,8 @@ function formatDocKey(sequence: number) {
   return `D-${sequence}`;
 }
 type DocsWriter = NodePgDatabase;
+
+interface DatabasePlacement {
+  databaseId: string;
+  position: number;
+}

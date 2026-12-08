@@ -41,6 +41,8 @@ function row(
     workspaceId: "workspace-1",
     spaceId: "space-1",
     folderId: null,
+    databaseId: null,
+    properties: {},
     type,
     docKey: "D-1",
     title: "Notes",

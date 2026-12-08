@@ -220,6 +220,8 @@ function docSummary(patch: Partial<DocSummary>): DocSummary {
     workspaceId: "workspace",
     spaceId: "space-a",
     folderId: null,
+    databaseId: null,
+    properties: {},
     docKey: "DOC-1",
     title: "Doc",
     createdAt: "2031-05-01T00:00:00.000Z",

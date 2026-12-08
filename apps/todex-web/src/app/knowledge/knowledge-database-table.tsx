@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
@@ -14,8 +15,6 @@ import type {
 import { todexClient } from "@lib/todex-client";
 import { visibleKnowledgeRows } from "./knowledge-database-view";
 import { KnowledgeCellEditor } from "./knowledge-database-cell";
-import { KnowledgeDatabaseRecordPage } from "./knowledge-database-record-page";
-import { Sheet, SheetContent, SheetTitle } from "@repo/ui";
 
 const PROPERTY_TYPES: Exclude<KnowledgePropertyType, "title">[] = [
   "text", "number", "select", "multi_select", "date", "checkbox",
@@ -33,6 +32,7 @@ function valueForFilter(property: KnowledgeProperty | undefined, input: string):
 }
 
 export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
+  const router = useRouter();
   const queryClient = useQueryClient();
   const key = ["knowledge-database", databaseId];
   const query = useQuery({ queryKey: key,
@@ -40,12 +40,14 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
   });
   const mutation = useMutation({
     mutationFn: (perform: () => Promise<KnowledgeDatabase>) => perform(),
-    onSuccess: (value) => queryClient.setQueryData(key, value),
+    onSuccess: (value) => {
+      queryClient.setQueryData(key, value);
+      void queryClient.invalidateQueries({ queryKey: ["docs"] });
+    },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Couldn't save database"),
   });
 
   const [addingProperty, setAddingProperty] = useState(false);
-  const [openedRowId, setOpenedRowId] = useState<string | null>(null);
   const [newName, setNewName] = useState("");
   const [newType, setNewType] = useState<Exclude<KnowledgePropertyType, "title">>("text");
   const [newOptions, setNewOptions] = useState("");
@@ -59,6 +61,11 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
   const rows = useMemo(() => data ? visibleKnowledgeRows(data) : [], [data]);
   const busy = mutation.isPending;
   const run = (perform: () => Promise<KnowledgeDatabase>) => mutation.mutate(perform);
+  // A row is a doc: edit the doc, then reload the database it belongs to.
+  const runOnDoc = (perform: () => Promise<unknown>) => run(async () => {
+    await perform();
+    return todexClient.knowledgeDatabases.get(databaseId);
+  });
 
   if (query.isLoading) {
     return <div className="knowledge-db-shell p-4 text-sm text-muted-foreground">Loading database…</div>;
@@ -66,7 +73,7 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
   if (query.isError || !data) {
     return (
       <div className="knowledge-db-shell p-4 text-sm">
-        <p className="text-muted-foreground">Database unavailable or access denied.</p>
+        <p className="text-muted-foreground">This database was removed or is unavailable.</p>
         <button type="button" onClick={() => void query.refetch()}
           className="mt-2 underline">Retry</button>
       </div>
@@ -126,7 +133,7 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
               } else setDatabaseName(data.name);
             }}
             onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} />
-          <span className="text-xs text-muted-foreground">Table · {data.rows.length} rows</span>
+          <span className="text-xs text-muted-foreground">Table · {data.docs.length} docs</span>
           {busy ? <span className="text-xs text-muted-foreground">Saving…</span> : null}
         </div>
         <div className="flex items-center gap-1">
@@ -135,7 +142,7 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
           <button type="button" disabled={busy} onClick={() => run(() => todexClient.knowledgeDatabases.updateView(databaseId, {
             filters: [], sorts: [],
           }))} className="knowledge-db-action">Clear view</button>
-          <button type="button" disabled={busy} onClick={() => run(() => todexClient.knowledgeDatabases.addRow(databaseId))}
+          <button type="button" disabled={busy} onClick={() => run(() => todexClient.knowledgeDatabases.addDoc(databaseId))}
             className="rounded-md bg-foreground px-3 py-1.5 text-xs font-semibold text-background hover:opacity-85">+ New</button>
         </div>
       </div>
@@ -222,30 +229,28 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
                         value={typeof row.cells[property.id] === "string"
                           ? row.cells[property.id] as string : ""}
                         disabled={busy}
-                        onOpen={() => setOpenedRowId(row.id)}
-                        onSave={(value) => run(() =>
-                          todexClient.knowledgeDatabases.patchCell(databaseId, row.id, {
-                            propertyId: property.id, value,
-                          }))}
+                        onOpen={() => router.push(`/knowledge/${row.id}`)}
+                        onSave={(value) => runOnDoc(() =>
+                          todexClient.docs.update(row.id, { title: value || "Untitled" }))}
                       />
                     ) : (
                       <KnowledgeCellEditor
                         value={row.cells[property.id] ?? null}
                         property={property}
                         disabled={busy}
-                        onSave={(value) => run(() =>
-                          todexClient.knowledgeDatabases.patchCell(databaseId, row.id, {
-                            propertyId: property.id, value,
+                        onSave={(value) => runOnDoc(() =>
+                          todexClient.docs.update(row.id, {
+                            properties: { [property.id]: value },
                           }))}
                       />
                     )}
                   </td>
                 ))}
                 <td className="border-b border-border text-center">
-                  <button type="button" aria-label="Remove row" title="Remove row" disabled={busy}
+                  <button type="button" aria-label="Delete doc" title="Delete doc" disabled={busy}
                     onClick={() => {
-                      if (window.confirm("Delete this database row?")) {
-                        run(() => todexClient.knowledgeDatabases.deleteRow(databaseId, row.id));
+                      if (window.confirm(`Delete "${row.title}"? Its doc is deleted too.`)) {
+                        runOnDoc(() => todexClient.docs.remove(row.id));
                       }
                     }} className="opacity-0 text-muted-foreground group-hover/row:opacity-100 hover:text-foreground focus:opacity-100">×</button>
                 </td>
@@ -254,7 +259,7 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
           </tbody>
         </table>
         {rows.length === 0 ? <p className="px-3 py-4 text-xs text-muted-foreground">
-          {data.rows.length ? "No rows match this view." : "No records yet. Add a row to start."}
+          {data.docs.length ? "No docs match this view." : "No docs yet. Add one to start."}
         </p> : null}
       </div>
       {addingProperty ? (
@@ -274,25 +279,11 @@ export function KnowledgeDatabaseTable({ databaseId }: { databaseId: string }) {
           <button type="button" className="knowledge-db-action" onClick={() => setAddingProperty(false)}>Cancel</button>
         </div>
       ) : (
-        <button type="button" onClick={() => run(() => todexClient.knowledgeDatabases.addRow(databaseId))}
+        <button type="button" onClick={() => run(() => todexClient.knowledgeDatabases.addDoc(databaseId))}
           disabled={busy} className="w-full border-t border-border px-3 py-2 text-left text-xs text-muted-foreground hover:bg-[#202020] hover:text-foreground">
-          + New row
+          + New doc
         </button>
       )}
-      <Sheet open={openedRowId !== null} onOpenChange={(open) => { if (!open) setOpenedRowId(null); }}>
-        <SheetContent side="right" className="!w-[min(920px,92vw)] !max-w-none overflow-hidden border-border bg-[#131313] p-0">
-          <SheetTitle className="sr-only">Database record page</SheetTitle>
-          {openedRowId ? (
-            <KnowledgeDatabaseRecordPage
-              key={openedRowId}
-              databaseId={databaseId}
-              rowId={openedRowId}
-              mode="peek"
-              onClose={() => setOpenedRowId(null)}
-            />
-          ) : null}
-        </SheetContent>
-      </Sheet>
     </div>
   );
 }
@@ -316,7 +307,7 @@ function KnowledgeTitleCell({
 
   if (editing) {
     return (
-      <input autoFocus value={draft} aria-label="Rename database page"
+      <input autoFocus value={draft} aria-label="Rename doc"
         className="knowledge-db-cell" disabled={disabled}
         onChange={(event) => setDraft(event.target.value)}
         onBlur={commit}
@@ -332,7 +323,7 @@ function KnowledgeTitleCell({
     <div className="flex min-w-0 items-center justify-between gap-1">
       <button type="button" onClick={onOpen} disabled={disabled}
         className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2 text-left text-sm hover:text-white"
-        title="Open database page">
+        title="Open doc">
         <span className="shrink-0 text-muted-foreground">📄</span>
         <span className="truncate">{value || "Untitled"}</span>
       </button>

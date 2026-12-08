@@ -5,19 +5,15 @@ import {
   CreateKnowledgeDatabaseSchema,
   RenameKnowledgeDatabaseSchema,
   CreateKnowledgePropertySchema,
-  PatchKnowledgeCellSchema,
   UpdateKnowledgePropertySchema,
   UpdateKnowledgeViewSchema,
-  UpdateKnowledgeDatabasePageSchema,
 } from "@repo/api/todex";
 import type {
   CreateKnowledgeDatabase,
   RenameKnowledgeDatabase,
   CreateKnowledgeProperty,
-  PatchKnowledgeCell,
   UpdateKnowledgeProperty,
   UpdateKnowledgeView,
-  UpdateKnowledgeDatabasePage,
 } from "@repo/api/todex";
 import {
   WorkspaceGuard,
@@ -67,35 +63,9 @@ export class KnowledgeDatabasesController {
     return this.service.deleteProperty(request.workspaceId, id, propertyId);
   }
 
-  @Post(":id/rows")
-  addRow(@Req() request: WorkspaceRequest, @Param("id") id: string) {
-    return this.service.addRow(request.workspaceId, id);
-  }
-
-  @Get(":id/rows/:rowId")
-  getRowPage(@Req() request: WorkspaceRequest,
-    @Param("id") id: string, @Param("rowId") rowId: string) {
-    return this.service.getRowPage(request.workspaceId, id, rowId);
-  }
-
-  @Patch(":id/rows/:rowId/page")
-  updateRowPage(@Req() request: WorkspaceRequest,
-    @Param("id") id: string, @Param("rowId") rowId: string,
-    @Body(zodPipe(UpdateKnowledgeDatabasePageSchema)) body: UpdateKnowledgeDatabasePage) {
-    return this.service.updateRowPage(request.workspaceId, id, rowId, body);
-  }
-
-  @Patch(":id/rows/:rowId")
-  patchCell(@Req() request: WorkspaceRequest, @Param("id") id: string,
-    @Param("rowId") rowId: string,
-    @Body(zodPipe(PatchKnowledgeCellSchema)) body: PatchKnowledgeCell) {
-    return this.service.patchCell(request.workspaceId, id, rowId, body);
-  }
-
-  @Delete(":id/rows/:rowId")
-  removeRow(@Req() request: WorkspaceRequest, @Param("id") id: string,
-    @Param("rowId") rowId: string) {
-    return this.service.removeRow(request.workspaceId, id, rowId);
+  @Post(":id/docs")
+  addDoc(@Req() request: WorkspaceRequest, @Param("id") id: string) {
+    return this.service.addDoc(request.workspaceId, id);
   }
 
   @Patch(":id/view")

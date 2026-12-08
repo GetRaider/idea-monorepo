@@ -1,11 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { DocType, type DocFolder, type Space } from "@repo/api/todex";
+import type { DocFolder, Space } from "@repo/api/todex";
 import { ListSkeleton } from "@components/list-skeleton";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { DocRows, docsSectionClassName, filterDocs } from "./doc-collection";
+import {
+  DocRows,
+  docsSectionClassName,
+  filterDocs,
+} from "./doc-collection";
+import { isTreeDoc } from "./tree-doc";
 import { DocsCanvasHeader } from "./docs-header";
 import { useDocs } from "./docs-provider";
 
@@ -14,7 +19,7 @@ export default function DocsPage() {
     state: { docs, folders, spaces, search, isLoading },
   } = useDocs();
   const visibleDocs = filterDocs(
-    docs.filter((doc) => doc.type === DocType.COMMON),
+    docs.filter(isTreeDoc),
     search,
   );
   const recentDocs = visibleDocs.slice(0, RECENT_LIMIT);

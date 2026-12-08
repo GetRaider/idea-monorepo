@@ -4,6 +4,7 @@ import { AcceptanceCriteriaSchema } from "./task.ts";
 import { DocType, GoalStatus } from "./enums.ts";
 import { EMPTY_PROSE_DOC, ProseDocSchema } from "./prose.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
+import { KnowledgePropertyValuesSchema } from "./knowledge-database.ts";
 
 const TitleSchema = z.string().trim().min(1).max(200);
 
@@ -69,6 +70,8 @@ const DocSummaryFields = {
   workspaceId: z.string(),
   spaceId: z.string(),
   folderId: z.string().nullable(),
+  databaseId: z.string().nullable(),
+  properties: KnowledgePropertyValuesSchema,
   docKey: z.string(),
   title: z.string(),
   createdAt: IsoDateTimeSchema,
@@ -105,6 +108,7 @@ export const ListDocsQuerySchema = z.object({
   type: z.enum([DocType.COMMON, DocType.GOAL]).optional(),
   spaceId: z.string().min(1).optional(),
   folderId: z.string().min(1).optional(),
+  databaseId: z.string().min(1).optional(),
 });
 
 export const CreateDocBodySchema = z.discriminatedUnion("type", [
@@ -136,6 +140,7 @@ export const UpdateDocBodySchema = z
     folderId: z.string().min(1).nullable().optional(),
     body: z.unknown().optional(),
     linkedTaskIds: LinkedTaskIdsSchema.optional(),
+    properties: KnowledgePropertyValuesSchema.optional(),
   })
   .strict()
   .refine((value) => Object.values(value).some((item) => item !== undefined), {

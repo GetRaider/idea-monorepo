@@ -4,7 +4,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DocType } from "@repo/api/todex";
-import type { Doc, ProseDoc } from "@repo/api/todex";
+import type {
+  Doc,
+  DocSummary,
+  KnowledgeDatabase,
+  ProseDoc,
+} from "@repo/api/todex";
 import { Button, ConfirmDialog, Spinner } from "@repo/ui";
 import { toast } from "sonner";
 import { applyDocsQueryData } from "@lib/optimistic-cache";
@@ -20,12 +25,16 @@ import {
   titleForSaving,
 } from "./doc-title";
 import { KnowledgeContentEditor } from "./knowledge-content-editor";
+import {
+  DatabaseDocProperties,
+  useKnowledgeDatabase,
+} from "./database-doc-properties";
 
 export function DocEditor({ docId }: { docId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const {
-    state: { folders },
+    state: { folders, docs },
   } = useDocs();
   const docQuery = useQuery({
     queryKey: ["docs", docId],
@@ -40,6 +49,8 @@ export function DocEditor({ docId }: { docId: string }) {
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const doc = docQuery.data;
+  const databaseId = doc?.databaseId ?? null;
+  const database = useKnowledgeDatabase(databaseId);
 
   // Grow the title with its content so long titles wrap instead of scrolling.
   useLayoutEffect(() => {
@@ -102,6 +113,11 @@ export function DocEditor({ docId }: { docId: string }) {
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["docs"] });
+      if (databaseId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["knowledge-database", databaseId],
+        });
+      }
     },
   });
   // Serialize autosaves: a slower prior request must never overwrite a newer one.
@@ -134,7 +150,13 @@ export function DocEditor({ docId }: { docId: string }) {
       return { previous };
     },
     onSuccess: () => {
-      router.push("/knowledge");
+      const hostDocId = database.data?.hostDocId;
+      if (databaseId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["knowledge-database", databaseId],
+        });
+      }
+      router.push(hostDocId ? `/knowledge/${hostDocId}` : "/knowledge");
     },
     onError: (_error, _input, context) => {
       context?.previous.forEach(([queryKey, data]) => {
@@ -168,7 +190,7 @@ export function DocEditor({ docId }: { docId: string }) {
   return (
     <section className={docsSectionClassName()}>
       <DocsCanvasHeader
-        crumbs={crumbsForDoc(doc, folders)}
+        crumbs={crumbsForDoc(doc, folders, docs, database.data ?? null)}
         showNew={false}
         trailing={
           <div className="flex items-center gap-3">
@@ -208,10 +230,13 @@ export function DocEditor({ docId }: { docId: string }) {
             setDraft((current) => (current ? { ...current, title } : current));
           }}
         />
+        {doc.databaseId ? (
+          <DatabaseDocProperties docId={doc.id} databaseId={doc.databaseId} />
+        ) : null}
         <div ref={bodyRef}>
           <KnowledgeContentEditor
             docId={doc.id}
-            spaceId={doc.spaceId}
+            canHoldDatabase={doc.databaseId === null}
             document={draft.content}
             onChange={(content) =>
               setDraft((current) =>
@@ -274,8 +299,19 @@ function patchFromDraft(draft: DocDraft) {
 function crumbsForDoc(
   doc: Doc,
   folders: { id: string; name: string }[],
+  docs: DocSummary[],
+  database: KnowledgeDatabase | null,
 ): DocsCrumb[] {
   const crumbs: DocsCrumb[] = [{ label: "Knowledge", href: "/knowledge" }];
+  if (doc.databaseId) {
+    const host = database
+      ? docs.find((item) => item.id === database.hostDocId)
+      : undefined;
+    if (host) crumbs.push({ label: host.title, href: `/knowledge/${host.id}` });
+    if (database) crumbs.push({ label: database.name });
+    crumbs.push({ label: doc.title });
+    return crumbs;
+  }
   const folder = doc.folderId
     ? folders.find((item) => item.id === doc.folderId)
     : null;

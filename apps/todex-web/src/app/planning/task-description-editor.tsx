@@ -199,7 +199,7 @@ export function TaskDescriptionEditor({
   appearance = "field",
   contentClassName,
   knowledgeMode = false,
-  knowledgeSpaceId,
+  knowledgeHostDocId,
 }: TaskDescriptionEditorProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const onChangeRef = useRef(onChange);
@@ -285,13 +285,13 @@ export function TaskDescriptionEditor({
   const slashCommands = useMemo(() => {
     if (!knowledgeMode) return SLASH_COMMANDS;
     const commands = [...SLASH_COMMANDS, ...DOCUMENT_SLASH_COMMANDS];
-    if (knowledgeSpaceId) commands.push({
+    if (knowledgeHostDocId) commands.push({
       title: "Database table",
       shortcut: "Properties",
       aliases: ["database", "database table", "data table", "notion", "properties"],
       command: (currentEditor, range) => {
         void todexClient.knowledgeDatabases.create({
-          spaceId: knowledgeSpaceId, name: "Untitled database",
+          hostDocId: knowledgeHostDocId, name: "Untitled database",
         }).then((database) => {
           if (!currentEditor.isDestroyed) {
             currentEditor.chain().focus().deleteRange(range).insertContent({
@@ -305,7 +305,7 @@ export function TaskDescriptionEditor({
       },
     });
     return commands;
-  }, [knowledgeMode, knowledgeSpaceId]);
+  }, [knowledgeMode, knowledgeHostDocId]);
   const visibleSlashItems = useMemo(() => {
     if (!slashMenu) return [];
     return slashCommands.filter((item) =>
@@ -840,7 +840,8 @@ interface TaskDescriptionEditorProps {
   appearance?: "field" | "plain";
   contentClassName?: string;
   knowledgeMode?: boolean;
-  knowledgeSpaceId?: string;
+  /** Lets /database create a database hosted by this doc; omit inside a database doc. */
+  knowledgeHostDocId?: string;
 }
 
 interface MentionMenuState {

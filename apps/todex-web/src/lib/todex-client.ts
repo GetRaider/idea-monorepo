@@ -20,13 +20,10 @@ import {
   CreateCalendarEventTemplateBodySchema,
   CreateDocBodySchema,
   KnowledgeDatabaseSchema,
-  KnowledgeDatabasePageSchema,
-  UpdateKnowledgeDatabasePageSchema,
   CreateKnowledgeDatabaseSchema,
   RenameKnowledgeDatabaseSchema,
   CreateKnowledgePropertySchema,
   UpdateKnowledgePropertySchema,
-  PatchKnowledgeCellSchema,
   UpdateKnowledgeViewSchema,
   CreateDocFolderBodySchema,
   CreateEpicBodySchema,
@@ -673,20 +670,8 @@ export const todexClient = {
     deleteProperty: (id: string, propertyId: string) =>
       call("delete", `/v1/knowledge-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
         KnowledgeDatabaseSchema),
-    addRow: (id: string) =>
-      call("post", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows`,
-        KnowledgeDatabaseSchema),
-    getRowPage: (id: string, rowId: string) =>
-      call("get", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
-        KnowledgeDatabasePageSchema),
-    updateRowPage: (id: string, rowId: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}/page`,
-        KnowledgeDatabasePageSchema, UpdateKnowledgeDatabasePageSchema.parse(body)),
-    patchCell: (id: string, rowId: string, body: unknown) =>
-      call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
-        KnowledgeDatabaseSchema, PatchKnowledgeCellSchema.parse(body)),
-    deleteRow: (id: string, rowId: string) =>
-      call("delete", `/v1/knowledge-databases/${encodeURIComponent(id)}/rows/${encodeURIComponent(rowId)}`,
+    addDoc: (id: string) =>
+      call("post", `/v1/knowledge-databases/${encodeURIComponent(id)}/docs`,
         KnowledgeDatabaseSchema),
     updateView: (id: string, body: unknown) =>
       call("patch", `/v1/knowledge-databases/${encodeURIComponent(id)}/view`,
@@ -697,11 +682,13 @@ export const todexClient = {
       type?: "common" | "goal";
       spaceId?: string;
       folderId?: string;
+      databaseId?: string;
     }) => {
       const searchParams = new URLSearchParams();
       if (query?.type) searchParams.set("type", query.type);
       if (query?.spaceId) searchParams.set("spaceId", query.spaceId);
       if (query?.folderId) searchParams.set("folderId", query.folderId);
+      if (query?.databaseId) searchParams.set("databaseId", query.databaseId);
       const suffix = searchParams.size > 0 ? `?${searchParams}` : "";
       return call("get", `/v1/docs${suffix}`, z.array(DocSummarySchema));
     },

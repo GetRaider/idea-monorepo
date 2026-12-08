@@ -6,7 +6,12 @@ import { cn } from "@repo/ui";
 import { ListSkeleton } from "@components/list-skeleton";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { DocRows, docsSectionClassName, filterDocs } from "./doc-collection";
+import {
+  DocRows,
+  docsSectionClassName,
+  filterDocs,
+} from "./doc-collection";
+import { isTreeDoc } from "./tree-doc";
 import { DocsCanvasHeader, type DocsCrumb } from "./docs-header";
 import { useDocs } from "./docs-provider";
 
@@ -26,7 +31,7 @@ export function DocListPage({
   const {
     state: { docs, search, isLoading },
   } = useDocs();
-  const visibleDocs = filterDocs(docs, search).filter(match);
+  const visibleDocs = filterDocs(docs, search).filter(isTreeDoc).filter(match);
   const gate = useSkeletonGate(isLoading);
 
   return (

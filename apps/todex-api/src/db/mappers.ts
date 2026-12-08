@@ -140,6 +140,8 @@ export function mapDocSummary(
     workspaceId: row.workspaceId,
     spaceId: row.spaceId,
     folderId: row.folderId,
+    databaseId: row.databaseId,
+    properties: row.properties,
     type: row.type,
     docKey: row.docKey,
     title: row.title,
@@ -316,6 +318,8 @@ interface DocSummaryRow {
   workspaceId: string;
   spaceId: string;
   folderId: string | null;
+  databaseId: string | null;
+  properties: DocRow["properties"];
   type: DocRow["type"];
   docKey: string;
   title: string;

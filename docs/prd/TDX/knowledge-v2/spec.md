@@ -15,7 +15,7 @@ Rejected: keeping `knowledge_database_rows` synced to a doc per row (two sources
 
 ## Changes by area
 
-- **DB / migration** (`apps/todex-api/src/db/schema.ts`, `drizzle/0055_knowledge_v2.sql`): `doc_folders.parent_id`; `docs.database_id`, `docs.properties`, `docs.position` (row order in a database); `knowledge_databases.host_doc_id`, drop `space_id` usage in favour of the host doc's Space; drop `knowledge_database_rows`; delete all rows of `knowledge_databases` (cascades properties and views). `docs.folder_id` keeps working for existing docs; all existing folders become roots (`parent_id = null`).
+- **DB / migration** (`apps/todex-api/src/db/schema.ts`, `drizzle/0055_knowledge_v2.sql`): `doc_folders.parent_id`; `docs.database_id`, `docs.properties`, `docs.position` (row order in a database); `knowledge_databases.host_doc_id` (`space_id` stays and mirrors the host doc's Space); drop `knowledge_database_rows`; delete all rows of `knowledge_databases` (cascades properties and views). Migrations here are hand-written SQL plus a `_journal.json` entry. `docs.folder_id` keeps working for existing docs; all existing folders become roots (`parent_id = null`).
 - **Shared contracts** (`packages/api/src/todex/`): `doc-folder.ts` (`parentId`, move body), `doc.ts` (`databaseId`, `properties`, `path`), `knowledge-database.ts` (drop `KnowledgeRow`, page schemas; add row-doc and query schemas), new `knowledge-query.ts` (filter/sort function).
 - **API** (`apps/todex-api/src/modules/`): `folders/doc-folders.*` (tree, move, cascade delete with counts, allow Inbox), `docs/docs.service.ts` (properties, database docs excluded from tree/list, title⇄Name, cascade), `knowledge-databases/*` (host doc, rows = docs, row endpoints removed), `mcp/mcp-tools.ts` + `agent/tools/*` (shared Knowledge tools), `docs.readIndexText` (database docs + host doc summary).
 - **Web** (`apps/todex-web/src/app/knowledge/`): home tree + Space switcher, folder route, sidebar views, database block redesign, database properties on the doc page; remove `database/[databaseId]/row/[rowId]`, `knowledge-database-record-page.tsx`, `space/[spaceId]/folder/*`, `CreateKnowledgeDialog`; `app/planning/task-description-editor.tsx` (`/database` only outside database docs, no `window.prompt`).
@@ -32,13 +32,17 @@ DeleteDocFolderPreview = { folders: number; docs: number }   // GET /v1/doc-fold
 // packages/api/src/todex/doc.ts (additions)
 DocSummary += { databaseId: string | null; properties: Record<string, KnowledgeCellValue> }
 UpdateDocBody += { properties?: Record<string, KnowledgeCellValue> }       // database docs only
-ListDocsQuery += { databaseId?: string }  // without it, database docs are excluded
+ListDocsQuery += { databaseId?: string }
+// GET /v1/docs returns database docs too (search and @ mentions need them);
+// the web hides them from the tree and Recent with isTreeDoc (apps/todex-web/src/app/knowledge/tree-doc.ts).
 
 // packages/api/src/todex/knowledge-database.ts
-KnowledgeDatabase = { id, workspaceId, hostDocId, name, properties: KnowledgeProperty[], view: KnowledgeView, docs: DocSummary[] }
+KnowledgeDatabase = { id, workspaceId, spaceId, hostDocId, name, properties: KnowledgeProperty[], view: KnowledgeView, docs: KnowledgeDatabaseDoc[] }
+KnowledgeDatabaseDoc = { id, databaseId, title, cells /* properties + title under the title property id */, position, updatedAt }
 CreateKnowledgeDatabase = { hostDocId, name? }   // refused when the host is itself a database doc
 POST   /v1/knowledge-databases/:id/docs      -> DocSummary          // "+ New doc"
-DELETE /v1/knowledge-databases/:id           -> { ok: true }        // deletes its docs
+DELETE /v1/knowledge-databases/:id           -> { ok: true }        // deletes its docs (slice 5, database menu)
+PATCH  /v1/docs/:id { properties }           -> Doc                 // property values; the Name property is refused, use title
 
 // packages/api/src/todex/knowledge-query.ts
 applyKnowledgeView(docs, properties, view): DocSummary[]   // used by table and query_database
@@ -67,7 +71,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
   - API tests: creating a database on a database doc is refused; host doc delete removes databases, their docs and relations; row delete removes the doc; `GET /v1/docs` without `databaseId` returns no database docs.
   - By hand: `/database` → "+ New doc" → Name opens `/knowledge/<docId>`; renaming in either place renames both; editing a property on the doc page shows in the table and the reverse.
 - Verify: `pnpm --filter todex-api test`, `pnpm --filter todex-web test`, `pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ### Slice 2: Nested folder tree on Knowledge home
 

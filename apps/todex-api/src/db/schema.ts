@@ -12,7 +12,6 @@ import {
   type CounterRule,
   type CounterSchedule,
   type SpaceColor,
-  type ProseDoc,
   type ExecutionInterval,
   ALLOCATION_TIERS,
   AUTOSCALE_MODES,
@@ -23,6 +22,7 @@ import {
 } from "@repo/api/todex";
 import { sql } from "drizzle-orm";
 import {
+  type AnyPgColumn,
   boolean,
   check,
   date,
@@ -605,6 +605,16 @@ export const docs = pgTable(
     folderId: text("folder_id").references(() => docFolders.id, {
       onDelete: "set null",
     }),
+    /** Set for a database doc: it lives only inside that database, never in a folder. */
+    databaseId: text("database_id").references(
+      (): AnyPgColumn => knowledgeDatabases.id,
+      { onDelete: "cascade" },
+    ),
+    properties: jsonb("properties")
+      .$type<Record<string, KnowledgeCellValue>>()
+      .notNull()
+      .default(sql`'{}'::jsonb`),
+    position: integer("position").notNull().default(0),
     type: docTypeEnum("type").notNull(),
     docKey: text("doc_key").notNull(),
     title: text("title").notNull(),
@@ -625,6 +635,7 @@ export const docs = pgTable(
     index("docs_workspace_id_idx").on(table.workspaceId),
     index("docs_space_id_idx").on(table.spaceId),
     index("docs_folder_id_idx").on(table.folderId),
+    index("docs_database_id_idx").on(table.databaseId),
   ],
 );
 
@@ -636,11 +647,16 @@ export const knowledgeDatabases = pgTable(
       .references(() => workspaces.id, { onDelete: "cascade" }),
     spaceId: text("space_id").notNull()
       .references(() => spaces.id, { onDelete: "cascade" }),
+    hostDocId: text("host_doc_id").notNull()
+      .references((): AnyPgColumn => docs.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     createdAt: timestamp("created_at").$defaultFn(() => new Date()).notNull(),
     updatedAt: timestamp("updated_at").$defaultFn(() => new Date()).notNull(),
   },
-  (table) => [index("knowledge_databases_workspace_idx").on(table.workspaceId)],
+  (table) => [
+    index("knowledge_databases_workspace_idx").on(table.workspaceId),
+    index("knowledge_databases_host_doc_idx").on(table.hostDocId),
+  ],
 );
 
 export const knowledgeDatabaseProperties = pgTable(
@@ -659,28 +675,6 @@ export const knowledgeDatabaseProperties = pgTable(
     uniqueIndex("knowledge_database_properties_position_unique").on(table.databaseId, table.position),
     check("knowledge_database_properties_type_check",
       sql`${table.type} IN ('title', 'text', 'number', 'select', 'multi_select', 'date', 'checkbox')`),
-  ],
-);
-
-export const knowledgeDatabaseRows = pgTable(
-  "knowledge_database_rows",
-  {
-    id: text("id").primaryKey(),
-    databaseId: text("database_id").notNull()
-      .references(() => knowledgeDatabases.id, { onDelete: "cascade" }),
-    cells: jsonb("cells").$type<Record<string, KnowledgeCellValue>>()
-      .notNull().default(sql`'{}'::jsonb`),
-    content: jsonb("content").$type<ProseDoc>()
-      .notNull().default(sql`'{"type":"doc","content":[{"type":"paragraph"}]}'::jsonb`),
-    icon: text("icon"),
-    cover: text("cover"),
-    version: integer("version").notNull().default(0),
-    position: integer("position").notNull(),
-    updatedAt: timestamp("updated_at").$defaultFn(() => new Date()).notNull(),
-  },
-  (table) => [
-    index("knowledge_database_rows_database_idx").on(table.databaseId),
-    uniqueIndex("knowledge_database_rows_position_unique").on(table.databaseId, table.position),
   ],
 );
 

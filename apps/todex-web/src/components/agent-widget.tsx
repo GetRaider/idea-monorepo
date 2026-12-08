@@ -6,11 +6,13 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button, cn, Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
+import { usePresence } from "@repo/ui/lib/use-presence";
 
 import { env } from "@lib/env";
 import { todexClient } from "@lib/todex-client";
@@ -18,26 +20,13 @@ import { todexClient } from "@lib/todex-client";
 export function AgentWidget() {
   const [open, setOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const closeRef = useRef<CloseHandle>({ requestClose: null });
   const createConversation = useCreateConversation(setConversationId);
-
-  useEffect(() => {
-    if (!open) return;
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key !== "Escape") return;
-      setOpen(false);
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [open]);
 
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-[4000] flex flex-col items-end gap-3">
       {open ? (
-        <section
-          role="dialog"
-          aria-label="Agent"
-          className="pointer-events-auto flex h-[min(36rem,calc(100vh-6.5rem))] w-[22.5rem] flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl"
-        >
+        <AgentPanel closeRef={closeRef} onClose={() => setOpen(false)}>
           {conversationId ? (
             <AgentThread
               key={conversationId}
@@ -53,13 +42,16 @@ export function AgentWidget() {
               onNew={() => createConversation.mutate()}
             />
           )}
-        </section>
+        </AgentPanel>
       ) : null}
       <button
         type="button"
         aria-label={open ? "Close agent" : "Open agent"}
         aria-expanded={open}
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => {
+          if (closeRef.current.requestClose) closeRef.current.requestClose();
+          else setOpen(true);
+        }}
         className="pointer-events-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-black shadow-lg transition-transform hover:scale-105"
       >
         <span className="block h-11 w-11 overflow-hidden">
@@ -74,6 +66,50 @@ export function AgentWidget() {
         </span>
       </button>
     </div>
+  );
+}
+
+const PANEL_EXIT_MS = 200;
+
+function AgentPanel({
+  closeRef,
+  onClose,
+  children,
+}: {
+  closeRef: RefObject<CloseHandle>;
+  onClose: () => void;
+  children: ReactNode;
+}) {
+  const presence = usePresence({ onExited: onClose, exitMs: PANEL_EXIT_MS });
+  const { requestClose, ref: panelRef, state } = presence;
+
+  useEffect(() => {
+    const handle = closeRef.current;
+    handle.requestClose = requestClose;
+    return () => {
+      handle.requestClose = null;
+    };
+  }, [closeRef, requestClose]);
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "Escape") return;
+      requestClose();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [requestClose]);
+
+  return (
+    <section
+      ref={panelRef}
+      data-state={state}
+      role="dialog"
+      aria-label="Agent"
+      className="pointer-events-auto flex h-[min(36rem,calc(100vh-6.5rem))] w-[22.5rem] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-bottom-4 data-[state=closed]:slide-out-to-bottom-4 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none"
+    >
+      {children}
+    </section>
   );
 }
 
@@ -276,7 +312,9 @@ function AgentThread({
       onDelta: (text) => setLiveText((current) => current + text),
       onResync: () => {
         setLiveText("");
-        void queryClient.invalidateQueries({ queryKey: ["agent", "job", jobId] });
+        void queryClient.invalidateQueries({
+          queryKey: ["agent", "job", jobId],
+        });
         void queryClient.invalidateQueries({
           queryKey: ["agent", "conversation", conversationId],
         });
@@ -344,7 +382,13 @@ function AgentThread({
         ))}
         {working && liveText ? (
           <AgentMessage
-            message={{ id: "live", role: "assistant", content: liveText, toolCalls: null, citations: null }}
+            message={{
+              id: "live",
+              role: "assistant",
+              content: liveText,
+              toolCalls: null,
+              citations: null,
+            }}
           />
         ) : null}
         {working && !liveText ? (
@@ -430,57 +474,57 @@ function AgentThread({
         />
         <div className="mt-2 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-          <div className="flex rounded-md border border-border p-0.5 text-xs">
-            {(["execute", "ask"] as const).map((option) => (
+            <div className="flex rounded-md border border-border p-0.5 text-xs">
+              {(["execute", "ask"] as const).map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={mode === option}
+                  disabled={postMessage.isPending || working || awaiting}
+                  onClick={() => setMode(option)}
+                  className={cn(
+                    "rounded px-2 py-1 disabled:opacity-50",
+                    mode === option
+                      ? "bg-white text-neutral-950"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  {option === "execute" ? "Execute" : "Ask"}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-1">
               <button
-                key={option}
                 type="button"
-                aria-pressed={mode === option}
-                disabled={postMessage.isPending || working || awaiting}
-                onClick={() => setMode(option)}
+                role="switch"
+                aria-checked={webResearch}
+                onClick={() => setWebResearch((current) => !current)}
                 className={cn(
-                  "rounded px-2 py-1 disabled:opacity-50",
-                  mode === option
+                  "rounded px-2 py-1 text-xs",
+                  webResearch
                     ? "bg-white text-neutral-950"
                     : "text-muted-foreground",
                 )}
               >
-                {option === "execute" ? "Execute" : "Ask"}
+                Web Research
               </button>
-            ))}
-          </div>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={webResearch}
-              onClick={() => setWebResearch((current) => !current)}
-              className={cn(
-                "rounded px-2 py-1 text-xs",
-                webResearch
-                  ? "bg-white text-neutral-950"
-                  : "text-muted-foreground",
-              )}
-            >
-              Web Research
-            </button>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  aria-label="About Web Research"
-                  className="rounded px-1 text-xs text-muted-foreground"
-                >
-                  ?
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>
-                Allows Todex AI to search the internet and use external sources
-                alongside your Todex workspace context. When disabled, AI uses
-                only Todex context.
-              </TooltipContent>
-            </Tooltip>
-          </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label="About Web Research"
+                    className="rounded px-1 text-xs text-muted-foreground"
+                  >
+                    ?
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent>
+                  Allows Todex AI to search the internet and use external
+                  sources alongside your Todex workspace context. When disabled,
+                  AI uses only Todex context.
+                </TooltipContent>
+              </Tooltip>
+            </div>
           </div>
           <Button
             type="submit"
@@ -548,7 +592,10 @@ function AgentMessage({ message }: { message: AgentMessageView }) {
         )}
       >
         {message.content.trim() ? (
-          <MessageBody content={message.content} citations={message.citations} />
+          <MessageBody
+            content={message.content}
+            citations={message.citations}
+          />
         ) : null}
         {names.length > 0 ? (
           <p
@@ -645,7 +692,8 @@ function MessageBody({
 }) {
   const spans = citationSpans(content, citations ?? []);
   const unspanned = (citations ?? []).filter(
-    (citation) => citation.startIndex === undefined || citation.endIndex === undefined,
+    (citation) =>
+      citation.startIndex === undefined || citation.endIndex === undefined,
   );
   return (
     <div>
@@ -693,7 +741,9 @@ function MessageBody({
 function citationSpans(content: string, citations: UrlCitation[]): TextSpan[] {
   const valid = citations
     .filter(
-      (citation): citation is UrlCitation & { startIndex: number; endIndex: number } =>
+      (
+        citation,
+      ): citation is UrlCitation & { startIndex: number; endIndex: number } =>
         citation.url.length > 0 &&
         citation.startIndex !== undefined &&
         citation.endIndex !== undefined &&
@@ -758,9 +808,11 @@ async function readJobEvents(
             handlers.onResync();
             return;
           }
-          if (parsed.seq !== undefined && parsed.seq <= lastSeq.current) continue;
+          if (parsed.seq !== undefined && parsed.seq <= lastSeq.current)
+            continue;
           if (parsed.seq !== undefined) lastSeq.current = parsed.seq;
-          if (parsed.event === "delta" && parsed.text) handlers.onDelta(parsed.text);
+          if (parsed.event === "delta" && parsed.text)
+            handlers.onDelta(parsed.text);
           if (
             parsed.event === "status" &&
             (parsed.status === "completed" ||
@@ -812,6 +864,10 @@ function readStreamEvent(chunk: string): {
   } catch {
     return null;
   }
+}
+
+interface CloseHandle {
+  requestClose: (() => void) | null;
 }
 
 interface AgentMessageView {

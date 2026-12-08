@@ -139,7 +139,7 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
 - Depends on: Slice 1
 - Acceptance: open/close via shortcut, button, Escape and outside click all animate; search input still autofocuses on open; agent conversation state survives close/reopen as today
 - Verify: `pnpm turbo run lint typecheck test --filter=todex-web`, manual check
-- Status: todo
+- Status: done
 
 ### Slice 4: Buttons show progress
 

@@ -5,7 +5,7 @@ import type { FormEvent, ReactNode } from "react";
 
 import { Dialog } from "@repo/ui/components/Dialog";
 
-import { getWaitlistRecipientEmail, isValidEmail, sendWaitlistRequest } from "@/lib/waitlist";
+import { isValidEmail, sendWaitlistRequest } from "@/lib/waitlist";
 
 export const WAITLIST_LABEL = "Join the Waitlist";
 
@@ -42,8 +42,8 @@ export function JoinWaitlistButton({ className = "" }: { className?: string }) {
 type Phase = "form" | "success";
 
 function WaitlistDialog({ onClose }: { onClose: () => void }) {
-  const recipient = getWaitlistRecipientEmail();
   const emailId = useId();
+  const websiteId = useId();
   const errorId = useId();
   const [phase, setPhase] = useState<Phase>("form");
   const [email, setEmail] = useState("");
@@ -63,14 +63,11 @@ function WaitlistDialog({ onClose }: { onClose: () => void }) {
       setFormError("Enter a valid email address.");
       return;
     }
-    if (!recipient) {
-      setFormError("Waitlist email is not configured.");
-      return;
-    }
+    const website = String(new FormData(event.currentTarget).get("website") ?? "");
     setFormError(null);
     setSubmitting(true);
     try {
-      const response = await sendWaitlistRequest(email, recipient);
+      const response = await sendWaitlistRequest(email, website);
       if (response.status !== 200) {
         setFormError("Could not join the waitlist. Try again later.");
         return;
@@ -100,6 +97,10 @@ function WaitlistDialog({ onClose }: { onClose: () => void }) {
             Join the waitlist to hear when Todex opens.
           </p>
           <form className="mt-5 space-y-4" noValidate onSubmit={(event) => void handleSubmit(event)}>
+            <div aria-hidden="true" className="absolute -left-[9999px] h-px w-px overflow-hidden">
+              <label htmlFor={websiteId}>Website</label>
+              <input id={websiteId} name="website" type="text" tabIndex={-1} autoComplete="off" />
+            </div>
             <div>
               <label htmlFor={emailId} className="mb-1.5 block text-sm text-zinc-300">
                 Email

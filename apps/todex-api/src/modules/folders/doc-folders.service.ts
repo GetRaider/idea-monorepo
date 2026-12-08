@@ -3,22 +3,34 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Optional,
 } from "@nestjs/common";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
-import type { CreateDocFolderBody, UpdateDocFolderBody } from "@repo/api/todex";
+import { RelationEntityType } from "@repo/api/todex";
+import type {
+  CreateDocFolderBody,
+  DeleteDocFolderPreview,
+  UpdateDocFolderBody,
+} from "@repo/api/todex";
 
 import { DRIZZLE_DB } from "../../db/tokens";
-import { docFolders, spaces } from "../../db/schema";
+import { docFolders, docs, knowledgeDatabases, spaces } from "../../db/schema";
 import { mapDocFolder } from "../../db/mappers";
+import { ContentIndexQueue } from "../content-index/content-index.queue";
+import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
+
+type Db = Pick<NodePgDatabase, "select">;
 
 @Injectable()
 export class DocFoldersService {
   constructor(
     @Inject(DRIZZLE_DB) private readonly db: NodePgDatabase,
     private readonly workspaceService: WorkspaceService,
+    private readonly relations: RelationsService,
+    @Optional() private readonly contentIndex?: ContentIndexQueue,
   ) {}
 
   async list(workspaceId: string, spaceId?: string) {
@@ -38,6 +50,13 @@ export class DocFoldersService {
 
   async create(workspaceId: string, body: CreateDocFolderBody) {
     await this.requireSpace(workspaceId, body.spaceId);
+    const parentId = body.parentId ?? null;
+    if (parentId) {
+      const parent = await this.requireInWorkspace(workspaceId, parentId);
+      if (parent.spaceId !== body.spaceId) {
+        throw new BadRequestException("Parent folder is not in this space");
+      }
+    }
     const now = new Date();
     const [created] = await this.db
       .insert(docFolders)
@@ -45,6 +64,7 @@ export class DocFoldersService {
         id: randomUUID(),
         workspaceId,
         spaceId: body.spaceId,
+        parentId,
         name: body.name,
         createdAt: now,
         updatedAt: now,
@@ -71,10 +91,55 @@ export class DocFoldersService {
     return mapDocFolder(updated);
   }
 
+  async deletePreview(
+    workspaceId: string,
+    folderId: string,
+  ): Promise<DeleteDocFolderPreview> {
+    const existing = await this.requireInWorkspace(workspaceId, folderId);
+    const folderIds = await this.subtreeIds(this.db, existing.id);
+    const docIds = await this.folderDocIds(this.db, folderIds);
+    return { folders: folderIds.length - 1, docs: docIds.length };
+  }
+
+  /**
+   * Deletes the folder, its subfolders and every doc inside them, including the
+   * database docs those docs host. Relations and index entries go with them.
+   */
   async remove(workspaceId: string, folderId: string) {
     const existing = await this.requireInWorkspace(workspaceId, folderId);
-    await this.db.delete(docFolders).where(eq(docFolders.id, existing.id));
+    const removedDocIds = await this.db.transaction(async (tx) => {
+      const folderIds = await this.subtreeIds(tx, existing.id);
+      const docIds = await this.folderDocIds(tx, folderIds);
+      const hosted =
+        docIds.length === 0
+          ? []
+          : await tx
+              .select({ id: docs.id })
+              .from(docs)
+              .innerJoin(
+                knowledgeDatabases,
+                eq(knowledgeDatabases.id, docs.databaseId),
+              )
+              .where(inArray(knowledgeDatabases.hostDocId, docIds));
+      const ids = [...docIds, ...hosted.map((row) => row.id)];
+      await this.relations.deleteTouching(tx, workspaceId, [
+        { type: RelationEntityType.DOC, ids },
+      ]);
+      if (docIds.length > 0) {
+        await tx.delete(docs).where(inArray(docs.id, docIds));
+      }
+      await tx.delete(docFolders).where(eq(docFolders.id, existing.id));
+      return ids;
+    });
     await this.workspaceService.bumpUpdatedAt(workspaceId);
+    for (const docId of removedDocIds) {
+      await this.contentIndex?.enqueue({
+        workspaceId,
+        sourceType: "doc",
+        sourceId: docId,
+        removed: true,
+      });
+    }
   }
 
   async requireInWorkspace(workspaceId: string, folderId: string) {
@@ -85,6 +150,29 @@ export class DocFoldersService {
       .limit(1);
     if (!row || row.workspaceId !== workspaceId) throw new ForbiddenException();
     return row;
+  }
+
+  /** The folder and all its descendants. */
+  private async subtreeIds(db: Db, folderId: string) {
+    const ids = [folderId];
+    let frontier = [folderId];
+    while (frontier.length > 0) {
+      const children = await db
+        .select({ id: docFolders.id })
+        .from(docFolders)
+        .where(inArray(docFolders.parentId, frontier));
+      frontier = children.map((child) => child.id);
+      ids.push(...frontier);
+    }
+    return ids;
+  }
+
+  private async folderDocIds(db: Db, folderIds: string[]) {
+    const rows = await db
+      .select({ id: docs.id })
+      .from(docs)
+      .where(inArray(docs.folderId, folderIds));
+    return rows.map((row) => row.id);
   }
 
   private async requireSpace(workspaceId: string, spaceId: string) {

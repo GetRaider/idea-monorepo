@@ -31,6 +31,7 @@ import {
   CreateSpaceFolderBodySchema,
   CreateSpaceBodySchema,
   CreateTaskBodySchema,
+  DeleteDocFolderPreviewSchema,
   DocFolderSchema,
   DocSchema,
   DocSummarySchema,
@@ -285,6 +286,12 @@ export const todexClient = {
         `/v1/doc-folders/${folderId}`,
         DocFolderSchema,
         UpdateDocFolderBodySchema.parse(body),
+      ),
+    deletePreview: (folderId: string) =>
+      call(
+        "get",
+        `/v1/doc-folders/${folderId}/delete-preview`,
+        DeleteDocFolderPreviewSchema,
       ),
     remove: (folderId: string) =>
       call(

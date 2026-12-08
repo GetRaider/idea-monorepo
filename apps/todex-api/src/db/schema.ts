@@ -309,6 +309,10 @@ export const docFolders = pgTable(
     spaceId: text("space_id")
       .notNull()
       .references(() => spaces.id, { onDelete: "cascade" }),
+    parentId: text("parent_id").references(
+      (): AnyPgColumn => docFolders.id,
+      { onDelete: "cascade" },
+    ),
     name: text("name").notNull(),
     createdAt: timestamp("created_at")
       .$defaultFn(() => new Date())
@@ -317,7 +321,10 @@ export const docFolders = pgTable(
       .$defaultFn(() => new Date())
       .notNull(),
   },
-  (table) => [index("doc_folders_space_id_idx").on(table.spaceId)],
+  (table) => [
+    index("doc_folders_space_id_idx").on(table.spaceId),
+    index("doc_folders_parent_id_idx").on(table.parentId),
+  ],
 );
 
 export const spaceSections = pgTable(

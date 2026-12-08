@@ -17,7 +17,7 @@ Rejected: keeping `knowledge_database_rows` synced to a doc per row (two sources
 
 - **DB / migration** (`apps/todex-api/src/db/schema.ts`, `drizzle/0055_knowledge_v2.sql`): `doc_folders.parent_id`; `docs.database_id`, `docs.properties`, `docs.position` (row order in a database); `knowledge_databases.host_doc_id` (`space_id` stays and mirrors the host doc's Space); drop `knowledge_database_rows`; delete all rows of `knowledge_databases` (cascades properties and views). Migrations here are hand-written SQL plus a `_journal.json` entry. `docs.folder_id` keeps working for existing docs; all existing folders become roots (`parent_id = null`).
 - **Shared contracts** (`packages/api/src/todex/`): `doc-folder.ts` (`parentId`, move body), `doc.ts` (`databaseId`, `properties`, `path`), `knowledge-database.ts` (drop `KnowledgeRow`, page schemas; add row-doc and query schemas), new `knowledge-query.ts` (filter/sort function).
-- **API** (`apps/todex-api/src/modules/`): `folders/doc-folders.*` (tree, move, cascade delete with counts, allow Inbox), `docs/docs.service.ts` (properties, database docs excluded from tree/list, title⇄Name, cascade), `knowledge-databases/*` (host doc, rows = docs, row endpoints removed), `mcp/mcp-tools.ts` + `agent/tools/*` (shared Knowledge tools), `docs.readIndexText` (database docs + host doc summary).
+- **API** (`apps/todex-api/src/modules/`): `folders/doc-folders.*` (tree, move, cascade delete with counts; Inbox keeps refusing folders), `docs/docs.service.ts` (properties, database docs excluded from tree/list, title⇄Name, cascade), `knowledge-databases/*` (host doc, rows = docs, row endpoints removed), `mcp/mcp-tools.ts` + `agent/tools/*` (shared Knowledge tools), `docs.readIndexText` (database docs + host doc summary).
 - **Web** (`apps/todex-web/src/app/knowledge/`): home tree + Space switcher, folder route, sidebar views, database block redesign, database properties on the doc page; remove `database/[databaseId]/row/[rowId]`, `knowledge-database-record-page.tsx`, `space/[spaceId]/folder/*`, `CreateKnowledgeDialog`; `app/planning/task-description-editor.tsx` (`/database` only outside database docs, no `window.prompt`).
 
 ## Contracts
@@ -75,7 +75,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
 
 ### Slice 2: Nested folder tree on Knowledge home
 
-- Scope: `parentId` in API and contracts; folders allowed in Inbox; home Space switcher (last used, Inbox first time, persisted); one tree list (Name, Updated; folders first, then docs, A–Z); chevron expand with state remembered per viewer; `/knowledge/folder/<id>` shows the tree from that folder with a breadcrumb; one "New" button (Doc / Folder) creating in the viewed folder; folder delete via Todex dialog naming counts, cascading docs, relations and index.
+- Scope: `parentId` in API and contracts (migration `0056_doc_folder_tree.sql`); Inbox has no folders and shows its 10 most recently updated docs; home Space switcher (last used, Inbox first time, persisted); one tree list (Name, Updated; folders first, then docs, A–Z); chevron expand with state remembered per viewer; `/knowledge/folder/<id>` shows the tree from that folder with a breadcrumb; one "New" button (Doc / Folder) creating in the viewed folder; folder delete via Todex dialog naming counts, cascading docs, relations and index.
 - Out of scope: move, drag, rename menu, search paths (slice 3); sidebar (slice 4).
 - Depends on: none
 - Acceptance:
@@ -83,7 +83,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
   - Folders nest 4+ levels; expand/collapse survives reload.
   - Deleting a folder with 2 subfolders and 5 docs names "2 folders and 5 docs" and removes them with their mentions and relations (API test).
 - Verify: `pnpm --filter todex-api test`, `pnpm --filter todex-web test`, `pnpm verify:affected --e2e`
-- Status: todo
+- Status: done
 
 ### Slice 3: Rename, move and search the tree
 
@@ -98,7 +98,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
 
 ### Slice 4: Module sidebar
 
-- Scope: Views: Home, Inbox (opens Inbox tree, doc count), Recent (docs across Spaces by last update, no database docs), Templates; Spaces list (colour, doc count, Inbox excluded) opening that Space's tree; remove "Create space or folder" dialog; "New Space" at the bottom of the home Space switcher.
+- Scope: Views: Home, Inbox (opens Inbox docs, doc count), Recent (docs across Spaces by last update, no database docs), Templates; Spaces list (colour, doc count, Inbox excluded) opening that Space's tree; remove "Create space or folder" dialog; "New Space" at the bottom of the home Space switcher.
 - Out of scope: changes to `space_folders` outside Knowledge.
 - Depends on: 2
 - Acceptance:
@@ -133,4 +133,4 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
 
 ## PRD deviations
 
-- **Inbox folders.** Code forbids doc folders in Inbox (`DocFoldersService.requireSpace`); the PRD gives Inbox its own tree. Resolved by allowing folders in Inbox; PRD Folders requirement 1 now says "(Inbox included)".
+- **Inbox folders.** The PRD gives Inbox its own tree. Decided (2026-12-08): Inbox has no folders, only docs, and the Inbox view lists its 10 most recently updated docs. `DocFoldersService.requireSpace` keeps refusing Inbox folders. PRD Folders requirement 1 needs "(Inbox included)" removed.

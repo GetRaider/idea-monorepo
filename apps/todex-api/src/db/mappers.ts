@@ -85,6 +85,7 @@ export function mapDocFolder(row: DocFolderRow): DocFolder {
     id: row.id,
     workspaceId: row.workspaceId,
     spaceId: row.spaceId,
+    parentId: row.parentId,
     name: row.name,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

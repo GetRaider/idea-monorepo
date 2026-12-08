@@ -6,6 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DocType } from "@repo/api/todex";
 import type {
   Doc,
+  DocFolder,
   DocSummary,
   KnowledgeDatabase,
   ProseDoc,
@@ -17,6 +18,7 @@ import { todexClient } from "@lib/todex-client";
 
 import { docsSectionClassName } from "./doc-collection";
 import { DocsCanvasHeader, type DocsCrumb } from "./docs-header";
+import { folderPath } from "./knowledge-tree";
 import { useDocs } from "./docs-provider";
 import {
   UNTITLED,
@@ -298,7 +300,7 @@ function patchFromDraft(draft: DocDraft) {
 
 function crumbsForDoc(
   doc: Doc,
-  folders: { id: string; name: string }[],
+  folders: DocFolder[],
   docs: DocSummary[],
   database: KnowledgeDatabase | null,
 ): DocsCrumb[] {
@@ -312,14 +314,13 @@ function crumbsForDoc(
     crumbs.push({ label: doc.title });
     return crumbs;
   }
-  const folder = doc.folderId
-    ? folders.find((item) => item.id === doc.folderId)
-    : null;
-  if (folder) {
-    crumbs.push({
-      label: folder.name,
-      href: `/knowledge/space/${doc.spaceId}/folder/${folder.id}`,
-    });
+  if (doc.folderId) {
+    for (const folder of folderPath(folders, doc.folderId)) {
+      crumbs.push({
+        label: folder.name,
+        href: `/knowledge/folder/${folder.id}`,
+      });
+    }
   }
   crumbs.push({ label: doc.docKey });
   return crumbs;

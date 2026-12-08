@@ -95,12 +95,14 @@ export type {
 } from "./space-folder.ts";
 export {
   CreateDocFolderBodySchema,
+  DeleteDocFolderPreviewSchema,
   DocFolderSchema,
   ListDocFoldersQuerySchema,
   UpdateDocFolderBodySchema,
 } from "./doc-folder.ts";
 export type {
   CreateDocFolderBody,
+  DeleteDocFolderPreview,
   DocFolder,
   ListDocFoldersQuery,
   UpdateDocFolderBody,

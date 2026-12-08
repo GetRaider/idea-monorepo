@@ -130,7 +130,7 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
 - Depends on: Slice 1 (tokens)
 - Acceptance: toggling a Switch, ticking a Checkbox, pressing a Button and hovering a tooltip all animate; reduced motion disables them; no layout shift in toolbars
 - Verify: same as Slice 1
-- Status: todo
+- Status: done
 
 ### Slice 3: Command overlays animate
 

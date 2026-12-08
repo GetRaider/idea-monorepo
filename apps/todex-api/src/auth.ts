@@ -85,6 +85,8 @@ export const auth = betterAuth({
       allowUnauthenticatedClientRegistration: true,
       // MCP clients (Claude, Cursor) send loopback callbacks without application_type.
       clientRegistrationDefaultApplicationType: "infer",
+      // Link new clients to the MCP resource so their token requests for it pass.
+      clientRegistrationDefaultResources: [MCP_RESOURCE],
       grantTypes: ["authorization_code", "refresh_token"],
       resources: [MCP_RESOURCE],
       scopes: [

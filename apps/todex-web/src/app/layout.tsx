@@ -11,7 +11,10 @@ import "./globals.css";
 const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: "Todex",
+  title: {
+    default: "Todex",
+    template: "%s | Todex",
+  },
   description: "Tasks, calendar, and docs",
 };
 

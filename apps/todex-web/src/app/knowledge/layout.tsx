@@ -1,20 +1,19 @@
-"use client";
-
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { CanvasColumn } from "@components/CanvasColumn";
-import { ModuleSurface } from "@components/module-surface";
+import { KnowledgeLayout } from "./knowledge-layout";
 
-import { DocsModuleSidebar } from "./docs-sidebar";
-import { DocsProvider } from "./docs-provider";
+export const metadata: Metadata = {
+  title: {
+    absolute: "Knowledge | Todex",
+    template: "%s | Todex",
+  },
+};
 
-export default function DocsLayout({ children }: { children: ReactNode }) {
-  return (
-    <DocsProvider>
-      <ModuleSurface>
-        <DocsModuleSidebar />
-        <CanvasColumn>{children}</CanvasColumn>
-      </ModuleSurface>
-    </DocsProvider>
-  );
+export default function Layout({ children }: LayoutProps) {
+  return <KnowledgeLayout>{children}</KnowledgeLayout>;
+}
+
+interface LayoutProps {
+  children: ReactNode;
 }

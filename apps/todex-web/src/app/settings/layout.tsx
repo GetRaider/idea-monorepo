@@ -1,14 +1,16 @@
-"use client";
-
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { CanvasColumn } from "@components/CanvasColumn";
-import { ModuleSurface } from "@components/module-surface";
+import { SettingsLayout } from "./settings-layout";
 
-export default function SettingsLayout({ children }: { children: ReactNode }) {
-  return (
-    <ModuleSurface>
-      <CanvasColumn>{children}</CanvasColumn>
-    </ModuleSurface>
-  );
+export const metadata: Metadata = {
+  title: "Settings",
+};
+
+export default function Layout({ children }: LayoutProps) {
+  return <SettingsLayout>{children}</SettingsLayout>;
+}
+
+interface LayoutProps {
+  children: ReactNode;
 }

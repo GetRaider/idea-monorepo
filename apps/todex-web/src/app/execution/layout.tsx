@@ -1,17 +1,19 @@
-"use client";
-
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { CanvasColumn } from "@components/CanvasColumn";
-import { ModuleSurface } from "@components/module-surface";
+import { ExecutionLayout } from "./execution-layout";
 
-import { ExecutionSidebar } from "./execution-sidebar";
+export const metadata: Metadata = {
+  title: {
+    absolute: "Execution | Todex",
+    template: "%s | Todex",
+  },
+};
 
-export default function ExecutionLayout({ children }: { children: ReactNode }) {
-  return (
-    <ModuleSurface>
-      <ExecutionSidebar />
-      <CanvasColumn>{children}</CanvasColumn>
-    </ModuleSurface>
-  );
+export default function Layout({ children }: LayoutProps) {
+  return <ExecutionLayout>{children}</ExecutionLayout>;
+}
+
+interface LayoutProps {
+  children: ReactNode;
 }

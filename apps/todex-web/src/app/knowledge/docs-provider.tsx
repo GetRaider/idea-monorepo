@@ -2,7 +2,12 @@
 
 import { createContext, use, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { DocType } from "@repo/api/todex";
 import type { DocFolder, DocSummary, Space, SpaceColor } from "@repo/api/todex";
 import { toast } from "sonner";
@@ -18,14 +23,17 @@ export function DocsProvider({ children }: { children: ReactNode }) {
   const docsQuery = useQuery({
     queryKey: ["docs"],
     queryFn: () => todexClient.docs.list(),
+    placeholderData: keepPreviousData,
   });
   const spacesQuery = useQuery({
     queryKey: ["boards"],
     queryFn: () => todexClient.spaces.list(),
+    placeholderData: keepPreviousData,
   });
   const foldersQuery = useQuery({
     queryKey: ["doc-folders"],
     queryFn: () => todexClient.docFolders.list(),
+    placeholderData: keepPreviousData,
   });
 
   const createDoc = useMutation({

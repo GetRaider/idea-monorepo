@@ -7,6 +7,7 @@ import { Button, Skeleton, cn } from "@repo/ui";
 import { formatCounterRule } from "@repo/api/todex";
 import type { CounterDetail } from "@repo/api/todex";
 
+import { staleContentClassName } from "@lib/stale-content";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { CounterFormDialog } from "../counter-form-dialog";
@@ -27,7 +28,10 @@ import {
 export default function CounterPage() {
   const { counterId } = useParams<{ counterId: string }>();
   const week = useWeekWindow();
-  const { data, isPending, isError } = useCounter(counterId, week.until);
+  const { data, isPending, isError, isPlaceholderData } = useCounter(
+    counterId,
+    week.until,
+  );
   const gate = useSkeletonGate(isPending);
 
   if (gate.hold) return <div className="flex-1" />;
@@ -47,6 +51,7 @@ export default function CounterPage() {
       className={cn(
         "flex min-h-0 min-w-0 flex-1 flex-col",
         gate.contentClassName,
+        isPlaceholderData && staleContentClassName,
       )}
     >
       <CounterCard counter={data} week={week} />

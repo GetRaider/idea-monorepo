@@ -20,6 +20,7 @@ import { toast } from "sonner";
 import { ListSkeleton } from "@components/list-skeleton";
 import { NewButton } from "@components/new-button";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
@@ -41,7 +42,7 @@ export default function TasksRootPage() {
   const {
     state: { boards, tasks, search },
     actions: { createTask, openCreateDialog },
-    meta: { isLoading, isTasksLoading, createInputRef },
+    meta: { isLoading, isTasksLoading, isTasksStale, createInputRef },
   } = useTasks();
   const [access, setAccess] = useState<QuickAccess | null>(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
@@ -163,6 +164,7 @@ export default function TasksRootPage() {
           className={cn(
             "flex w-full flex-col gap-8",
             pageGate.contentClassName,
+            isTasksStale && staleContentClassName,
           )}
         >
           <GoalsSection

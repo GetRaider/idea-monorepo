@@ -14,6 +14,19 @@ export function ListSkeleton({ rows = 6, className }: ListSkeletonProps) {
   );
 }
 
+export function SectionLoading() {
+  return (
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3"
+      aria-busy="true"
+      aria-label="Loading"
+    >
+      <Skeleton className="mb-6 h-8 w-40" />
+      <ListSkeleton rows={8} />
+    </section>
+  );
+}
+
 interface ListSkeletonProps {
   rows?: number;
   className?: string;

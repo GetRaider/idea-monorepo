@@ -166,7 +166,7 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
 - Depends on: Slice 5 (`Skeleton`)
 - Acceptance: switching space, folder, week or filter keeps the old list visible (dimmed) until new data arrives; navigating between sections shows the progress bar and a section skeleton instead of a blank area
 - Verify: `pnpm turbo run lint typecheck test --filter=todex-web`, manual check with throttling
-- Status: todo
+- Status: done
 
 ### Slice 7: Instant updates for calendar, goals, docs, epics
 

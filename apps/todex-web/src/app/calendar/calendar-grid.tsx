@@ -20,10 +20,13 @@ import interactionPlugin from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
 import { useQuery } from "@tanstack/react-query";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import { CalendarIcon, LockIcon, TasksIcon } from "@components/icons";
-import { todexClient } from "@lib/todex-client";
 import type { CalendarEvent, CalendarRsvpStatus } from "@repo/api/todex";
+import { cn } from "@repo/ui";
 import { toast } from "sonner";
+
+import { CalendarIcon, LockIcon, TasksIcon } from "@components/icons";
+import { staleContentClassName } from "@lib/stale-content";
+import { todexClient } from "@lib/todex-client";
 
 import { formatChipRange } from "./calendar-actual";
 import {
@@ -77,7 +80,9 @@ export function CalendarGrid() {
   const [draftSession, setDraftSession] = useState(0);
   const [preview, setPreview] = useState<EventPreview | null>(null);
   // ⇧-click or ⇧-drag picks several blocks; right-click and ⌘ shortcuts act on them.
-  const [selected, setSelected] = useState<ReadonlySet<string>>(() => new Set());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const [clipboard, setClipboard] = useState<BlockClipboard | null>(null);
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
@@ -134,6 +139,7 @@ export function CalendarGrid() {
       preferencesReady,
       previews,
       rescale,
+      showingPrevious,
     },
     actions: {
       setRange,
@@ -287,16 +293,22 @@ export function CalendarGrid() {
     : [];
 
   /** Sets Going? on events; asks once which occurrences when any repeat. false when cancelled. */
-  async function rsvpBlocks(items: CalendarBlock[], status: CalendarRsvpStatus) {
-    const targets = items.filter((block) => block.kind === "event" && block.eventId);
+  async function rsvpBlocks(
+    items: CalendarBlock[],
+    status: CalendarRsvpStatus,
+  ) {
+    const targets = items.filter(
+      (block) => block.kind === "event" && block.eventId,
+    );
     if (targets.length === 0) return false;
     const repeating = targets.filter((block) => block.series);
     let scope: SeriesScope | undefined;
     if (repeating.length > 0) {
       const canSplit = repeating.every((block) =>
         Boolean(
-          events.find((event) => event.id === (block.seriesEventId ?? block.eventId))
-            ?.recurrence,
+          events.find(
+            (event) => event.id === (block.seriesEventId ?? block.eventId),
+          )?.recurrence,
         ),
       );
       const chosen = await askScope(canSplit);
@@ -305,7 +317,12 @@ export function CalendarGrid() {
     }
     await Promise.all(
       targets.map((block) =>
-        editEvent(block.eventId!, block.originalStart, { rsvpStatus: status }, scope),
+        editEvent(
+          block.eventId!,
+          block.originalStart,
+          { rsvpStatus: status },
+          scope,
+        ),
       ),
     ).catch(() => undefined);
     return true;
@@ -314,7 +331,9 @@ export function CalendarGrid() {
   /** What a shortcut acts on: the selected blocks, else the one whose card is open. */
   function targetBlocks() {
     const keys =
-      selected.size > 0 ? selected : new Set(preview ? [preview.block.key] : []);
+      selected.size > 0
+        ? selected
+        : new Set(preview ? [preview.block.key] : []);
     return blocks.filter((block) => keys.has(block.key) && selectable(block));
   }
 
@@ -335,7 +354,11 @@ export function CalendarGrid() {
     setSelected(new Set());
     for (const taskId of taskIds) void removeTask(taskId);
     if (taskIds.length > 0) {
-      toast(taskIds.length === 1 ? "Deleted task" : `Deleted ${taskIds.length} tasks`);
+      toast(
+        taskIds.length === 1
+          ? "Deleted task"
+          : `Deleted ${taskIds.length} tasks`,
+      );
     }
     if (targets.length === 0) return;
     for (const block of targets) {
@@ -354,7 +377,9 @@ export function CalendarGrid() {
     if (items.length === 0) return;
     const earliest = Math.min(...items.map((block) => block.start.getTime()));
     void placeBlocks(items, "copy", new Date(earliest));
-    toast(items.length === 1 ? "Duplicated" : `Duplicated ${items.length} items`);
+    toast(
+      items.length === 1 ? "Duplicated" : `Duplicated ${items.length} items`,
+    );
   }
 
   function copyLink(block: CalendarBlock | undefined) {
@@ -372,7 +397,9 @@ export function CalendarGrid() {
 
   /** ⇧N: select the event before the selected one (or before now). */
   function selectPrevious() {
-    const current = blocks.filter((block) => selected.has(block.key) || preview?.block.key === block.key);
+    const current = blocks.filter(
+      (block) => selected.has(block.key) || preview?.block.key === block.key,
+    );
     const reference = current.length
       ? new Date(Math.min(...current.map((block) => block.start.getTime())))
       : new Date();
@@ -454,7 +481,11 @@ export function CalendarGrid() {
     const frame = gridRef.current;
     const target = event.target;
     if (!frame || !(target instanceof Element)) return;
-    if (target.closest(".calendar-draft, .calendar-event-preview, .calendar-context-menu"))
+    if (
+      target.closest(
+        ".calendar-draft, .calendar-event-preview, .calendar-context-menu",
+      )
+    )
       return;
     const key = target
       .closest(".fc-event")
@@ -567,7 +598,10 @@ export function CalendarGrid() {
       />
       <div
         ref={gridRef}
-        className="relative min-h-0 flex-1 px-2 pb-2"
+        className={cn(
+          "relative min-h-0 flex-1 px-2 pb-2",
+          showingPrevious && staleContentClassName,
+        )}
         onPointerMove={(event) => {
           lastPointRef.current = { x: event.clientX, y: event.clientY };
         }}
@@ -624,7 +658,9 @@ export function CalendarGrid() {
               clipboard.blocks.some((item) => item.key === block.key)
                 ? "todex-cal-cut"
                 : "",
-              overlay?.changedKeys.has(block.key) ? "todex-cal-rescale-from" : "",
+              overlay?.changedKeys.has(block.key)
+                ? "todex-cal-rescale-from"
+                : "",
             ].filter(Boolean),
             extendedProps: {
               ...block,
@@ -769,8 +805,7 @@ export function CalendarGrid() {
           eventReceive={(arg) => {
             const taskId = arg.event.extendedProps.taskId as string | undefined;
             const templateId = arg.event.extendedProps.templateId as
-              | string
-              | undefined;
+              string | undefined;
             const title = arg.event.title;
             const start = arg.event.start;
             const end = arg.event.end;
@@ -794,9 +829,7 @@ export function CalendarGrid() {
               timeZone,
               spaceId:
                 (arg.event.extendedProps.spaceId as
-                  | string
-                  | null
-                  | undefined) ?? null,
+                  string | null | undefined) ?? null,
               description:
                 (arg.event.extendedProps.description as string | undefined) ??
                 "",
@@ -893,7 +926,9 @@ export function CalendarGrid() {
             key={preview.block.key}
             position={preview}
             block={preview.block}
-            task={tasks.find((task) => task.id === preview.block.taskId) ?? null}
+            task={
+              tasks.find((task) => task.id === preview.block.taskId) ?? null
+            }
             boards={boards}
             onClose={() => setPreview(null)}
             onMore={() => {
@@ -903,7 +938,10 @@ export function CalendarGrid() {
             onSave={async (patch) => {
               const block = preview.block;
               if (!block.taskId) return;
-              await updateTask(block.taskId, { slotId: block.slotId, ...patch });
+              await updateTask(block.taskId, {
+                slotId: block.slotId,
+                ...patch,
+              });
               setPreview(null);
             }}
           />
@@ -1028,7 +1066,9 @@ function CalendarChip({ arg }: { arg: EventContentArg }) {
   return (
     <div
       className={`fc-event-main-frame todex-cal-event-inner${short ? " todex-cal-short" : ""}`}
-      title={(arg.event.extendedProps as { hint?: string | null }).hint ?? undefined}
+      title={
+        (arg.event.extendedProps as { hint?: string | null }).hint ?? undefined
+      }
       style={{ ["--todex-block-color" as string]: block.color }}
       {...overlapStamp(block)}
     >
@@ -1117,17 +1157,13 @@ async function moveBlock(
       return;
     }
     if (!block.eventId) return arg.revert();
-    const saved = await editEvent(
-      block.eventId,
-      block.originalStart ?? null,
-      {
-        start: start.toISOString(),
-        end: end.toISOString(),
-        allDay: arg.event.allDay,
-        // ⌘ + drag emails the guests; ⌘⇧ + drag (and a plain drag) stays silent.
-        ...(notifiesGuests(arg.jsEvent) ? { notifyGuests: true } : {}),
-      },
-    );
+    const saved = await editEvent(block.eventId, block.originalStart ?? null, {
+      start: start.toISOString(),
+      end: end.toISOString(),
+      allDay: arg.event.allDay,
+      // ⌘ + drag emails the guests; ⌘⇧ + drag (and a plain drag) stays silent.
+      ...(notifiesGuests(arg.jsEvent) ? { notifyGuests: true } : {}),
+    });
     if (!saved) arg.revert();
   } catch {
     arg.revert();
@@ -1167,17 +1203,13 @@ async function resizeBlock(
       return;
     }
     if (!block.eventId) return arg.revert();
-    const saved = await editEvent(
-      block.eventId,
-      block.originalStart ?? null,
-      {
-        start: start.toISOString(),
-        end: end.toISOString(),
-        allDay: arg.event.allDay,
-        // ⌘ + drag emails the guests; ⌘⇧ + drag (and a plain drag) stays silent.
-        ...(notifiesGuests(arg.jsEvent) ? { notifyGuests: true } : {}),
-      },
-    );
+    const saved = await editEvent(block.eventId, block.originalStart ?? null, {
+      start: start.toISOString(),
+      end: end.toISOString(),
+      allDay: arg.event.allDay,
+      // ⌘ + drag emails the guests; ⌘⇧ + drag (and a plain drag) stays silent.
+      ...(notifiesGuests(arg.jsEvent) ? { notifyGuests: true } : {}),
+    });
     if (!saved) arg.revert();
   } catch {
     arg.revert();
@@ -1350,8 +1382,16 @@ type CalendarEditEvent = (
 
 /** The occurrence a clicked block stands for (its original start), when it repeats. */
 function previewOccurrence(
-  block: { series: boolean; eventId: string | null; originalStart: string | null },
-  events: { id: string; seriesEventId: string | null; originalStart: string | null }[],
+  block: {
+    series: boolean;
+    eventId: string | null;
+    originalStart: string | null;
+  },
+  events: {
+    id: string;
+    seriesEventId: string | null;
+    originalStart: string | null;
+  }[],
 ) {
   if (!block.series) return null;
   if (block.originalStart) return block.originalStart;

@@ -8,7 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   DndContext,
   DragOverlay,
@@ -53,6 +58,7 @@ import {
 import { NewButton } from "@components/new-button";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@/lib/todex-client";
 
 import { boardCollisionDetection, type BoardDropData } from "./task-board-dnd";
@@ -121,7 +127,7 @@ export function TaskList() {
       moveTask,
       openCreateDialog,
     },
-    meta: { createInputRef },
+    meta: { createInputRef, isTasksStale },
   } = useTasks();
   const [showEpics, setShowEpics] = useState(true);
   const [showTasks, setShowTasks] = useState(true);
@@ -215,6 +221,7 @@ export function TaskList() {
     queryKey: ["epics", spaceId],
     queryFn: () => todexClient.epics.list(spaceId ?? ""),
     enabled: Boolean(spaceId),
+    placeholderData: keepPreviousData,
   });
   const epicColumns = useMemo(() => {
     if (!spaceId) return null;
@@ -530,7 +537,13 @@ export function TaskList() {
 
   return (
     <StageNameProvider spaceIds={stageBoardIds}>
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3">
+      <section
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3",
+          (isTasksStale || epicsQuery.isPlaceholderData) &&
+            staleContentClassName,
+        )}
+      >
         <div className="mb-6 flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-3">
             <TasksBreadcrumb

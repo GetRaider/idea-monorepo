@@ -12,6 +12,7 @@ import {
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  keepPreviousData,
   useMutation,
   useQuery,
   useQueryClient,
@@ -117,11 +118,13 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         boards.map((board) => todexClient.tasks.list({ spaceId: board.id })),
       ).then((lists) => lists.flat()),
     enabled: view.kind === "root" && boards.length > 0,
+    placeholderData: keepPreviousData,
   });
   const boardTasksQuery = useQuery({
     queryKey: ["tasks", selectedBoardId],
     queryFn: () => todexClient.tasks.list({ spaceId: selectedBoardId! }),
     enabled: view.kind === "board" && !!selectedBoardId,
+    placeholderData: keepPreviousData,
   });
   const scheduleTasksQuery = useQuery({
     queryKey: [
@@ -133,6 +136,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     queryFn: () =>
       todexClient.tasks.list(scheduleQuery!).then((range) => range.tasks),
     enabled: view.kind === "schedule" && !!scheduleQuery,
+    placeholderData: keepPreviousData,
   });
 
   const loadedTasks = useMemo(() => {
@@ -163,6 +167,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       : view.kind === "root"
         ? boards.length > 0 && rootTasksQuery.isLoading
         : boardTasksQuery.isLoading;
+  const isTasksStale =
+    view.kind === "schedule"
+      ? scheduleTasksQuery.isPlaceholderData
+      : view.kind === "root"
+        ? rootTasksQuery.isPlaceholderData
+        : boardTasksQuery.isPlaceholderData;
 
   const tree = useMemo(() => nestTasks(visibleTasks), [visibleTasks]);
   const groups = useMemo(() => groupRootsByStatus(tree), [tree]);
@@ -683,6 +693,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       createInputRef,
       isLoading: foldersQuery.isLoading || boardsQuery.isLoading,
       isTasksLoading,
+      isTasksStale,
     },
   };
 
@@ -877,6 +888,7 @@ interface TasksContextValue {
     createInputRef: RefObject<HTMLInputElement>;
     isLoading: boolean;
     isTasksLoading: boolean;
+    isTasksStale: boolean;
   };
 }
 

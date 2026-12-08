@@ -14,6 +14,7 @@ import {
 import type { Counter, CounterStatus } from "@repo/api/todex";
 
 import { NewButton } from "@components/new-button";
+import { staleContentClassName } from "@lib/stale-content";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { CounterFormDialog } from "./counter-form-dialog";
@@ -39,7 +40,10 @@ export default function CountersPage() {
   const { weeksBack, setWeeksBack, today, until } = useWeekWindow();
   // A column of the week, so the choice stays put while browsing weeks.
   const [selectedColumn, setSelectedColumn] = useState<number | null>(null);
-  const { data, isPending, isError } = useCounterList(status, until);
+  const { data, isPending, isError, isPlaceholderData } = useCounterList(
+    status,
+    until,
+  );
   const sectionsQuery = useCounterSections();
   const listGate = useSkeletonGate(isPending || sectionsQuery.isPending);
   const sectionActions = useSectionActions();
@@ -86,7 +90,12 @@ export default function CountersPage() {
     }
     if (status === "archived") {
       return (
-        <div className={listGate.contentClassName}>
+        <div
+          className={cn(
+            listGate.contentClassName,
+            isPlaceholderData && staleContentClassName,
+          )}
+        >
           <CounterSections
             counters={data}
             sections={sections}
@@ -101,7 +110,13 @@ export default function CountersPage() {
       selectedColumn === null ||
       data.some((counter) => counter.week[selectedColumn]?.tracked);
     return (
-      <div className={cn("flex flex-col gap-4", listGate.contentClassName)}>
+      <div
+        className={cn(
+          "flex flex-col gap-4",
+          listGate.contentClassName,
+          isPlaceholderData && staleContentClassName,
+        )}
+      >
         {days ? (
           <CounterWeekHeader
             days={days}

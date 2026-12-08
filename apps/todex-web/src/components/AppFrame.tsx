@@ -13,14 +13,21 @@ import {
   TooltipProvider,
 } from "@repo/ui";
 
-import { ExecutionProvider, useExecution } from "../app/execution/execution-provider";
-import { executionSessionTitle, formatClock } from "../app/execution/execution-time";
+import {
+  ExecutionProvider,
+  useExecution,
+} from "../app/execution/execution-provider";
+import {
+  executionSessionTitle,
+  formatClock,
+} from "../app/execution/execution-time";
 import { AgentWidget } from "./agent-widget";
 import { AppNavRail } from "./AppNavRail";
 import { AuthGuard } from "./AuthGuard";
 import { CreateMenu, CreateMenuProvider } from "./create-menu";
 import { PauseIcon, PlayIcon } from "./icons";
 import { ModuleSidebarProvider, SidebarToggle } from "./module-sidebar";
+import { NavProgress } from "./nav-progress";
 import { PlatformSearchProvider, SearchButton } from "./platform-search";
 
 export function AppFrame({ children }: { children: ReactNode }) {
@@ -42,37 +49,40 @@ export function AppFrame({ children }: { children: ReactNode }) {
       <AuthGuard>
         <ExecutionProvider>
           <PlatformSearchProvider>
-          <CreateMenuProvider>
-          <ModuleSidebarProvider>
-          <div className="app-chrome flex h-screen flex-col overflow-hidden">
-            <header className="flex h-14 shrink-0 items-center px-4">
-              <div className="flex shrink-0 items-center gap-2.5">
-                {/* eslint-disable-next-line @next/next/no-img-element -- static logo; next/image flashes on navigation */}
-                <img
-                  src="/todex-mark.png"
-                  alt="Todex"
-                  width={40}
-                  height={40}
-                  decoding="sync"
-                  fetchPriority="high"
-                  className="size-10 shrink-0"
-                />
-                <SidebarToggle />
-              </div>
-              <div className="ml-auto flex min-w-0 items-center gap-2">
-                <ExecutionStatusBar />
-                <SearchButton />
-                <CreateMenu />
-              </div>
-            </header>
-            <div className="flex min-h-0 min-w-0 flex-1 pl-1.5">
-              <AppNavRail />
-              <div className="flex min-h-0 min-w-0 flex-1">{children}</div>
-            </div>
-          </div>
-          <AgentWidget />
-          </ModuleSidebarProvider>
-          </CreateMenuProvider>
+            <CreateMenuProvider>
+              <ModuleSidebarProvider>
+                <div className="app-chrome relative flex h-screen flex-col overflow-hidden">
+                  <NavProgress />
+                  <header className="flex h-14 shrink-0 items-center px-4">
+                    <div className="flex shrink-0 items-center gap-2.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- static logo; next/image flashes on navigation */}
+                      <img
+                        src="/todex-mark.png"
+                        alt="Todex"
+                        width={40}
+                        height={40}
+                        decoding="sync"
+                        fetchPriority="high"
+                        className="size-10 shrink-0"
+                      />
+                      <SidebarToggle />
+                    </div>
+                    <div className="ml-auto flex min-w-0 items-center gap-2">
+                      <ExecutionStatusBar />
+                      <SearchButton />
+                      <CreateMenu />
+                    </div>
+                  </header>
+                  <div className="flex min-h-0 min-w-0 flex-1 pl-1.5">
+                    <AppNavRail />
+                    <div className="flex min-h-0 min-w-0 flex-1">
+                      {children}
+                    </div>
+                  </div>
+                </div>
+                <AgentWidget />
+              </ModuleSidebarProvider>
+            </CreateMenuProvider>
           </PlatformSearchProvider>
         </ExecutionProvider>
       </AuthGuard>
@@ -119,7 +129,10 @@ function ExecutionStatusBar() {
           <DropdownMenuItem onSelect={() => (tracking ? pause() : resume())}>
             {tracking ? "Pause" : "Resume"}
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={isCompleting} onSelect={() => setFinishOpen(true)}>
+          <DropdownMenuItem
+            disabled={isCompleting}
+            onSelect={() => setFinishOpen(true)}
+          >
             Finish
           </DropdownMenuItem>
         </DropdownMenuContent>

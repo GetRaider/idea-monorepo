@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  keepPreviousData,
   useMutation,
   useQueries,
   useQuery,
@@ -33,6 +34,7 @@ import {
 import type { SpaceProgressStage } from "@repo/api/todex";
 
 import { PlusIcon } from "@components/icons";
+import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
 
 const EMPTY_STAGE_NAMES = new Map<string, string>();
@@ -51,6 +53,7 @@ export function BoardAxes({
   const boardQuery = useQuery({
     queryKey: ["board", spaceId],
     queryFn: () => todexClient.spaces.get(spaceId),
+    placeholderData: keepPreviousData,
   });
   const areas = boardQuery.data?.sections ?? [];
   const defaultSectionId = areas.find((area) => area.isDefault)?.id ?? null;
@@ -91,7 +94,12 @@ export function BoardAxes({
   });
 
   return (
-    <div className="flex flex-wrap items-center gap-1">
+    <div
+      className={cn(
+        "flex flex-wrap items-center gap-1",
+        boardQuery.isPlaceholderData && staleContentClassName,
+      )}
+    >
       {areas.map((area) =>
         renamingAreaId === area.id ? (
           <NameForm
@@ -131,6 +139,7 @@ export function ProgressStageSettings({ spaceId }: { spaceId: string }) {
   const boardQuery = useQuery({
     queryKey: ["board", spaceId],
     queryFn: () => todexClient.spaces.get(spaceId),
+    placeholderData: keepPreviousData,
   });
   const stages = boardQuery.data?.progressStages ?? [];
   const [creating, setCreating] = useState(false);
@@ -175,7 +184,12 @@ export function ProgressStageSettings({ spaceId }: { spaceId: string }) {
   }
 
   return (
-    <div className="px-2.5 py-2">
+    <div
+      className={cn(
+        "px-2.5 py-2",
+        boardQuery.isPlaceholderData && staleContentClassName,
+      )}
+    >
       <div className="flex items-center gap-3">
         <span className="min-w-0 flex-1 text-sm text-foreground">
           Progress Stages
@@ -267,6 +281,7 @@ export function useBoardAxes(spaceId: string | null) {
     queryKey: ["board", spaceId],
     queryFn: () => todexClient.spaces.get(spaceId!),
     enabled: !!spaceId,
+    placeholderData: keepPreviousData,
   });
 }
 
@@ -276,6 +291,7 @@ function useStageNames(spaceIds: string[]) {
     queries: uniqueBoardIds.map((spaceId) => ({
       queryKey: ["board", spaceId],
       queryFn: () => todexClient.spaces.get(spaceId),
+      placeholderData: keepPreviousData,
     })),
   });
   const names = new Map<string, string>();

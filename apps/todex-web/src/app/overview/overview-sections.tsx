@@ -2,12 +2,18 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { DocType, TaskStatus, type Task } from "@repo/api/todex";
 import { Checkbox, Skeleton, buttonVariants, cn } from "@repo/ui";
 import { toast } from "sonner";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
@@ -51,6 +57,7 @@ function TodaySection() {
   const tasksQuery = useQuery({
     queryKey: ["tasks", "schedule", range.scheduleFrom, range.scheduleTo],
     queryFn: () => todexClient.tasks.list(range).then((range) => range.tasks),
+    placeholderData: keepPreviousData,
   });
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.scheduleFrom, range.scheduleTo],
@@ -59,6 +66,7 @@ function TodaySection() {
         from: range.scheduleFrom,
         to: range.scheduleTo,
       }),
+    placeholderData: keepPreviousData,
   });
   const boardsQuery = useQuery({
     queryKey: ["boards"],
@@ -81,6 +89,7 @@ function TodaySection() {
           isError={tasksQuery.isError}
           empty={tasks.length === 0}
           emptyLabel="No tasks scheduled."
+          stale={tasksQuery.isPlaceholderData}
         >
           <TaskRows
             tasks={tasks}
@@ -95,6 +104,7 @@ function TodaySection() {
           isError={eventsQuery.isError}
           empty={events.length === 0}
           emptyLabel="No events scheduled."
+          stale={eventsQuery.isPlaceholderData}
         >
           <EventRows events={events} />
         </QueryState>
@@ -195,10 +205,12 @@ function UpcomingSection() {
       todexClient.tasks
         .list({ scheduleFrom: from, scheduleTo: to })
         .then((range) => range.tasks),
+    placeholderData: keepPreviousData,
   });
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", from, to],
     queryFn: () => todexClient.calendar.events.list({ from, to }),
+    placeholderData: keepPreviousData,
   });
   const boardsQuery = useQuery({
     queryKey: ["boards"],
@@ -231,6 +243,7 @@ function UpcomingSection() {
           isError={tasksQuery.isError}
           empty={taskDays.length === 0}
           emptyLabel="No upcoming tasks."
+          stale={tasksQuery.isPlaceholderData}
         >
           <DayList
             days={taskDays}
@@ -246,6 +259,7 @@ function UpcomingSection() {
           isError={eventsQuery.isError}
           empty={eventDays.length === 0}
           emptyLabel="No upcoming events."
+          stale={eventsQuery.isPlaceholderData}
         >
           <DayList
             days={eventDays}
@@ -273,6 +287,7 @@ function NeedsOrganizingSection() {
         boards.map((board) => todexClient.tasks.list({ spaceId: board.id })),
       ).then((lists) => lists.flat()),
     enabled: boardsQuery.isSuccess,
+    placeholderData: keepPreviousData,
   });
   const toggleDone = useToggleTaskDone();
   const spaceNameById = new Map(boards.map((board) => [board.id, board.name]));
@@ -290,6 +305,7 @@ function NeedsOrganizingSection() {
           isError={failed}
           empty={organized.inbox.length === 0}
           emptyLabel="Inbox is clear."
+          stale={tasksQuery.isPlaceholderData}
         >
           <TaskRows
             tasks={organized.inbox.slice(0, ORGANIZING_PREVIEW_LIMIT)}
@@ -310,6 +326,7 @@ function NeedsOrganizingSection() {
           isError={failed}
           empty={organized.unscheduled.length === 0}
           emptyLabel="No unscheduled tasks."
+          stale={tasksQuery.isPlaceholderData}
         >
           <TaskRows
             tasks={organized.unscheduled.slice(0, ORGANIZING_PREVIEW_LIMIT)}
@@ -450,12 +467,14 @@ function QueryState({
   isError,
   empty,
   emptyLabel,
+  stale = false,
   children,
 }: {
   isLoading: boolean;
   isError: boolean;
   empty: boolean;
   emptyLabel: string;
+  stale?: boolean;
   children: ReactNode;
 }) {
   const gate = useSkeletonGate(isLoading);
@@ -483,7 +502,11 @@ function QueryState({
   if (empty) {
     return <p className="text-sm text-muted-foreground">{emptyLabel}</p>;
   }
-  return <div className={gate.contentClassName}>{children}</div>;
+  return (
+    <div className={cn(gate.contentClassName, stale && staleContentClassName)}>
+      {children}
+    </div>
+  );
 }
 
 function TaskRows({

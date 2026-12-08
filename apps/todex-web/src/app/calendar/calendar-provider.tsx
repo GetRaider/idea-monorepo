@@ -10,7 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   AutoscaleLock,
   RescalePreview,
@@ -106,6 +111,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.from, range.to],
     queryFn: () => todexClient.calendar.events.list(range),
+    placeholderData: keepPreviousData,
   });
   // Under "calendar-events" so every event change refreshes the links too.
   const taskLinksQuery = useQuery({
@@ -131,6 +137,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         scheduleFrom: range.from,
         scheduleTo: range.to,
       }),
+    placeholderData: keepPreviousData,
   });
   const tasksQuery = useQuery({
     queryKey: [
@@ -145,6 +152,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       );
       return groups.flat();
     },
+    placeholderData: keepPreviousData,
   });
   const timeZone = deviceTimeZone();
   const spaceColorKey = (boardsQuery.data ?? [])
@@ -171,6 +179,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       )
         ? 30_000
         : false,
+    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
@@ -576,6 +585,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         selectedTask,
         occurrence,
         isLoading: eventsQuery.isLoading,
+        showingPrevious:
+          eventsQuery.isPlaceholderData ||
+          scheduleQuery.isPlaceholderData ||
+          sessionsQuery.isPlaceholderData,
         saving,
       },
       actions: {
@@ -718,6 +731,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       range,
       eventsQuery.data,
       eventsQuery.isLoading,
+      eventsQuery.isPlaceholderData,
+      scheduleQuery.isPlaceholderData,
+      sessionsQuery.isPlaceholderData,
       locksQuery.data,
       templatesQuery.data,
       tasksQuery.data,
@@ -881,6 +897,7 @@ interface CalendarContextValue {
     selectedTask: Task | null;
     occurrence: string | null;
     isLoading: boolean;
+    showingPrevious: boolean;
     /** A calendar create, update, or delete is in flight. */
     saving: boolean;
   };

@@ -94,7 +94,6 @@
   }
 }
 
-
 /* Knowledge Docs: Tiptap does not ship presentational table CSS.
    Scope rules to the full document editor, not Planning task descriptions. */
 @layer components {
@@ -192,7 +191,6 @@
   }
 }
 
-
 /* Explicit block UI styles for Tiptap 3's generated node views. */
 @layer components {
   .knowledge-doc-editor .tiptap ul[data-type="taskList"] {
@@ -201,7 +199,10 @@
     padding-left: 0 !important;
   }
 
-  .knowledge-doc-editor .tiptap ul[data-type="taskList"] > li[data-type="taskItem"] {
+  .knowledge-doc-editor
+    .tiptap
+    ul[data-type="taskList"]
+    > li[data-type="taskItem"] {
     display: flex;
     align-items: flex-start;
     gap: 0.625rem;
@@ -242,7 +243,11 @@
     margin: 0;
   }
 
-  .knowledge-doc-editor .tiptap li[data-type="taskItem"][data-checked="true"] > div > p {
+  .knowledge-doc-editor
+    .tiptap
+    li[data-type="taskItem"][data-checked="true"]
+    > div
+    > p {
     color: var(--muted-foreground);
     text-decoration: line-through;
   }
@@ -308,12 +313,13 @@
     color: var(--foreground);
   }
 
-  .knowledge-doc-editor .tiptap .todex-details div[data-type="detailsContent"][hidden] {
+  .knowledge-doc-editor
+    .tiptap
+    .todex-details
+    div[data-type="detailsContent"][hidden] {
     display: none;
   }
 }
-
-
 
 /* Database grid is an interactive React node view, not a Tiptap simple table. */
 @layer components {
@@ -356,7 +362,11 @@
     border-right: 0;
   }
 
-  .knowledge-doc-editor .knowledge-db-shell .knowledge-db-grid tr:last-child td {
+  .knowledge-doc-editor
+    .knowledge-db-shell
+    .knowledge-db-grid
+    tr:last-child
+    td {
     border-bottom: 0;
   }
 
@@ -441,6 +451,20 @@
     cursor: pointer;
     accent-color: #f5f5f5;
   }
+}
+
+@keyframes nav-progress {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
+}
+
+.nav-progress-bar {
+  width: 25%;
+  animation: nav-progress 800ms var(--ease-out-soft) infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

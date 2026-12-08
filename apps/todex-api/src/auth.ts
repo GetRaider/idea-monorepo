@@ -83,6 +83,8 @@ export const auth = betterAuth({
       consentPage: `${env.web.baseUrl}/oauth/consent`,
       allowDynamicClientRegistration: true,
       allowUnauthenticatedClientRegistration: true,
+      // MCP clients (Claude, Cursor) send loopback callbacks without application_type.
+      clientRegistrationDefaultApplicationType: "infer",
       grantTypes: ["authorization_code", "refresh_token"],
       resources: [MCP_RESOURCE],
       scopes: [

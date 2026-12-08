@@ -14,6 +14,7 @@ import {
   Button,
   Dialog,
   DialogActions,
+  DialogCancelButton,
   Input,
   Label,
   Tooltip,
@@ -191,6 +192,7 @@ function CreateKnowledgeDialog({ onClose }: { onClose: () => void }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const {
+    state: { creatingSpace },
     actions: { createSpace },
   } = useDocs();
   const [kind, setKind] = useState<"space" | "folder">("space");
@@ -255,10 +257,12 @@ function CreateKnowledgeDialog({ onClose }: { onClose: () => void }) {
           </Field>
         ) : null}
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isSubmitting || !canSubmit}>
+          <DialogCancelButton />
+          <Button
+            type="submit"
+            loading={isSubmitting || creatingSpace}
+            disabled={!canSubmit}
+          >
             Create
           </Button>
         </DialogActions>

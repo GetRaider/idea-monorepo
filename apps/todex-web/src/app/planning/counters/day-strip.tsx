@@ -10,6 +10,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import type { Counter, CounterDay, SetCounterDayBody } from "@repo/api/todex";
@@ -80,6 +81,7 @@ function DayButton({ day, isPending, onChange, onSkip }: DayButtonProps) {
     (occurrence) => occurrence.source !== "system",
   );
   const action = click?.status === "empty" ? "Clear" : "Complete";
+  const pending = isPending;
   const hint = day.loggable
     ? `Click to ${action.toLowerCase()} · Right-click to fail or skip`
     : unavailableHint(day);
@@ -103,16 +105,22 @@ function DayButton({ day, isPending, onChange, onSkip }: DayButtonProps) {
                 aria-label={
                   click ? `${dayLabel(day)}. ${action}` : dayLabel(day)
                 }
-                aria-disabled={!click || isPending}
+                aria-busy={pending || undefined}
+                aria-disabled={!click || pending}
+                disabled={pending || !click}
                 className={cn(
                   "group flex size-9 items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:size-11",
                   click ? "hover:bg-surface" : "cursor-default",
                 )}
                 onClick={() => {
-                  if (click && !isPending) onChange(click);
+                  if (click && !pending) onChange(click);
                 }}
               >
-                <DayCircle day={day} />
+                {pending ? (
+                  <SpinnerRing className="size-4 border-2" />
+                ) : (
+                  <DayCircle day={day} />
+                )}
               </button>
             </TooltipTrigger>
           </span>
@@ -124,27 +132,27 @@ function DayButton({ day, isPending, onChange, onSkip }: DayButtonProps) {
       </Tooltip>
       <ContextMenuContent onCloseAutoFocus={openSkipAfterClose}>
         <ContextMenuItem
-          disabled={isPending || !day.loggable}
+          disabled={pending || !day.loggable}
           onSelect={() => onChange({ status: "failed" })}
         >
-          Fail
+          <PendingLabel pending={pending}>Fail</PendingLabel>
         </ContextMenuItem>
         <ContextMenuItem
-          disabled={isPending || !day.loggable}
+          disabled={pending || !day.loggable}
           onSelect={() => {
             skipAfterClose.current = true;
           }}
         >
-          Skip…
+          <PendingLabel pending={pending}>Skip…</PendingLabel>
         </ContextMenuItem>
         {hasMarks ? (
           <>
             <ContextMenuSeparator />
             <ContextMenuItem
-              disabled={isPending}
+              disabled={pending}
               onSelect={() => onChange({ status: "empty" })}
             >
-              Clear
+              <PendingLabel pending={pending}>Clear</PendingLabel>
             </ContextMenuItem>
           </>
         ) : null}
@@ -156,6 +164,23 @@ function DayButton({ day, isPending, onChange, onSkip }: DayButtonProps) {
 /** Why an untouched day cannot be marked, when that is worth saying. */
 function unavailableHint(day: CounterDay): string | null {
   return day.tracked && day.occurrences.length === 0 ? "Not yet" : null;
+}
+
+function PendingLabel({
+  pending,
+  children,
+}: {
+  pending: boolean;
+  children: string;
+}) {
+  return (
+    <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
+      <span className={pending ? "invisible" : undefined}>{children}</span>
+      {pending ? (
+        <SpinnerRing className="size-4 self-center justify-self-center border-2" />
+      ) : null}
+    </span>
+  );
 }
 
 interface DayButtonProps {

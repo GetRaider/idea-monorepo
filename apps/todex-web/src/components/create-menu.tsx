@@ -8,6 +8,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
+  type RefObject,
 } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +31,7 @@ import {
   TooltipTrigger,
   cn,
 } from "@repo/ui";
+import { usePresence } from "@repo/ui/lib/use-presence";
 import { toast } from "sonner";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -53,13 +55,18 @@ import { ChevronIcon, PlusIcon } from "./icons";
 
 export function CreateMenuProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const closeRef = useRef<CloseHandle>({ requestClose: null });
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (event.key.toLowerCase() !== "k" || !event.metaKey) return;
       if (event.shiftKey || event.altKey || event.repeat) return;
       event.preventDefault();
-      setOpen((current) => !current);
+      if (closeRef.current.requestClose) {
+        closeRef.current.requestClose();
+        return;
+      }
+      setOpen(true);
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
@@ -68,7 +75,9 @@ export function CreateMenuProvider({ children }: { children: ReactNode }) {
   return (
     <CreateMenuContext value={() => setOpen(true)}>
       {children}
-      {open ? <CreatePalette onClose={() => setOpen(false)} /> : null}
+      {open ? (
+        <CreatePalette closeRef={closeRef} onClose={() => setOpen(false)} />
+      ) : null}
     </CreateMenuContext>
   );
 }
@@ -106,7 +115,13 @@ export function CreateMenu() {
   );
 }
 
-function CreatePalette({ onClose }: { onClose: () => void }) {
+function CreatePalette({
+  closeRef,
+  onClose,
+}: {
+  closeRef: RefObject<CloseHandle>;
+  onClose: () => void;
+}) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const nameRef = useRef<HTMLInputElement>(null);
@@ -146,6 +161,7 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
   });
   const epics = epicsQuery.data ?? [];
   const selectedArea = areas.find((area) => area.id === sectionId) ?? null;
+  const presence = usePresence({ onExited: onClose, exitMs: OVERLAY_EXIT_MS });
   const kindLabel = KINDS.find((option) => option.id === kind)?.label ?? "Task";
   const boardLabel =
     boards.find((board) => board.id === resolvedBoardId)?.name ??
@@ -154,6 +170,14 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
+
+  useEffect(() => {
+    const handle = closeRef.current;
+    handle.requestClose = presence.requestClose;
+    return () => {
+      handle.requestClose = null;
+    };
+  }, [closeRef, presence.requestClose]);
 
   useEffect(() => {
     setAreaId("");
@@ -186,7 +210,7 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
           ? tasksUrlHelper.routing.buildBoardUrl(board.id, task.taskKey)
           : "/planning",
       );
-      onClose();
+      presence.requestClose();
     },
     onError: () => toast.error("Could not create the task"),
   });
@@ -202,7 +226,7 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
     onSuccess: async (goal) => {
       await queryClient.invalidateQueries({ queryKey: ["docs"] });
       router.push(`/planning/goals/${goal.id}`);
-      onClose();
+      presence.requestClose();
     },
     onError: () => toast.error("Could not create the goal"),
   });
@@ -220,7 +244,7 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
     onSuccess: async (doc) => {
       await queryClient.invalidateQueries({ queryKey: ["docs"] });
       router.push(`/knowledge/${doc.id}`);
-      onClose();
+      presence.requestClose();
     },
     onError: () => toast.error("Could not create the doc"),
   });
@@ -240,7 +264,7 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
       router.push("/planning/calendar");
-      onClose();
+      presence.requestClose();
     },
     onError: () => toast.error("Could not create the event"),
   });
@@ -258,7 +282,7 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
       if (space) {
         router.push(tasksUrlHelper.routing.buildEpicUrl(space.id, epic.id));
       }
-      onClose();
+      presence.requestClose();
     },
     onError: () => toast.error("Could not create the epic"),
   });
@@ -323,16 +347,25 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
 
   return (
     <div
-      className="fixed inset-0 z-[4000] flex items-center justify-center bg-black/50 p-4"
-      onMouseDown={onClose}
+      data-state={presence.state}
+      className={cn(
+        "fixed inset-0 z-[4000] flex items-center justify-center bg-black/50 p-4",
+        OVERLAY_MOTION,
+      )}
+      onMouseDown={presence.requestClose}
     >
       <form
+        ref={presence.ref}
+        data-state={presence.state}
         role="dialog"
         aria-label="Create"
-        className="w-full max-w-xl rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl"
+        className={cn(
+          "w-full max-w-xl rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl",
+          PANEL_MOTION,
+        )}
         onMouseDown={(event) => event.stopPropagation()}
         onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
+          if (event.key === "Escape") presence.requestClose();
         }}
         onSubmit={submit}
       >
@@ -366,7 +399,8 @@ function CreatePalette({ onClose }: { onClose: () => void }) {
               type="submit"
               size="sm"
               className="pointer-events-auto h-7 px-3 text-xs"
-              disabled={pending || !canSubmit}
+              loading={pending}
+              disabled={!canSubmit}
             >
               Create
             </Button>
@@ -620,6 +654,18 @@ const PRIORITY_LABEL: Record<Task["priority"], string> = {
   [TaskPriority.CRITICAL]: "Critical",
 };
 
+const OVERLAY_EXIT_MS = 200;
+
+const OVERLAY_MOTION =
+  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none";
+
+const PANEL_MOTION =
+  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none";
+
 const CreateMenuContext = createContext<(() => void) | null>(null);
+
+interface CloseHandle {
+  requestClose: (() => void) | null;
+}
 
 type CreateKind = (typeof KINDS)[number]["id"];

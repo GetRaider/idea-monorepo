@@ -7,6 +7,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  SpinnerRing,
   Switch,
   Tooltip,
   TooltipContent,
@@ -92,7 +93,7 @@ function LinkedSpaces({ counter }: { counter: CounterDetail }) {
                 variant="ghost"
                 className={REMOVE}
                 aria-label={`Unlink ${space.name}`}
-                disabled={update.isPending}
+                loading={update.isPending}
                 onClick={() =>
                   update.mutate({
                     spaceIds: counter.spaceIds.filter((id) => id !== space.id),
@@ -116,7 +117,7 @@ function LinkedSpaces({ counter }: { counter: CounterDetail }) {
               size="sm"
               variant="ghost"
               className="justify-start border border-dashed border-border text-muted-foreground"
-              disabled={update.isPending}
+              loading={update.isPending}
             >
               <PlusIcon size={14} />
               Add space
@@ -151,6 +152,7 @@ function LinkedTasks({ counter }: { counter: CounterDetail }) {
     state: { boards },
   } = useTasks();
   const { update } = useCounterActions(counter.id);
+  const saving = update.isPending;
   const spaceNames = boards
     .filter((board) => counter.spaceIds.includes(board.id))
     .map((board) => board.name);
@@ -176,11 +178,15 @@ function LinkedTasks({ counter }: { counter: CounterDetail }) {
           <Switch
             id="counter-any-task"
             checked={counter.countsAnyTask}
-            disabled={counter.spaceIds.length === 0 || update.isPending}
+            disabled={counter.spaceIds.length === 0 || saving}
+            aria-busy={saving || undefined}
             onCheckedChange={(countsAnyTask) =>
               update.mutate({ countsAnyTask })
             }
           />
+          {saving ? (
+            <SpinnerRing className="size-4 border-2" aria-hidden />
+          ) : null}
         </div>
       </div>
       {counter.countsAnyTask ? (
@@ -229,7 +235,7 @@ function PickedTasks({ counter }: { counter: CounterDetail }) {
                 variant="ghost"
                 className={REMOVE}
                 aria-label={`Unlink ${link.title}`}
-                disabled={removeLink.isPending}
+                loading={removeLink.isPending}
                 onClick={() => removeLink.mutate(link.id)}
               >
                 <CloseIcon size={14} />

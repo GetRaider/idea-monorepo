@@ -17,4 +17,4 @@ export function Input({ className, type = "text", ...props }: InputProps) {
   );
 }
 
-interface InputProps extends InputHTMLAttributes<HTMLInputElement> {}
+type InputProps = InputHTMLAttributes<HTMLInputElement>;

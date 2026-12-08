@@ -67,7 +67,10 @@ function SessionEditor({
           <Input
             value={title}
             aria-label="Session title"
-            placeholder={sessionDisplayTitle({ title: null, tasks: session.tasks })}
+            placeholder={sessionDisplayTitle({
+              title: null,
+              tasks: session.tasks,
+            })}
             onChange={(input) => setTitle(input.target.value)}
           />
         </label>
@@ -75,7 +78,8 @@ function SessionEditor({
         <ul className="flex flex-col gap-1">
           {session.tasks.map((task) => (
             <li key={task.id} className="text-sm">
-              <span className="text-muted-foreground">{task.taskKey}</span> {task.summary}
+              <span className="text-muted-foreground">{task.taskKey}</span>{" "}
+              {task.summary}
             </li>
           ))}
         </ul>
@@ -86,8 +90,16 @@ function SessionEditor({
             </li>
           ))}
         </ul>
-        <p className="text-sm text-muted-foreground">{formatDuration(seconds)}</p>
-        <Button type="submit" size="sm" variant="solid" disabled={pending} className="w-fit">
+        <p className="text-sm text-muted-foreground">
+          {formatDuration(seconds)}
+        </p>
+        <Button
+          type="submit"
+          size="sm"
+          variant="solid"
+          loading={pending}
+          className="w-fit"
+        >
           Save title
         </Button>
       </form>

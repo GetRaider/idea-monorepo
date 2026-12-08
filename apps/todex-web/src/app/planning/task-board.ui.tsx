@@ -242,7 +242,10 @@ export function TaskRow({
           >
             <ChevronIcon
               size={12}
-              className={cn("transition-transform", expanded && "rotate-90")}
+              className={cn(
+                "transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+                expanded && "rotate-90",
+              )}
             />
           </button>
         ) : (

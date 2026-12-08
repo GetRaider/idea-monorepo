@@ -168,7 +168,8 @@ export function CalendarEventPreview({
               type="submit"
               size="sm"
               variant="solid"
-              disabled={!canSave || pending}
+              loading={pending}
+              disabled={!canSave}
             >
               Save
             </Button>

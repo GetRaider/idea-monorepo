@@ -37,9 +37,12 @@ function OAuthConsent() {
   useEffect(() => {
     if (!clientId) return;
     let cancelled = false;
-    void fetch(`${env.api.baseUrl}/api/auth/oauth2/public-client?client_id=${encodeURIComponent(clientId)}`, {
-      credentials: "include",
-    })
+    void fetch(
+      `${env.api.baseUrl}/api/auth/oauth2/public-client?client_id=${encodeURIComponent(clientId)}`,
+      {
+        credentials: "include",
+      },
+    )
       .then(async (response) => {
         if (!response.ok) return null;
         return (await response.json()) as { name?: string };
@@ -87,11 +90,14 @@ function OAuthConsent() {
             <li key={scope}>{SCOPE_LABELS[scope] ?? scope}</li>
           ))}
         </ul>
-        {error ? <p className="mt-4 text-sm text-destructive">{error}</p> : null}
+        {error ? (
+          <p className="mt-4 text-sm text-destructive">{error}</p>
+        ) : null}
         <div className="mt-6 flex gap-2">
           <Button
             type="button"
-            disabled={pending || !oauthQuery}
+            loading={pending}
+            disabled={!oauthQuery}
             onClick={() => void decide(true)}
           >
             Allow
@@ -99,7 +105,8 @@ function OAuthConsent() {
           <Button
             type="button"
             variant="ghost"
-            disabled={pending || !oauthQuery}
+            loading={pending}
+            disabled={!oauthQuery}
             onClick={() => void decide(false)}
           >
             Deny

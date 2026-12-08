@@ -3,6 +3,8 @@
 import { useEffect, type ReactNode } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
+import { Spinner } from "@repo/ui";
+
 import { useSession } from "@lib/auth-client";
 import { env } from "@lib/env";
 
@@ -21,11 +23,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   if (!env.auth.enabled) return children;
 
   if (isPending) {
-    return (
-      <div className="flex min-h-screen items-center justify-center text-muted-foreground">
-        Loading…
-      </div>
-    );
+    return <Spinner delay={150} className="min-h-screen" />;
   }
 
   if (!session?.user) return null;

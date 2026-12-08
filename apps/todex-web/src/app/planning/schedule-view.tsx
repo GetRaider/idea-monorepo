@@ -19,7 +19,7 @@ export function TasksScheduleView({ date }: { date: string }) {
   }
 
   if (isLoading || isTasksLoading) {
-    return <Spinner className="flex-1" />;
+    return <Spinner delay={150} className="flex-1" />;
   }
 
   return <TaskList />;

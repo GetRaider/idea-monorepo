@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   Button,
+  Collapsible,
+  CollapsibleContent,
   Select,
   SelectContent,
   SelectItem,
@@ -105,6 +107,7 @@ export function TimeDistributionPage() {
     },
     onError: (error) => toast.error(error.message),
   });
+  const savingDistribution = save.isPending;
 
   if (distributionQuery.isError || spacesQuery.isError) {
     return (
@@ -118,7 +121,7 @@ export function TimeDistributionPage() {
   if (!draft || !spacesQuery.data) {
     return (
       <PageShell>
-        <Spinner className="flex-1" />
+        <Spinner delay={150} className="flex-1" />
       </PageShell>
     );
   }
@@ -193,17 +196,18 @@ export function TimeDistributionPage() {
           <Button
             variant="ghost"
             size="sm"
-            disabled={!dirty || save.isPending}
+            disabled={!dirty || savingDistribution}
             onClick={() => setDraft(distributionQuery.data ?? null)}
           >
             Discard
           </Button>
           <Button
             size="sm"
-            disabled={!dirty || save.isPending}
+            loading={save.isPending}
+            disabled={!dirty}
             onClick={() => save.mutate(draft)}
           >
-            {save.isPending ? "Saving…" : "Save"}
+            Save
           </Button>
         </>
       }
@@ -416,8 +420,8 @@ function SpaceRows({
           <ChevronIcon
             size={12}
             className={cn(
-              "shrink-0 text-muted-foreground transition-transform",
-              expanded ? "rotate-90" : "",
+              "shrink-0 text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+              expanded && "rotate-90",
             )}
           />
           <SpaceDot color={space?.color} />
@@ -493,8 +497,9 @@ function SpaceRows({
           </span>
         </div>
       ) : null}
-      {expanded
-        ? (["minMinutes", "maxMinutes"] as const).map((limit) => (
+      <Collapsible open={expanded}>
+        <CollapsibleContent>
+          {(["minMinutes", "maxMinutes"] as const).map((limit) => (
             <div
               key={limit}
               className={cn(GRID_COLUMNS, "text-xs text-muted-foreground")}
@@ -533,8 +538,9 @@ function SpaceRows({
               })}
               <span />
             </div>
-          ))
-        : null}
+          ))}
+        </CollapsibleContent>
+      </Collapsible>
     </div>
   );
 }

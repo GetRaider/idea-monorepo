@@ -10,7 +10,12 @@ import {
   type ReactNode,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import type {
   AutoscaleLock,
   RescalePreview,
@@ -44,6 +49,7 @@ import {
 } from "./time-distribution-helpers";
 import { toast } from "sonner";
 
+import { applyCalendarQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
 
 const CalendarContext = createContext<CalendarContextValue | null>(null);
@@ -106,6 +112,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.from, range.to],
     queryFn: () => todexClient.calendar.events.list(range),
+    placeholderData: keepPreviousData,
   });
   // Under "calendar-events" so every event change refreshes the links too.
   const taskLinksQuery = useQuery({
@@ -131,6 +138,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         scheduleFrom: range.from,
         scheduleTo: range.to,
       }),
+    placeholderData: keepPreviousData,
   });
   const tasksQuery = useQuery({
     queryKey: [
@@ -145,6 +153,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       );
       return groups.flat();
     },
+    placeholderData: keepPreviousData,
   });
   const timeZone = deviceTimeZone();
   const spaceColorKey = (boardsQuery.data ?? [])
@@ -171,6 +180,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       )
         ? 30_000
         : false,
+    placeholderData: keepPreviousData,
   });
 
   useEffect(() => {
@@ -268,6 +278,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const updateEvent = useMutation({
     mutationFn: (input: { eventId: string; body: unknown }) =>
       todexClient.calendar.events.update(input.eventId, input.body),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ["calendar-events"] });
+      const previous = queryClient.getQueriesData({
+        queryKey: ["calendar-events"],
+      });
+      const body = eventBody(input.body);
+      queryClient.setQueriesData({ queryKey: ["calendar-events"] }, (current) =>
+        applyCalendarQueryData(current, input.eventId, body),
+      );
+      return { previous };
+    },
     onSuccess: (event) => {
       const timeZone = deviceTimeZone();
       const today = formatWallDate(new Date(), timeZone);
@@ -287,9 +308,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           },
         });
       }
-      return invalidateEvents();
     },
-    onError: () => toast.error("Could not update the event"),
+    onError: (_error, _input, context) => {
+      context?.previous.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      toast.error("Could not update the event");
+    },
+    onSettled: () => invalidateEvents(),
   });
   const removeEvent = useMutation({
     mutationFn: (input: {
@@ -534,6 +560,19 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  const saving =
+    createEvent.isPending ||
+    updateEvent.isPending ||
+    removeEvent.isPending ||
+    createTemplate.isPending ||
+    updateTemplate.isPending ||
+    removeTemplate.isPending ||
+    createTask.isPending ||
+    updateTask.isPending ||
+    removeTask.isPending ||
+    createLock.isPending ||
+    removeLock.isPending;
+
   const value = useMemo<CalendarContextValue>(
     () => ({
       state: {
@@ -563,6 +602,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         selectedTask,
         occurrence,
         isLoading: eventsQuery.isLoading,
+        showingPrevious:
+          eventsQuery.isPlaceholderData ||
+          scheduleQuery.isPlaceholderData ||
+          sessionsQuery.isPlaceholderData,
+        saving,
       },
       actions: {
         setRange: (next) => {
@@ -704,6 +748,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       range,
       eventsQuery.data,
       eventsQuery.isLoading,
+      eventsQuery.isPlaceholderData,
+      scheduleQuery.isPlaceholderData,
+      sessionsQuery.isPlaceholderData,
       locksQuery.data,
       templatesQuery.data,
       tasksQuery.data,
@@ -746,6 +793,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       createTask,
       updateTask,
       removeTask,
+      saving,
       queryClient,
     ],
   );
@@ -769,6 +817,12 @@ export function useCalendar() {
   if (!value)
     throw new Error("useCalendar must be used within CalendarProvider");
   return value;
+}
+
+function eventBody(body: unknown): Record<string, unknown> {
+  return body && typeof body === "object"
+    ? (body as Record<string, unknown>)
+    : {};
 }
 
 function eventIdFromPath(pathname: string): string | null {
@@ -866,6 +920,9 @@ interface CalendarContextValue {
     selectedTask: Task | null;
     occurrence: string | null;
     isLoading: boolean;
+    showingPrevious: boolean;
+    /** A calendar create, update, or delete is in flight. */
+    saving: boolean;
   };
   actions: {
     setRange: (range: { from: string; to: string }) => void;

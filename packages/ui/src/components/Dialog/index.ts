@@ -5,12 +5,14 @@ export {
   ConfirmDangerBtn,
   Dialog,
   DialogActions,
+  DialogCancelButton,
   DialogBody,
   DialogContainer,
   DialogHeader,
   DialogOverlay,
   DialogSubtitle,
   DialogTitle,
+  useDialogClose,
 } from "./dialog";
 export { ConfirmDialog } from "./ConfirmDialog";
 export { DialogHeading } from "./DialogHeading";

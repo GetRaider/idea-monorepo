@@ -30,7 +30,7 @@ export function CalendarAutoscaleRows({
   locked?: boolean;
 }) {
   const {
-    state: { events, locks, occurrence },
+    state: { events, locks, occurrence, saving },
     actions: { updateEvent, createLock, removeLock },
   } = useCalendar();
   const [busy, setBusy] = useState(false);
@@ -48,6 +48,7 @@ export function CalendarAutoscaleRows({
     (lock) => lock.fromDate === view.date && lock.untilDate === view.date,
   );
   const rangeValid = Boolean(fromDate) && (!untilDate || untilDate >= fromDate);
+  const pending = busy || saving;
 
   function run(action: () => Promise<unknown>) {
     setBusy(true);
@@ -92,7 +93,7 @@ export function CalendarAutoscaleRows({
       <LabelRow icon={MoveHorizontal} label="Autoscale">
         <AutoscaleSelect
           value={event.autoscaleMode}
-          disabled={busy || Boolean(forced) || locked}
+          disabled={pending || Boolean(forced) || locked}
           inheritLabel={view.editsOccurrence ? "Same as series" : undefined}
           onChange={changeMode}
         />
@@ -109,18 +110,21 @@ export function CalendarAutoscaleRows({
         <TravelValue
           before={bufferSource.bufferBeforeMinutes}
           after={bufferSource.bufferAfterMinutes}
-          disabled={busy || locked}
+          disabled={pending || locked}
           onChange={saveBuffers}
         />
       </LabelRow>
       {view.seriesId && !forced && !locked ? (
-        <Disclosure icon={LockKeyhole} title={locksTitle(view.seriesLocks.length)}>
+        <Disclosure
+          icon={LockKeyhole}
+          title={locksTitle(view.seriesLocks.length)}
+        >
           {occurrenceLocked ? null : (
             <Button
               type="button"
               size="sm"
               variant="soft"
-              disabled={busy}
+              loading={pending}
               onClick={() =>
                 run(() =>
                   createLock(view.seriesId as string, view.date, view.date),
@@ -155,7 +159,8 @@ export function CalendarAutoscaleRows({
             type="button"
             size="sm"
             variant="ghost"
-            disabled={busy || !rangeValid}
+            loading={pending}
+            disabled={!rangeValid}
             onClick={addRange}
           >
             Add lock
@@ -172,7 +177,7 @@ export function CalendarAutoscaleRows({
                     type="button"
                     size="sm"
                     variant="ghost"
-                    disabled={busy}
+                    loading={pending}
                     aria-label={`Remove lock ${describeLock(lock)}`}
                     onClick={() => run(() => removeLock(lock.id))}
                   >

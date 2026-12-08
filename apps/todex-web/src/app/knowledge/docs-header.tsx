@@ -7,6 +7,7 @@ import {
   Button,
   Dialog,
   DialogActions,
+  DialogCancelButton,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -40,7 +41,7 @@ export function DocsCanvasHeader({
   trailing?: ReactNode;
 }) {
   const {
-    state: { spaces },
+    state: { spaces, creatingDoc, creatingFolder },
     actions: { createDoc, createFolder },
   } = useDocs();
   const router = useRouter();
@@ -64,7 +65,7 @@ export function DocsCanvasHeader({
           {showNew ? (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <NewButton />
+                <NewButton loading={creatingDoc || creatingFolder} />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end">
                 <DropdownMenuItem
@@ -183,10 +184,8 @@ function CreateKnowledgeItemDialog({
           </div>
         ) : null}
         <DialogActions>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" disabled={isSubmitting || !canSubmit}>
+          <DialogCancelButton />
+          <Button type="submit" loading={isSubmitting} disabled={!canSubmit}>
             Create
           </Button>
         </DialogActions>

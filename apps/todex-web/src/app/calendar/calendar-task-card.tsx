@@ -27,7 +27,11 @@ import {
 } from "./calendar-panel-ui";
 import { TaskEventsPicker } from "./calendar-task-events-picker";
 import { formatEstimate } from "./calendar-task-scope";
-import { taskPatch, type TaskDraft, type TaskPatch } from "./calendar-task-helpers";
+import {
+  taskPatch,
+  type TaskDraft,
+  type TaskPatch,
+} from "./calendar-task-helpers";
 
 /** Quick editor next to a clicked task block: the event card's frame with task fields. */
 export function CalendarTaskPreview({
@@ -101,7 +105,8 @@ export function CalendarTaskPreview({
             type="submit"
             size="sm"
             variant="solid"
-            disabled={!canSave || pending}
+            loading={pending}
+            disabled={!canSave}
           >
             Save
           </Button>
@@ -196,7 +201,9 @@ export function TaskFieldRows({
           disabled={!task}
           options={estimateOptions(draft.estimation)}
           onChange={(value) =>
-            onChange({ estimation: value === NO_ESTIMATE ? null : Number(value) })
+            onChange({
+              estimation: value === NO_ESTIMATE ? null : Number(value),
+            })
           }
         />
       </LabelRow>

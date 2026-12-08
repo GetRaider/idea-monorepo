@@ -30,7 +30,9 @@ export function GoogleCalendarSettings() {
       ]);
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : "Google Calendar sync failed"),
+      toast.error(
+        error instanceof Error ? error.message : "Google Calendar sync failed",
+      ),
   });
   const disconnectGoogle = useMutation({
     mutationFn: todexClient.calendar.google.disconnect,
@@ -75,7 +77,8 @@ export function GoogleCalendarSettings() {
           type="button"
           size="sm"
           variant="ghost"
-          disabled={syncGoogle.isPending || sessionPending}
+          loading={syncGoogle.isPending}
+          disabled={sessionPending}
           onClick={() => {
             if (!session?.user) {
               toast.error("Sign in with Google before connecting a calendar");
@@ -91,7 +94,9 @@ export function GoogleCalendarSettings() {
                 scopes: [CALENDAR_SCOPE],
               }).then((result) => {
                 if (result.error) {
-                  toast.error(result.error.message || "Could not connect Google Calendar");
+                  toast.error(
+                    result.error.message || "Could not connect Google Calendar",
+                  );
                   return;
                 }
                 if (result.data?.url) window.location.assign(result.data.url);
@@ -108,7 +113,7 @@ export function GoogleCalendarSettings() {
             type="button"
             size="sm"
             variant="ghost"
-            disabled={disconnectGoogle.isPending}
+            loading={disconnectGoogle.isPending}
             onClick={() => void disconnectGoogle.mutateAsync()}
           >
             Disconnect
@@ -127,7 +132,8 @@ function googleStatus(
   } | null,
 ) {
   if (!google) return "Checking Google Calendar…";
-  if (google.enabled) return "Sync is on. Edits you organize write back to Google.";
+  if (google.enabled)
+    return "Sync is on. Edits you organize write back to Google.";
   if (!google.connected || google.needsConsent) {
     return "Google Calendar is off. Nothing is pulled or pushed until you connect.";
   }

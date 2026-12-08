@@ -26,12 +26,14 @@ import {
   SelectTrigger,
   SelectValue,
   Spinner,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import { toast } from "sonner";
 
 import { CloseIcon, PlusIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { applyDocsQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
 import { docsSectionClassName } from "../../knowledge/doc-collection";
 import { DocsBreadcrumb } from "../../knowledge/docs-header";
@@ -63,11 +65,39 @@ export function GoalEditor({ goalId }: { goalId: string }) {
   const save = useMutation({
     mutationFn: (next: GoalDraft) =>
       todexClient.docs.update(goalId, patchFromDraft(next)),
+    onMutate: async (next) => {
+      await queryClient.cancelQueries({ queryKey: ["docs"] });
+      const previous = queryClient.getQueriesData({ queryKey: ["docs"] });
+      queryClient.setQueriesData({ queryKey: ["docs"] }, (current) =>
+        applyDocsQueryData(current, goalId, {
+          kind: "update",
+          patch: patchFromDraft(next),
+        }),
+      );
+      return { previous };
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(["docs", goalId], updated);
+    },
+    onError: (_error, next, context) => {
+      context?.previous.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      toast.error("Could not save the goal");
+      const detail = context?.previous.find(
+        ([queryKey]) => queryKey[1] === goalId,
+      )?.[1];
+      if (!isGoalDoc(detail)) return;
+      skipSaveRef.current = true;
+      setDraft((current) =>
+        current && sameGoalDraft(current, next)
+          ? draftFromGoal(detail)
+          : current,
+      );
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["docs"] });
     },
-    onError: () => toast.error("Could not save the doc"),
   });
   saveDraftRef.current = save.mutate;
 
@@ -108,7 +138,7 @@ export function GoalEditor({ goalId }: { goalId: string }) {
   if (goalQuery.isLoading || !goal || !draft) {
     return (
       <section className={docsSectionClassName()}>
-        <Spinner className="flex-1" />
+        <Spinner delay={150} className="flex-1" />
       </section>
     );
   }
@@ -124,14 +154,19 @@ export function GoalEditor({ goalId }: { goalId: string }) {
             { label: draft.title.trim() || "Untitled" },
           ]}
         />
-        <Button
-          size="sm"
-          variant="ghost"
-          className="shrink-0 text-muted-foreground hover:text-foreground"
-          onClick={() => setConfirmDelete(true)}
-        >
-          Delete
-        </Button>
+        <span className="flex shrink-0 items-center gap-2">
+          {save.isPending ? (
+            <SpinnerRing className="size-4 border-2" aria-label="Saving" />
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            className="shrink-0 text-muted-foreground hover:text-foreground"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete
+          </Button>
+        </span>
       </div>
       <input
         aria-label="Title"
@@ -547,6 +582,20 @@ async function listWorkspaceTasks() {
 function withParagraph(document: ProseDoc): ProseDoc {
   if ((document.content ?? []).length > 0) return document;
   return { type: "doc", content: [{ type: "paragraph" }] };
+}
+
+function sameGoalDraft(left: GoalDraft, right: GoalDraft) {
+  return JSON.stringify(left) === JSON.stringify(right);
+}
+
+function isGoalDoc(value: unknown): value is GoalDoc {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === DocType.GOAL &&
+    "body" in value
+  );
 }
 
 function draftFromGoal(goal: GoalDoc): GoalDraft {

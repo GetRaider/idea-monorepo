@@ -81,12 +81,13 @@ export function ExecutionFocusView({
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#94949c]">
             Focus Mode
           </p>
-          <p className="mt-1 truncate text-sm text-[#b1b1b7]">
-            {sessionTitle}
-          </p>
+          <p className="mt-1 truncate text-sm text-[#b1b1b7]">{sessionTitle}</p>
         </div>
         <div className="flex items-center gap-2.5">
-          <label htmlFor="session-focus-mode" className="cursor-pointer text-sm font-medium text-[#d7d7d4]">
+          <label
+            htmlFor="session-focus-mode"
+            className="cursor-pointer text-sm font-medium text-[#d7d7d4]"
+          >
             Focus Mode
           </label>
           <Switch
@@ -101,7 +102,10 @@ export function ExecutionFocusView({
       </header>
 
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-5 py-10 text-center sm:px-8">
-        <div className="mb-7 w-full max-w-xl">
+        <div
+          key={activeTask?.id ?? "session"}
+          className="mb-7 w-full max-w-xl animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
+        >
           {tasks.length > 1 ? (
             <select
               aria-label="Task to display"
@@ -172,14 +176,29 @@ export function ExecutionFocusView({
         ) : null}
 
         {goalReached ? (
-          <div role="status" className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-4">
-            <p className="text-sm font-medium text-[#f2f2f0]">Your time goal is complete.</p>
-            <p className="text-xs text-[#9c9ca4]">Extend your session, or finish when ready.</p>
+          <div
+            role="status"
+            className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-4"
+          >
+            <p className="text-sm font-medium text-[#f2f2f0]">
+              Your time goal is complete.
+            </p>
+            <p className="text-xs text-[#9c9ca4]">
+              Extend your session, or finish when ready.
+            </p>
             <div className="flex flex-wrap justify-center gap-2">
-              <button type="button" onClick={() => onExtend(15)} className="rounded-lg border border-white/20 px-4 py-2 text-sm text-[#f2f2f0] hover:bg-white/10">
+              <button
+                type="button"
+                onClick={() => onExtend(15)}
+                className="rounded-lg border border-white/20 px-4 py-2 text-sm text-[#f2f2f0] hover:bg-white/10"
+              >
                 +15m
               </button>
-              <button type="button" onClick={() => onExtend(30)} className="rounded-lg border border-white/20 px-4 py-2 text-sm text-[#f2f2f0] hover:bg-white/10">
+              <button
+                type="button"
+                onClick={() => onExtend(30)}
+                className="rounded-lg border border-white/20 px-4 py-2 text-sm text-[#f2f2f0] hover:bg-white/10"
+              >
                 +30m
               </button>
             </div>

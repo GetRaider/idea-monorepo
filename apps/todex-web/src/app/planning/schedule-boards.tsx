@@ -1,7 +1,12 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { cn } from "@repo/ui";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  cn,
+} from "@repo/ui";
 
 import { ChevronIcon } from "@components/icons";
 
@@ -28,25 +33,28 @@ export function ScheduleBoards<TBoard extends { id: string; name: string }>({
           0,
         );
         return (
-          <section key={section.board.id} className="flex flex-col gap-2">
-            <button
-              type="button"
-              aria-expanded={expanded}
-              className="flex items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold hover:bg-surface"
-              onClick={() => onToggleBoard(section.board.id)}
-            >
-              <ChevronIcon
-                size={14}
-                className={cn(
-                  "text-muted-foreground transition-transform",
-                  expanded && "rotate-90",
-                )}
-              />
-              <span>{section.board.name}</span>
-              <span className="text-muted-foreground">{taskCount}</span>
-            </button>
-            {expanded ? renderBoard(section) : null}
-          </section>
+          <Collapsible
+            key={section.board.id}
+            open={expanded}
+            onOpenChange={() => onToggleBoard(section.board.id)}
+            className="flex flex-col gap-2"
+            asChild
+          >
+            <section>
+              <CollapsibleTrigger className="flex items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold hover:bg-surface">
+                <ChevronIcon
+                  size={14}
+                  className={cn(
+                    "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+                    expanded && "rotate-90",
+                  )}
+                />
+                <span>{section.board.name}</span>
+                <span className="text-muted-foreground">{taskCount}</span>
+              </CollapsibleTrigger>
+              <CollapsibleContent>{renderBoard(section)}</CollapsibleContent>
+            </section>
+          </Collapsible>
         );
       })}
     </div>

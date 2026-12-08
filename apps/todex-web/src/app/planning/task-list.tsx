@@ -8,7 +8,12 @@ import {
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   DndContext,
   DragOverlay,
@@ -36,6 +41,7 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SpinnerRing,
   cn,
 } from "@repo/ui";
 import { DocType, TaskStatus } from "@repo/api/todex";
@@ -52,6 +58,7 @@ import {
 import { NewButton } from "@components/new-button";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@/lib/todex-client";
 
 import { boardCollisionDetection, type BoardDropData } from "./task-board-dnd";
@@ -101,6 +108,7 @@ import {
   type NestedTask,
 } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
+import { useUpdateEpic } from "./use-update-epic";
 
 export function TaskList() {
   const {
@@ -120,8 +128,9 @@ export function TaskList() {
       moveTask,
       openCreateDialog,
     },
-    meta: { createInputRef },
+    meta: { createInputRef, isTasksStale },
   } = useTasks();
+  const updateEpic = useUpdateEpic();
   const [showEpics, setShowEpics] = useState(true);
   const [showTasks, setShowTasks] = useState(true);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
@@ -214,6 +223,7 @@ export function TaskList() {
     queryKey: ["epics", spaceId],
     queryFn: () => todexClient.epics.list(spaceId ?? ""),
     enabled: Boolean(spaceId),
+    placeholderData: keepPreviousData,
   });
   const epicColumns = useMemo(() => {
     if (!spaceId) return null;
@@ -278,14 +288,7 @@ export function TaskList() {
       const epicId = activeId.slice("epic:".length);
       const epic = epicsQuery.data?.find((item) => item.id === epicId);
       if (!epic || epic.status === drop.status) return;
-      void todexClient.epics
-        .update(epicId, { status: drop.status })
-        .then(() => {
-          void queryClient.invalidateQueries({
-            queryKey: ["epics", epic.spaceId],
-          });
-          void queryClient.invalidateQueries({ queryKey: ["epic", epicId] });
-        });
+      updateEpic.mutate({ epicId, body: { status: drop.status } });
       return;
     }
     const task = tasks.find((item) => item.id === activeId);
@@ -524,10 +527,18 @@ export function TaskList() {
     () => [...new Set(tasks.map((task) => task.spaceId))],
     [tasks],
   );
+  const creatingEpic = createEpic.isPending;
+  const creatingGoal = createGoal.isPending;
 
   return (
     <StageNameProvider spaceIds={stageBoardIds}>
-      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3">
+      <section
+        className={cn(
+          "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3",
+          (isTasksStale || epicsQuery.isPlaceholderData) &&
+            staleContentClassName,
+        )}
+      >
         <div className="mb-6 flex items-start justify-between gap-4">
           <div className="flex min-w-0 flex-col gap-3">
             <TasksBreadcrumb
@@ -573,11 +584,8 @@ export function TaskList() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <NewButton
-                    disabled={
-                      !createBoardId ||
-                      createEpic.isPending ||
-                      createGoal.isPending
-                    }
+                    disabled={!createBoardId}
+                    loading={creatingEpic || creatingGoal}
                   />
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
@@ -585,16 +593,16 @@ export function TaskList() {
                     Task
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={!spaceId || createEpic.isPending}
+                    disabled={!spaceId || creatingEpic}
                     onSelect={() => createEpic.mutate()}
                   >
-                    Epic
+                    <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    disabled={!spaceId || createGoal.isPending}
+                    disabled={!spaceId || creatingGoal}
                     onSelect={() => createGoal.mutate()}
                   >
-                    Goal
+                    <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -640,7 +648,12 @@ export function TaskList() {
             onDragCancel={() => setActiveTaskId(null)}
             onDragEnd={handleDragEnd}
           >
-            {renderBoardSurface()}
+            <div
+              key={viewMode}
+              className="animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
+            >
+              {renderBoardSurface()}
+            </div>
             <DragOverlay dropAnimation={null}>
               {activeTask ? (
                 <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
@@ -842,7 +855,7 @@ function ListSection({
       <ChevronIcon
         size={14}
         className={cn(
-          "text-muted-foreground transition-transform",
+          "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
           open && "rotate-90",
         )}
       />
@@ -1329,6 +1342,23 @@ class BoardPointerSensor extends PointerSensor {
       },
     },
   ];
+}
+
+function PendingLabel({
+  pending,
+  children,
+}: {
+  pending: boolean;
+  children: string;
+}) {
+  return (
+    <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
+      <span className={pending ? "invisible" : undefined}>{children}</span>
+      {pending ? (
+        <SpinnerRing className="size-4 self-center justify-self-center border-2" />
+      ) : null}
+    </span>
+  );
 }
 
 interface ViewSettingsMenuProps {

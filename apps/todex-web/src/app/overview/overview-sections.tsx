@@ -2,13 +2,20 @@
 
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { DocType, TaskStatus, type Task } from "@repo/api/todex";
-import { Checkbox, Spinner, buttonVariants, cn } from "@repo/ui";
+import { Checkbox, Skeleton, buttonVariants, cn } from "@repo/ui";
 import { toast } from "sonner";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { eventBlocks, type CalendarBlock } from "../calendar/calendar-blocks";
 import { useExecution } from "../execution/execution-provider";
@@ -50,6 +57,7 @@ function TodaySection() {
   const tasksQuery = useQuery({
     queryKey: ["tasks", "schedule", range.scheduleFrom, range.scheduleTo],
     queryFn: () => todexClient.tasks.list(range).then((range) => range.tasks),
+    placeholderData: keepPreviousData,
   });
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", range.scheduleFrom, range.scheduleTo],
@@ -58,6 +66,7 @@ function TodaySection() {
         from: range.scheduleFrom,
         to: range.scheduleTo,
       }),
+    placeholderData: keepPreviousData,
   });
   const boardsQuery = useQuery({
     queryKey: ["boards"],
@@ -80,6 +89,7 @@ function TodaySection() {
           isError={tasksQuery.isError}
           empty={tasks.length === 0}
           emptyLabel="No tasks scheduled."
+          stale={tasksQuery.isPlaceholderData}
         >
           <TaskRows
             tasks={tasks}
@@ -94,6 +104,7 @@ function TodaySection() {
           isError={eventsQuery.isError}
           empty={events.length === 0}
           emptyLabel="No events scheduled."
+          stale={eventsQuery.isPlaceholderData}
         >
           <EventRows events={events} />
         </QueryState>
@@ -117,6 +128,7 @@ function ContinueWorkSection() {
     isPending || (session == null && !isError && sessionsQuery.isPending);
   const failed = isError || (session == null && sessionsQuery.isError);
   const hasWork = session != null || recent != null;
+  const gate = useSkeletonGate(waiting);
 
   return (
     <Section
@@ -124,47 +136,59 @@ function ContinueWorkSection() {
       title="Continue Work"
       action={
         hasWork ? (
-          <Link
-            href="/execution"
-            className={buttonVariants({ size: "sm" })}
-          >
+          <Link href="/execution" className={buttonVariants({ size: "sm" })}>
             Continue
           </Link>
         ) : null
       }
     >
       <div className="px-4 py-3">
-        {waiting ? (
-          <Spinner className="py-2" />
-        ) : failed ? (
-          <p className="text-sm text-muted-foreground">
-            Could not load execution.
-          </p>
-        ) : session ? (
-          <div className="flex items-baseline justify-between gap-4">
-            <p className="min-w-0 truncate text-sm">
-              {focused?.summary ?? "Active execution"}
-            </p>
-            {shownSeconds == null ? null : (
-              <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                {formatClock(shownSeconds)}
-              </p>
-            )}
-          </div>
-        ) : recent ? (
-          <div className="flex items-baseline justify-between gap-4">
-            <div className="min-w-0">
-              <p className="truncate text-sm">{sessionSummary(recent.tasks)}</p>
-              <p className="text-xs text-muted-foreground">
-                {formatWhen(recent.startedAt)}
-              </p>
-            </div>
-            <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
-              {recent.endedAt ? formatDuration(recent.duration) : "In progress"}
-            </p>
+        {gate.hold ? null : gate.showSkeleton ? (
+          <div
+            className="flex items-center justify-between gap-4"
+            aria-busy="true"
+            aria-label="Loading"
+          >
+            <Skeleton className="h-4 w-48" />
+            <Skeleton className="h-3 w-12" />
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">No execution yet.</p>
+          <div className={gate.contentClassName}>
+            {failed ? (
+              <p className="text-sm text-muted-foreground">
+                Could not load execution.
+              </p>
+            ) : session ? (
+              <div className="flex items-baseline justify-between gap-4">
+                <p className="min-w-0 truncate text-sm">
+                  {focused?.summary ?? "Active execution"}
+                </p>
+                {shownSeconds == null ? null : (
+                  <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                    {formatClock(shownSeconds)}
+                  </p>
+                )}
+              </div>
+            ) : recent ? (
+              <div className="flex items-baseline justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="truncate text-sm">
+                    {sessionSummary(recent.tasks)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    {formatWhen(recent.startedAt)}
+                  </p>
+                </div>
+                <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                  {recent.endedAt
+                    ? formatDuration(recent.duration)
+                    : "In progress"}
+                </p>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No execution yet.</p>
+            )}
+          </div>
         )}
       </div>
     </Section>
@@ -181,10 +205,12 @@ function UpcomingSection() {
       todexClient.tasks
         .list({ scheduleFrom: from, scheduleTo: to })
         .then((range) => range.tasks),
+    placeholderData: keepPreviousData,
   });
   const eventsQuery = useQuery({
     queryKey: ["calendar-events", from, to],
     queryFn: () => todexClient.calendar.events.list({ from, to }),
+    placeholderData: keepPreviousData,
   });
   const boardsQuery = useQuery({
     queryKey: ["boards"],
@@ -193,7 +219,12 @@ function UpcomingSection() {
   const toggleDone = useToggleTaskDone();
   const tasks = overviewTasks(tasksQuery.data ?? []);
   const events = sortEvents(
-    eventBlocks(eventsQuery.data ?? [], boardsQuery.data ?? [], bounds.from, bounds.to),
+    eventBlocks(
+      eventsQuery.data ?? [],
+      boardsQuery.data ?? [],
+      bounds.from,
+      bounds.to,
+    ),
   );
   const spaceNameById = new Map(
     (boardsQuery.data ?? []).map((board) => [board.id, board.name]),
@@ -212,6 +243,7 @@ function UpcomingSection() {
           isError={tasksQuery.isError}
           empty={taskDays.length === 0}
           emptyLabel="No upcoming tasks."
+          stale={tasksQuery.isPlaceholderData}
         >
           <DayList
             days={taskDays}
@@ -227,6 +259,7 @@ function UpcomingSection() {
           isError={eventsQuery.isError}
           empty={eventDays.length === 0}
           emptyLabel="No upcoming events."
+          stale={eventsQuery.isPlaceholderData}
         >
           <DayList
             days={eventDays}
@@ -254,6 +287,7 @@ function NeedsOrganizingSection() {
         boards.map((board) => todexClient.tasks.list({ spaceId: board.id })),
       ).then((lists) => lists.flat()),
     enabled: boardsQuery.isSuccess,
+    placeholderData: keepPreviousData,
   });
   const toggleDone = useToggleTaskDone();
   const spaceNameById = new Map(boards.map((board) => [board.id, board.name]));
@@ -271,6 +305,7 @@ function NeedsOrganizingSection() {
           isError={failed}
           empty={organized.inbox.length === 0}
           emptyLabel="Inbox is clear."
+          stale={tasksQuery.isPlaceholderData}
         >
           <TaskRows
             tasks={organized.inbox.slice(0, ORGANIZING_PREVIEW_LIMIT)}
@@ -291,6 +326,7 @@ function NeedsOrganizingSection() {
           isError={failed}
           empty={organized.unscheduled.length === 0}
           emptyLabel="No unscheduled tasks."
+          stale={tasksQuery.isPlaceholderData}
         >
           <TaskRows
             tasks={organized.unscheduled.slice(0, ORGANIZING_PREVIEW_LIMIT)}
@@ -431,22 +467,46 @@ function QueryState({
   isError,
   empty,
   emptyLabel,
+  stale = false,
   children,
 }: {
   isLoading: boolean;
   isError: boolean;
   empty: boolean;
   emptyLabel: string;
+  stale?: boolean;
   children: ReactNode;
 }) {
-  if (isLoading) return <Spinner className="py-2" />;
+  const gate = useSkeletonGate(isLoading);
+  if (gate.hold) return null;
+  if (gate.showSkeleton) {
+    return (
+      <div
+        className="flex flex-col gap-2"
+        aria-busy="true"
+        aria-label="Loading"
+      >
+        {Array.from({ length: 3 }, (_, index) => (
+          <div key={index} className="flex items-center gap-2 py-1.5">
+            <Skeleton className="size-4 shrink-0 rounded" />
+            <Skeleton className="h-3 w-10" />
+            <Skeleton className="h-3 min-w-0 flex-1" />
+          </div>
+        ))}
+      </div>
+    );
+  }
   if (isError) {
     return <p className="text-sm text-muted-foreground">Could not load.</p>;
   }
   if (empty) {
     return <p className="text-sm text-muted-foreground">{emptyLabel}</p>;
   }
-  return children;
+  return (
+    <div className={cn(gate.contentClassName, stale && staleContentClassName)}>
+      {children}
+    </div>
+  );
 }
 
 function TaskRows({

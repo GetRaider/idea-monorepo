@@ -1,14 +1,16 @@
-"use client";
-
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
-import { CanvasColumn } from "@components/CanvasColumn";
-import { ModuleSurface } from "@components/module-surface";
+import { OverviewLayout } from "./overview-layout";
 
-export default function OverviewLayout({ children }: { children: ReactNode }) {
-  return (
-    <ModuleSurface>
-      <CanvasColumn>{children}</CanvasColumn>
-    </ModuleSurface>
-  );
+export const metadata: Metadata = {
+  title: "Overview",
+};
+
+export default function Layout({ children }: LayoutProps) {
+  return <OverviewLayout>{children}</OverviewLayout>;
+}
+
+interface LayoutProps {
+  children: ReactNode;
 }

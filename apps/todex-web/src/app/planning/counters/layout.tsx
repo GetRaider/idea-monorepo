@@ -1,19 +1,16 @@
-"use client";
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
 
-import { useEffect, type ReactNode } from "react";
-import { useRouter } from "next/navigation";
+import { CountersLayout } from "./counters-layout";
 
-import { useCountersEnabled } from "../../settings/use-counters-enabled";
+export const metadata: Metadata = {
+  title: { absolute: "Counters | Todex" },
+};
 
-/** Counters pages are reachable only while the module is turned on. */
-export default function CountersLayout({ children }: { children: ReactNode }) {
-  const router = useRouter();
-  const { enabled, isPending } = useCountersEnabled();
+export default function Layout({ children }: LayoutProps) {
+  return <CountersLayout>{children}</CountersLayout>;
+}
 
-  useEffect(() => {
-    if (!isPending && !enabled) router.replace("/overview");
-  }, [enabled, isPending, router]);
-
-  if (!enabled) return null;
-  return children;
+interface LayoutProps {
+  children: ReactNode;
 }

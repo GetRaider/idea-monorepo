@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { Spinner, cn } from "@repo/ui";
 
+import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
 
 import { formatDuration } from "./execution-time";
@@ -35,6 +36,7 @@ export function ExecutionActivity() {
         timeZone,
         spaceId: spaceId ?? undefined,
       }),
+    placeholderData: keepPreviousData,
   });
   const report = query.data;
   if (
@@ -111,13 +113,19 @@ export function ExecutionActivity() {
         />
       </div>
       {query.isLoading ? (
-        <Spinner className="py-10" />
+        <Spinner delay={150} className="py-10" />
       ) : query.isError || !report ? (
         <p className="text-sm text-muted-foreground">
           Could not load activity.
         </p>
       ) : (
-        <>
+        <div
+          key={`${preset}:${from}:${to}:${spaceId ?? ""}`}
+          className={cn(
+            "animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none",
+            query.isPlaceholderData && staleContentClassName,
+          )}
+        >
           <div className="grid gap-3 sm:grid-cols-2">
             <Stat
               label="Execution time"
@@ -210,7 +218,7 @@ export function ExecutionActivity() {
               </div>
             )}
           </section>
-        </>
+        </div>
       )}
     </div>
   );

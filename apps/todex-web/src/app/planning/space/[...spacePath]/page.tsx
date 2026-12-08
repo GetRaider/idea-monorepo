@@ -3,9 +3,11 @@
 import { use } from "react";
 import { notFound } from "next/navigation";
 
-import { Spinner } from "@repo/ui";
+import { Skeleton, cn } from "@repo/ui";
 
+import { ListSkeleton } from "@components/list-skeleton";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { TaskList } from "../../task-list";
 import { useTasks } from "../../tasks-provider";
@@ -17,12 +19,12 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
     state: { selectedBoard, view },
     meta: { isLoading },
   } = useTasks();
+  const gate = useSkeletonGate(isLoading);
 
   if (!parsed) notFound();
 
-  if (isLoading) {
-    return <Spinner className="flex-1" />;
-  }
+  if (gate.hold) return <div className="flex-1" />;
+  if (gate.showSkeleton) return <SpaceListSkeleton />;
 
   if (!selectedBoard || view.kind !== "board") {
     return (
@@ -32,7 +34,32 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
     );
   }
 
-  return <TaskList />;
+  return (
+    <div
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col",
+        gate.contentClassName,
+      )}
+    >
+      <TaskList />
+    </div>
+  );
+}
+
+function SpaceListSkeleton() {
+  return (
+    <section
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3"
+      aria-busy="true"
+      aria-label="Loading"
+    >
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <Skeleton className="h-8 w-48" />
+        <Skeleton className="h-8 w-24" />
+      </div>
+      <ListSkeleton rows={8} />
+    </section>
+  );
 }
 
 interface TasksSpacePageProps {

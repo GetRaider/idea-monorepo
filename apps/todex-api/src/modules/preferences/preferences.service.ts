@@ -43,6 +43,7 @@ export class PreferencesService {
 const DEFAULTS: UserPreferences = {
   calendarEnabled: false,
   countersEnabled: false,
+  aiEnabled: false,
   sleepMode: "derived",
   sleepMinMinutes: DEFAULT_SLEEP_MIN_MINUTES,
   timeZone: "UTC",
@@ -52,6 +53,7 @@ function toPreferences(row: UserPreferences): UserPreferences {
   return {
     calendarEnabled: row.calendarEnabled,
     countersEnabled: row.countersEnabled,
+    aiEnabled: row.aiEnabled,
     sleepMode: row.sleepMode,
     sleepMinMinutes: row.sleepMinMinutes,
     timeZone: row.timeZone,

@@ -2,6 +2,7 @@
 
 import { Suspense } from "react";
 
+import { AiSettings } from "./ai-settings";
 import { CalendarModuleSettings } from "./calendar-module-settings";
 import { CountersModuleSettings } from "./counters-module-settings";
 import { GoogleCalendarSettings } from "./google-calendar-settings";
@@ -15,6 +16,7 @@ export default function SettingsPage() {
         <CalendarModuleSettings />
         <CountersModuleSettings />
         <GoogleCalendarSettings />
+        <AiSettings />
         <McpAccessSettings />
       </Suspense>
     </main>

@@ -201,6 +201,7 @@ export const userPreferences = pgTable("user_preferences", {
     .references(() => users.id, { onDelete: "cascade" }),
   calendarEnabled: boolean("calendar_enabled").notNull().default(false),
   countersEnabled: boolean("counters_enabled").notNull().default(false),
+  aiEnabled: boolean("ai_enabled").notNull().default(false),
   sleepMode: sleepModeEnum("sleep_mode").notNull().default("derived"),
   sleepMinMinutes: integer("sleep_min_minutes")
     .notNull()

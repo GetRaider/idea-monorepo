@@ -8510,6 +8510,13 @@
           "notNull": true,
           "default": false
         },
+        "ai_enabled": {
+          "name": "ai_enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "sleep_mode": {
           "name": "sleep_mode",
           "type": "sleep_mode",

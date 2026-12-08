@@ -20,7 +20,7 @@ import type {
   Space,
   Task,
 } from "@repo/api/todex";
-import { cn, Tooltip, TooltipContent, TooltipTrigger } from "@repo/ui";
+import { cn } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -94,24 +94,23 @@ export function SearchButton() {
   const { openSearch } = usePlatformSearch();
 
   return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <button
-          type="button"
-          aria-label="Search"
-          onClick={openSearch}
-          className="flex size-8 items-center justify-center rounded-lg border border-[#1f1f1f] bg-[#121212] text-[#cfcfcc] transition-colors hover:text-foreground"
-        >
-          <SearchIcon size={20} />
-        </button>
-      </TooltipTrigger>
-      <TooltipContent side="bottom" className="flex items-center gap-1.5">
-        Search
-        <kbd className="rounded border border-white/20 px-1 font-sans text-[10px] leading-none">
-          ⌘F
+    <button
+      type="button"
+      aria-label="Search"
+      onClick={openSearch}
+      className="flex h-8 w-48 shrink-0 items-center gap-2 rounded-lg border border-[#1f1f1f] bg-[#121212] px-2.5 text-sm text-[#8f8f8c] transition-colors hover:border-white/15 hover:text-[#cfcfcc]"
+    >
+      <SearchIcon size={16} />
+      <span className="min-w-0 flex-1 truncate text-left">Search</span>
+      <span className="flex items-center gap-0.5">
+        <kbd className="flex h-5 min-w-5 items-center justify-center rounded border border-white/10 bg-white/[0.04] px-1 font-sans text-[10px] leading-none">
+          ⌘
         </kbd>
-      </TooltipContent>
-    </Tooltip>
+        <kbd className="flex h-5 min-w-5 items-center justify-center rounded border border-white/10 bg-white/[0.04] px-1 font-sans text-[10px] leading-none">
+          F
+        </kbd>
+      </span>
+    </button>
   );
 }
 

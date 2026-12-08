@@ -16,6 +16,7 @@ import {
   WorkspaceGuard,
   type WorkspaceRequest,
 } from "../../../guards/workspace.guard";
+import { AiEnabledGuard } from "../ai-enabled.guard";
 import { zodPipe } from "../../../pipes/zod-validation.pipe";
 import { ConversationsService } from "./conversations.service";
 import {
@@ -24,7 +25,7 @@ import {
 } from "./conversations.schema";
 
 @Controller("agent/conversations")
-@UseGuards(WorkspaceGuard)
+@UseGuards(WorkspaceGuard, AiEnabledGuard)
 export class ConversationsController {
   constructor(private readonly conversations: ConversationsService) {}
 
@@ -40,7 +41,10 @@ export class ConversationsController {
   }
 
   @Delete(":id")
-  remove(@Req() request: WorkspaceRequest, @Param("id") conversationId: string) {
+  remove(
+    @Req() request: WorkspaceRequest,
+    @Param("id") conversationId: string,
+  ) {
     return this.conversations.remove(request.workspaceId, conversationId);
   }
 
@@ -53,7 +57,8 @@ export class ConversationsController {
   async postMessage(
     @Req() request: WorkspaceRequest,
     @Param("id") conversationId: string,
-    @Body(zodPipe(PostConversationMessageSchema)) body: PostConversationMessageBody,
+    @Body(zodPipe(PostConversationMessageSchema))
+    body: PostConversationMessageBody,
     @Res({ passthrough: true }) response: Response,
   ) {
     const result = await this.conversations.postMessage(

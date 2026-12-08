@@ -13,6 +13,11 @@ export function useUserPreferences() {
   });
 }
 
+export function useAiEnabled() {
+  const preferences = useUserPreferences();
+  return preferences.data?.aiEnabled === true;
+}
+
 export function useCalendarEnabled() {
   const preferences = useUserPreferences();
   return {

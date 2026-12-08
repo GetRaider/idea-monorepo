@@ -9,6 +9,8 @@ export const DEFAULT_SLEEP_MIN_MINUTES = 480;
 export const UserPreferencesSchema = z.object({
   calendarEnabled: z.boolean(),
   countersEnabled: z.boolean(),
+  /** In-app agent. External MCP access is independent of this flag. */
+  aiEnabled: z.boolean(),
   sleepMode: z.enum(SLEEP_MODES),
   /** Warn when sleep would be shorter than this. */
   sleepMinMinutes: z.number().int().min(0).max(16 * 60),

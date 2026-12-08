@@ -11,6 +11,7 @@ describe("PreferencesService", () => {
     await expect(service.get("user-1")).resolves.toEqual({
       calendarEnabled: false,
       countersEnabled: false,
+      aiEnabled: false,
       sleepMode: "derived",
       sleepMinMinutes: 480,
       timeZone: "UTC",
@@ -42,7 +43,11 @@ describe("PreferencesService", () => {
 
     await expect(
       service.update("user-1", { countersEnabled: true }),
-    ).resolves.toMatchObject({ calendarEnabled: false, countersEnabled: true });
+    ).resolves.toMatchObject({
+      calendarEnabled: false,
+      countersEnabled: true,
+      aiEnabled: false,
+    });
     await expect(
       service.update("user-1", { calendarEnabled: true }),
     ).resolves.toMatchObject({ calendarEnabled: true, countersEnabled: true });
@@ -81,6 +86,7 @@ function fakeDatabase() {
               : {
                   calendarEnabled: false,
                   countersEnabled: false,
+                  aiEnabled: false,
                   sleepMode: "derived",
                   sleepMinMinutes: 480,
                   timeZone: "UTC",

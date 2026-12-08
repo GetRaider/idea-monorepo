@@ -8,6 +8,7 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
+import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
@@ -25,55 +26,70 @@ import { usePresence } from "@repo/ui/lib/use-presence";
 import { env } from "@lib/env";
 import { todexClient } from "@lib/todex-client";
 
+import { useAiEnabled } from "../app/settings/use-calendar-enabled";
+
 export function AgentWidget() {
+  const aiEnabled = useAiEnabled();
   const [open, setOpen] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
   const closeRef = useRef<CloseHandle>({ requestClose: null });
   const createConversation = useCreateConversation(setConversationId);
 
+  useEffect(() => {
+    if (!aiEnabled) setOpen(false);
+  }, [aiEnabled]);
+
+  if (!aiEnabled) return null;
+
+  const panel = open ? (
+    <AgentPanel closeRef={closeRef} onClose={() => setOpen(false)}>
+      {conversationId ? (
+        <AgentThread
+          key={conversationId}
+          conversationId={conversationId}
+          creating={createConversation.isPending}
+          onBack={() => setConversationId(null)}
+          onNew={() => createConversation.mutate()}
+        />
+      ) : (
+        <AgentConversationList
+          creating={createConversation.isPending}
+          onOpen={setConversationId}
+          onNew={() => createConversation.mutate()}
+        />
+      )}
+    </AgentPanel>
+  ) : null;
+
   return (
-    <div className="pointer-events-none fixed bottom-4 right-4 z-[4000] flex flex-col items-end gap-3">
-      {open ? (
-        <AgentPanel closeRef={closeRef} onClose={() => setOpen(false)}>
-          {conversationId ? (
-            <AgentThread
-              key={conversationId}
-              conversationId={conversationId}
-              creating={createConversation.isPending}
-              onBack={() => setConversationId(null)}
-              onNew={() => createConversation.mutate()}
+    <>
+      {panel ? createPortal(panel, document.body) : null}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <button
+            type="button"
+            aria-label={open ? "Close agent" : "Open agent"}
+            aria-expanded={open}
+            onClick={() => {
+              if (closeRef.current.requestClose)
+                closeRef.current.requestClose();
+              else setOpen(true);
+            }}
+            className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#1f1f1f] bg-black text-[#cfcfcc] transition-colors hover:text-foreground"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- static agent mark */}
+            <img
+              src="/todex-ai-agent.svg"
+              alt=""
+              width={28}
+              height={28}
+              className="size-7 origin-center scale-[2.02] object-cover"
             />
-          ) : (
-            <AgentConversationList
-              creating={createConversation.isPending}
-              onOpen={setConversationId}
-              onNew={() => createConversation.mutate()}
-            />
-          )}
-        </AgentPanel>
-      ) : null}
-      <button
-        type="button"
-        aria-label={open ? "Close agent" : "Open agent"}
-        aria-expanded={open}
-        onClick={() => {
-          if (closeRef.current.requestClose) closeRef.current.requestClose();
-          else setOpen(true);
-        }}
-        className="pointer-events-auto flex h-14 w-14 items-center justify-center overflow-hidden rounded-2xl bg-black shadow-lg transition-transform hover:scale-105"
-      >
-        <span className="block h-11 w-11 overflow-hidden">
-          {/* eslint-disable-next-line @next/next/no-img-element -- static agent mark */}
-          <img
-            src="/todex-ai-agent.svg"
-            alt=""
-            width={44}
-            height={44}
-            className="h-11 w-11 origin-center scale-[2.02] object-cover"
-          />
-        </span>
-      </button>
-    </div>
+          </button>
+        </TooltipTrigger>
+        <TooltipContent side="bottom">AI Agent</TooltipContent>
+      </Tooltip>
+    </>
   );
 }
 
@@ -114,7 +130,7 @@ function AgentPanel({
       data-state={state}
       role="dialog"
       aria-label="Agent"
-      className="pointer-events-auto flex h-[min(36rem,calc(100vh-6.5rem))] w-[22.5rem] origin-bottom-right flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-bottom-4 data-[state=closed]:slide-out-to-bottom-4 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none"
+      className="fixed right-4 top-[4.25rem] z-[4000] flex h-[min(36rem,calc(100vh-5.5rem))] w-[22.5rem] origin-top-right flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-top-4 data-[state=closed]:slide-out-to-top-4 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none"
     >
       {children}
     </section>

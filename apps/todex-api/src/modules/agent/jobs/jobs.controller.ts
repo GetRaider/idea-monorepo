@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Query, Req, Res, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Req,
+  Res,
+  UseGuards,
+} from "@nestjs/common";
 import type { Response } from "express";
 import { z } from "zod";
 
@@ -6,6 +17,7 @@ import {
   WorkspaceGuard,
   type WorkspaceRequest,
 } from "../../../guards/workspace.guard";
+import { AiEnabledGuard } from "../ai-enabled.guard";
 import { zodPipe } from "../../../pipes/zod-validation.pipe";
 import { ConversationsService } from "../conversations/conversations.service";
 import { JobEventBus } from "../llm/job-event-bus";
@@ -15,7 +27,7 @@ const ConfirmationSchema = z.object({
 });
 
 @Controller("agent/jobs")
-@UseGuards(WorkspaceGuard)
+@UseGuards(WorkspaceGuard, AiEnabledGuard)
 export class JobsController {
   constructor(
     private readonly conversations: ConversationsService,
@@ -45,14 +57,20 @@ export class JobsController {
     writeEvent(response, "status", { status: job.status, seq: after });
     const unsubscribe = await this.events.attach(jobId, after, (sequenced) => {
       if (sequenced.event.type === "delta") {
-        writeEvent(response, "delta", { text: sequenced.event.text, seq: sequenced.seq });
+        writeEvent(response, "delta", {
+          text: sequenced.event.text,
+          seq: sequenced.seq,
+        });
         return;
       }
       if (sequenced.event.type === "resync") {
         writeEvent(response, "resync", { seq: sequenced.seq });
         return;
       }
-      writeEvent(response, "status", { status: sequenced.event.status, seq: sequenced.seq });
+      writeEvent(response, "status", {
+        status: sequenced.event.status,
+        seq: sequenced.seq,
+      });
     });
     request.on("close", () => {
       unsubscribe();
@@ -70,7 +88,11 @@ export class JobsController {
     return this.conversations.confirm(
       request.workspaceId,
       jobId,
-      body.decision === "reject" ? "rejected" : body.decision === "allow" ? "allowed" : "approved",
+      body.decision === "reject"
+        ? "rejected"
+        : body.decision === "allow"
+          ? "allowed"
+          : "approved",
     );
   }
 }

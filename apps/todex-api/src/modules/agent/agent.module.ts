@@ -1,10 +1,12 @@
 import { Module } from "@nestjs/common";
 
 import { CalendarModule } from "../calendar/calendar.module";
+import { PreferencesModule } from "../preferences/preferences.module";
 import { DocsModule } from "../docs/docs.module";
 import { FoldersModule } from "../folders/folders.module";
 import { RelationsModule } from "../relations/relations.module";
 import { TasksModule } from "../tasks/tasks.module";
+import { AiEnabledGuard } from "./ai-enabled.guard";
 import { ToolAllowsRepository } from "./allows/tool-allows.repository";
 import { ContextService } from "./context/context.service";
 import { ConversationsController } from "./conversations/conversations.controller";
@@ -51,9 +53,11 @@ import { ToolRegistry } from "./tools/tool-registry";
     SpacesModule,
     CalendarModule,
     RelationsModule,
+    PreferencesModule,
   ],
   controllers: [ConversationsController, JobsController],
   providers: [
+    AiEnabledGuard,
     ConversationsRepository,
     ConversationNamer,
     ConversationsService,

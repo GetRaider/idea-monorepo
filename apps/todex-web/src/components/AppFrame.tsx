@@ -68,6 +68,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
                     <div className="ml-auto flex min-w-0 items-center gap-2">
                       <ExecutionStatusBar />
                       <SearchButton />
+                      <AgentWidget />
                       <CreateMenu />
                     </div>
                   </header>
@@ -78,7 +79,6 @@ export function AppFrame({ children }: { children: ReactNode }) {
                     </div>
                   </div>
                 </div>
-                <AgentWidget />
               </ModuleSidebarProvider>
             </CreateMenuProvider>
           </PlatformSearchProvider>

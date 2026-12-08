@@ -150,13 +150,14 @@ export class DocsService {
     body: CreateDocBody,
     placement?: DatabasePlacement,
   ) {
-    await this.requireSpace(workspaceId, body.spaceId);
+    const spaceId = body.spaceId ?? (await this.inboxId(workspaceId));
+    await this.requireSpace(workspaceId, spaceId);
     if (placement && body.folderId) {
       throw new BadRequestException("A database doc cannot be in a folder");
     }
     const folderId = body.folderId ?? null;
     if (folderId) {
-      await this.requireDocsFolder(workspaceId, folderId, body.spaceId);
+      await this.requireDocsFolder(workspaceId, folderId, spaceId);
     }
 
     const linkedTaskIds =
@@ -187,7 +188,7 @@ export class DocsService {
       await tx.insert(docs).values({
         id: docId,
         workspaceId,
-        spaceId: body.spaceId,
+        spaceId,
         folderId,
         databaseId: placement?.databaseId ?? null,
         position: placement?.position ?? 0,
@@ -552,6 +553,16 @@ export class DocsService {
       .where(eq(docFolders.id, existing.folderId))
       .limit(1);
     return folder?.spaceId === nextSpaceId ? existing.folderId : null;
+  }
+
+  private async inboxId(workspaceId: string) {
+    const [inbox] = await this.db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(and(eq(spaces.workspaceId, workspaceId), eq(spaces.isInbox, true)))
+      .limit(1);
+    if (!inbox) throw new BadRequestException("This workspace has no Inbox");
+    return inbox.id;
   }
 
   private async requireInWorkspace(workspaceId: string, docId: string) {

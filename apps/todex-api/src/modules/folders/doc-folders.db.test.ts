@@ -33,6 +33,7 @@ describe.skipIf(!databaseUrl)("Doc folder tree (database)", () => {
   let databases: KnowledgeDatabasesService;
   let workspaceId: string;
   let spaceId: string;
+  let inboxId: string;
   const removedFromIndex: string[] = [];
 
   beforeAll(async () => {
@@ -66,6 +67,18 @@ describe.skipIf(!databaseUrl)("Doc folder tree (database)", () => {
     await database
       .insert(spaces)
       .values({ id: spaceId, workspaceId, name: "Research" });
+    inboxId = randomUUID();
+    await database
+      .insert(spaces)
+      .values({ id: inboxId, workspaceId, name: "Inbox", isInbox: true });
+  });
+
+  it("puts a doc created without a Space in Inbox", async () => {
+    const created = await docsService.create(workspaceId, {
+      type: DocType.COMMON,
+      title: "Loose note",
+    });
+    expect(created.spaceId).toBe(inboxId);
   });
 
   afterAll(async () => {
@@ -110,10 +123,6 @@ describe.skipIf(!databaseUrl)("Doc folder tree (database)", () => {
       }),
     ).rejects.toThrow(BadRequestException);
 
-    const inboxId = randomUUID();
-    await database
-      .insert(spaces)
-      .values({ id: inboxId, workspaceId, name: "Inbox", isInbox: true });
     await expect(
       folders.create(workspaceId, { name: "Nope", spaceId: inboxId }),
     ).rejects.toThrow(BadRequestException);

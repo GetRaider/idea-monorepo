@@ -1,8 +1,9 @@
 "use client";
 
-import { use } from "react";
+import { use, useEffect } from "react";
 
 import { useDocs } from "../../docs-provider";
+import { useKnowledgeSpaceId } from "../../knowledge-tree-prefs";
 import { KnowledgeTreeView } from "../../knowledge-tree-view";
 
 export default function KnowledgeSpacePage({
@@ -15,6 +16,11 @@ export default function KnowledgeSpacePage({
     state: { spaces },
   } = useDocs();
   const space = spaces.find((item) => item.id === spaceId);
+  const { setSpaceId } = useKnowledgeSpaceId();
+
+  useEffect(() => {
+    setSpaceId(spaceId);
+  }, [setSpaceId, spaceId]);
 
   return (
     <KnowledgeTreeView

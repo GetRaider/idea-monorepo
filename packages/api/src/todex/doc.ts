@@ -118,7 +118,8 @@ export const CreateDocBodySchema = z.discriminatedUnion("type", [
     .object({
       type: z.literal(DocType.COMMON),
       title: TitleSchema,
-      spaceId: z.string().min(1),
+      /** Omitted: the doc lands in Inbox. */
+      spaceId: z.string().min(1).optional(),
       folderId: z.string().min(1).nullable().optional(),
       body: CommonDocBodySchema.optional(),
     })

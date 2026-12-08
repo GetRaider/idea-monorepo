@@ -1,44 +1,23 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  DEFAULT_SPACE_COLOR,
-  type Space,
-  type SpaceColor,
-} from "@repo/api/todex";
-import { toast } from "sonner";
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogCancelButton,
-  Input,
-  Label,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-  cn,
-} from "@repo/ui";
+import { usePathname } from "next/navigation";
+import type { DocSummary, Space } from "@repo/api/todex";
+import { cn } from "@repo/ui";
 
 import {
-  BoardIcon,
+  ClockIcon,
   DocsIcon,
-  FolderIcon,
+  InboxIcon,
   KnowledgeIcon,
-  PlusIcon,
 } from "@components/icons";
-import { SpaceColorPicker } from "@components/space-color-picker";
 import { SpaceSwatch } from "@components/space-swatch";
-import { todexClient } from "@lib/todex-client";
 import {
   ModuleSidebarFrame,
   useModuleSidebar,
 } from "@components/module-sidebar";
 import { ResizeHandle } from "@components/resize-handle";
-import { SpacesSidebarList } from "@components/spaces-sidebar";
 import {
   clampPanelWidth,
   parseStoredPanelWidth,
@@ -48,21 +27,17 @@ import {
 } from "@/helpers/panel-layout";
 
 import { useDocs } from "./docs-provider";
+import { isTreeDoc } from "./tree-doc";
 
 const WIDTH_STORAGE_KEY = "todex:docs-sidebar-width";
 
 export function DocsModuleSidebar() {
   const pathname = usePathname() ?? "";
   const {
-    state: { spaces },
+    state: { spaces, docs },
   } = useDocs();
-  const [isCreating, setIsCreating] = useState(false);
-  const spaceFoldersQuery = useQuery({
-    queryKey: ["space-folders"],
-    queryFn: () => todexClient.spaceFolders.list(),
-  });
   const inbox = spaces.find((space) => space.isInbox);
-  const spaceFolders = spaceFoldersQuery.data ?? [];
+  const docCounts = countTreeDocs(docs);
   const inboxHref = inbox ? `/knowledge/space/${inbox.id}` : null;
   const { open: isOpen } = useModuleSidebar();
   const [width, setWidth] = useState(TASKS_SIDEBAR_DEFAULT_WIDTH);
@@ -95,12 +70,17 @@ export function DocsModuleSidebar() {
             <SidebarLink
               href={inboxHref}
               label="Inbox"
-              active={
-                pathname === inboxHref || pathname.startsWith(`${inboxHref}/`)
-              }
-              icon={<BoardIcon size={16} />}
+              active={pathname === inboxHref}
+              icon={<InboxIcon size={16} />}
+              count={docCounts.get(inbox.id) ?? 0}
             />
           ) : null}
+          <SidebarLink
+            href="/knowledge/recent"
+            label="Recent"
+            active={pathname === "/knowledge/recent"}
+            icon={<ClockIcon size={16} />}
+          />
           <SidebarLink
             href="/knowledge/templates"
             label="Templates"
@@ -108,176 +88,51 @@ export function DocsModuleSidebar() {
             icon={<DocsIcon size={16} />}
           />
         </section>
-        <section className="flex min-h-0 w-full flex-1 flex-col">
-          <div className="mb-2 flex items-center justify-between px-2">
-            <h2 className="text-sm text-muted-foreground">Spaces</h2>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  className="h-7 w-7 text-muted-foreground"
-                  aria-label="Create space or folder"
-                  onClick={() => setIsCreating(true)}
-                >
-                  <PlusIcon size={14} />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="right">
-                Create space or folder
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <SpacesSidebarList
-            spaces={spaces}
-            folders={spaceFolders}
-            renderSpace={(space, nested) => ({
-              content: (
-                <KnowledgeSpaceLink
-                  space={space}
-                  pathname={pathname}
-                  nested={nested}
-                />
-              ),
-            })}
-            renderFolder={(folder) => ({
-              content: (
-                <>
-                  <FolderIcon size={16} />
-                  <span className="min-w-0 truncate">{folder.name}</span>
-                </>
-              ),
-            })}
-          />
+        <section className="w-full">
+          <h2 className="mb-2 px-2 text-sm text-muted-foreground">Spaces</h2>
+          {spaces
+            .filter((space) => !space.isInbox)
+            .map((space) => (
+              <KnowledgeSpaceLink
+                key={space.id}
+                space={space}
+                count={docCounts.get(space.id) ?? 0}
+                active={pathname === `/knowledge/space/${space.id}`}
+              />
+            ))}
         </section>
       </div>
-      {isCreating ? (
-        <CreateKnowledgeDialog onClose={() => setIsCreating(false)} />
-      ) : null}
     </ModuleSidebarFrame>
   );
 }
 
 function KnowledgeSpaceLink({
   space,
-  pathname,
-  nested,
+  count,
+  active,
 }: {
   space: Space;
-  pathname: string;
-  nested: boolean;
+  count: number;
+  active: boolean;
 }) {
-  const href = `/knowledge/space/${space.id}`;
   return (
-    <Link
-      href={href}
-      aria-label={space.name}
-      draggable={false}
-      className={cn(
-        "my-1 flex min-w-0 items-center gap-3 rounded-lg py-1.5 text-sm",
-        nested ? "px-8" : "px-3",
-        pathname === href
-          ? "bg-surface text-foreground"
-          : "text-muted-foreground hover:bg-surface hover:text-foreground",
-      )}
-    >
-      <SpaceSwatch color={space.color} />
-      <span className="min-w-0 truncate">{space.name}</span>
-    </Link>
+    <SidebarLink
+      href={`/knowledge/space/${space.id}`}
+      label={space.name}
+      active={active}
+      icon={<SpaceSwatch color={space.color} />}
+      count={count}
+    />
   );
 }
 
-function CreateKnowledgeDialog({ onClose }: { onClose: () => void }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const {
-    state: { creatingSpace },
-    actions: { createSpace },
-  } = useDocs();
-  const [kind, setKind] = useState<"space" | "folder">("space");
-  const [name, setName] = useState("");
-  const [color, setColor] = useState<SpaceColor>(DEFAULT_SPACE_COLOR);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const canSubmit = name.trim().length > 0;
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!canSubmit) return;
-    setIsSubmitting(true);
-    try {
-      if (kind === "folder") {
-        await todexClient.spaceFolders.create({ name: name.trim() });
-        await queryClient.invalidateQueries({ queryKey: ["space-folders"] });
-      } else {
-        const space = await createSpace(name.trim(), color);
-        router.push(`/knowledge/space/${space.id}`);
-      }
-      onClose();
-    } catch {
-      if (kind === "folder") toast.error("Could not create the folder");
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  return (
-    <Dialog title="Create space or folder" onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label="Type">
-          <div className="flex gap-2">
-            {(["space", "folder"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={kind === option}
-                className={cn(
-                  "h-9 flex-1 rounded-md border text-sm",
-                  kind === option
-                    ? "border-foreground bg-surface text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground",
-                )}
-                onClick={() => setKind(option)}
-              >
-                {option === "space" ? "Space" : "Folder"}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <Field label="Name">
-          <Input
-            autoFocus
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Field>
-        {kind === "space" ? (
-          <Field label="Color">
-            <SpaceColorPicker value={color} onChange={setColor} />
-          </Field>
-        ) : null}
-        <DialogActions>
-          <DialogCancelButton />
-          <Button
-            type="submit"
-            loading={isSubmitting || creatingSpace}
-            disabled={!canSubmit}
-          >
-            Create
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <Label className="text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
+function countTreeDocs(docs: DocSummary[]) {
+  const counts = new Map<string, number>();
+  for (const doc of docs) {
+    if (!isTreeDoc(doc)) continue;
+    counts.set(doc.spaceId, (counts.get(doc.spaceId) ?? 0) + 1);
+  }
+  return counts;
 }
 
 function SidebarLink({
@@ -285,11 +140,13 @@ function SidebarLink({
   label,
   active,
   icon,
+  count,
 }: {
   href: string;
   label: string;
   active: boolean;
   icon?: ReactNode;
+  count?: number;
 }) {
   return (
     <Link
@@ -303,7 +160,12 @@ function SidebarLink({
       )}
     >
       {icon}
-      <span className="min-w-0 truncate">{label}</span>
+      <span className="min-w-0 flex-1 truncate">{label}</span>
+      {count !== undefined ? (
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {count}
+        </span>
+      ) : null}
     </Link>
   );
 }

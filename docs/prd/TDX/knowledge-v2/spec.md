@@ -105,7 +105,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
   - Sidebar shows Views and Spaces only; picking a Space there or on home shows its tree and survives reload.
   - Inbox count increases when a doc is created without a Space via the API.
 - Verify: `pnpm --filter todex-web test`, `pnpm verify:affected --e2e`
-- Status: todo
+- Status: done
 
 ### Slice 5: Database block redesign
 

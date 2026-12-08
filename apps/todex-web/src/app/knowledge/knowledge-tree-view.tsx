@@ -1,22 +1,38 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import Link from "next/link";
-import { useQuery } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { ConfirmDialog, cn } from "@repo/ui";
+import { MoreHorizontal, Table2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  cn,
+} from "@repo/ui";
 
 import { ChevronIcon, FileTextIcon, FolderIcon } from "@components/icons";
 import { ListSkeleton } from "@components/list-skeleton";
-import { todexClient } from "@lib/todex-client";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { DocRows, docsSectionClassName, filterDocs } from "./doc-collection";
+import { docsSectionClassName } from "./doc-collection";
 import { DocsCanvasHeader, type DocsCrumb } from "./docs-header";
 import { useDocs } from "./docs-provider";
-import { buildTreeRows, inboxRows, type TreeRow } from "./knowledge-tree";
+import {
+  buildTreeRows,
+  canDropInto,
+  inboxRows,
+  searchTree,
+  type TreeRow,
+} from "./knowledge-tree";
+import {
+  DeleteItemDialog,
+  MoveDialog,
+  RenameDialog,
+  moveChange,
+  type TreeItem,
+} from "./knowledge-tree-dialogs";
 import { useExpandedFolders } from "./knowledge-tree-prefs";
-import { isTreeDoc } from "./tree-doc";
 
 /** One Space's tree from its root or from a folder, with the New button creating there. */
 export function KnowledgeTreeView({
@@ -34,27 +50,54 @@ export function KnowledgeTreeView({
 }) {
   const {
     state: { docs, folders, spaces, search, isLoading },
+    actions: { changeTree },
   } = useDocs();
   const { expanded, toggle } = useExpandedFolders();
-  const [deleting, setDeleting] = useState<{ id: string; name: string } | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<TreeDialog | null>(null);
+  const [dragged, setDragged] = useState<TreeItem | null>(null);
   const gate = useSkeletonGate(isLoading || !ready);
   const space = spaces.find((item) => item.id === spaceId) ?? null;
   const query = search.trim();
 
   const rows = resolveRows();
 
-  function resolveRows(): TreeRow[] {
+  function resolveRows(): RowView[] {
+    if (query) {
+      return searchTree({ folders, docs, spaces, query }).map((result) => ({
+        ...result,
+        depth: 0,
+        hasChildren: false,
+        expanded: false,
+      }));
+    }
     if (!space) return [];
-    if (space.isInbox) return inboxRows(docs, space.id);
-    return buildTreeRows({
-      folders,
-      docs,
-      spaceId: space.id,
-      parentId: folderId,
-      expanded,
-    });
+    const tree: TreeRow[] = space.isInbox
+      ? inboxRows(docs, space.id)
+      : buildTreeRows({
+          folders,
+          docs,
+          spaceId: space.id,
+          parentId: folderId,
+          expanded,
+        });
+    return tree.map((row) =>
+      row.kind === "folder"
+        ? { ...row, hostsDatabase: false, path: null }
+        : { ...row, hasChildren: false, expanded: false, path: null },
+    );
+  }
+
+  function dropOnFolder(target: { id: string; spaceId: string }) {
+    if (!dragged || dragged.id === target.id) return;
+    if (!canDropInto(folders, dragged, target.id)) return;
+    void changeTree(
+      moveChange(dragged, {
+        spaceId: target.spaceId,
+        folderId: target.id,
+        label: "",
+        depth: 0,
+      }),
+    );
   }
 
   return (
@@ -71,45 +114,74 @@ export function KnowledgeTreeView({
         <ListSkeleton rows={8} />
       ) : (
         <div className={gate.contentClassName}>
-          {query ? (
-            <DocRows
-              docs={filterDocs(
-                docs.filter((doc) => isTreeDoc(doc) && doc.spaceId === spaceId),
-                query,
-              )}
-              emptyLabel="Nothing matches this search."
-            />
-          ) : (
-            <TreeList
-              rows={rows}
-              emptyLabel={emptyLabel(folderId, space?.isInbox ?? false)}
-              onToggle={toggle}
-              onDelete={(row) => setDeleting(row)}
-            />
-          )}
+          <TreeList
+            rows={rows}
+            emptyLabel={emptyLabel(query, folderId, space?.isInbox ?? false)}
+            folderSpaceId={(id) =>
+              folders.find((folder) => folder.id === id)?.spaceId ?? null
+            }
+            dragged={dragged}
+            canDrop={(id) =>
+              dragged !== null &&
+              dragged.id !== id &&
+              canDropInto(folders, dragged, id)
+            }
+            onDragStart={setDragged}
+            onDragEnd={() => setDragged(null)}
+            onDrop={dropOnFolder}
+            onToggle={toggle}
+            onAction={(kind, item) => setDialog({ kind, item })}
+          />
         </div>
       )}
-      {deleting ? (
-        <DeleteFolderDialog
-          folder={deleting}
-          onClose={() => setDeleting(null)}
-        />
+      {dialog ? (
+        <TreeItemDialog dialog={dialog} onClose={() => setDialog(null)} />
       ) : null}
     </section>
   );
 }
 
+function TreeItemDialog({
+  dialog,
+  onClose,
+}: {
+  dialog: TreeDialog;
+  onClose: () => void;
+}) {
+  if (dialog.kind === "rename") {
+    return <RenameDialog item={dialog.item} onClose={onClose} />;
+  }
+  if (dialog.kind === "move") {
+    return <MoveDialog item={dialog.item} onClose={onClose} />;
+  }
+  return <DeleteItemDialog item={dialog.item} onClose={onClose} />;
+}
+
 function TreeList({
   rows,
   emptyLabel,
+  folderSpaceId,
+  dragged,
+  canDrop,
+  onDragStart,
+  onDragEnd,
+  onDrop,
   onToggle,
-  onDelete,
+  onAction,
 }: {
-  rows: TreeRow[];
+  rows: RowView[];
   emptyLabel: string;
+  folderSpaceId: (folderId: string) => string | null;
+  dragged: TreeItem | null;
+  canDrop: (folderId: string) => boolean;
+  onDragStart: (item: TreeItem) => void;
+  onDragEnd: () => void;
+  onDrop: (target: { id: string; spaceId: string }) => void;
   onToggle: (folderId: string) => void;
-  onDelete: (folder: { id: string; name: string }) => void;
+  onAction: (kind: TreeDialog["kind"], item: TreeItem) => void;
 }) {
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+
   if (rows.length === 0) {
     return (
       <p className="px-2 py-2 text-sm text-muted-foreground">{emptyLabel}</p>
@@ -125,68 +197,121 @@ function TreeList({
         <span role="columnheader">Name</span>
         <span role="columnheader">Updated</span>
       </div>
-      {rows.map((row) => (
-        <div
-          key={`${row.kind}-${row.id}`}
-          role="row"
-          aria-level={row.depth + 1}
-          aria-expanded={
-            row.kind === "folder" && row.hasChildren ? row.expanded : undefined
-          }
-          className="group grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface"
-        >
+      {rows.map((row) => {
+        const item = { kind: row.kind, id: row.id, name: row.name };
+        const isFolder = row.kind === "folder";
+        const allowDrop = (event: DragEvent) => {
+          if (!isFolder || !canDrop(row.id)) return;
+          event.preventDefault();
+          setDropTarget(row.id);
+        };
+        return (
           <div
-            role="gridcell"
-            className="flex min-w-0 items-center gap-1.5"
-            style={{ paddingLeft: row.depth * 20 }}
+            key={`${row.kind}-${row.id}`}
+            role="row"
+            aria-level={row.depth + 1}
+            aria-expanded={
+              isFolder && row.hasChildren ? row.expanded : undefined
+            }
+            draggable
+            onDragStart={(event) => {
+              event.dataTransfer.effectAllowed = "move";
+              onDragStart(item);
+            }}
+            onDragEnd={() => {
+              setDropTarget(null);
+              onDragEnd();
+            }}
+            onDragOver={allowDrop}
+            onDragEnter={allowDrop}
+            onDragLeave={() =>
+              setDropTarget((current) => (current === row.id ? null : current))
+            }
+            onDrop={(event) => {
+              event.preventDefault();
+              setDropTarget(null);
+              const spaceId = isFolder ? folderSpaceId(row.id) : null;
+              if (spaceId) onDrop({ id: row.id, spaceId });
+            }}
+            className={cn(
+              "group grid grid-cols-[minmax(0,1fr)_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface",
+              dragged?.id === row.id && "opacity-50",
+              dropTarget === row.id && "bg-surface ring-1 ring-primary",
+            )}
           >
-            <TreeToggle row={row} onToggle={onToggle} />
-            <Link
-              href={
-                row.kind === "folder"
-                  ? `/knowledge/folder/${row.id}`
-                  : `/knowledge/${row.id}`
-              }
-              className="flex min-w-0 flex-1 items-center gap-2 py-2"
+            <div
+              role="gridcell"
+              className="flex min-w-0 items-center gap-1.5"
+              style={{ paddingLeft: row.depth * 20 }}
             >
-              {row.kind === "folder" ? (
-                <FolderIcon
-                  size={16}
-                  className="shrink-0 text-muted-foreground"
-                />
-              ) : (
-                <FileTextIcon
-                  size={16}
-                  className="shrink-0 text-muted-foreground"
-                />
-              )}
-              <span className="truncate">{row.name || "Untitled"}</span>
-            </Link>
-            {row.kind === "folder" ? (
-              <button
-                type="button"
-                aria-label={`Delete folder ${row.name}`}
-                className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
-                onClick={() => onDelete({ id: row.id, name: row.name })}
+              <TreeToggle row={row} onToggle={onToggle} />
+              <Link
+                href={
+                  isFolder
+                    ? `/knowledge/folder/${row.id}`
+                    : `/knowledge/${row.id}`
+                }
+                draggable={false}
+                className="flex min-w-0 flex-1 items-center gap-2 py-2"
               >
-                <Trash2 size={14} />
-              </button>
-            ) : null}
+                <RowIcon row={row} />
+                <span className="truncate">{row.name || "Untitled"}</span>
+                {row.path ? (
+                  <span className="truncate text-xs text-muted-foreground">
+                    {row.path}
+                  </span>
+                ) : null}
+              </Link>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    aria-label={`Actions for ${row.name || "Untitled"}`}
+                    className="shrink-0 rounded p-1 text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 data-[state=open]:opacity-100"
+                  >
+                    <MoreHorizontal size={14} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => onAction("rename", item)}>
+                    Rename
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onAction("move", item)}>
+                    Move to…
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => onAction("delete", item)}>
+                    Delete
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
+            <span role="gridcell" className="text-xs text-muted-foreground">
+              {formatUpdated(row.updatedAt)}
+            </span>
           </div>
-          <span role="gridcell" className="text-xs text-muted-foreground">
-            {formatUpdated(row.updatedAt)}
-          </span>
-        </div>
-      ))}
+        );
+      })}
     </div>
   );
+}
+
+function RowIcon({ row }: { row: RowView }) {
+  const className = "shrink-0 text-muted-foreground";
+  if (row.kind === "folder")
+    return <FolderIcon size={16} className={className} />;
+  if (row.hostsDatabase) {
+    return (
+      <Table2 size={16} className={className} aria-label="Has a database" />
+    );
+  }
+  return <FileTextIcon size={16} className={className} />;
 }
 
 function TreeToggle({
   row,
   onToggle,
 }: {
-  row: TreeRow;
+  row: RowView;
   onToggle: (folderId: string) => void;
 }) {
   if (row.kind !== "folder" || !row.hasChildren) {
@@ -207,54 +332,8 @@ function TreeToggle({
   );
 }
 
-function DeleteFolderDialog({
-  folder,
-  onClose,
-}: {
-  folder: { id: string; name: string };
-  onClose: () => void;
-}) {
-  const {
-    actions: { deleteFolder },
-  } = useDocs();
-  const preview = useQuery({
-    queryKey: ["doc-folder-delete-preview", folder.id],
-    queryFn: () => todexClient.docFolders.deletePreview(folder.id),
-  });
-
-  return (
-    <ConfirmDialog
-      title="Delete folder"
-      description={deleteFolderDescription(folder.name, preview.data)}
-      confirmLabel="Delete"
-      onClose={onClose}
-      onConfirm={() => deleteFolder(folder.id)}
-    />
-  );
-}
-
-export function deleteFolderDescription(
-  name: string,
-  counts: { folders: number; docs: number } | undefined,
-) {
-  if (!counts) {
-    return `Delete folder "${name}" with its subfolders and docs? This can't be undone.`;
-  }
-  if (counts.folders === 0 && counts.docs === 0) {
-    return `Delete the empty folder "${name}"?`;
-  }
-  const parts = [
-    counts.folders > 0 ? plural(counts.folders, "folder") : null,
-    counts.docs > 0 ? plural(counts.docs, "doc") : null,
-  ].filter(Boolean);
-  return `Delete folder "${name}" and ${parts.join(" and ")} inside it? Their mentions and links go too. This can't be undone.`;
-}
-
-function plural(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? "" : "s"}`;
-}
-
-function emptyLabel(folderId: string | null, isInbox: boolean) {
+function emptyLabel(query: string, folderId: string | null, isInbox: boolean) {
+  if (query) return "Nothing matches this search.";
   if (folderId) return "Nothing in this folder.";
   if (isInbox) return "No docs in Inbox.";
   return "No folders or docs yet.";
@@ -268,4 +347,21 @@ function formatUpdated(iso: string) {
     day: "numeric",
     ...(sameYear ? {} : { year: "numeric" }),
   });
+}
+
+interface RowView {
+  kind: "folder" | "doc";
+  id: string;
+  name: string;
+  updatedAt: string;
+  depth: number;
+  hasChildren: boolean;
+  expanded: boolean;
+  hostsDatabase: boolean;
+  path: string | null;
+}
+
+interface TreeDialog {
+  kind: "rename" | "move" | "delete";
+  item: TreeItem;
 }

@@ -94,7 +94,7 @@ Agent and MCP tools (same names, same Zod schemas, writes go through the existin
   - API tests: cycle move refused with 400; cross-Space folder move updates `spaceId` on all descendants and database docs.
   - By hand: drag a doc onto a folder; search shows `Space / Folder / Doc` paths.
 - Verify: `pnpm --filter todex-api test`, `pnpm --filter todex-web test`, `pnpm verify:affected --e2e`
-- Status: todo
+- Status: done
 
 ### Slice 4: Module sidebar
 

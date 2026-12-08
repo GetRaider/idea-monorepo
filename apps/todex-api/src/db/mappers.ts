@@ -135,6 +135,7 @@ export function mapSpaceProgressStage(
 export function mapDocSummary(
   row: DocSummaryRow,
   progressPercent: number | null = null,
+  hostsDatabase = false,
 ): DocSummary {
   const summary = {
     id: row.id,
@@ -148,6 +149,7 @@ export function mapDocSummary(
     title: row.title,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
+    hostsDatabase,
   };
   if (row.type !== DocType.GOAL) {
     return {

@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { BadRequestException } from "@nestjs/common";
 import { randomUUID } from "crypto";
-import { inArray, or } from "drizzle-orm";
+import { eq, inArray, or } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -10,7 +10,13 @@ import { DocType, RelationEntityType } from "@repo/api/todex";
 import { migrateTestDatabase } from "../../../test/migrate-test-database";
 import { users } from "../../db/auth-schema";
 import { ensureOwnerWorkspace } from "../../db/ensure-workspace";
-import { docFolders, docs, entityRelations, spaces } from "../../db/schema";
+import {
+  docFolders,
+  docs,
+  entityRelations,
+  knowledgeDatabases,
+  spaces,
+} from "../../db/schema";
 import { DocsService } from "../docs/docs.service";
 import { KnowledgeDatabasesService } from "../knowledge-databases/knowledge-databases.service";
 import { RelationsService } from "../relations/relations.service";
@@ -187,5 +193,54 @@ describe.skipIf(!databaseUrl)("Doc folder tree (database)", () => {
     expect(await docsService.get(workspaceId, outside.id)).toMatchObject({
       id: outside.id,
     });
+  });
+
+  it("refuses moving a folder into itself or a descendant", async () => {
+    const top = await folder("Top");
+    const child = await folder("Child", top.id);
+    await expect(
+      folders.update(workspaceId, top.id, { parentId: top.id }),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      folders.update(workspaceId, top.id, { parentId: child.id }),
+    ).rejects.toThrow(BadRequestException);
+  });
+
+  it("moves a folder to another Space with its subtree and database docs", async () => {
+    const targetSpaceId = randomUUID();
+    await database
+      .insert(spaces)
+      .values({ id: targetSpaceId, workspaceId, name: "Archive" });
+    const parent = await folder("Parent");
+    const moving = await folder("Moving", parent.id);
+    const sub = await folder("Sub", moving.id);
+    const host = await doc("Host", sub.id);
+    const created = await databases.create(workspaceId, {
+      hostDocId: host.id,
+      name: "Table",
+    });
+    const rowDocId = (await databases.addDoc(workspaceId, created.id)).docs[0]!
+      .id;
+
+    const moved = await folders.update(workspaceId, moving.id, {
+      spaceId: targetSpaceId,
+    });
+
+    expect(moved).toMatchObject({ spaceId: targetSpaceId, parentId: null });
+    const [subRow] = await database
+      .select()
+      .from(docFolders)
+      .where(eq(docFolders.id, sub.id));
+    expect(subRow).toMatchObject({ spaceId: targetSpaceId, parentId: moving.id });
+    const movedDocs = await database
+      .select({ id: docs.id, spaceId: docs.spaceId })
+      .from(docs)
+      .where(inArray(docs.id, [host.id, rowDocId]));
+    expect(movedDocs.every((row) => row.spaceId === targetSpaceId)).toBe(true);
+    const [databaseRow] = await database
+      .select()
+      .from(knowledgeDatabases)
+      .where(eq(knowledgeDatabases.id, created.id));
+    expect(databaseRow?.spaceId).toBe(targetSpaceId);
   });
 });

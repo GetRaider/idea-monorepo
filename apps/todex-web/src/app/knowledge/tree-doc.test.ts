@@ -17,6 +17,7 @@ function summary(overrides: Partial<DocSummary>): DocSummary {
     goalStatus: null,
     goalDeadline: null,
     progressPercent: null,
+    hostsDatabase: false,
     createdAt: "2026-12-08T00:00:00.000Z",
     updatedAt: "2026-12-08T00:00:00.000Z",
     ...overrides,

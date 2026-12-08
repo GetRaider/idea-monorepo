@@ -83,6 +83,24 @@ export function DocsProvider({ children }: { children: ReactNode }) {
     },
     onError: () => toast.error("Could not delete the folder"),
   });
+  const changeTree = useMutation({
+    mutationFn: async (change: TreeChange) => {
+      if (change.kind === "folder") {
+        await todexClient.docFolders.update(change.id, change.body);
+      } else if (change.body === null) {
+        await todexClient.docs.remove(change.id);
+      } else {
+        await todexClient.docs.update(change.id, change.body);
+      }
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["doc-folders"] }),
+        queryClient.invalidateQueries({ queryKey: ["docs"] }),
+      ]);
+    },
+    onError: () => toast.error("Could not update Knowledge"),
+  });
   const createSpace = useMutation({
     mutationFn: (input: { name: string; color: SpaceColor }) =>
       todexClient.spaces.create({
@@ -118,6 +136,9 @@ export function DocsProvider({ children }: { children: ReactNode }) {
         createFolder.mutateAsync({ name, spaceId, parentId }),
       deleteFolder: async (folderId) => {
         await deleteFolder.mutateAsync(folderId);
+      },
+      changeTree: async (change) => {
+        await changeTree.mutateAsync(change);
       },
       createSpace: (name, color) => createSpace.mutateAsync({ name, color }),
     },
@@ -156,6 +177,24 @@ interface DocsContextValue {
       parentId?: string | null,
     ) => Promise<DocFolder>;
     deleteFolder: (folderId: string) => Promise<void>;
+    changeTree: (change: TreeChange) => Promise<void>;
     createSpace: (name: string, color: SpaceColor) => Promise<Space>;
   };
 }
+
+/** Rename or move a folder or doc; a doc body of null deletes the doc. */
+export type TreeChange =
+  | {
+      kind: "folder";
+      id: string;
+      body: { name?: string; parentId?: string | null; spaceId?: string };
+    }
+  | {
+      kind: "doc";
+      id: string;
+      body: {
+        title?: string;
+        spaceId?: string;
+        folderId?: string | null;
+      } | null;
+    };

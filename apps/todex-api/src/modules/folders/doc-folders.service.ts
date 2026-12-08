@@ -17,12 +17,15 @@ import type {
 
 import { DRIZZLE_DB } from "../../db/tokens";
 import { docFolders, docs, knowledgeDatabases, spaces } from "../../db/schema";
+import type { DocFolderRow } from "../../db/schema";
 import { mapDocFolder } from "../../db/mappers";
+import { moveHostedDatabases } from "../docs/docs.service";
 import { ContentIndexQueue } from "../content-index/content-index.queue";
 import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
 
 type Db = Pick<NodePgDatabase, "select">;
+
 
 @Injectable()
 export class DocFoldersService {
@@ -81,14 +84,70 @@ export class DocFoldersService {
     body: UpdateDocFolderBody,
   ) {
     const existing = await this.requireInWorkspace(workspaceId, folderId);
-    const [updated] = await this.db
-      .update(docFolders)
-      .set({ name: body.name, updatedAt: new Date() })
-      .where(eq(docFolders.id, existing.id))
-      .returning();
+    const target = await this.moveTarget(workspaceId, existing, body);
+    const updated = await this.db.transaction(async (tx) => {
+      const [row] = await tx
+        .update(docFolders)
+        .set({
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          parentId: target.parentId,
+          spaceId: target.spaceId,
+          updatedAt: new Date(),
+        })
+        .where(eq(docFolders.id, existing.id))
+        .returning();
+      if (target.spaceId !== existing.spaceId) {
+        const folderIds = await this.subtreeIds(tx, existing.id);
+        await tx
+          .update(docFolders)
+          .set({ spaceId: target.spaceId })
+          .where(inArray(docFolders.id, folderIds));
+        const moved = await tx
+          .update(docs)
+          .set({ spaceId: target.spaceId })
+          .where(inArray(docs.folderId, folderIds))
+          .returning({ id: docs.id });
+        await moveHostedDatabases(
+          tx,
+          moved.map((doc) => doc.id),
+          target.spaceId,
+        );
+      }
+      return row;
+    });
     if (!updated) throw new ForbiddenException();
     await this.workspaceService.bumpUpdatedAt(workspaceId);
     return mapDocFolder(updated);
+  }
+
+  /** Where the folder ends up; refuses moving a folder into itself or a descendant. */
+  private async moveTarget(
+    workspaceId: string,
+    existing: DocFolderRow,
+    body: UpdateDocFolderBody,
+  ) {
+    if (body.parentId) {
+      const parent = await this.requireInWorkspace(workspaceId, body.parentId);
+      if (body.spaceId && body.spaceId !== parent.spaceId) {
+        throw new BadRequestException("Parent folder is not in this space");
+      }
+      const subtree = await this.subtreeIds(this.db, existing.id);
+      if (subtree.includes(parent.id)) {
+        throw new BadRequestException(
+          "A folder cannot move into itself or its subfolders",
+        );
+      }
+      return { parentId: parent.id, spaceId: parent.spaceId };
+    }
+    const spaceId = body.spaceId ?? existing.spaceId;
+    if (spaceId !== existing.spaceId) {
+      await this.requireSpace(workspaceId, spaceId);
+      return { parentId: null, spaceId };
+    }
+    return {
+      parentId: body.parentId === null ? null : existing.parentId,
+      spaceId,
+    };
   }
 
   async deletePreview(

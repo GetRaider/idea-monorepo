@@ -56,6 +56,30 @@ import { ContentIndexQueue } from "../content-index/content-index.queue";
 import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
 
+/** A host doc's databases and their docs follow it to another Space. */
+export async function moveHostedDatabases(
+  tx: Pick<NodePgDatabase, "select" | "update">,
+  hostDocIds: string[],
+  spaceId: string,
+) {
+  if (hostDocIds.length === 0) return;
+  const hosted = await tx
+    .update(knowledgeDatabases)
+    .set({ spaceId })
+    .where(inArray(knowledgeDatabases.hostDocId, hostDocIds))
+    .returning({ id: knowledgeDatabases.id });
+  if (hosted.length === 0) return;
+  await tx
+    .update(docs)
+    .set({ spaceId })
+    .where(
+      inArray(
+        docs.databaseId,
+        hosted.map((database) => database.id),
+      ),
+    );
+}
+
 @Injectable()
 export class DocsService {
   constructor(
@@ -94,8 +118,22 @@ export class DocsService {
       row.type === DocType.GOAL ? [row.id] : [],
     );
     const progressByGoalId = await this.progressByGoal(goalIds);
+    const hostIds = new Set(
+      rows.length === 0
+        ? []
+        : (
+            await this.db
+              .selectDistinct({ id: knowledgeDatabases.hostDocId })
+              .from(knowledgeDatabases)
+              .where(eq(knowledgeDatabases.workspaceId, workspaceId))
+          ).map((row) => row.id),
+    );
     return rows.map((row) =>
-      mapDocSummary(row, progressByGoalId.get(row.id) ?? null),
+      mapDocSummary(
+        row,
+        progressByGoalId.get(row.id) ?? null,
+        hostIds.has(row.id),
+      ),
     );
   }
 
@@ -221,6 +259,9 @@ export class DocsService {
           updatedAt: new Date(),
         })
         .where(eq(docs.id, existing.id));
+      if (nextSpaceId !== existing.spaceId) {
+        await moveHostedDatabases(tx, [existing.id], nextSpaceId);
+      }
       if (stored) await this.writeMentions(tx, existing.id, stored.mentions);
       if (body.linkedTaskIds) {
         await this.writeLinkedTasks(tx, existing.id, body.linkedTaskIds);

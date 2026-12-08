@@ -24,11 +24,17 @@ export const CreateDocFolderBodySchema = z
   })
   .strict();
 
+/** Move = parentId and/or spaceId. Moving to another Space without a parent lands at its root. */
 export const UpdateDocFolderBodySchema = z
   .object({
-    name: z.string().min(1),
+    name: z.string().min(1).optional(),
+    parentId: z.string().min(1).nullable().optional(),
+    spaceId: z.string().min(1).optional(),
   })
-  .strict();
+  .strict()
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: "No changes",
+  });
 
 /** What deleting a folder takes with it: its subfolders and every doc inside the subtree. */
 export const DeleteDocFolderPreviewSchema = z.object({

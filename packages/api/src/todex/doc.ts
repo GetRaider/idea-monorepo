@@ -84,6 +84,8 @@ export const DocSummarySchema = z.object({
   goalStatus: GoalStatusSchema.nullable(),
   goalDeadline: GoalDeadlineSchema.nullable(),
   progressPercent: z.number().int().min(0).max(100).nullable(),
+  /** True when the doc hosts at least one database. */
+  hostsDatabase: z.boolean(),
 });
 
 export const CommonDocSchema = z.object({

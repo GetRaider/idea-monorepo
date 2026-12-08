@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { DocType, type DocFolder, type DocSummary } from "@repo/api/todex";
 
-import { buildTreeRows, folderPath, inboxRows } from "./knowledge-tree";
+import type { Space } from "@repo/api/todex";
+
+import {
+  buildTreeRows,
+  canDropInto,
+  folderPath,
+  inboxRows,
+  moveDestinations,
+  searchTree,
+} from "./knowledge-tree";
 
 function folder(id: string, name: string, parentId: string | null = null) {
   return {
@@ -29,6 +38,7 @@ function doc(id: string, title: string, overrides: Partial<DocSummary> = {}) {
     goalStatus: null,
     goalDeadline: null,
     progressPercent: null,
+    hostsDatabase: false,
     createdAt: "2026-12-08T00:00:00.000Z",
     updatedAt: "2026-12-08T00:00:00.000Z",
     ...overrides,
@@ -118,5 +128,53 @@ describe("folderPath", () => {
       "Nested",
       "Deeper",
     ]);
+  });
+});
+
+const spaces = [
+  { id: "inbox", name: "Inbox", isInbox: true },
+  { id: "space-1", name: "Research", isInbox: false },
+] as Space[];
+
+describe("searchTree", () => {
+  it("finds docs and folders with their path", () => {
+    const results = searchTree({ folders, docs, spaces, query: "in" });
+    expect(results.map((result) => [result.name, result.path])).toEqual([
+      ["Inside", "Research / Alpha"],
+    ]);
+    expect(
+      searchTree({ folders, docs, spaces, query: "deep" })[0]?.path,
+    ).toBe("Research / Alpha / Nested");
+  });
+});
+
+describe("moveDestinations", () => {
+  it("hides the folder's own subtree and Inbox for folders", () => {
+    const labels = moveDestinations({
+      spaces,
+      folders,
+      item: { kind: "folder", id: "f-a1" },
+    }).map((destination) => destination.label);
+    expect(labels).toEqual(["Research", "Alpha", "beta"]);
+  });
+
+  it("offers Inbox root for docs", () => {
+    const first = moveDestinations({
+      spaces,
+      folders,
+      item: { kind: "doc", id: "d-z" },
+    })[0];
+    expect(first).toMatchObject({ spaceId: "inbox", folderId: null });
+  });
+});
+
+describe("canDropInto", () => {
+  it("refuses dropping a folder into its descendant", () => {
+    expect(canDropInto(folders, { kind: "folder", id: "f-a" }, "f-a2")).toBe(
+      false,
+    );
+    expect(canDropInto(folders, { kind: "folder", id: "f-a2" }, "f-a")).toBe(
+      true,
+    );
   });
 });

@@ -230,6 +230,7 @@ function docSummary(patch: Partial<DocSummary>): DocSummary {
     goalStatus: null,
     goalDeadline: null,
     progressPercent: null,
+    hostsDatabase: false,
     ...patch,
   };
 }

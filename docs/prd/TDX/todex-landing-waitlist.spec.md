@@ -93,6 +93,7 @@ type WebhookResponse =
 
 - Read the body from `e.postData.contents`.
 - Compare `secret` with the script property `WAITLIST_SECRET`. A missing property rejects every request.
+- Open the sheet with `SpreadsheetApp.openById` and the id saved by `install`. `getActiveSpreadsheet()` is null in a web app.
 - Sheet columns: `Timestamp`, `Email`. Create the header row if the sheet is empty.
 - Trim and lowercase the email.
 - Hold `LockService.getScriptLock()` around the duplicate check and the append.
@@ -113,11 +114,12 @@ Never put the URL or secret in git or a chat.
 
 1. Create a Google Sheet in the account that should get the notifications.
 2. **Extensions → Apps Script**. Paste `apps-script/waitlist.gs`. Save.
-3. **Project Settings → Script properties**: add `WAITLIST_SECRET`. Generate a value with `openssl rand -hex 32`.
-4. **Deploy → New deployment → Web app**. Execute as: **Me**. Who has access: **Anyone**.
-5. Approve the permissions. On the unverified app warning: **Advanced** → continue.
-6. Set `WAITLIST_WEBHOOK_URL` (ends in `/exec`) and `WAITLIST_WEBHOOK_SECRET` in `apps/todex-landing/.env.local` and in hosting.
-7. After merge: redeploy, send one real signup, then delete `NEXT_PUBLIC_WAITLIST_CONTACT_EMAIL` from hosting.
+3. In the editor, select `install` and **Run**. Approve the spreadsheet permission. This stores the spreadsheet id. A web app execution cannot call `getActiveSpreadsheet()`.
+4. **Project Settings → Script properties**: add `WAITLIST_SECRET`. Generate a value with `openssl rand -hex 32`.
+5. **Deploy → New deployment → Web app**. Execute as: **Me**. Who has access: **Anyone**.
+6. Approve the permissions. On the unverified app warning: **Advanced** → continue.
+7. Set `WAITLIST_WEBHOOK_URL` (ends in `/exec`) and `WAITLIST_WEBHOOK_SECRET` in `apps/todex-landing/.env.local` and in hosting.
+8. After merge: redeploy, send one real signup, then delete `NEXT_PUBLIC_WAITLIST_CONTACT_EMAIL` from hosting.
 
 After a later script edit, publish it with **Deploy → Manage deployments → Edit → New version** so the URL stays the same.
 
@@ -126,7 +128,7 @@ After a later script edit, publish it with **Deploy → Manage deployments → E
 - On a transport failure `httpClient` logs the whole request, including the secret and visitor email, to server logs. Accepted.
 - The bot field does not stop a targeted flood. Apps Script's free limit is 100 email recipients a day; rows are still saved.
 - Google's [web app](https://developers.google.com/apps-script/guides/web) and [content service](https://developers.google.com/apps-script/guides/content) guides confirm `e.postData.contents` and the redirect to `script.googleusercontent.com`, which the client must follow.
-- Not verified: `httpClient` against a real script (including that redirect), status code limits, the redeploy steps above, `Session.getEffectiveUser()` under this deployment.
+- Checked against the deployed script: `httpClient` follows the redirect; a bad secret returns `unauthorized` and a bad email returns `invalid_email`. A valid email returned `internal` because `getActiveSpreadsheet()` is null in a web app. `install` plus a new deployment version is required before a row can be written. Not verified after that: status code limits, `Session.getEffectiveUser()`.
 - Not verified: the hosting runs Next.js route handlers. `next.config.ts` has no static export.
 
 ## Slices
@@ -135,7 +137,7 @@ After a later script edit, publish it with **Deploy → Manage deployments → E
 
 - Scope: script (secret check, append, email), route, form and `src/lib/waitlist.ts` switched off FormSubmit, env example, `turbo.json`.
 - Out of scope: duplicates, bot field, tests.
-- Depends on: manual setup steps 1–6 (local only).
+- Depends on: manual setup steps 1–7 (local only).
 - Acceptance:
   - A new email in the local dialog adds one row, sends one email and shows the success message.
   - A wrong `WAITLIST_WEBHOOK_SECRET` shows `Could not join the waitlist. Try again later.` and adds no row.

@@ -154,11 +154,10 @@ Every **Join the Waitlist** button opens one dialog. Email only. No name field.
 | Title | Join the Waitlist |
 | Intro | Join the waitlist to hear when Todex opens. |
 | Success | You're on the list. We'll email you when Todex opens. |
-| Missing recipient | Waitlist email is not configured. |
 | Non-200 | Could not join the waitlist. Try again later. |
 | Thrown | Network error. Check your connection and try again. |
 
-Wire body through `postFormSubmitAjax`: subject `Todex — Waitlist request`, `replyTo` and `email` are the visitor's address, message `I'd like to join the Todex waitlist.` Reject an empty or invalid email before the request. Disable the submit control while the request is in flight. Repeat submits are allowed.
+Reject an empty or invalid email before the request. Disable the submit control while the request is in flight. Signups are stored in a Google Sheet; the owner gets an email. Repeats succeed but add no row or email. A missing config shows `Could not join the waitlist. Try again later.`
 
 Sign in is not this dialog. It is a text link to `https://todex.app/sign-in`. Unset `NEXT_PUBLIC_TODEX_APP_URL` means `http://localhost:3002/sign-in`.
 
@@ -405,7 +404,7 @@ When `NEXT_PUBLIC_MIXPANEL_TOKEN` is unset, tracking is a no-op. No second vendo
 - **Scaffold from:** `apps/personal-website` (App Router, Tailwind, ESLint `next/core-web-vitals` and `next/typescript`, tsconfig `@repo/typescript-config/nextjs.json`, `@/`* → `./src/*`). Do not copy its pages.
 - **Port:** `3003`. `todex-web` stays on `3002`.
 - **Root script:** `dev:todex-landing` = `turbo run dev --filter=todex-landing --filter=@repo/ui --filter=@repo/api`.
-- **Reuse:** `Dialog` from `@repo/ui`. `postFormSubmitAjax` from `@repo/api/helpers`. Logo copied from `todex-web`. Inter.
+- **Reuse:** `Dialog` from `@repo/ui`. `httpClient` from `@repo/api/helpers`. Logo copied from `todex-web`. Inter.
 - **Modules:**
   - `src/app/layout.tsx`, `globals.css`, `not-found.tsx`, `page.tsx`
   - `src/app/product/page.tsx`, `solutions/page.tsx`, `use-cases/page.tsx`
@@ -420,11 +419,11 @@ When `NEXT_PUBLIC_MIXPANEL_TOKEN` is unset, tracking is a no-op. No second vendo
 
 ### Data layer
 
-None. Changelog starts empty. Waitlist mail goes to FormSubmit, not Postgres.
+None. Changelog starts empty. Signups are stored in a Google Sheet; the owner gets an email.
 
 ### API and contracts
 
-No landing API. Fix the `$https://` prefix in `packages/api/src/helpers/form-submit.helper.ts` so the URL is `https://formsubmit.co/ajax/<recipient>`. Callers in Take & Do stay as they are aside from that fix.
+`POST /api/waitlist` forwards to an Apps Script web app. Fix the `$https://` prefix in `packages/api/src/helpers/form-submit.helper.ts` so the URL is `https://formsubmit.co/ajax/<recipient>`. Callers in Take & Do stay as they are aside from that fix.
 
 Validate email: trim, one `@`, non-empty local part, domain contains a dot.
 
@@ -442,7 +441,7 @@ Listed in the waitlist table. Analytics errors are swallowed. A missing preview 
 
 ### Testing
 
-- **Unit:** missing recipient does not call `postFormSubmitAjax`. A valid email posts subject, `replyTo`, `email`, and the default message. App URL unset → `http://localhost:3002/sign-in`. Analytics is a no-op without the token.
+- **Unit:** `route.test.ts` covers `saves a valid email through the webhook`, `rejects an invalid email without calling the webhook`, `accepts and drops a submission with the bot field filled`, `returns 502 when the webhook is not configured`, `returns 502 when the webhook rejects the request`, `returns 502 when the webhook answers with non-JSON`, and `returns 502 when the request throws`. App URL unset → `http://localhost:3002/sign-in`. Analytics is a no-op without the token.
 - **E2E:** none.
 - **Manual:** every route at 390px, 768px, and 1280px. Keyboard through Resources. Reduced motion. Header and footer have no Pricing item. `/pricing` is the not-found page. Waitlist dialog from the header and the homepage close. Sign-in href.
 
@@ -450,15 +449,16 @@ Listed in the waitlist table. Analytics errors are swallowed. A missing preview 
 
 - `NEXT_PUBLIC_TODEX_APP_URL` — app origin, no trailing slash. Production `https://todex.app`.
 - `NEXT_PUBLIC_SITE_URL` — `https://trytodex.com`.
-- `NEXT_PUBLIC_WAITLIST_CONTACT_EMAIL` — FormSubmit recipient. Not committed.
+- `WAITLIST_WEBHOOK_URL` — Apps Script web app URL, ending in `/exec`. Not committed.
+- `WAITLIST_WEBHOOK_SECRET` — matches the script property `WAITLIST_SECRET`. Not committed.
 - `NEXT_PUBLIC_MIXPANEL_TOKEN` — optional.
-- Add all four to `turbo.json` `globalEnv`.
+- Add these to `turbo.json` `globalEnv`. A missing webhook config shows `Could not join the waitlist. Try again later.`
 - `pnpm dev:todex-landing`. `pnpm --filter todex-landing lint`, `test`, `build`.
 - This PRD does not pick the Vercel project or DNS.
 
 ## Dependencies and risks
 
-- FormSubmit must be activated for the recipient inbox. Until the env var is set, the dialog shows the configuration error.
+- A missing webhook config shows `Could not join the waitlist. Try again later.`
 - The `$https` prefix drops submissions until it is removed.
 - Screenshots drift from `todex-web`. Replace the file. Do not embed the app.
 - Notion still has prices and a Counters section. This PRD is the site contract. Those sections do not ship.

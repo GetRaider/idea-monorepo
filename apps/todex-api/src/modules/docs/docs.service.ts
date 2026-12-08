@@ -17,6 +17,7 @@ import {
   emptyGoalDocBody,
   projectProse,
   readGoalDocBody,
+  storedGoalDocBody,
   UpdateCommonDocBodySchema,
   UpdateGoalDocBodySchema,
 } from "@repo/api/todex";
@@ -27,7 +28,7 @@ import type {
   DocMentionRef,
   DocPlainText,
   GoalDocBody,
-  KnowledgeCellValue,
+  DocDatabaseCellValue,
   ListDocsQuery,
   ProseDoc,
   UpdateCommonDocBody,
@@ -40,8 +41,8 @@ import {
   calendarEvents,
   docFolders,
   docs,
-  knowledgeDatabases,
-  knowledgeDatabaseProperties,
+  docDatabases,
+  docDatabaseProperties,
   docTasks,
   epics,
   spaces,
@@ -49,7 +50,7 @@ import {
   workspaces,
 } from "../../db/schema";
 import type { DocRow } from "../../db/schema";
-import { validateKnowledgeCell } from "../knowledge-databases/knowledge-cell";
+import { validateDocDatabaseCell } from "../doc-databases/doc-database-cell";
 import { mapDoc, mapDocSummary } from "../../db/mappers";
 import { planningProgress } from "../epics/progress";
 import { ContentIndexQueue } from "../content-index/content-index.queue";
@@ -64,10 +65,10 @@ export async function moveHostedDatabases(
 ) {
   if (hostDocIds.length === 0) return;
   const hosted = await tx
-    .update(knowledgeDatabases)
+    .update(docDatabases)
     .set({ spaceId })
-    .where(inArray(knowledgeDatabases.hostDocId, hostDocIds))
-    .returning({ id: knowledgeDatabases.id });
+    .where(inArray(docDatabases.hostDocId, hostDocIds))
+    .returning({ id: docDatabases.id });
   if (hosted.length === 0) return;
   await tx
     .update(docs)
@@ -108,6 +109,8 @@ export class DocsService {
         docKey: docs.docKey,
         title: docs.title,
         body: docs.body,
+        goalStatus: docs.goalStatus,
+        goalDeadline: docs.goalDeadline,
         createdAt: docs.createdAt,
         updatedAt: docs.updatedAt,
       })
@@ -123,9 +126,9 @@ export class DocsService {
         ? []
         : (
             await this.db
-              .selectDistinct({ id: knowledgeDatabases.hostDocId })
-              .from(knowledgeDatabases)
-              .where(eq(knowledgeDatabases.workspaceId, workspaceId))
+              .selectDistinct({ id: docDatabases.hostDocId })
+              .from(docDatabases)
+              .where(eq(docDatabases.workspaceId, workspaceId))
           ).map((row) => row.id),
     );
     return rows.map((row) =>
@@ -195,7 +198,7 @@ export class DocsService {
         type: body.type,
         docKey: formatDocKey(workspace.docSeq),
         title: body.title,
-        body: stored.body,
+        ...splitDocBody(stored.body),
         plainText: stored.plainText,
         createdAt: now,
         updatedAt: now,
@@ -255,7 +258,9 @@ export class DocsService {
           ...(folderId !== existing.folderId || body.folderId !== undefined
             ? { folderId }
             : {}),
-          ...(stored ? { body: stored.body, plainText: stored.plainText } : {}),
+          ...(stored
+            ? { ...splitDocBody(stored.body), plainText: stored.plainText }
+            : {}),
           ...(properties ? { properties } : {}),
           updatedAt: new Date(),
         })
@@ -281,8 +286,8 @@ export class DocsService {
       const hosted = await tx
         .select({ id: docs.id })
         .from(docs)
-        .innerJoin(knowledgeDatabases, eq(knowledgeDatabases.id, docs.databaseId))
-        .where(eq(knowledgeDatabases.hostDocId, existing.id));
+        .innerJoin(docDatabases, eq(docDatabases.id, docs.databaseId))
+        .where(eq(docDatabases.hostDocId, existing.id));
       const ids = [existing.id, ...hosted.map((row) => row.id)];
       await this.relations.deleteTouching(tx, workspaceId, [
         { type: RelationEntityType.DOC, ids },
@@ -307,21 +312,21 @@ export class DocsService {
       .where(eq(spaces.id, row.spaceId))
       .limit(1);
     const path = [space?.name ?? "Space"];
-    let properties: Record<string, KnowledgeCellValue> = {};
+    let properties: Record<string, DocDatabaseCellValue> = {};
     let folderId = row.folderId;
     if (row.databaseId) {
       const [database] = await this.db
-        .select({ name: knowledgeDatabases.name, host: docs })
-        .from(knowledgeDatabases)
-        .innerJoin(docs, eq(docs.id, knowledgeDatabases.hostDocId))
-        .where(eq(knowledgeDatabases.id, row.databaseId))
+        .select({ name: docDatabases.name, host: docs })
+        .from(docDatabases)
+        .innerJoin(docs, eq(docs.id, docDatabases.hostDocId))
+        .where(eq(docDatabases.id, row.databaseId))
         .limit(1);
       folderId = database?.host.folderId ?? null;
       const definitions = await this.db
         .select()
-        .from(knowledgeDatabaseProperties)
-        .where(eq(knowledgeDatabaseProperties.databaseId, row.databaseId))
-        .orderBy(asc(knowledgeDatabaseProperties.position));
+        .from(docDatabaseProperties)
+        .where(eq(docDatabaseProperties.databaseId, row.databaseId))
+        .orderBy(asc(docDatabaseProperties.position));
       properties = Object.fromEntries(
         definitions
           .filter((definition) => definition.type !== "title")
@@ -341,17 +346,17 @@ export class DocsService {
 
     const hosted = await this.db
       .select()
-      .from(knowledgeDatabases)
-      .where(eq(knowledgeDatabases.hostDocId, row.id))
-      .orderBy(asc(knowledgeDatabases.createdAt));
+      .from(docDatabases)
+      .where(eq(docDatabases.hostDocId, row.id))
+      .orderBy(asc(docDatabases.createdAt));
     const databases = [];
     for (const database of hosted) {
       const [names, [stats]] = await Promise.all([
         this.db
-          .select({ name: knowledgeDatabaseProperties.name })
-          .from(knowledgeDatabaseProperties)
-          .where(eq(knowledgeDatabaseProperties.databaseId, database.id))
-          .orderBy(asc(knowledgeDatabaseProperties.position)),
+          .select({ name: docDatabaseProperties.name })
+          .from(docDatabaseProperties)
+          .where(eq(docDatabaseProperties.databaseId, database.id))
+          .orderBy(asc(docDatabaseProperties.position)),
         this.db
           .select({ count: sql<number>`count(*)::int` })
           .from(docs)
@@ -395,6 +400,7 @@ export class DocsService {
       );
     }
     if (row.type === DocType.GOAL) {
+      // Only the prose halves are indexed, so the goal columns are not needed here.
       const body = readGoalDocBody(row.body);
       for (const criterion of [
         ...body.successCriteria,
@@ -462,12 +468,12 @@ export class DocsService {
 
   private async mergeProperties(
     existing: DocRow,
-    patch: Record<string, KnowledgeCellValue>,
+    patch: Record<string, DocDatabaseCellValue>,
   ) {
     const definitions = await this.db
       .select()
-      .from(knowledgeDatabaseProperties)
-      .where(eq(knowledgeDatabaseProperties.databaseId, existing.databaseId!));
+      .from(docDatabaseProperties)
+      .where(eq(docDatabaseProperties.databaseId, existing.databaseId!));
     const byId = new Map(definitions.map((item) => [item.id, item]));
     const next = { ...existing.properties };
     for (const [propertyId, value] of Object.entries(patch)) {
@@ -476,7 +482,7 @@ export class DocsService {
       if (definition.type === "title") {
         throw new BadRequestException("Rename the doc to change its Name");
       }
-      next[propertyId] = validateKnowledgeCell(definition, value);
+      next[propertyId] = validateDocDatabaseCell(definition, value);
     }
     return next;
   }
@@ -494,7 +500,13 @@ export class DocsService {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
-    return mergeGoalBody(readGoalDocBody(existing.body), parsed.data);
+    return mergeGoalBody(
+      readGoalDocBody(existing.body, {
+        status: existing.goalStatus,
+        deadline: existing.goalDeadline,
+      }),
+      parsed.data,
+    );
   }
 
   private async projectBody(
@@ -753,6 +765,21 @@ function fieldText(fields: ProjectedField[], key: ProseFieldKey) {
   return fields.find((field) => field.key === key)?.plainText ?? "";
 }
 
+/**
+ * A goal's body is stored in two places: its prose in `docs.body`, its state in the
+ * `goal_status` / `goal_deadline` columns. This is the split, in one place.
+ */
+function splitDocBody(body: DocBody) {
+  if ("content" in body) {
+    return { body, goalStatus: null, goalDeadline: null };
+  }
+  return {
+    body: storedGoalDocBody(body),
+    goalStatus: body.status,
+    goalDeadline: body.deadline,
+  };
+}
+
 function mergeCommonBody(
   existing: CommonDocBody,
   patch: UpdateCommonDocBody,
@@ -872,7 +899,7 @@ interface DatabasePlacement {
 
 export interface DocDescription {
   path: string;
-  properties: Record<string, KnowledgeCellValue>;
+  properties: Record<string, DocDatabaseCellValue>;
   databases: {
     id: string;
     name: string;

@@ -1,15 +1,15 @@
 import { BadRequestException, Injectable, Optional } from "@nestjs/common";
 import {
   DocType,
-  KnowledgeCellValueSchema,
-  KnowledgeFilterSchema,
-  applyKnowledgeView,
+  DocDatabaseCellValueSchema,
+  DocDatabaseFilterSchema,
+  applyDocDatabaseView,
   emptyGoalDocBody,
 } from "@repo/api/todex";
 import type {
-  KnowledgeCellValue,
-  KnowledgeDatabase,
-  KnowledgeProperty,
+  DocDatabaseCellValue,
+  DocDatabase,
+  DocDatabaseProperty,
 } from "@repo/api/todex";
 import { z } from "zod";
 
@@ -17,7 +17,7 @@ import type { MessageCitation } from "../../../db/schema";
 import { DocsService } from "../../docs/docs.service";
 import { proseFromText } from "../../docs/prose-from-text";
 import { DocFoldersService } from "../../folders/doc-folders.service";
-import { KnowledgeDatabasesService } from "../../knowledge-databases/knowledge-databases.service";
+import { DocDatabasesService } from "../../doc-databases/doc-databases.service";
 import {
   KnowledgeSearch,
   KnowledgeSearchError,
@@ -31,7 +31,7 @@ const id = z.string().min(1);
 const title = z.string().trim().min(1).max(200);
 const content = z.string().max(20_000);
 const folderName = z.string().trim().min(1).max(200);
-const propertyValues = z.record(z.string().min(1), KnowledgeCellValueSchema);
+const propertyValues = z.record(z.string().min(1), DocDatabaseCellValueSchema);
 const linkedTaskIds = z.array(z.string().trim().min(1).max(128)).max(100);
 
 export const knowledgeToolSchemas = {
@@ -51,8 +51,8 @@ export const knowledgeToolSchemas = {
           z
             .object({
               property: z.string().min(1),
-              operator: KnowledgeFilterSchema.shape.operator,
-              value: KnowledgeCellValueSchema.optional(),
+              operator: DocDatabaseFilterSchema.shape.operator,
+              value: DocDatabaseCellValueSchema.optional(),
             })
             .strict(),
         )
@@ -139,7 +139,7 @@ export class KnowledgeToolHandler {
   constructor(
     private readonly docs: DocsService,
     private readonly folders: DocFoldersService,
-    private readonly databases: KnowledgeDatabasesService,
+    private readonly databases: DocDatabasesService,
     private readonly spaces: SpacesService,
     private readonly relations: RelationsService,
     @Optional() private readonly search?: KnowledgeSearch,
@@ -417,7 +417,7 @@ export class KnowledgeToolHandler {
       })),
     };
     const needle = query.text?.toLowerCase();
-    const docs = applyKnowledgeView(database.docs, database.properties, view)
+    const docs = applyDocDatabaseView(database.docs, database.properties, view)
       .filter(
         (doc) =>
           !needle ||
@@ -603,10 +603,10 @@ export class KnowledgeToolHandler {
 
 /** Resolves property names (any case) to ids; the Name property is refused, use the title. */
 export function propertiesByName(
-  database: KnowledgeDatabase,
-  values: Record<string, KnowledgeCellValue>,
+  database: DocDatabase,
+  values: Record<string, DocDatabaseCellValue>,
 ) {
-  const resolved: Record<string, KnowledgeCellValue> = {};
+  const resolved: Record<string, DocDatabaseCellValue> = {};
   for (const [name, value] of Object.entries(values)) {
     const property = requireProperty(database, name);
     if (property.type === "title") {
@@ -620,9 +620,9 @@ export function propertiesByName(
 }
 
 function requireProperty(
-  database: KnowledgeDatabase,
+  database: DocDatabase,
   name: string,
-): KnowledgeProperty {
+): DocDatabaseProperty {
   const property = database.properties.find(
     (item) => item.name.toLowerCase() === name.trim().toLowerCase(),
   );
@@ -635,8 +635,8 @@ function requireProperty(
 }
 
 function valuesByName(
-  database: KnowledgeDatabase,
-  cells: Record<string, KnowledgeCellValue>,
+  database: DocDatabase,
+  cells: Record<string, DocDatabaseCellValue>,
 ) {
   return Object.fromEntries(
     database.properties
@@ -645,7 +645,7 @@ function valuesByName(
   );
 }
 
-function cellText(value: KnowledgeCellValue | undefined) {
+function cellText(value: DocDatabaseCellValue | undefined) {
   if (value === null || value === undefined) return "";
   return Array.isArray(value) ? value.join(" ") : String(value);
 }

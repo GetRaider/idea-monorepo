@@ -18,10 +18,7 @@ import {
   ExecutionProvider,
   useExecution,
 } from "../app/execution/execution-provider";
-import {
-  executionSessionTitle,
-  formatClock,
-} from "../app/execution/execution-time";
+import { formatClock } from "../app/execution/execution-time";
 import { AgentWidget } from "./agent-widget";
 import { AppNavRail } from "./AppNavRail";
 import { AuthGuard } from "./AuthGuard";
@@ -94,7 +91,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
 function ExecutionStatusBar() {
   const [finishOpen, setFinishOpen] = useState(false);
   const {
-    state: { session, tasks },
+    state: { session },
     actions: { pause, resume, complete },
     meta: { shownSeconds, tracking, isCompleting },
   } = useExecution();
@@ -107,11 +104,7 @@ function ExecutionStatusBar() {
   const shown = session ?? heldSession;
   if (!shown) return null;
 
-  const title = executionSessionTitle({
-    title: shown.title,
-    startedAt: shown.startedAt,
-    spaceName: tasks[0]?.spaceName ?? null,
-  });
+  const title = shown.title;
 
   return (
     <ExecutionStatusPresence

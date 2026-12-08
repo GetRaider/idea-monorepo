@@ -8,7 +8,7 @@ import type {
   Doc,
   DocFolder,
   DocSummary,
-  KnowledgeDatabase,
+  DocDatabase,
   ProseDoc,
 } from "@repo/api/todex";
 import { Button, ConfirmDialog, Spinner } from "@repo/ui";
@@ -29,7 +29,7 @@ import {
 import { KnowledgeContentEditor } from "./knowledge-content-editor";
 import {
   DatabaseDocProperties,
-  useKnowledgeDatabase,
+  useDocDatabase,
 } from "./database-doc-properties";
 
 export function DocEditor({ docId }: { docId: string }) {
@@ -52,7 +52,7 @@ export function DocEditor({ docId }: { docId: string }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const doc = docQuery.data;
   const databaseId = doc?.databaseId ?? null;
-  const database = useKnowledgeDatabase(databaseId);
+  const database = useDocDatabase(databaseId);
 
   // Grow the title with its content so long titles wrap instead of scrolling.
   useLayoutEffect(() => {
@@ -302,7 +302,7 @@ function crumbsForDoc(
   doc: Doc,
   folders: DocFolder[],
   docs: DocSummary[],
-  database: KnowledgeDatabase | null,
+  database: DocDatabase | null,
 ): DocsCrumb[] {
   const crumbs: DocsCrumb[] = [{ label: "Knowledge", href: "/knowledge" }];
   if (doc.databaseId) {

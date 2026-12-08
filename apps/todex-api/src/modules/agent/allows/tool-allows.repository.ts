@@ -1,5 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { randomUUID } from "crypto";
+import { createHash, randomUUID } from "crypto";
 import { and, eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
@@ -35,7 +35,11 @@ export class ToolAllowsRepository {
     return new Set(rows.map((row) => `${row.toolName}\0${row.argumentsJson}`));
   }
 
-  async grant(workspaceId: string, userId: string, calls: NamedCall[]): Promise<void> {
+  async grant(
+    workspaceId: string,
+    userId: string,
+    calls: NamedCall[],
+  ): Promise<void> {
     const writes = calls.filter((call) => isWriteTool(call.name));
     const seen = new Set<string>();
     const values = writes.flatMap((call) => {
@@ -49,6 +53,7 @@ export class ToolAllowsRepository {
           userId,
           toolName: call.name,
           argumentsJson: stableJson(call.arguments),
+          argumentsHash: sha256(stableJson(call.arguments)),
         },
       ];
     });
@@ -60,4 +65,9 @@ export class ToolAllowsRepository {
 interface NamedCall {
   name: string;
   arguments: unknown;
+}
+
+/** Tool arguments are unbounded, so the unique index is on this digest. */
+function sha256(value: string): string {
+  return createHash("sha256").update(value).digest("hex");
 }

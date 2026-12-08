@@ -14,11 +14,11 @@ import {
   docFolders,
   docs,
   entityRelations,
-  knowledgeDatabases,
+  docDatabases,
   spaces,
 } from "../../db/schema";
 import { DocsService } from "../docs/docs.service";
-import { KnowledgeDatabasesService } from "../knowledge-databases/knowledge-databases.service";
+import { DocDatabasesService } from "../doc-databases/doc-databases.service";
 import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
 import { DocFoldersService } from "./doc-folders.service";
@@ -30,7 +30,7 @@ describe.skipIf(!databaseUrl)("Doc folder tree (database)", () => {
   let database: NodePgDatabase;
   let docsService: DocsService;
   let folders: DocFoldersService;
-  let databases: KnowledgeDatabasesService;
+  let databases: DocDatabasesService;
   let workspaceId: string;
   let spaceId: string;
   let inboxId: string;
@@ -43,7 +43,7 @@ describe.skipIf(!databaseUrl)("Doc folder tree (database)", () => {
     const workspace = new WorkspaceService(database);
     const relations = new RelationsService(database);
     docsService = new DocsService(database, workspace, relations);
-    databases = new KnowledgeDatabasesService(database, docsService);
+    databases = new DocDatabasesService(database, docsService);
     folders = new DocFoldersService(database, workspace, relations, {
       enqueue: async (job: { sourceId: string; removed?: boolean }) => {
         if (job.removed) removedFromIndex.push(job.sourceId);
@@ -248,8 +248,8 @@ describe.skipIf(!databaseUrl)("Doc folder tree (database)", () => {
     expect(movedDocs.every((row) => row.spaceId === targetSpaceId)).toBe(true);
     const [databaseRow] = await database
       .select()
-      .from(knowledgeDatabases)
-      .where(eq(knowledgeDatabases.id, created.id));
+      .from(docDatabases)
+      .where(eq(docDatabases.id, created.id));
     expect(databaseRow?.spaceId).toBe(targetSpaceId);
   });
 });

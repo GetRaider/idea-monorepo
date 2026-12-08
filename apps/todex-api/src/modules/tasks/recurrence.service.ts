@@ -10,7 +10,6 @@ import {
   asc,
   eq,
   gte,
-  inArray,
   isNotNull,
   isNull,
   sql,
@@ -179,7 +178,7 @@ export class RecurrenceService {
         stoppedAt: null,
         ruleEffectiveAt: anchor,
         cursorRuleVersion: 1,
-        generatedThrough: null,
+        generatedThroughKey: null,
         createdAt: now,
         updatedAt: now,
       });
@@ -386,6 +385,8 @@ export class RecurrenceService {
           .update(tasks)
           .set({
             status: TaskStatus.CANCELLED,
+            cancelledAt: now,
+            completedAt: null,
             version: sql`${tasks.version} + 1`,
             updatedAt: now,
           })
@@ -614,11 +615,11 @@ export class RecurrenceService {
           keys.has(versionKey(candidate.localKey)) ||
           anchors.has(candidate.anchor.getTime()),
       );
-      if (through === series.generatedThrough) return;
+      if (through === series.generatedThroughKey) return;
       const updated = await tx
         .update(recurringSeries)
         .set({
-          generatedThrough: through,
+          generatedThroughKey: through,
           cursorRuleVersion: series.ruleVersion,
           updatedAt: now,
         })
@@ -626,9 +627,12 @@ export class RecurrenceService {
           and(
             eq(recurringSeries.id, series.id),
             eq(recurringSeries.cursorRuleVersion, series.ruleVersion),
-            series.generatedThrough == null
-              ? isNull(recurringSeries.generatedThrough)
-              : eq(recurringSeries.generatedThrough, series.generatedThrough),
+            series.generatedThroughKey == null
+              ? isNull(recurringSeries.generatedThroughKey)
+              : eq(
+                  recurringSeries.generatedThroughKey,
+                  series.generatedThroughKey,
+                ),
           ),
         )
         .returning({ id: recurringSeries.id });
@@ -805,7 +809,7 @@ export class RecurrenceService {
         ruleVersion: series.ruleVersion + 1,
         ruleEffectiveAt: now,
         cursorRuleVersion: series.ruleVersion + 1,
-        generatedThrough: null,
+        generatedThroughKey: null,
         updatedAt: now,
       })
       .where(eq(recurringSeries.id, series.id));
@@ -963,7 +967,7 @@ export class RecurrenceService {
       summary: task.summary,
       outcome: task.outcome,
       description: task.description,
-      estimation: task.estimation,
+      estimation: task.estimationMinutes,
       priority: task.priority,
       complexity: task.complexity,
       progressStageId: task.progressStageId,
@@ -1095,7 +1099,7 @@ function taskValues(
     priority: template.priority ?? TaskPriority.MEDIUM,
     complexity: template.complexity,
     dueDate: input.dueDate,
-    estimation: template.estimation,
+    estimationMinutes: template.estimation,
     acceptanceCriteria: template.acceptanceCriteria.map((criterion) => ({
       ...criterion,
       done: false,
@@ -1251,7 +1255,7 @@ function scalarPatch(patch: SeriesPatch, blocked?: Set<string>) {
       ? { description: patch.description }
       : {}),
     ...(patch.estimation !== undefined && allow("estimation")
-      ? { estimation: patch.estimation }
+      ? { estimationMinutes: patch.estimation }
       : {}),
     ...(patch.priority !== undefined && allow("priority")
       ? { priority: patch.priority }

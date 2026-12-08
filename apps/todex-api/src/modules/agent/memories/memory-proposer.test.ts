@@ -1,13 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { ConversationMessageRow } from "../../../db/schema";
+import type { MessageRole, ConversationMessageRow } from "../../../db/schema";
 import { MemoryProposer } from "./memory-proposer";
 
 describe("MemoryProposer", () => {
   it("stores new memories and skips ones the workspace already has", async () => {
     const insertMany = vi.fn();
     const complete = vi.fn(async () => ({
-      content: '["User prefers Europe/Warsaw", "User prefers Europe/Warsaw", "Already known"]',
+      content:
+        '["User prefers Europe/Warsaw", "User prefers Europe/Warsaw", "Already known"]',
       toolCalls: [],
       promptTokens: 1,
       completionTokens: 1,
@@ -71,7 +72,7 @@ describe("MemoryProposer", () => {
   });
 });
 
-function message(role: string, content: string): ConversationMessageRow {
+function message(role: MessageRole, content: string): ConversationMessageRow {
   return {
     id: "message-1",
     conversationId: "conversation-1",

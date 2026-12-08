@@ -1,9 +1,5 @@
-import {
-  Inject,
-  Injectable,
-  NotFoundException,
-} from "@nestjs/common";
-import { and, desc, eq } from "drizzle-orm";
+import { Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 import type {
@@ -12,12 +8,13 @@ import type {
 } from "@repo/api/todex";
 
 import { mapCalendarEventTemplate } from "../../db/mappers";
-import { calendarEventTemplates, spaces } from "../../db/schema";
-import { DRIZZLE_DB } from "../../db/tokens";
 import {
-  assertTaskScope,
-  lockWorkspaceTasks,
-} from "./calendar-scope";
+  calendarEventTemplates,
+  calendarEventTemplateTasks,
+  spaces,
+} from "../../db/schema";
+import { DRIZZLE_DB } from "../../db/tokens";
+import { assertTaskScope, lockWorkspaceTasks } from "./calendar-scope";
 
 @Injectable()
 export class CalendarTemplatesService {
@@ -29,7 +26,10 @@ export class CalendarTemplatesService {
       .from(calendarEventTemplates)
       .where(eq(calendarEventTemplates.workspaceId, workspaceId))
       .orderBy(desc(calendarEventTemplates.updatedAt));
-    return rows.map(mapCalendarEventTemplate);
+    const scopes = await this.scopesOf(rows.map((row) => row.id));
+    return rows.map((row) =>
+      mapCalendarEventTemplate(row, scopes.get(row.id) ?? []),
+    );
   }
 
   async create(workspaceId: string, body: CreateCalendarEventTemplateBody) {
@@ -43,7 +43,7 @@ export class CalendarTemplatesService {
         taskIds: taskScope,
         tasks: locked,
       });
-      return tx
+      const inserted = await tx
         .insert(calendarEventTemplates)
         .values({
           id: randomUUID(),
@@ -52,14 +52,16 @@ export class CalendarTemplatesService {
           durationMinutes: body.durationMinutes,
           description: body.description ?? "",
           spaceId: body.spaceId ?? null,
-          taskScope,
           createdAt: now,
           updatedAt: now,
         })
         .returning();
+      const [row] = inserted;
+      if (row) await writeTemplateScope(tx, row.id, taskScope);
+      return inserted;
     });
     if (!created) throw new NotFoundException("Calendar template");
-    return mapCalendarEventTemplate(created);
+    return mapCalendarEventTemplate(created, taskScope);
   }
 
   async update(
@@ -71,7 +73,7 @@ export class CalendarTemplatesService {
     if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
     const nextSpaceId =
       body.spaceId === undefined ? existing.spaceId : body.spaceId;
-    const nextScope = body.taskScope ?? existing.taskScope ?? [];
+    const nextScope = body.taskScope ?? (await this.scopeOf(templateId));
     const [updated] = await this.db.transaction(async (tx) => {
       const locked = await lockWorkspaceTasks(tx, workspaceId, nextScope);
       assertTaskScope({
@@ -84,6 +86,9 @@ export class CalendarTemplatesService {
         .from(calendarEventTemplates)
         .where(eq(calendarEventTemplates.id, templateId))
         .for("update");
+      if (body.taskScope !== undefined) {
+        await writeTemplateScope(tx, templateId, body.taskScope);
+      }
       return tx
         .update(calendarEventTemplates)
         .set({
@@ -94,7 +99,6 @@ export class CalendarTemplatesService {
           ...(body.description !== undefined
             ? { description: body.description }
             : {}),
-          ...(body.taskScope !== undefined ? { taskScope: body.taskScope } : {}),
           ...(body.spaceId !== undefined ? { spaceId: body.spaceId } : {}),
           updatedAt: new Date(),
         })
@@ -102,7 +106,7 @@ export class CalendarTemplatesService {
         .returning();
     });
     if (!updated) throw new NotFoundException("Calendar template");
-    return mapCalendarEventTemplate(updated);
+    return mapCalendarEventTemplate(updated, nextScope);
   }
 
   async remove(workspaceId: string, templateId: string) {
@@ -126,6 +130,30 @@ export class CalendarTemplatesService {
     return row;
   }
 
+  /** A template's Task scope, in order. */
+  private async scopeOf(templateId: string): Promise<string[]> {
+    return (await this.scopesOf([templateId])).get(templateId) ?? [];
+  }
+
+  private async scopesOf(templateIds: string[]) {
+    const scopes = new Map<string, string[]>();
+    if (templateIds.length === 0) return scopes;
+    const rows = await this.db
+      .select({
+        templateId: calendarEventTemplateTasks.templateId,
+        taskId: calendarEventTemplateTasks.taskId,
+      })
+      .from(calendarEventTemplateTasks)
+      .where(inArray(calendarEventTemplateTasks.templateId, templateIds))
+      .orderBy(asc(calendarEventTemplateTasks.position));
+    for (const row of rows) {
+      const current = scopes.get(row.templateId) ?? [];
+      current.push(row.taskId);
+      scopes.set(row.templateId, current);
+    }
+    return scopes;
+  }
+
   private async requireSpace(workspaceId: string, spaceId: string) {
     const [space] = await this.db
       .select({ id: spaces.id })
@@ -134,4 +162,19 @@ export class CalendarTemplatesService {
       .limit(1);
     if (!space) throw new NotFoundException("Space");
   }
+}
+
+/** Replaces a template's scope; `position` keeps the order the client sent. */
+async function writeTemplateScope(
+  tx: NodePgDatabase,
+  templateId: string,
+  taskIds: string[],
+) {
+  await tx
+    .delete(calendarEventTemplateTasks)
+    .where(eq(calendarEventTemplateTasks.templateId, templateId));
+  if (taskIds.length === 0) return;
+  await tx.insert(calendarEventTemplateTasks).values(
+    taskIds.map((taskId, position) => ({ templateId, taskId, position })),
+  );
 }

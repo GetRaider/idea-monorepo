@@ -187,7 +187,7 @@ describe.skipIf(!databaseUrl)("rescale apply and undo (database)", () => {
     const [side] = (await eventRows(workspaceId)).filter(
       (row) => row.id === sideEvent.id,
     );
-    expect(side?.end.toISOString()).toBe(`${DATE}T17:00:00.000Z`);
+    expect(side?.endAt.toISOString()).toBe(`${DATE}T17:00:00.000Z`);
     expect(jobs).toHaveLength(1);
     expect(jobs[0]?.eventIds).toEqual([sideEvent.id]);
 
@@ -213,10 +213,10 @@ describe.skipIf(!databaseUrl)("rescale apply and undo (database)", () => {
     const exception = (await eventRows(workspaceId)).find(
       (row) => row.seriesEventId === series.id,
     );
-    expect(exception?.originalStart?.toISOString()).toBe(
+    expect(exception?.originalStartAt?.toISOString()).toBe(
       "2030-01-03T11:30:00.000Z",
     );
-    expect(exception?.start.toISOString()).toBe("2030-01-03T12:00:00.000Z");
+    expect(exception?.startAt.toISOString()).toBe("2030-01-03T12:00:00.000Z");
     expect(jobs[0]?.eventIds).toContain(exception?.id);
 
     await apply.undo(workspaceId, userId, { date: DATE, timeZone: "UTC" });

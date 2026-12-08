@@ -134,7 +134,7 @@ export class DayOverridesService {
       );
     const at = (minute: number) => new Date(dayStart.getTime() + minute * MINUTE);
     const occurrences = expandEventOccurrences(
-      rows.map(mapCalendarEvent),
+      rows.map((row) => mapCalendarEvent(row)),
       dayStart,
       at(LATEST_END_MINUTE),
     ).map((occurrence) => ({

@@ -205,7 +205,8 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     );
     await database
       .update(tasks)
-      .set({ status: "done" })
+      // `tasks_completed_at_matches_status` holds for direct writes too.
+      .set({ status: "done", completedAt: new Date() })
       .where(eq(tasks.id, task.id));
     await events.create(workspaceId, userId, {
       title: "Demo",

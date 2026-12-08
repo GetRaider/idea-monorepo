@@ -14,7 +14,7 @@ import { ProseDocSchema, type ProseDoc } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 import { toast } from "sonner";
 import { todexClient } from "@lib/todex-client";
-import { KnowledgeDatabaseNode } from "../knowledge/knowledge-database-node";
+import { DocDatabaseNode } from "../knowledge/doc-database-node";
 import { MarkdownHeadingShortcuts } from "./markdown-heading-shortcuts";
 import { Details, ToggleSummaryEnter } from "./details-open-sync";
 
@@ -28,7 +28,7 @@ import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { MentionMenu, useMentionCandidates } from "./editor-mentions.ui";
 import { MentionNode } from "./mention-node";
 import { normalizeDescriptionHtml } from "./task-helpers";
-import { TextDialog } from "../knowledge/knowledge-database-controls";
+import { TextDialog } from "../knowledge/doc-database-controls";
 
 const DESCRIPTION_PLACEHOLDER = "Type / for formatting, @ to mention";
 const SLASH_MENU_MAX_HEIGHT = 320;
@@ -253,7 +253,7 @@ export function TaskDescriptionEditor({
         ToggleSummaryEnter,
         Image,
         Callout,
-        KnowledgeDatabaseNode,
+        DocDatabaseNode,
       ] : []),
       Placeholder.configure({
         includeChildren: true,
@@ -305,7 +305,7 @@ export function TaskDescriptionEditor({
       shortcut: "Properties",
       aliases: ["database", "database table", "data table", "notion", "properties"],
       command: (currentEditor, range) => {
-        void todexClient.knowledgeDatabases.create({
+        void todexClient.docDatabases.create({
           hostDocId: knowledgeHostDocId, name: "Untitled database",
         }).then((database) => {
           if (!currentEditor.isDestroyed) {

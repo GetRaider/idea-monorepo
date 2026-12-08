@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import type { ConversationMessageRow } from "../../../db/schema";
+import type { MessageRole, ConversationMessageRow } from "../../../db/schema";
 import { ResearchSourceCollector } from "./research-source-collector";
 
 describe("ResearchSourceCollector", () => {
@@ -8,19 +8,26 @@ describe("ResearchSourceCollector", () => {
     const collector = ResearchSourceCollector.create();
     collector.addResults([result("https://example.com/a", "A")], 500);
     collector.addResults([result("https://example.com/b", "B")], 500);
-    expect(collector.citationsFor("Here is the answer").map((citation) => citation.url)).toEqual([
-      "https://example.com/a",
-      "https://example.com/b",
-    ]);
-    const firstWrite = collector.citationsFor(JSON.stringify({ content: "notes" }));
+    expect(
+      collector
+        .citationsFor("Here is the answer")
+        .map((citation) => citation.url),
+    ).toEqual(["https://example.com/a", "https://example.com/b"]);
+    const firstWrite = collector.citationsFor(
+      JSON.stringify({ content: "notes" }),
+    );
     collector.finishVisibleAnswer();
     collector.addResults([result("https://example.com/c", "C")], 500);
-    const secondWrite = collector.citationsFor(JSON.stringify({ content: "later" }));
+    const secondWrite = collector.citationsFor(
+      JSON.stringify({ content: "later" }),
+    );
     expect(firstWrite.map((citation) => citation.url)).toEqual([
       "https://example.com/a",
       "https://example.com/b",
     ]);
-    expect(secondWrite.map((citation) => citation.url)).toEqual(["https://example.com/c"]);
+    expect(secondWrite.map((citation) => citation.url)).toEqual([
+      "https://example.com/c",
+    ]);
   });
 
   it("reuses an older source only when the new text contains its url", () => {
@@ -28,15 +35,20 @@ describe("ResearchSourceCollector", () => {
     collector.addResults([result("https://example.com/a", "A")], 500);
     collector.finishVisibleAnswer();
     expect(collector.citationsFor("No link here")).toEqual([]);
-    expect(collector.citationsFor("See https://example.com/a").map((citation) => citation.url)).toEqual([
-      "https://example.com/a",
-    ]);
+    expect(
+      collector
+        .citationsFor("See https://example.com/a")
+        .map((citation) => citation.url),
+    ).toEqual(["https://example.com/a"]);
   });
 
   it("collapses duplicate urls and restores snapshots from stored rows", () => {
     const collector = ResearchSourceCollector.create();
     collector.addResults(
-      [result("https://Example.com/a#section", "A"), result("https://example.com/a", "Again")],
+      [
+        result("https://Example.com/a#section", "A"),
+        result("https://example.com/a", "Again"),
+      ],
       500,
     );
     expect(collector.citationsFor("answer")).toHaveLength(1);
@@ -55,7 +67,9 @@ describe("ResearchSourceCollector", () => {
         },
       ],
     );
-    expect(reloaded.pendingSnapshots).toEqual([[{ url: "https://example.com/a", title: "A" }]]);
+    expect(reloaded.pendingSnapshots).toEqual([
+      [{ url: "https://example.com/a", title: "A" }],
+    ]);
     expect(reloaded.citationsFor("nothing new")).toEqual([]);
   });
 });
@@ -65,7 +79,7 @@ function result(url: string, title: string) {
 }
 
 function message(
-  role: string,
+  role: MessageRole,
   content: string,
   citations: ConversationMessageRow["citations"],
 ): ConversationMessageRow {

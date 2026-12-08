@@ -1,24 +1,24 @@
 import type {
-  KnowledgeCellValue,
-  KnowledgeProperty,
-  KnowledgeView,
-} from "./knowledge-database.ts";
+  DocDatabaseCellValue,
+  DocDatabaseProperty,
+  DocDatabaseView,
+} from "./doc-database.ts";
 
 /**
  * Filters and sorts database docs by a view. Used by the table and by agent
  * queries so both list the same docs in the same order. The title property
  * reads the doc title; others read `cells` or `properties`.
  */
-export function applyKnowledgeView<T extends KnowledgeViewItem>(
+export function applyDocDatabaseView<T extends DocDatabaseViewItem>(
   docs: T[],
-  properties: KnowledgeProperty[],
-  view: Pick<KnowledgeView, "filters" | "sorts">,
+  properties: DocDatabaseProperty[],
+  view: Pick<DocDatabaseView, "filters" | "sorts">,
 ): T[] {
   const byId = new Map(properties.map((property) => [property.id, property]));
   const valueOf = (
     doc: T,
     propertyId: string,
-  ): KnowledgeCellValue | undefined =>
+  ): DocDatabaseCellValue | undefined =>
     byId.get(propertyId)?.type === "title"
       ? doc.title
       : (doc.cells ?? doc.properties)?.[propertyId];
@@ -43,7 +43,7 @@ export function applyKnowledgeView<T extends KnowledgeViewItem>(
     .map((entry) => entry.doc);
 }
 
-function isEmpty(value: KnowledgeCellValue | undefined) {
+function isEmpty(value: DocDatabaseCellValue | undefined) {
   return (
     value === undefined ||
     value === null ||
@@ -52,14 +52,14 @@ function isEmpty(value: KnowledgeCellValue | undefined) {
   );
 }
 
-function textValue(value: KnowledgeCellValue | undefined) {
+function textValue(value: DocDatabaseCellValue | undefined) {
   if (value === null || value === undefined) return "";
   return Array.isArray(value) ? value.join(", ") : String(value);
 }
 
 function compare(
-  a: KnowledgeCellValue | undefined,
-  b: KnowledgeCellValue | undefined,
+  a: DocDatabaseCellValue | undefined,
+  b: DocDatabaseCellValue | undefined,
 ) {
   if (isEmpty(a) && isEmpty(b)) return 0;
   if (isEmpty(a)) return 1;
@@ -71,7 +71,7 @@ function compare(
   });
 }
 
-function matches(value: KnowledgeCellValue | undefined, filter: Filter) {
+function matches(value: DocDatabaseCellValue | undefined, filter: Filter) {
   if (filter.operator === "is_empty") return isEmpty(value);
   if (filter.operator === "not_empty") return !isEmpty(value);
   const query = filter.value;
@@ -98,11 +98,11 @@ function matches(value: KnowledgeCellValue | undefined, filter: Filter) {
   }
 }
 
-type Filter = KnowledgeView["filters"][number];
+type Filter = DocDatabaseView["filters"][number];
 
-export interface KnowledgeViewItem {
+export interface DocDatabaseViewItem {
   title: string;
   position?: number;
-  cells?: Record<string, KnowledgeCellValue>;
-  properties?: Record<string, KnowledgeCellValue>;
+  cells?: Record<string, DocDatabaseCellValue>;
+  properties?: Record<string, DocDatabaseCellValue>;
 }

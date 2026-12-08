@@ -35,7 +35,7 @@ import { ChunksRepository } from "./chunks/chunks.repository";
 import { CalendarToolHandler } from "./tools/calendar-tool-handler";
 import { KnowledgeToolHandler } from "./tools/knowledge-tool-handler";
 import { KnowledgeSearch } from "../mcp/knowledge-search";
-import { KnowledgeDatabasesModule } from "../knowledge-databases/knowledge-databases.module";
+import { DocDatabasesModule } from "../doc-databases/doc-databases.module";
 import { SpacesModule } from "../spaces/spaces.module";
 import { TaskToolHandler } from "./tools/task-tool-handler";
 import { WebSearchToolHandler } from "./tools/web-search-tool-handler";
@@ -47,7 +47,7 @@ import { ToolRegistry } from "./tools/tool-registry";
     TasksModule,
     DocsModule,
     FoldersModule,
-    KnowledgeDatabasesModule,
+    DocDatabasesModule,
     SpacesModule,
     CalendarModule,
     RelationsModule,

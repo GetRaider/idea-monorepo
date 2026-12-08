@@ -1,8 +1,13 @@
-import { and, asc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import type { CalendarTaskLink } from "@repo/api/todex";
 
-import { calendarEvents, recurringSeries, tasks } from "../../db/schema";
+import {
+  calendarEvents,
+  calendarEventTasks,
+  recurringSeries,
+  tasks,
+} from "../../db/schema";
 
 /**
  * The one answer to "which event is this task on". A task an event lists is
@@ -14,26 +19,37 @@ export async function loadTaskLinks(
   db: NodePgDatabase,
   workspaceId: string,
 ): Promise<CalendarTaskLink[]> {
-  const rows = await db
+  // One row per (event, scoped task); the join replaces a jsonb scan over every event.
+  const scoped = await db
     .select({
       id: calendarEvents.id,
       title: calendarEvents.title,
-      start: calendarEvents.start,
-      taskScope: calendarEvents.taskScope,
+      start: calendarEvents.startAt,
+      taskId: calendarEventTasks.taskId,
       recurrence: calendarEvents.recurrence,
       rawRrule: calendarEvents.rawRrule,
       seriesEventId: calendarEvents.seriesEventId,
     })
-    .from(calendarEvents)
+    .from(calendarEventTasks)
+    .innerJoin(calendarEvents, eq(calendarEventTasks.eventId, calendarEvents.id))
     .where(
       and(
         eq(calendarEvents.workspaceId, workspaceId),
         eq(calendarEvents.cancelled, false),
-        sql`jsonb_array_length(${calendarEvents.taskScope}) > 0`,
       ),
     )
-    .orderBy(asc(calendarEvents.start));
-  const taskIds = [...new Set(rows.flatMap((row) => row.taskScope ?? []))];
+    .orderBy(asc(calendarEvents.startAt), asc(calendarEventTasks.position));
+  const rows = [
+    ...scoped
+      .reduce((events, row) => {
+        const event = events.get(row.id) ?? { ...row, taskScope: [] };
+        event.taskScope.push(row.taskId);
+        events.set(row.id, event);
+        return events;
+      }, new Map<string, (typeof scoped)[number] & { taskScope: string[] }>())
+      .values(),
+  ];
+  const taskIds = [...new Set(rows.flatMap((row) => row.taskScope))];
   const listed =
     taskIds.length === 0
       ? []
@@ -84,7 +100,7 @@ export async function loadTaskLinks(
       row.seriesEventId || row.recurrence || row.rawRrule,
     );
     const isMaster = !row.seriesEventId && recurring;
-    return (row.taskScope ?? []).flatMap((taskId): CalendarTaskLink[] => {
+    return row.taskScope.flatMap((taskId): CalendarTaskLink[] => {
       const seriesId = seriesOf.get(taskId) ?? null;
       const live = seriesId && running.has(seriesId) ? seriesId : null;
       const link = {

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 import { IsoDateTimeSchema } from "./iso.ts";
 
 export const SpaceSectionSchema = z.object({
@@ -13,12 +15,12 @@ export const SpaceSectionSchema = z.object({
 });
 
 export const CreateSpaceSectionBodySchema = z.object({
-  name: z.string().trim().min(1).max(80),
+  name: z.string().trim().min(1).max(TEXT_LIMITS.shortName),
 });
 
 export const UpdateSpaceSectionBodySchema = z
   .object({
-    name: z.string().trim().min(1).max(80).optional(),
+    name: z.string().trim().min(1).max(TEXT_LIMITS.shortName).optional(),
     position: z.number().int().nonnegative().optional(),
   })
   .refine((value) => value.name !== undefined || value.position !== undefined, {

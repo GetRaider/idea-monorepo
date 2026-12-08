@@ -1,11 +1,11 @@
 # Nav, execution status, and Calendar visibility
 
-| Field           | Value                                      |
-| --------------- | ------------------------------------------ |
-| Status          | Draft                                      |
-| Scope           | TDX                                        |
-| Apps / packages | todex-web, todex-api, `@repo/api`         |
-| Created         | 2026-11-04                                 |
+| Field           | Value                             |
+| --------------- | --------------------------------- |
+| Status          | Draft                             |
+| Scope           | TDX                               |
+| Apps / packages | todex-web, todex-api, `@repo/api` |
+| Created         | 2026-11-04                        |
 
 ## Problem
 

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { TEXT_LIMITS } from "./limits.ts";
+
 import { TaskPriority, TaskStatus } from "./enums.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 import { TaskRecurrenceSchema } from "./recurrence.ts";
@@ -64,7 +66,7 @@ const taskPrioritySchema = z.enum([
   TaskPriority.CRITICAL,
 ]);
 
-const outcomeSchema = z.string().trim().max(500);
+const outcomeSchema = z.string().trim().max(TEXT_LIMITS.shortText);
 
 export const TaskSchema = z.object({
   id: z.string(),
@@ -148,8 +150,8 @@ export const ListTasksQuerySchema = z
 
 export const CreateTaskBodySchema = z.object({
   spaceId: z.string().min(1),
-  summary: z.string().min(1),
-  description: z.string().optional().default(""),
+  summary: z.string().min(1).max(TEXT_LIMITS.taskSummary),
+  description: z.string().max(TEXT_LIMITS.richText).optional().default(""),
   status: taskStatusSchema.optional(),
   priority: z
     .enum([
@@ -175,8 +177,8 @@ export const CreateTaskBodySchema = z.object({
 export const UpdateTaskBodySchema = z
   .object({
   spaceId: z.string().min(1).optional(),
-  summary: z.string().min(1).optional(),
-  description: z.string().optional(),
+  summary: z.string().min(1).max(TEXT_LIMITS.taskSummary).optional(),
+  description: z.string().max(TEXT_LIMITS.richText).optional(),
   status: taskStatusSchema.optional(),
   priority: z
     .enum([

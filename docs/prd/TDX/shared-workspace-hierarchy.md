@@ -1,11 +1,11 @@
 # Todex — Shared Workspace Hierarchy & Cross-Space Relations (V1)
 
-| Field           | Value                                                    |
-| --------------- | -------------------------------------------------------- |
-| Status          | Draft                                                    |
-| Scope           | TDX                                                      |
-| Apps / packages | `apps/todex-api`, `apps/todex-web`, `@repo/api/todex`    |
-| Created         | 2026-11-02                                               |
+| Field           | Value                                                 |
+| --------------- | ----------------------------------------------------- |
+| Status          | Draft                                                 |
+| Scope           | TDX                                                   |
+| Apps / packages | `apps/todex-api`, `apps/todex-web`, `@repo/api/todex` |
+| Created         | 2026-11-02                                            |
 
 ## 1. Executive Summary
 

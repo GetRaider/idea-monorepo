@@ -13,6 +13,7 @@ describe("PreferencesService", () => {
       countersEnabled: false,
       sleepMode: "derived",
       sleepMinMinutes: 480,
+      timeZone: "UTC",
     });
   });
 
@@ -51,6 +52,7 @@ describe("PreferencesService", () => {
     await expect(service.get("user-1")).resolves.toMatchObject({
       calendarEnabled: true,
       countersEnabled: false,
+      timeZone: "UTC",
     });
   });
 
@@ -81,6 +83,7 @@ function fakeDatabase() {
                   countersEnabled: false,
                   sleepMode: "derived",
                   sleepMinMinutes: 480,
+                  timeZone: "UTC",
                   ...values,
                 };
             return [row];

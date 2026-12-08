@@ -1,33 +1,35 @@
+export { TEXT_LIMITS } from "./limits.ts";
+
 export {
-  KnowledgePropertyTypeSchema,
-  KnowledgeCellValueSchema,
-  KnowledgePropertySchema,
-  KnowledgeDatabaseDocSchema,
-  KnowledgeSortSchema,
-  KnowledgeFilterSchema,
-  KnowledgeViewSchema,
-  KnowledgeDatabaseSchema,
-  CreateKnowledgeDatabaseSchema,
-  RenameKnowledgeDatabaseSchema,
-  CreateKnowledgePropertySchema,
-  UpdateKnowledgePropertySchema,
-  KnowledgePropertyValuesSchema,
-  UpdateKnowledgeViewSchema,
-} from "./knowledge-database.ts";
+  DocDatabasePropertyTypeSchema,
+  DocDatabaseCellValueSchema,
+  DocDatabasePropertySchema,
+  DocDatabaseDocSchema,
+  DocDatabaseSortSchema,
+  DocDatabaseFilterSchema,
+  DocDatabaseViewSchema,
+  DocDatabaseSchema,
+  CreateDocDatabaseSchema,
+  RenameDocDatabaseSchema,
+  CreateDocDatabasePropertySchema,
+  UpdateDocDatabasePropertySchema,
+  DocDatabasePropertyValuesSchema,
+  UpdateDocDatabaseViewSchema,
+} from "./doc-database.ts";
 export type {
-  KnowledgePropertyType,
-  KnowledgeCellValue,
-  KnowledgeProperty,
-  KnowledgeDatabaseDoc,
-  KnowledgeView,
-  KnowledgeDatabase,
-  CreateKnowledgeDatabase,
-  RenameKnowledgeDatabase,
-  CreateKnowledgeProperty,
-  UpdateKnowledgeProperty,
-  KnowledgePropertyValues,
-  UpdateKnowledgeView,
-} from "./knowledge-database.ts";
+  DocDatabasePropertyType,
+  DocDatabaseCellValue,
+  DocDatabaseProperty,
+  DocDatabaseDoc,
+  DocDatabaseView,
+  DocDatabase,
+  CreateDocDatabase,
+  RenameDocDatabase,
+  CreateDocDatabaseProperty,
+  UpdateDocDatabaseProperty,
+  DocDatabasePropertyValues,
+  UpdateDocDatabaseView,
+} from "./doc-database.ts";
 export {
   DEFAULT_SECTION_NAME,
   DocMentionTarget,
@@ -67,6 +69,8 @@ export {
   emptyCommonDocBody,
   emptyGoalDocBody,
   readGoalDocBody,
+  storedGoalDocBody,
+  StoredGoalDocBodySchema,
 } from "./doc.ts";
 export type {
   CommonDoc,
@@ -78,6 +82,7 @@ export type {
   DocSummary,
   GoalDoc,
   GoalDocBody,
+  StoredGoalDocBody,
   ListDocsQuery,
   UpdateCommonDocBody,
   UpdateDocBody,
@@ -486,5 +491,5 @@ export type {
   TimeOverview,
   TimeOverviewQuery,
 } from "./time-overview.ts";
-export { applyKnowledgeView } from "./knowledge-query.ts";
-export type { KnowledgeViewItem } from "./knowledge-query.ts";
+export { applyDocDatabaseView } from "./knowledge-query.ts";
+export type { DocDatabaseViewItem } from "./knowledge-query.ts";

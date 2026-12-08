@@ -1,11 +1,11 @@
 # Calendar: Planned vs Actual and Space colors
 
-| Field           | Value                                      |
-| --------------- | ------------------------------------------ |
-| Status          | Draft                                      |
-| Scope           | TDX                                        |
-| Apps / packages | todex-web, todex-api, `@repo/api`          |
-| Created         | 2026-11-10                                 |
+| Field           | Value                             |
+| --------------- | --------------------------------- |
+| Status          | Draft                             |
+| Scope           | TDX                               |
+| Apps / packages | todex-web, todex-api, `@repo/api` |
+| Created         | 2026-11-10                        |
 
 ## Problem
 
@@ -180,18 +180,24 @@ Global prefix is `v1`. Workspace guard stays on these controllers.
 ```ts
 {
   sessions: Array<{
-    id: string
-    spaceId: string
-    spaceName: string
-    color: string
-    title: string | null
-    tasks: Array<{ id: string; taskKey: string; summary: string; position: number }>
-    slices: Array<{ startedAt: string; endedAt: string | null }>
-  }>
+    id: string;
+    spaceId: string;
+    spaceName: string;
+    color: string;
+    title: string | null;
+    tasks: Array<{
+      id: string;
+      taskKey: string;
+      summary: string;
+      position: number;
+    }>;
+    slices: Array<{ startedAt: string; endedAt: string | null }>;
+  }>;
 }
 ```
 
-  Include a session when any interval overlaps `[from, to)`, or when an open interval (`endedAt` null) starts before `to`. Join `spaces` on `execution_sessions.space_id`, not on `tasks.space_id`. Order tasks by `position`. Return the stored intervals; the client splits them at local midnight. One query for sessions plus one query for links and tasks. No per-session round trip.
+Include a session when any interval overlaps `[from, to)`, or when an open interval (`endedAt` null) starts before `to`. Join `spaces` on `execution_sessions.space_id`, not on `tasks.space_id`. Order tasks by `position`. Return the stored intervals; the client splits them at local midnight. One query for sessions plus one query for links and tasks. No per-session round trip.
+
 - **Shared types:** extend the zod schemas above. Add `ExecutionCalendarQuerySchema` and `ExecutionCalendarSchema` in `packages/api/src/todex/execution.ts`.
 - **Validation:** palette enum, task/space match, 15-minute timed range, title length, calendar range `from < to`.
 
@@ -228,26 +234,26 @@ Workspace membership, already enforced by `WorkspaceGuard`. No new role. A sessi
 
 ### Error handling & edge cases
 
-| Case | Behavior |
-| --- | --- |
-| Preset missing or unknown | API `400`. Picker cannot submit it. |
-| Event scope without Space | API `400`. Form disables the picker. |
-| Task from another Space | API `400`. |
-| Duplicate task in one scope | API `400`. |
-| User changes Space with tasks selected | Confirm, clear scope, then change Space. |
-| User clears Space with tasks selected | Control stays disabled. |
-| Timed range under 15 minutes from Todex | API `400`. Grid revert. |
-| Write body includes `color` on a task, event, or template | API `400`. The field is not stored and not ignored. |
-| Short event from Google | Visible. Neutral color when `spaceId` is null. |
-| Open session, task Space change | API `400`. |
-| Completed session, task Space change | Session `space_id` and Activity stay on the original Space. The task id is removed from event and template scopes. |
-| Space delete while sessions exist | `409`. Preview shows `sessionCount`. |
-| Concurrent scope edit and task move | The later transaction sees the locked `tasks.space_id` and rejects a mismatch. |
-| Pause | No slice. Empty grid. |
-| Several sessions overlap | Separate columns inside the Actual lane. |
-| Event overlaps a slice | Separate lanes in Both. In a single mode the other set is hidden. |
-| Empty range | The grid shows the time axis and no blocks. No extra empty-state panel. |
-| `localStorage` throws | Use the defaults for the session. |
+| Case                                                      | Behavior                                                                                                           |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Preset missing or unknown                                 | API `400`. Picker cannot submit it.                                                                                |
+| Event scope without Space                                 | API `400`. Form disables the picker.                                                                               |
+| Task from another Space                                   | API `400`.                                                                                                         |
+| Duplicate task in one scope                               | API `400`.                                                                                                         |
+| User changes Space with tasks selected                    | Confirm, clear scope, then change Space.                                                                           |
+| User clears Space with tasks selected                     | Control stays disabled.                                                                                            |
+| Timed range under 15 minutes from Todex                   | API `400`. Grid revert.                                                                                            |
+| Write body includes `color` on a task, event, or template | API `400`. The field is not stored and not ignored.                                                                |
+| Short event from Google                                   | Visible. Neutral color when `spaceId` is null.                                                                     |
+| Open session, task Space change                           | API `400`.                                                                                                         |
+| Completed session, task Space change                      | Session `space_id` and Activity stay on the original Space. The task id is removed from event and template scopes. |
+| Space delete while sessions exist                         | `409`. Preview shows `sessionCount`.                                                                               |
+| Concurrent scope edit and task move                       | The later transaction sees the locked `tasks.space_id` and rejects a mismatch.                                     |
+| Pause                                                     | No slice. Empty grid.                                                                                              |
+| Several sessions overlap                                  | Separate columns inside the Actual lane.                                                                           |
+| Event overlaps a slice                                    | Separate lanes in Both. In a single mode the other set is hidden.                                                  |
+| Empty range                                               | The grid shows the time axis and no blocks. No extra empty-state panel.                                            |
+| `localStorage` throws                                     | Use the defaults for the session.                                                                                  |
 
 ### Testing
 

@@ -16,7 +16,7 @@ import type {
 } from "@repo/api/todex";
 
 import { DRIZZLE_DB } from "../../db/tokens";
-import { docFolders, docs, knowledgeDatabases, spaces } from "../../db/schema";
+import { docFolders, docs, docDatabases, spaces } from "../../db/schema";
 import type { DocFolderRow } from "../../db/schema";
 import { mapDocFolder } from "../../db/mappers";
 import { moveHostedDatabases } from "../docs/docs.service";
@@ -176,13 +176,16 @@ export class DocFoldersService {
               .select({ id: docs.id })
               .from(docs)
               .innerJoin(
-                knowledgeDatabases,
-                eq(knowledgeDatabases.id, docs.databaseId),
+                docDatabases,
+                eq(docDatabases.id, docs.databaseId),
               )
-              .where(inArray(knowledgeDatabases.hostDocId, docIds));
+              .where(inArray(docDatabases.hostDocId, docIds));
       const ids = [...docIds, ...hosted.map((row) => row.id)];
+      // `entity_relations` has no foreign keys, so every delete path clears its own edges —
+      // the docs that went with the folders, and the folders themselves.
       await this.relations.deleteTouching(tx, workspaceId, [
         { type: RelationEntityType.DOC, ids },
+        { type: RelationEntityType.DOC_FOLDER, ids: folderIds },
       ]);
       if (docIds.length > 0) {
         await tx.delete(docs).where(inArray(docs.id, docIds));

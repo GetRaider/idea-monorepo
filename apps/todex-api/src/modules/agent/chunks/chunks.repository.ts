@@ -14,19 +14,12 @@ export class ChunksRepository {
     await this.db.transaction(async (tx) => {
       await tx
         .delete(agentDocuments)
-        .where(
-          and(
-            eq(agentDocuments.workspaceId, input.workspaceId),
-            eq(agentDocuments.sourceType, input.sourceType),
-            eq(agentDocuments.sourceId, input.sourceId),
-          ),
-        );
+        .where(sourceMatch(input.workspaceId, input.sourceType, input.sourceId));
       const documentId = randomUUID();
       await tx.insert(agentDocuments).values({
         id: documentId,
         workspaceId: input.workspaceId,
-        sourceType: input.sourceType,
-        sourceId: input.sourceId,
+        ...sourceColumns(input.sourceType, input.sourceId),
         title: input.title,
       });
       if (input.chunks.length === 0) return;
@@ -48,11 +41,12 @@ export class ChunksRepository {
     limit: number,
   ): Promise<RetrievedChunk[]> {
     const distance = cosineDistance(agentChunks.embedding, embedding);
-    return this.db
+    const rows = await this.db
       .select({
         title: agentDocuments.title,
         sourceType: agentDocuments.sourceType,
-        sourceId: agentDocuments.sourceId,
+        docId: agentDocuments.docId,
+        taskId: agentDocuments.taskId,
         content: agentChunks.content,
       })
       .from(agentChunks)
@@ -60,6 +54,12 @@ export class ChunksRepository {
       .where(eq(agentDocuments.workspaceId, workspaceId))
       .orderBy(distance)
       .limit(limit);
+    return rows.map((row) => ({
+      title: row.title,
+      sourceType: row.sourceType,
+      sourceId: (row.docId ?? row.taskId) as string,
+      content: row.content,
+    }));
   }
 
   async remove(
@@ -69,14 +69,30 @@ export class ChunksRepository {
   ): Promise<void> {
     await this.db
       .delete(agentDocuments)
-      .where(
-        and(
-          eq(agentDocuments.workspaceId, workspaceId),
-          eq(agentDocuments.sourceType, sourceType),
-          eq(agentDocuments.sourceId, sourceId),
-        ),
-      );
+      .where(sourceMatch(workspaceId, sourceType, sourceId));
   }
+}
+
+/** One indexed source per doc or Task, in whichever typed column its kind uses. */
+function sourceColumns(sourceType: "doc" | "task", sourceId: string) {
+  return {
+    sourceType,
+    docId: sourceType === "doc" ? sourceId : null,
+    taskId: sourceType === "task" ? sourceId : null,
+  };
+}
+
+function sourceMatch(
+  workspaceId: string,
+  sourceType: "doc" | "task",
+  sourceId: string,
+) {
+  const column = sourceType === "doc" ? agentDocuments.docId : agentDocuments.taskId;
+  return and(
+    eq(agentDocuments.workspaceId, workspaceId),
+    eq(agentDocuments.sourceType, sourceType),
+    eq(column, sourceId),
+  );
 }
 
 export interface RetrievedChunk {

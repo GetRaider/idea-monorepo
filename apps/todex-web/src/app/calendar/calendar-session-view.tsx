@@ -23,7 +23,7 @@ export function CalendarSessionView() {
   if (!session) return null;
   return (
     <SessionEditor
-      key={`${session.id}:${session.title ?? ""}`}
+      key={`${session.id}:${session.title}`}
       session={session}
       onClose={closeSession}
     />
@@ -40,7 +40,7 @@ function SessionEditor({
   const {
     actions: { updateSessionTitle },
   } = useCalendar();
-  const [title, setTitle] = useState(session.title ?? "");
+  const [title, setTitle] = useState(session.title);
   const [pending, setPending] = useState(false);
   const now = new Date();
   const timeZone = deviceTimeZone();

@@ -7,6 +7,7 @@ import { DocType } from "@repo/api/todex";
 import type { Doc, ProseDoc } from "@repo/api/todex";
 import { Button, ConfirmDialog, Spinner } from "@repo/ui";
 import { toast } from "sonner";
+import { applyDocsQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
 
 import { docsSectionClassName } from "./doc-collection";
@@ -71,11 +72,37 @@ export function DocEditor({ docId }: { docId: string }) {
   const save = useMutation({
     mutationFn: (next: DocDraft) =>
       todexClient.docs.update(docId, patchFromDraft(next)),
+    onMutate: async (next) => {
+      await queryClient.cancelQueries({ queryKey: ["docs"] });
+      const previous = queryClient.getQueriesData({ queryKey: ["docs"] });
+      queryClient.setQueriesData({ queryKey: ["docs"] }, (current) =>
+        applyDocsQueryData(current, docId, {
+          kind: "update",
+          patch: patchFromDraft(next),
+        }),
+      );
+      return { previous };
+    },
     onSuccess: (updated) => {
       queryClient.setQueryData(["docs", docId], updated);
+    },
+    onError: (_error, next, context) => {
+      context?.previous.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      toast.error("Could not save the doc");
+      const detail = context?.previous.find(
+        ([queryKey]) => queryKey[1] === docId,
+      )?.[1];
+      if (!isCommonDoc(detail)) return;
+      skipSaveRef.current = true;
+      setDraft((current) =>
+        current && sameDocDraft(current, next) ? draftFromDoc(detail) : current,
+      );
+    },
+    onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ["docs"] });
     },
-    onError: () => toast.error("Could not save the doc"),
   });
   // Serialize autosaves: a slower prior request must never overwrite a newer one.
   saveDraftRef.current = (next) => {
@@ -98,11 +125,26 @@ export function DocEditor({ docId }: { docId: string }) {
 
   const remove = useMutation({
     mutationFn: () => todexClient.docs.remove(docId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["docs"] });
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["docs"] });
+      const previous = queryClient.getQueriesData({ queryKey: ["docs"] });
+      queryClient.setQueriesData({ queryKey: ["docs"] }, (current) =>
+        applyDocsQueryData(current, docId, { kind: "delete" }),
+      );
+      return { previous };
+    },
+    onSuccess: () => {
       router.push("/knowledge");
     },
-    onError: () => toast.error("Could not delete the doc"),
+    onError: (_error, _input, context) => {
+      context?.previous.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      toast.error("Could not delete the doc");
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: ["docs"] });
+    },
   });
 
   if (docQuery.isError) {
@@ -201,6 +243,25 @@ function draftFromDoc(
     title: titleForEditing(doc.title),
     content: doc.body.content,
   };
+}
+
+function sameDocDraft(left: DocDraft, right: DocDraft) {
+  return (
+    left.title === right.title &&
+    JSON.stringify(left.content) === JSON.stringify(right.content)
+  );
+}
+
+function isCommonDoc(
+  value: unknown,
+): value is Extract<Doc, { type: typeof DocType.COMMON }> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "type" in value &&
+    value.type === DocType.COMMON &&
+    "body" in value
+  );
 }
 
 function patchFromDraft(draft: DocDraft) {

@@ -49,6 +49,7 @@ import {
 } from "./time-distribution-helpers";
 import { toast } from "sonner";
 
+import { applyCalendarQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
 
 const CalendarContext = createContext<CalendarContextValue | null>(null);
@@ -277,6 +278,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const updateEvent = useMutation({
     mutationFn: (input: { eventId: string; body: unknown }) =>
       todexClient.calendar.events.update(input.eventId, input.body),
+    onMutate: async (input) => {
+      await queryClient.cancelQueries({ queryKey: ["calendar-events"] });
+      const previous = queryClient.getQueriesData({
+        queryKey: ["calendar-events"],
+      });
+      const body = eventBody(input.body);
+      queryClient.setQueriesData({ queryKey: ["calendar-events"] }, (current) =>
+        applyCalendarQueryData(current, input.eventId, body),
+      );
+      return { previous };
+    },
     onSuccess: (event) => {
       const timeZone = deviceTimeZone();
       const today = formatWallDate(new Date(), timeZone);
@@ -296,9 +308,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           },
         });
       }
-      return invalidateEvents();
     },
-    onError: () => toast.error("Could not update the event"),
+    onError: (_error, _input, context) => {
+      context?.previous.forEach(([queryKey, data]) => {
+        queryClient.setQueryData(queryKey, data);
+      });
+      toast.error("Could not update the event");
+    },
+    onSettled: () => invalidateEvents(),
   });
   const removeEvent = useMutation({
     mutationFn: (input: {
@@ -800,6 +817,12 @@ export function useCalendar() {
   if (!value)
     throw new Error("useCalendar must be used within CalendarProvider");
   return value;
+}
+
+function eventBody(body: unknown): Record<string, unknown> {
+  return body && typeof body === "object"
+    ? (body as Record<string, unknown>)
+    : {};
 }
 
 function eventIdFromPath(pathname: string): string | null {

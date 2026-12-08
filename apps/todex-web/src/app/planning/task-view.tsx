@@ -120,6 +120,7 @@ import {
 import { collectDescendantIds } from "./task-selection";
 import { DeleteTaskDialog, type DeleteTaskScope } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
+import { useUpdateEpic } from "./use-update-epic";
 
 const SAVE_DEBOUNCE_MS = 600;
 const LG_QUERY = "(min-width: 1024px)";
@@ -457,7 +458,6 @@ function OpenedEpicBody({
   spaceName: string;
   stacked: boolean;
 }) {
-  const queryClient = useQueryClient();
   const {
     state: { tasks },
     actions: { createTask },
@@ -477,16 +477,7 @@ function OpenedEpicBody({
   const listedDone = epicTasks.filter(
     (task) => task.status === TaskStatus.DONE,
   ).length;
-  const updateEpic = useMutation({
-    mutationFn: (body: UpdateEpicBody) =>
-      todexClient.epics.update(epic.id, body),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["epic", epic.id] });
-      await queryClient.invalidateQueries({
-        queryKey: ["epics", epic.spaceId],
-      });
-    },
-  });
+  const updateEpic = useUpdateEpic();
 
   function flushPendingUpdate() {
     if (saveTimerRef.current != null) {
@@ -496,7 +487,18 @@ function OpenedEpicBody({
     const body = pendingUpdateRef.current;
     if (Object.keys(body).length === 0) return;
     pendingUpdateRef.current = {};
-    updateEpic.mutate(body);
+    const savedName = epic.name;
+    updateEpic.mutate(
+      { epicId: epic.id, body },
+      {
+        onError: () => {
+          if (!body.name) return;
+          setName((current) =>
+            current.trim() === body.name ? savedName : current,
+          );
+        },
+      },
+    );
   }
 
   function queueUpdate(body: UpdateEpicBody) {
@@ -624,7 +626,10 @@ function OpenedEpicBody({
               <Select
                 value={epic.status}
                 onValueChange={(value) =>
-                  updateEpic.mutate({ status: value as Task["status"] })
+                  updateEpic.mutate({
+                    epicId: epic.id,
+                    body: { status: value as Task["status"] },
+                  })
                 }
               >
                 <SelectTrigger
@@ -654,7 +659,10 @@ function OpenedEpicBody({
               <Select
                 value={epic.priority}
                 onValueChange={(value) =>
-                  updateEpic.mutate({ priority: value as Task["priority"] })
+                  updateEpic.mutate({
+                    epicId: epic.id,
+                    body: { priority: value as Task["priority"] },
+                  })
                 }
               >
                 <SelectTrigger
@@ -685,7 +693,7 @@ function OpenedEpicBody({
                 <Select
                   value={epic.sectionId}
                   onValueChange={(sectionId) =>
-                    updateEpic.mutate({ sectionId })
+                    updateEpic.mutate({ epicId: epic.id, body: { sectionId } })
                   }
                 >
                   <SelectTrigger className="h-8 w-full border-0 bg-transparent px-0 text-sm shadow-none">

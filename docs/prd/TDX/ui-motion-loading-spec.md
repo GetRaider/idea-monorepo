@@ -175,7 +175,7 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
 - Depends on: Slice 4
 - Acceptance: these edits reflect in the UI immediately; a forced API failure rolls back and shows a toast; unit tests for the cache updaters
 - Verify: `pnpm turbo run lint typecheck test --filter=todex-web`
-- Status: todo
+- Status: done
 
 ## PRD deviations
 

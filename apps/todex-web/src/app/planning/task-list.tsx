@@ -108,6 +108,7 @@ import {
   type NestedTask,
 } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
+import { useUpdateEpic } from "./use-update-epic";
 
 export function TaskList() {
   const {
@@ -129,6 +130,7 @@ export function TaskList() {
     },
     meta: { createInputRef, isTasksStale },
   } = useTasks();
+  const updateEpic = useUpdateEpic();
   const [showEpics, setShowEpics] = useState(true);
   const [showTasks, setShowTasks] = useState(true);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
@@ -286,14 +288,7 @@ export function TaskList() {
       const epicId = activeId.slice("epic:".length);
       const epic = epicsQuery.data?.find((item) => item.id === epicId);
       if (!epic || epic.status === drop.status) return;
-      void todexClient.epics
-        .update(epicId, { status: drop.status })
-        .then(() => {
-          void queryClient.invalidateQueries({
-            queryKey: ["epics", epic.spaceId],
-          });
-          void queryClient.invalidateQueries({ queryKey: ["epic", epicId] });
-        });
+      updateEpic.mutate({ epicId, body: { status: drop.status } });
       return;
     }
     const task = tasks.find((item) => item.id === activeId);

@@ -28,6 +28,7 @@
     "@nestjs/config": "catalog:",
     "@nestjs/core": "catalog:",
     "@nestjs/platform-express": "catalog:",
+    "@nestjs/throttler": "^6.8.0",
     "@repo/api": "workspace:*",
     "@thallesp/nestjs-better-auth": "catalog:",
     "better-auth": "catalog:",

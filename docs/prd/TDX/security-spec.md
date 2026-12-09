@@ -225,7 +225,7 @@ Slices 1 to 3 are required before the main Google account is connected. Slices 4
   - `pnpm --filter todex-api test`
   - `pnpm --filter todex-api test:e2e`
   - `pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ## Manual checklist before connecting the main account
 

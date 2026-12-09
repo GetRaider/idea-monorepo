@@ -11,7 +11,9 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { Response } from "express";
+import { Throttle } from "@nestjs/throttler";
 
+import { AGENT_ROUTE_THROTTLE } from "../../../guards/v1-throttle";
 import {
   WorkspaceGuard,
   type WorkspaceRequest,
@@ -25,6 +27,7 @@ import {
 } from "./conversations.schema";
 
 @Controller("agent/conversations")
+@Throttle(AGENT_ROUTE_THROTTLE)
 @UseGuards(WorkspaceGuard, AiEnabledGuard)
 export class ConversationsController {
   constructor(private readonly conversations: ConversationsService) {}

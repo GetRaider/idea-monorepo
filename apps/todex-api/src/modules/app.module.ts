@@ -1,11 +1,18 @@
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
 import { Logger, Module } from "@nestjs/common";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuthModule } from "@thallesp/nestjs-better-auth";
 
 import { HttpExceptionFilter } from "@repo/api/helpers/httpExceptionFilter.helper";
 
 import { auth } from "../auth";
+import {
+  skipOutsideV1,
+  v1RequestTracker,
+  V1_REQUESTS_PER_MINUTE,
+  V1_WINDOW_MS,
+} from "../guards/v1-throttle";
 import { DatabaseModule } from "../db/database.module";
 import { RedisModule } from "../db/redis.module";
 import { AgentModule } from "./agent/agent.module";
@@ -34,6 +41,11 @@ export const todexAuthModule = AuthModule.forRoot({
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot({
+      throttlers: [{ ttl: V1_WINDOW_MS, limit: V1_REQUESTS_PER_MINUTE }],
+      getTracker: v1RequestTracker,
+      skipIf: skipOutsideV1,
+    }),
     DatabaseModule,
     RedisModule,
     ContentIndexModule,
@@ -58,6 +70,10 @@ export const todexAuthModule = AuthModule.forRoot({
     {
       provide: APP_FILTER,
       useFactory: () => new HttpExceptionFilter(),
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
     },
     Logger,
   ],

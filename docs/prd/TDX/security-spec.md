@@ -210,7 +210,7 @@ Slices 1 to 3 are required before the main Google account is connected. Slices 4
   - `pnpm --filter todex-api test -- sanitize-task-html`
   - `pnpm --filter todex-web test`
   - `pnpm --filter todex-web build`
-- Status: todo
+- Status: done
 
 ### Slice 6: Agent text boundary and rate limits
 

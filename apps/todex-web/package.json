@@ -32,6 +32,8 @@
     "@tiptap/react": "3.35.1",
     "@tiptap/starter-kit": "3.35.1",
     "better-auth": "catalog:",
+    "isomorphic-dompurify": "^4.10.0",
+    "jsdom": "31.0.1",
     "lucide-react": "^0.511.0",
     "next": "catalog:",
     "react": "catalog:",

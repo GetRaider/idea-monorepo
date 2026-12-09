@@ -117,6 +117,7 @@ export const auth = betterAuth({
     mcpTokenPlugin(),
   ],
   account: {
+    encryptOAuthTokens: true,
     accountLinking: {
       trustedProviders: ["google"],
     },

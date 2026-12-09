@@ -14,7 +14,7 @@ import {
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 
-import { env } from "../../env/env";
+import { auth } from "../../auth";
 import { accounts, users } from "../../db/auth-schema";
 import { mapCalendarEvent } from "../../db/mappers";
 import {
@@ -73,6 +73,30 @@ export class GoogleCalendarService {
   }
 
   async disconnect(userId: string) {
+    try {
+      const token = await this.accessToken(userId);
+      const response = await httpClient.post({
+        url: "https://oauth2.googleapis.com/revoke",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({ token }).toString(),
+      });
+      if (response.status >= 400) {
+        this.logger.warn(`Google revoke failed (${response.status})`);
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Google revoke failed";
+      this.logger.warn(message);
+    }
+    await this.db
+      .update(accounts)
+      .set({
+        accessToken: null,
+        refreshToken: null,
+        accessTokenExpiresAt: null,
+        scope: null,
+        updatedAt: new Date(),
+      })
+      .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "google")));
     await this.db
       .update(googleCalendarIntegrations)
       .set({ enabled: false, syncToken: null, updatedAt: new Date() })
@@ -88,7 +112,7 @@ export class GoogleCalendarService {
     }
     const integration = await this.ensureIntegration(userId);
     try {
-      const token = await this.accessToken(account);
+      const token = await this.accessToken(userId);
       const email = await this.selfEmail(userId, token);
       await this.pullChanges(
         token,
@@ -142,7 +166,7 @@ export class GoogleCalendarService {
       if (!status.enabled || status.needsConsent) return { changed: 0 };
       const account = await this.googleAccount(userId);
       if (!account || !hasCalendarScope(account.scope)) return { changed: 0 };
-      const token = await this.accessToken(account);
+      const token = await this.accessToken(userId);
       const integration = await this.ensureIntegration(userId);
       const changed = await this.pullChanges(
         token,
@@ -195,7 +219,7 @@ export class GoogleCalendarService {
     try {
       const account = await this.googleAccount(userId);
       if (!account) return;
-      const token = await this.accessToken(account);
+      const token = await this.accessToken(userId);
       const email = await this.selfEmail(userId, token);
       const integration = await this.ensureIntegration(userId);
       await this.pushRow(
@@ -383,7 +407,7 @@ export class GoogleCalendarService {
       if (!status.enabled || status.needsConsent) return;
       const account = await this.googleAccount(userId);
       if (!account) return;
-      const token = await this.accessToken(account);
+      const token = await this.accessToken(userId);
       const integration = await this.ensureIntegration(userId);
       await this.syncTaskMirrors(
         token,
@@ -750,7 +774,7 @@ export class GoogleCalendarService {
     if (!status.enabled || status.needsConsent || !row.organizerSelf) return;
     const account = await this.googleAccount(userId);
     if (!account) return;
-    const token = await this.accessToken(account);
+    const token = await this.accessToken(userId);
     const integration = await this.ensureIntegration(userId);
     const targetId = await this.googleIdForRow(workspaceId, row);
     if (!targetId) return;
@@ -1020,53 +1044,32 @@ export class GoogleCalendarService {
     return user.email;
   }
 
-  private async accessToken(account: {
-    id: string;
-    accessToken: string | null;
-    refreshToken: string | null;
-    accessTokenExpiresAt: Date | null;
-  }) {
-    if (
-      account.accessToken &&
-      account.accessTokenExpiresAt &&
-      account.accessTokenExpiresAt.getTime() > Date.now() + 60_000
-    ) {
-      return account.accessToken;
-    }
-    if (!account.refreshToken) {
+  private async accessToken(userId: string) {
+    const account = await this.googleAccount(userId);
+    if (!account) {
       throw new ForbiddenException("Reconnect Google to allow calendar access");
     }
-    const body = new URLSearchParams({
-      client_id: env.google.clientId,
-      client_secret: env.google.clientSecret,
-      refresh_token: account.refreshToken,
-      grant_type: "refresh_token",
-    });
-    const response = await httpClient.post<{
-      access_token?: string;
-      expires_in?: number;
-      error?: string;
-    }>({
-      url: "https://oauth2.googleapis.com/token",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: body.toString(),
-    });
-    if (response.status >= 400 || !response.data.access_token) {
+    try {
+      const tokens: unknown = await auth.api.getAccessToken({
+        body: { accountId: account.id, userId },
+      });
+      return readAccessToken(tokens);
+    } catch (error) {
+      if (error instanceof ForbiddenException) throw error;
       throw new ForbiddenException("Reconnect Google to allow calendar access");
     }
-    const expiresAt = new Date(
-      Date.now() + (response.data.expires_in ?? 3600) * 1000,
-    );
-    await this.db
-      .update(accounts)
-      .set({
-        accessToken: response.data.access_token,
-        accessTokenExpiresAt: expiresAt,
-        updatedAt: new Date(),
-      })
-      .where(eq(accounts.id, account.id));
-    return response.data.access_token;
   }
+}
+
+function readAccessToken(tokens: unknown): string {
+  if (!tokens || typeof tokens !== "object" || !("accessToken" in tokens)) {
+    throw new ForbiddenException("Reconnect Google to allow calendar access");
+  }
+  const accessToken = tokens.accessToken;
+  if (typeof accessToken !== "string" || accessToken.length === 0) {
+    throw new ForbiddenException("Reconnect Google to allow calendar access");
+  }
+  return accessToken;
 }
 
 function hasCalendarScope(scope: string | null): boolean {

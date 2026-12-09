@@ -55,7 +55,7 @@ Rejected:
 - `src/auth.ts`: `account.encryptOAuthTokens: true`; cookie `sameSite` from `env.auth.cookieSameSite`; `useSecureCookies` follows `https://` of `API_BASE_URL`.
 - `src/env/env.ts`: new `AUTH_COOKIE_SAMESITE` (`lax` | `none`, default `lax`); exported `assertProductionConfig`, called next to `assertDevLoginConfig`.
 - `src/modules/calendar/google-calendar.service.ts`:
-  - `accessToken(account)` becomes `accessToken(userId)` and calls `auth.api.getAccessToken({ body: { providerId: "google", userId } })`. Any failure maps to the current `ForbiddenException("Reconnect Google to allow calendar access")`.
+  - `accessToken(account)` becomes `accessToken(userId)` and calls `auth.api.getAccessToken({ body: { accountId, userId } })` for that user's Google account. `@better-auth/1.7.29` has no `providerId` selector on this endpoint. Any failure maps to the current `ForbiddenException("Reconnect Google to allow calendar access")`.
   - Remove the manual refresh (`oauth2.googleapis.com/token`) and its `env.google.*` use. Update every caller (`sync`, `pull`, `pushEvent`, `pushTask`, `removeEvent`).
   - `disconnect(userId)`: get an access token, POST `https://oauth2.googleapis.com/revoke` with `token=<access token>` (Google revokes the paired refresh token too), then set `accessToken`, `refreshToken`, `accessTokenExpiresAt`, `scope` to `null` on the Google `accounts` row and disable the integration as today. Revoke failure is logged and does not block clearing.
 - `docker-compose.yml`: `127.0.0.1:5434:5432` and `127.0.0.1:6379:6379`; comment that the file is dev-only.
@@ -166,7 +166,7 @@ Slices 1 to 3 are required before the main Google account is connected. Slices 4
   - `pnpm --filter todex-api lint`
   - `pnpm verify:affected --build`
   - Manual: sign out and in with Google, then `select left(access_token, 6), left(refresh_token, 6) from accounts where provider_id = 'google'` shows neither `ya29.` nor `1//`; sync works; Disconnect then removes Todex from `myaccount.google.com/connections` (or it no longer lists calendar access).
-- Status: todo
+- Status: done
 
 ### Slice 3: Production boots only with safe config
 

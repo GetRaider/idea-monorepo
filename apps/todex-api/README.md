@@ -157,3 +157,16 @@ Tools:
 ```
 
 Completion is a separate `update_task` with `{ "taskId": "…", "status": "done" }`.
+
+## Production checklist
+
+Do this before connecting the main Google account. `NODE_ENV=production` refuses to boot with the example secret, a non-https URL, an empty allowlist, or a database URL that contains `:password@`.
+
+- Create a separate production OAuth client in Google Cloud. Authorized redirect: `https://<api-host>/api/auth/callback/google`. Set the consent screen to "In production" (in "Testing", refresh tokens expire after 7 days). Expect an "unverified app" warning.
+- Set `NODE_ENV=production`, leave `TODEX_DEV_LOGIN` unset, set `TODEX_ALLOWED_EMAILS` to your own address only, and set a fresh `BETTER_AUTH_SECRET` of at least 32 characters.
+- Put the web app and the API on one registrable domain and keep `AUTH_COOKIE_SAMESITE=lax`.
+- Keep Postgres and Redis off the public internet.
+- Turn on a passkey or 2FA for the Google account and for the hosting account.
+- Run `gitleaks detect` over the full history before the first deploy.
+- After the first production login, check that the Google tokens are encrypted: `select left(access_token, 6), left(refresh_token, 6) from accounts where provider_id = 'google'` shows neither `ya29.` nor `1//`.
+- Keep the waitlist Apps Script on the second Google account.

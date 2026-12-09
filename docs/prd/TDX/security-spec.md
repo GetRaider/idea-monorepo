@@ -181,7 +181,7 @@ Slices 1 to 3 are required before the main Google account is connected. Slices 4
   - `pnpm --filter todex-api test -- production-config`
   - `NODE_ENV=production BETTER_AUTH_SECRET=replace-with-a-long-random-secret pnpm --filter todex-api prod` exits non-zero with the rule's message.
   - `pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 4: MCP consent shows who is asking
 

@@ -25,16 +25,19 @@ import { PreferencesModule } from "./preferences/preferences.module";
 import { TasksModule } from "./tasks/tasks.module";
 import { WorkspaceModule } from "./workspace/workspace.module";
 
+export const todexAuthModule = AuthModule.forRoot({
+  auth,
+  disableTrustedOriginsCors: true,
+  bodyParser: { urlencoded: { enabled: false } },
+});
+
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     DatabaseModule,
     RedisModule,
     ContentIndexModule,
-    AuthModule.forRoot({
-      auth,
-      disableTrustedOriginsCors: true,
-    }),
+    todexAuthModule,
     WorkspaceModule,
     FoldersModule,
     RelationsModule,

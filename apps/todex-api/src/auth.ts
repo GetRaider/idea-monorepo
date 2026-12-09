@@ -26,7 +26,7 @@ import { ensureOwnerWorkspace } from "./db/ensure-workspace";
 import { env } from "./env/env";
 import { mcpTokenPlugin } from "./mcp-token.plugin";
 
-const crossSiteSession = env.api.baseUrl.startsWith("https://");
+const secureCookies = env.api.baseUrl.startsWith("https://");
 
 export const MCP_RESOURCE = `${env.api.baseUrl}/mcp`;
 
@@ -59,20 +59,20 @@ export const auth = betterAuth({
   },
   disabledPaths: ["/token"],
   advanced: {
-    useSecureCookies: crossSiteSession,
+    useSecureCookies: secureCookies,
     cookiePrefix: "better-auth",
     cookies: {
       session_token: {
         attributes: {
-          sameSite: crossSiteSession ? "none" : "lax",
-          secure: crossSiteSession,
+          sameSite: env.auth.cookieSameSite,
+          secure: secureCookies,
           httpOnly: true,
         },
       },
       session_data: {
         attributes: {
-          sameSite: crossSiteSession ? "none" : "lax",
-          secure: crossSiteSession,
+          sameSite: env.auth.cookieSameSite,
+          secure: secureCookies,
           httpOnly: true,
         },
       },

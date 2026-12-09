@@ -11,6 +11,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(1),
+  AUTH_COOKIE_SAMESITE: z.enum(["lax", "none"]).optional().default("lax"),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().min(1).optional().default("redis://localhost:6379"),
   AI_MODEL: z.string().min(1).optional().default("llama3.1:8b"),
@@ -69,6 +70,7 @@ export const env = {
   },
   auth: {
     secret: parsedEnv.BETTER_AUTH_SECRET,
+    cookieSameSite: parsedEnv.AUTH_COOKIE_SAMESITE,
     devLogin: parsedEnv.TODEX_DEV_LOGIN === true,
     devPassword: parsedEnv.TODEX_DEV_PASSWORD ?? "",
     allowedEmails: parseAllowedEmails(parsedEnv.TODEX_ALLOWED_EMAILS),

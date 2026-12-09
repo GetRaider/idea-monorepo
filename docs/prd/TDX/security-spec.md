@@ -195,7 +195,7 @@ Slices 1 to 3 are required before the main Google account is connected. Slices 4
   - `pnpm --filter todex-web test -- describe-redirect`
   - `pnpm --filter todex-web lint`
   - `pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 5: Task HTML is sanitized again at render
 

@@ -21,10 +21,10 @@ import { randomUUID } from "crypto";
 import {
   closeOpenIntervals,
   DocType,
-  formatOccurrenceLocalKey,
   hasOpenInterval,
   sumIntervalSeconds,
   TaskStatus,
+  TEXT_LIMITS,
 } from "@repo/api/todex";
 
 import { assertNoLiveLifecycleLock } from "../tasks/task-lifecycle";
@@ -53,7 +53,6 @@ import {
   executionSessionTasks,
   spaces,
   tasks,
-  userPreferences,
 } from "../../db/schema";
 import type {
   ExecutionSessionRow,
@@ -173,7 +172,7 @@ export class ExecutionService {
         id: sessionId,
         workspaceId,
         spaceId,
-        title: await this.defaultSessionTitle(tx, userId, spaceId, now),
+        title: await this.defaultSessionTitle(tx, spaceId, taskIds),
         startedAt: now,
         executorType: "human",
         createdAt: now,
@@ -497,7 +496,7 @@ export class ExecutionService {
         await tx
           .update(executionSessions)
           .set({
-            title: await this.sessionTitle(tx, userId, row, body.title),
+            title: await this.sessionTitle(tx, row, body.title),
             updatedAt: new Date(),
           })
           .where(eq(executionSessions.id, row.id));
@@ -594,7 +593,7 @@ export class ExecutionService {
           endedAt: ended,
           durationSeconds: duration,
           ...(body.title !== undefined
-            ? { title: await this.sessionTitle(tx, userId, row, body.title) }
+            ? { title: await this.sessionTitle(tx, row, body.title) }
             : {}),
           updatedAt: new Date(),
         })
@@ -769,45 +768,47 @@ export class ExecutionService {
   /** An empty title is not stored; the session falls back to its derived one. */
   private async sessionTitle(
     db: ExecutionDb,
-    userId: string,
-    session: { spaceId: string; startedAt: Date },
+    session: { id: string; spaceId: string },
     requested: string,
   ) {
     const trimmed = requested.trim();
     if (trimmed.length > 0) return trimmed;
+    const links = await this.sessionLinks(db, session.id);
     return this.defaultSessionTitle(
       db,
-      userId,
       session.spaceId,
-      session.startedAt,
+      links.map((link) => link.taskId),
     );
   }
 
-  /**
-   * A session always has a title. The web app used to make one up per render, so two clients
-   * disagreed and nothing else could read it; it is derived once, here, in the user's own zone.
-   */
+  /** A session always has a title, derived once from the Space and the tasks that started it. */
   private async defaultSessionTitle(
     db: ExecutionDb,
-    userId: string,
     spaceId: string,
-    startedAt: Date,
+    taskIds: readonly string[],
   ) {
     const [space] = await db
       .select({ name: spaces.name })
       .from(spaces)
       .where(eq(spaces.id, spaceId))
       .limit(1);
-    const [preferences] = await db
-      .select({ timeZone: userPreferences.timeZone })
-      .from(userPreferences)
-      .where(eq(userPreferences.userId, userId))
-      .limit(1);
-    const when = formatOccurrenceLocalKey(
-      startedAt,
-      preferences?.timeZone ?? "UTC",
-    ).replace("T", " ");
-    return space ? `${space.name} · ${when}` : when;
+    return formatExecutionSessionTitle(
+      space?.name ?? null,
+      await this.taskKeysInOrder(db, taskIds),
+    );
+  }
+
+  private async taskKeysInOrder(db: ExecutionDb, taskIds: readonly string[]) {
+    if (taskIds.length === 0) return [];
+    const rows = await db
+      .select({ id: tasks.id, taskKey: tasks.taskKey })
+      .from(tasks)
+      .where(inArray(tasks.id, [...taskIds]));
+    const keyById = new Map(rows.map((row) => [row.id, row.taskKey]));
+    return taskIds.flatMap((taskId) => {
+      const taskKey = keyById.get(taskId);
+      return taskKey ? [taskKey] : [];
+    });
   }
 
   private async queue(db: ExecutionDb, workspaceId: string) {
@@ -1151,6 +1152,28 @@ export function isTitleOnlySessionUpdate(body: UpdateExecutionSessionBody) {
   return (
     body.title !== undefined && body.startedAt == null && body.endedAt == null
   );
+}
+
+export function formatExecutionSessionTitle(
+  spaceName: string | null,
+  taskKeys: readonly string[],
+) {
+  const name = spaceName?.trim() || "Execution";
+  const keys = taskKeys.map((taskKey) => taskKey.trim()).filter(Boolean);
+  if (keys.length === 0) return clipSessionTitle(name);
+  for (let count = keys.length; count >= 1; count -= 1) {
+    const hidden = keys.length - count;
+    const listed = keys.slice(0, count).join(", ");
+    const body = hidden > 0 ? `${listed}, +${hidden}` : listed;
+    const title = `${name} (${body})`;
+    if (title.length <= TEXT_LIMITS.name) return title;
+  }
+  return clipSessionTitle(`${name} (+${keys.length})`);
+}
+
+function clipSessionTitle(title: string) {
+  if (title.length <= TEXT_LIMITS.name) return title;
+  return `${title.slice(0, TEXT_LIMITS.name - 1)}…`;
 }
 
 export function normalizeSessionTitle(title: string) {

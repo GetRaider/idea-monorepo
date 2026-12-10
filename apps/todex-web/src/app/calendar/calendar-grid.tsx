@@ -231,7 +231,10 @@ export function CalendarGrid() {
 
   useEffect(() => {
     if (!focusRequest) return;
-    calendarRef.current?.getApi().gotoDate(focusRequest.date);
+    const date = focusRequest.date;
+    return afterCommit(() => {
+      calendarRef.current?.getApi().gotoDate(date);
+    });
   }, [focusRequest]);
 
   const modeRef = useRef(mode);
@@ -248,11 +251,14 @@ export function CalendarGrid() {
   }, []);
 
   useEffect(() => {
-    const api = calendarRef.current?.getApi();
-    if (!api || !preferencesReady) return;
+    if (!preferencesReady) return;
     const view = CALENDAR_VIEW_BY_DAY_COUNT[dayCount];
-    if (!view || api.view.type === view) return;
-    api.changeView(view);
+    if (!view) return;
+    return afterCommit(() => {
+      const api = calendarRef.current?.getApi();
+      if (!api || api.view.type === view) return;
+      api.changeView(view);
+    });
   }, [dayCount, preferencesReady]);
 
   useEffect(() => {
@@ -1253,6 +1259,16 @@ async function resizeBlock(
   } catch {
     arg.revert();
   }
+}
+
+function afterCommit(call: () => void): () => void {
+  let cancelled = false;
+  queueMicrotask(() => {
+    if (!cancelled) call();
+  });
+  return () => {
+    cancelled = true;
+  };
 }
 
 function rememberRange(

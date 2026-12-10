@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   decideNavigation,
+  isDesktopBrowserSignIn,
   isGoogleSignInUrl,
   isStackRetry,
   isStatusDocument,
@@ -21,6 +22,33 @@ describe("navigation policy", () => {
     expect(
       decideNavigation("http://localhost:8091/health", allowedOrigins),
     ).toBe("allow");
+  });
+
+  it("recognizes the desktop sign-in page on the web origin", () => {
+    expect(
+      isDesktopBrowserSignIn(
+        "http://localhost:3002/desktop-sign-in",
+        "http://localhost:3002",
+      ),
+    ).toBe(true);
+    expect(
+      isDesktopBrowserSignIn(
+        "http://localhost:3002/desktop-sign-in?next=1",
+        "http://localhost:3002",
+      ),
+    ).toBe(true);
+    expect(
+      isDesktopBrowserSignIn(
+        "http://localhost:8091/desktop-sign-in",
+        "http://localhost:3002",
+      ),
+    ).toBe(false);
+    expect(
+      isDesktopBrowserSignIn(
+        "http://localhost:3002/sign-in",
+        "http://localhost:3002",
+      ),
+    ).toBe(false);
   });
 
   it("sends Google sign-in to the system browser", () => {

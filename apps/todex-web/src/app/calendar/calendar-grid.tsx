@@ -46,7 +46,7 @@ import {
 } from "./calendar-clipboard";
 import { CalendarContextMenu } from "./calendar-context-menu";
 import { PopupExit } from "./calendar-panel-ui";
-import { deviceTimeZone } from "./calendar-datetime";
+import { deviceTimeZone, fullCalendarEventBounds } from "./calendar-datetime";
 import {
   ensureTimegridOverlapLayoutObserver,
   overlapStamp,
@@ -664,8 +664,12 @@ export function CalendarGrid() {
           events={blocks.map((block) => ({
             id: block.key,
             title: block.title,
-            start: block.start,
-            end: block.end,
+            ...fullCalendarEventBounds(
+              block.start,
+              block.end,
+              block.allDay,
+              timeZone,
+            ),
             allDay: block.allDay,
             backgroundColor: "transparent",
             borderColor: "transparent",

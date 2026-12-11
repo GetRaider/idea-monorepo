@@ -87,7 +87,8 @@
   position: relative;
 }
 
-.todex-calendar[data-calendar-mode="both"] .fc-timegrid-col:not(.fc-timegrid-axis)::before,
+.todex-calendar[data-calendar-mode="both"]
+  .fc-timegrid-col:not(.fc-timegrid-axis)::before,
 .todex-calendar[data-calendar-mode="both"] .fc-daygrid-day::before {
   content: "";
   position: absolute;
@@ -269,7 +270,16 @@
   overflow: hidden !important;
   background: transparent;
   box-shadow: none;
+}
+
+/* Timed blocks have a harness height. All-day blocks do not, and size
+   containment would collapse them to an empty row. */
+.todex-calendar .fc-timegrid-event {
   container-type: size;
+}
+
+.todex-calendar .fc-daygrid-event {
+  min-height: 1.125rem;
 }
 
 /* Room between stacked and side-by-side events. */
@@ -280,13 +290,18 @@
 }
 
 /* 15 and 30 minute chips: icon and text centred on the block. */
-.todex-calendar .fc-event-main > .fc-event-main-frame.todex-cal-event-inner.todex-cal-short {
+.todex-calendar
+  .fc-event-main
+  > .fc-event-main-frame.todex-cal-event-inner.todex-cal-short {
   align-items: center;
   padding-block: 0;
 }
 
-.todex-calendar .todex-cal-event-inner {
+.todex-calendar .fc-timegrid-event .todex-cal-event-inner {
   height: 100%;
+}
+
+.todex-calendar .todex-cal-event-inner {
   min-height: 0;
   background: color-mix(
     in srgb,
@@ -341,7 +356,12 @@
 
 /* Declined: no fill, dashed outline in the event's colour, struck-through text. */
 .todex-calendar .fc-event.todex-cal-rsvp-no {
-  border: 1px dashed color-mix(in srgb, var(--todex-block-color, var(--foreground)) 70%, transparent) !important;
+  border: 1px dashed
+    color-mix(
+      in srgb,
+      var(--todex-block-color, var(--foreground)) 70%,
+      transparent
+    ) !important;
 }
 
 .todex-calendar .todex-cal-rsvp-no .todex-cal-event-inner {
@@ -392,7 +412,12 @@
   pointer-events: none;
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--todex-block-color, var(--foreground)) 22%, transparent) 0 4px,
+    color-mix(
+        in srgb,
+        var(--todex-block-color, var(--foreground)) 22%,
+        transparent
+      )
+      0 4px,
     transparent 4px 8px
   ) !important;
 }
@@ -437,7 +462,13 @@
 .todex-calendar .fc-event.todex-cal-selected {
   z-index: 6;
   filter: brightness(1.45) saturate(1.15);
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--todex-block-color, var(--foreground)) 80%, transparent),
+  box-shadow:
+    0 0 0 1px
+      color-mix(
+        in srgb,
+        var(--todex-block-color, var(--foreground)) 80%,
+        transparent
+      ),
     0 4px 14px color-mix(in srgb, var(--background) 60%, transparent);
 }
 

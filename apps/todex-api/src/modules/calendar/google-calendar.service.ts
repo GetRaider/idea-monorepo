@@ -51,6 +51,8 @@ export class GoogleCalendarService {
   private readonly logger = new Logger(GoogleCalendarService.name);
   /** Users with a background pull in flight on this instance. */
   private readonly pulling = new Set<string>();
+  /** Users whose connect/sync mirror is still pushing to Google. */
+  private readonly syncing = new Set<string>();
   /** Google account address per user, read once from the primary calendar. */
   private readonly googleEmails = new Map<string, string>();
 
@@ -105,12 +107,15 @@ export class GoogleCalendarService {
   }
 
   async sync(userId: string, workspaceId: string) {
+    if (this.syncing.has(userId)) return this.status(userId);
     const account = await this.googleAccount(userId);
     if (!account) throw new BadRequestException("Sign in with Google first");
     if (!hasCalendarScope(account.scope)) {
       throw new ForbiddenException("Reconnect Google to allow calendar access");
     }
     const integration = await this.ensureIntegration(userId);
+    this.syncing.add(userId);
+    let handedOff = false;
     try {
       const token = await this.accessToken(userId);
       const email = await this.selfEmail(userId, token);
@@ -121,21 +126,17 @@ export class GoogleCalendarService {
         userId,
         workspaceId,
       );
-      await this.pushUnlinked(
+      handedOff = true;
+      void this.mirrorToGoogle(
         token,
         integration.calendarId,
         email,
         workspaceId,
+        userId,
       );
-      await this.refreshOwnEvents(
-        token,
-        integration.calendarId,
-        email,
-        workspaceId,
-      );
-      await this.pushScheduledTasks(token, integration.calendarId, workspaceId);
-      return this.status(userId);
+      return await this.status(userId);
     } catch (error) {
+      if (!handedOff) this.syncing.delete(userId);
       const message =
         error instanceof Error ? error.message : "Google sync failed";
       await this.db
@@ -150,6 +151,30 @@ export class GoogleCalendarService {
       }
       this.logger.error(message);
       throw new BadRequestException(message);
+    }
+  }
+
+  private async mirrorToGoogle(
+    token: string,
+    calendarId: string,
+    email: string,
+    workspaceId: string,
+    userId: string,
+  ) {
+    try {
+      await this.pushUnlinked(token, calendarId, email, workspaceId);
+      await this.refreshOwnEvents(token, calendarId, email, workspaceId);
+      await this.pushScheduledTasks(token, calendarId, workspaceId);
+    } catch (error) {
+      const message =
+        error instanceof Error ? error.message : "Google sync failed";
+      this.logger.warn(message);
+      await this.db
+        .update(googleCalendarIntegrations)
+        .set({ lastError: message, updatedAt: new Date() })
+        .where(eq(googleCalendarIntegrations.userId, userId));
+    } finally {
+      this.syncing.delete(userId);
     }
   }
 

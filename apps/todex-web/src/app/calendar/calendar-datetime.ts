@@ -1,3 +1,5 @@
+import { formatWallDate } from "@repo/api/todex";
+
 export function toInputValue(iso: string, allDay: boolean): string {
   const date = new Date(iso);
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -35,6 +37,20 @@ export function withAllDay(startIso: string, endIso: string, allDay: boolean) {
     end.setHours(10, 0, 0, 0);
   }
   return { start: start.toISOString(), end: end.toISOString() };
+}
+
+/** All-day events are date-only. A UTC instant would land on the previous day. */
+export function fullCalendarEventBounds(
+  start: Date,
+  end: Date,
+  allDay: boolean,
+  timeZone: string,
+) {
+  if (!allDay) return { start, end };
+  return {
+    start: formatWallDate(start, timeZone),
+    end: formatWallDate(end, timeZone),
+  };
 }
 
 export function deviceTimeZone(): string {

@@ -1,6 +1,22 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDurationLabel } from "./calendar-datetime";
+import {
+  formatDurationLabel,
+  fullCalendarEventBounds,
+} from "./calendar-datetime";
+
+describe("fullCalendarEventBounds", () => {
+  it("uses the wall dates for an all-day event", () => {
+    expect(
+      fullCalendarEventBounds(
+        new Date("2026-12-10T23:00:00.000Z"),
+        new Date("2026-12-11T23:00:00.000Z"),
+        true,
+        "Europe/Warsaw",
+      ),
+    ).toEqual({ start: "2026-12-11", end: "2026-12-12" });
+  });
+});
 
 describe("formatDurationLabel", () => {
   it("shows minutes, hours, or both", () => {

@@ -11,8 +11,10 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import type { Response } from "express";
+import { Throttle } from "@nestjs/throttler";
 import { z } from "zod";
 
+import { AGENT_ROUTE_THROTTLE } from "../../../guards/v1-throttle";
 import {
   WorkspaceGuard,
   type WorkspaceRequest,
@@ -27,6 +29,7 @@ const ConfirmationSchema = z.object({
 });
 
 @Controller("agent/jobs")
+@Throttle(AGENT_ROUTE_THROTTLE)
 @UseGuards(WorkspaceGuard, AiEnabledGuard)
 export class JobsController {
   constructor(

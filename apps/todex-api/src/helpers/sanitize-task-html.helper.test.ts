@@ -30,10 +30,22 @@ describe("sanitizeTaskHtml", () => {
     expect(sanitizeTaskHtml(html)).toBe(html);
   });
 
-  it("keeps mention links", () => {
-    const html =
-      '<p>See <a href="/docs/doc-1" data-target-type="doc" data-target-id="doc-1" data-label="Launch">@Launch</a></p>';
-    expect(sanitizeTaskHtml(html)).toBe(html);
+  it("keeps mention links and forces a safe rel", () => {
+    expect(
+      sanitizeTaskHtml(
+        '<p>See <a href="/docs/doc-1" data-target-type="doc" data-target-id="doc-1" data-label="Launch">@Launch</a></p>',
+      ),
+    ).toBe(
+      '<p>See <a href="/docs/doc-1" data-target-type="doc" data-target-id="doc-1" data-label="Launch" rel="noopener noreferrer">@Launch</a></p>',
+    );
+  });
+
+  it("adds rel to blank-target links", () => {
+    expect(
+      sanitizeTaskHtml('<a href="https://x.test" target="_blank">x</a>'),
+    ).toBe(
+      '<a href="https://x.test" target="_blank" rel="noopener noreferrer">x</a>',
+    );
   });
 
   it("keeps TipTap list and checklist markup", () => {

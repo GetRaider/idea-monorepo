@@ -17,6 +17,7 @@ import {
 } from "./calendar-panel-ui";
 import { DeleteTaskDialog } from "../planning/delete-task-dialog";
 import { TaskFieldRows } from "./calendar-task-card";
+import { sanitizeTaskDescription } from "./calendar-task-description";
 import { taskPatch, type TaskDraft } from "./calendar-task-helpers";
 
 /** Full view of a task opened from the calendar: the event panel's layout with task fields. */
@@ -134,7 +135,9 @@ function TaskEditor({ task }: { task: Task }) {
           {task.description.trim() ? (
             <div
               className="text-sm leading-relaxed [&_p]:my-1"
-              dangerouslySetInnerHTML={{ __html: task.description }}
+              dangerouslySetInnerHTML={{
+                __html: sanitizeTaskDescription(task.description),
+              }}
             />
           ) : (
             <p className="text-sm text-muted-foreground">No description</p>

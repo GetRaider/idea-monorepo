@@ -4,6 +4,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { AppModule } from "./modules/app.module";
 import { env } from "./env/env";
+import { crossSiteGuard } from "./guards/cross-site-guard";
 import { seedDevUsers } from "./dev-users";
 import {
   authorizationServerMetadata,
@@ -22,6 +23,7 @@ async function bootstrap() {
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],
   });
+  app.use(crossSiteGuard(new URL(env.web.baseUrl).origin));
 
   app.use(async (req: IncomingMessage & { path?: string; url?: string }, res: ServerResponse, next: (error?: unknown) => void) => {
     const path = req.url?.split("?")[0] ?? "";

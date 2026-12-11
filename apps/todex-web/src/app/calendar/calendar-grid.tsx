@@ -46,7 +46,7 @@ import {
 } from "./calendar-clipboard";
 import { CalendarContextMenu } from "./calendar-context-menu";
 import { PopupExit } from "./calendar-panel-ui";
-import { deviceTimeZone } from "./calendar-datetime";
+import { deviceTimeZone, fullCalendarEventBounds } from "./calendar-datetime";
 import {
   ensureTimegridOverlapLayoutObserver,
   overlapStamp,
@@ -231,7 +231,10 @@ export function CalendarGrid() {
 
   useEffect(() => {
     if (!focusRequest) return;
-    calendarRef.current?.getApi().gotoDate(focusRequest.date);
+    const date = focusRequest.date;
+    return afterCommit(() => {
+      calendarRef.current?.getApi().gotoDate(date);
+    });
   }, [focusRequest]);
 
   const modeRef = useRef(mode);
@@ -248,11 +251,14 @@ export function CalendarGrid() {
   }, []);
 
   useEffect(() => {
-    const api = calendarRef.current?.getApi();
-    if (!api || !preferencesReady) return;
+    if (!preferencesReady) return;
     const view = CALENDAR_VIEW_BY_DAY_COUNT[dayCount];
-    if (!view || api.view.type === view) return;
-    api.changeView(view);
+    if (!view) return;
+    return afterCommit(() => {
+      const api = calendarRef.current?.getApi();
+      if (!api || api.view.type === view) return;
+      api.changeView(view);
+    });
   }, [dayCount, preferencesReady]);
 
   useEffect(() => {
@@ -658,8 +664,12 @@ export function CalendarGrid() {
           events={blocks.map((block) => ({
             id: block.key,
             title: block.title,
-            start: block.start,
-            end: block.end,
+            ...fullCalendarEventBounds(
+              block.start,
+              block.end,
+              block.allDay,
+              timeZone,
+            ),
             allDay: block.allDay,
             backgroundColor: "transparent",
             borderColor: "transparent",
@@ -1253,6 +1263,16 @@ async function resizeBlock(
   } catch {
     arg.revert();
   }
+}
+
+function afterCommit(call: () => void): () => void {
+  let cancelled = false;
+  queueMicrotask(() => {
+    if (!cancelled) call();
+  });
+  return () => {
+    cancelled = true;
+  };
 }
 
 function rememberRange(

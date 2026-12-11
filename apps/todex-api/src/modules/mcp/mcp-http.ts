@@ -19,6 +19,7 @@ import { KnowledgeSearch } from "./knowledge-search";
 import { KnowledgeToolHandler } from "../agent/tools/knowledge-tool-handler";
 import { McpAuthService, WWW_AUTHENTICATE, type McpCaller } from "./mcp-auth";
 import { callMcpTool, mcpToolDefinitions } from "./mcp-tools";
+import { McpRateLimit } from "./mcp-rate-limit";
 import { TaskContextService } from "./task-context.service";
 
 const SCOPES = [
@@ -46,6 +47,7 @@ export function protectedResourceMetadata() {
 @Injectable()
 export class McpHttp {
   private readonly logger = new Logger(McpHttp.name);
+  private readonly rateLimit = new McpRateLimit();
 
   constructor(
     private readonly authService: McpAuthService,
@@ -97,6 +99,13 @@ export class McpHttp {
         return;
       }
       throw error;
+    }
+    if (!this.rateLimit.allow(caller.userId)) {
+      writeCors(res);
+      res.statusCode = 429;
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify({ error: "Too many requests" }));
+      return;
     }
 
     const server = new McpServer({ name: "todex", version: "0.0.0" });

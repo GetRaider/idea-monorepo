@@ -6,6 +6,8 @@ import { Button } from "@repo/ui";
 
 import { env } from "@lib/env";
 
+import { describeRedirect } from "./describe-redirect";
+
 const SCOPE_LABELS: Record<string, string> = {
   "todex:read": "Read your Todex workspace",
   "todex:write": "Create and update Todex documents and tasks",
@@ -27,6 +29,8 @@ function OAuthConsent() {
   const searchParams = useSearchParams();
   const oauthQuery = searchParams.toString();
   const clientId = searchParams.get("client_id");
+  const redirectUri = searchParams.get("redirect_uri") ?? "";
+  const redirect = describeRedirect(redirectUri);
   const scopes = (searchParams.get("scope") ?? "")
     .split(" ")
     .filter((scope) => scope.length > 0);
@@ -83,7 +87,11 @@ function OAuthConsent() {
       <div className="w-full max-w-md rounded-xl border border-border bg-panel p-8">
         <h1 className="text-xl font-semibold">Connect to Todex</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          {clientName ?? "An application"} wants access to your workspace.
+          {clientName ?? "An application"} wants access to your workspace. It
+          will redirect to {redirect.label}.
+        </p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          Allow only if you just started this connection from that app.
         </p>
         <ul className="mt-4 space-y-2 text-sm">
           {scopes.map((scope) => (
@@ -97,7 +105,7 @@ function OAuthConsent() {
           <Button
             type="button"
             loading={pending}
-            disabled={!oauthQuery}
+            disabled={!oauthQuery || redirectUri.trim().length === 0}
             onClick={() => void decide(true)}
           >
             Allow

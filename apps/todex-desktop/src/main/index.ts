@@ -17,6 +17,7 @@ import {
 import { readDesktopConfig, type DesktopConfig } from "./config";
 import {
   decideNavigation,
+  isDesktopBrowserSignIn,
   isGoogleSignInUrl,
   isStackRetry,
   isStatusDocument,
@@ -188,6 +189,11 @@ function attachNavigation(
       return;
     }
     if (isStatusDocument(url, statusPageUrl)) return;
+    if (isDesktopBrowserSignIn(url, new URL(config.webUrl).origin)) {
+      event.preventDefault();
+      openInBrowser(url, { signIn: true });
+      return;
+    }
     const decision = decideNavigation(url, config.allowedOrigins);
     if (decision === "allow") return;
     event.preventDefault();
@@ -246,6 +252,10 @@ function secureContents(
   contents.setWindowOpenHandler(({ url }) => {
     if (isStackRetry(url, statusPageUrl)) {
       void boot();
+      return { action: "deny" };
+    }
+    if (isDesktopBrowserSignIn(url, new URL(config.webUrl).origin)) {
+      openInBrowser(url, { signIn: true });
       return { action: "deny" };
     }
     const decision = decideNavigation(url, config.allowedOrigins);
@@ -336,8 +346,8 @@ function focusExistingWindow(): void {
   mainWindow.focus();
 }
 
-function openInBrowser(url: string): void {
-  if (isGoogleSignInUrl(url)) browserSignInPending = true;
+function openInBrowser(url: string, options?: { signIn?: boolean }): void {
+  if (options?.signIn || isGoogleSignInUrl(url)) browserSignInPending = true;
   void shell.openExternal(url).catch(() => undefined);
 }
 

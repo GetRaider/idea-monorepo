@@ -45,13 +45,19 @@ function SignInForm() {
       <div className="space-y-3">
         <Button
           className="h-11 w-full"
-          onClick={() =>
-            signIn.social({
+          onClick={() => {
+            if (navigator.userAgent.includes("Electron")) {
+              window.location.assign(
+                `${window.location.origin}/desktop-sign-in`,
+              );
+              return;
+            }
+            void signIn.social({
               provider: "google",
               callbackURL: `${window.location.origin}${googleCallbackPath(next)}`,
               errorCallbackURL: `${window.location.origin}/sign-in/restricted`,
-            })
-          }
+            });
+          }}
         >
           <GoogleMark />
           Continue with Google
@@ -179,8 +185,5 @@ function GoogleMark() {
 }
 
 function googleCallbackPath(next: string | null): string {
-  if (navigator.userAgent.includes("Electron")) {
-    return `/desktop-handoff?state=${crypto.randomUUID()}`;
-  }
   return next?.startsWith("/") ? next : "/overview";
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { closeOpenIntervals, sumIntervalSeconds } from "@repo/api/todex";
 
 import {
+  formatExecutionSessionTitle,
   intervalsOverlapRange,
   isTitleOnlySessionUpdate,
   normalizeSessionTitle,
@@ -70,6 +71,26 @@ describe("execution intervals", () => {
 });
 
 describe("session space and title", () => {
+  it("names a session from the space and the task keys in start order", () => {
+    expect(formatExecutionSessionTitle("Todex", ["TDX-4", "TDX-9"])).toBe(
+      "Todex (TDX-4, TDX-9)",
+    );
+    expect(formatExecutionSessionTitle("Todex", ["TDX-4"])).toBe(
+      "Todex (TDX-4)",
+    );
+    expect(formatExecutionSessionTitle("  ", [])).toBe("Execution");
+  });
+
+  it("keeps the title inside the name limit by dropping trailing keys", () => {
+    const spaceName = "S".repeat(186);
+    expect(
+      formatExecutionSessionTitle(spaceName, ["TDX-1", "TDX-2", "TDX-3"]),
+    ).toBe(`${spaceName} (TDX-1, +2)`);
+    expect(
+      formatExecutionSessionTitle("S".repeat(193), ["TDX-1", "TDX-2"]),
+    ).toBe(`${"S".repeat(193)} (+2)`);
+  });
+
   it("rejects mixed spaces and strips a moved task from scope", () => {
     expect(() =>
       assertOneSpace([{ spaceId: "space-a" }, { spaceId: "space-b" }]),

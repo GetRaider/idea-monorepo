@@ -1,0 +1,9 @@
+{
+  "name": "glob",
+  "version": "14.0.7",
+  "private": true,
+  "main": "index.js",
+  "dependencies": {
+    "glob14": "npm:glob@14.0.7"
+  }
+}

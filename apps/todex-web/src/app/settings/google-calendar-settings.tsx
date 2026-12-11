@@ -41,6 +41,8 @@ export function GoogleCalendarSettings() {
   });
   const googleFlag = searchParams.get("google");
   const googleReturnStarted = useRef(false);
+  const syncGoogleRef = useRef(syncGoogle.mutateAsync);
+  syncGoogleRef.current = syncGoogle.mutateAsync;
 
   useEffect(() => {
     if (!googleFlag || googleReturnStarted.current) return;
@@ -51,8 +53,8 @@ export function GoogleCalendarSettings() {
       return;
     }
     if (googleFlag !== "connect") return;
-    void syncGoogle.mutateAsync().finally(() => router.replace("/settings"));
-  }, [googleFlag, router, syncGoogle]);
+    void syncGoogleRef.current().finally(() => router.replace("/settings"));
+  }, [googleFlag, router]);
 
   const status = googleStatus(google);
 

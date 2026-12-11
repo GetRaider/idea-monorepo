@@ -33,6 +33,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
   if (
     pathname === "/sign-in" ||
     pathname.startsWith("/sign-in/") ||
+    pathname === "/desktop-sign-in" ||
     pathname === "/sign-up"
   ) {
     return <TooltipProvider>{children}</TooltipProvider>;

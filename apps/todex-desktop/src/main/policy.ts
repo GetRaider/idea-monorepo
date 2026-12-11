@@ -15,6 +15,15 @@ export function decideNavigation(
   return "deny";
 }
 
+export function isDesktopBrowserSignIn(
+  url: string,
+  webOrigin: string,
+): boolean {
+  const parsed = parseUrl(url);
+  if (!parsed) return false;
+  return parsed.origin === webOrigin && parsed.pathname === "/desktop-sign-in";
+}
+
 export function isGoogleSignInUrl(url: string): boolean {
   const parsed = parseUrl(url);
   if (!parsed) return false;

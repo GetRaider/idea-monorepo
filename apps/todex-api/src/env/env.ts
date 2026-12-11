@@ -11,6 +11,7 @@ const envSchema = z.object({
   GOOGLE_CLIENT_ID: z.string().min(1),
   GOOGLE_CLIENT_SECRET: z.string().min(1),
   BETTER_AUTH_SECRET: z.string().min(1),
+  AUTH_COOKIE_SAMESITE: z.enum(["lax", "none"]).optional().default("lax"),
   DATABASE_URL: z.string().url(),
   REDIS_URL: z.string().min(1).optional().default("redis://localhost:6379"),
   AI_MODEL: z.string().min(1).optional().default("llama3.1:8b"),
@@ -53,6 +54,7 @@ const envSchema = z.object({
 const parsedEnv = envSchema.parse(process.env);
 assertTodexAiConfig(parsedEnv);
 assertDevLoginConfig(parsedEnv);
+assertProductionConfig(parsedEnv);
 
 export const env = {
   nodeEnv: parsedEnv.NODE_ENV,
@@ -69,6 +71,7 @@ export const env = {
   },
   auth: {
     secret: parsedEnv.BETTER_AUTH_SECRET,
+    cookieSameSite: parsedEnv.AUTH_COOKIE_SAMESITE,
     devLogin: parsedEnv.TODEX_DEV_LOGIN === true,
     devPassword: parsedEnv.TODEX_DEV_PASSWORD ?? "",
     allowedEmails: parseAllowedEmails(parsedEnv.TODEX_ALLOWED_EMAILS),
@@ -135,6 +138,45 @@ export function assertTodexAiConfig(parsed: {
   }
   if (parsed.AI_WEB_SEARCH === "tool" && !parsed.SEARXNG_BASE_URL) {
     throw new Error("SEARXNG_BASE_URL is required when AI_WEB_SEARCH=tool");
+  }
+}
+
+export function assertProductionConfig(parsed: {
+  NODE_ENV: "development" | "production" | "test";
+  BETTER_AUTH_SECRET: string;
+  API_BASE_URL: string;
+  WEB_BASE_URL: string;
+  TODEX_ALLOWED_EMAILS: string;
+  DATABASE_URL: string;
+  AUTH_COOKIE_SAMESITE: "lax" | "none";
+}): void {
+  if (parsed.NODE_ENV !== "production") return;
+  const secret = parsed.BETTER_AUTH_SECRET;
+  if (
+    secret.length < 32 ||
+    secret.includes("replace-with") ||
+    secret.includes("your_random")
+  ) {
+    throw new Error(
+      'BETTER_AUTH_SECRET must be at least 32 characters and must not include "replace-with" or "your_random"',
+    );
+  }
+  if (!parsed.API_BASE_URL.startsWith("https://")) {
+    throw new Error("API_BASE_URL must start with https://");
+  }
+  if (!parsed.WEB_BASE_URL.startsWith("https://")) {
+    throw new Error("WEB_BASE_URL must start with https://");
+  }
+  if (parseAllowedEmails(parsed.TODEX_ALLOWED_EMAILS).size === 0) {
+    throw new Error("TODEX_ALLOWED_EMAILS must list at least one address");
+  }
+  if (parsed.DATABASE_URL.includes(":password@")) {
+    throw new Error('DATABASE_URL must not include ":password@"');
+  }
+  if (parsed.AUTH_COOKIE_SAMESITE === "none") {
+    console.warn(
+      "AUTH_COOKIE_SAMESITE=none leaves the Origin check as the only CSRF defense. Prefer one registrable domain and lax.",
+    );
   }
 }
 

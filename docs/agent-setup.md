@@ -21,6 +21,8 @@ CLAUDE.md                            # @AGENTS.md import plus Claude-only notes
 .claude/settings.json                # Claude Code hook config, calls .agents/hooks/
 ```
 
+Rule: a tool reads `.agents/` directly where it can (Cursor and Zed read `.agents/skills/`). A symlink is used only for skills in Claude Code, which does not read `.agents/`. Rules are generated, never symlinked: symlinked rules can silently fail to load in both Cursor and Claude Code, and the two tools use different frontmatter (ADR 0003). No `.cursor/skills` symlink either: Cursor already reads `.agents/skills/` and `.claude/skills/`, and a third path could list skills twice.
+
 Tool-specific files exist only where a tool cannot read `.agents/`: the root `AGENTS.md`, scoped rules in each tool's format, and hook configs (each tool has its own hook format).
 
 ## Rules

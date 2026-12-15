@@ -21,6 +21,8 @@ The same repo is used from Claude Code, Cursor and Zed. Each tool has its own ru
 - **`CLAUDE.md` as the primary file:** not every tool reads it.
 - **Skills in `.claude/skills/` only:** Zed does not read that location.
 - **`.cursor/` as the source (the previous setup):** ties every tool to Cursor's folder and needed manual copies into `.claude/rules/`.
+- **Symlinks from `.cursor/rules/` and `.claude/rules/` to `.agents/rules/`:** both tools have open bugs where symlinked rules are silently not loaded (December 2026), and their frontmatter differs (`globs` in Cursor, `paths` in Claude Code), so one file cannot serve both. Generated, committed copies always load; the pre-commit check keeps them in sync.
+- **Generated rules that are not committed (created on install):** a session without `pnpm install` would run without path-scoped rules.
 - **Rules only in nested `AGENTS.md` files:** loses path scoping in Cursor and Claude Code, and nested support in Claude Code is not verified.
 
 ## Consequences

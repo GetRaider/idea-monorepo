@@ -2,7 +2,7 @@
 
 The process for taking work from an idea to released code with any chat AI and any coding agent.
 
-Status: v0.4 (December 2026). Skills are v0, not yet validated on a real feature.
+Status: v0.5 (December 2026). Skills are v0, not yet validated on a real feature.
 Agent and tool setup: `docs/agent-setup.md`. Templates: `docs/templates/`. Decisions behind this framework: `docs/adr/0001` to `0004`.
 
 ## Principles
@@ -42,69 +42,170 @@ The `<feature>` slug is identical across all documents of a feature; it is the o
 
 ## Workflow
 
-| #   | Step            | Required?                        | How                                                               | Output                                 | Runs                            |
-| --- | --------------- | -------------------------------- | ----------------------------------------------------------------- | -------------------------------------- | ------------------------------- |
-| 0   | Triage          | Required                         | You decide                                                        | Path                                   | Per request                     |
-| 1   | Research        | Required for features            | `research` in any chat AI; the coding agent if it depends on code | `research/<topic>.research.md`         | Per topic                       |
-| 2   | PRD             | Skippable                        | `write-prd`                                                       | `prd/<feature>.prd.md`                 | Per feature                     |
-| 3   | System Design   | Optional                         | `system-design`                                                   | `system-design/<feature>.excalidraw`   | Per feature or initiative       |
-| 4   | UX/UI Design    | Optional, UI only                | `ux-design`                                                       | `design/<feature>.design.html`         | Per feature                     |
-| 5   | Tech Spec       | Required for non-trivial work    | `write-spec` in plan mode                                         | `spec/<feature>.spec.md` with slices   | Per feature                     |
-| 6   | Implement       | Required                         | `implement` in a fresh session                                    | Code, tests, slice marked done, commit | Per slice                       |
-| 7   | Agent Verify    | Required                         | Hooks, verify script, CI                                          | Green checks                           | Per slice and per feature       |
-| 8   | Agent Review    | Risky slices; always per feature | `review-changes` in a clean session or subagent                   | Findings                               | Risky slices and per feature    |
-| 9   | Human Verify    | Required                         | You, in the running app                                           | Pass or fix list                       | Slice 1, on demand, per feature |
-| 10  | Human Review    | Required                         | You, on the PR                                                    | Approve or changes                     | Per PR                          |
-| 11  | Release & Learn | Optional                         | Flags, logs, analytics                                            | Findings for the next research         | Per feature                     |
+Every step uses the same fields:
+
+- **Required:** `Always`, `Features` (not for small tasks), or `If` + condition.
+- **Who:** `You`, `Chat AI` (any chat assistant) or `Coding agent` (Claude Code, Cursor, Zed).
+- **Skill:** the skill to run, or `none`.
+- **Input / Output:** files, by their path under `docs/<CODE>/`.
+- **Done when:** the gate that must hold before the next step.
+- **Runs:** `per request`, `per topic`, `per feature`, `per slice` or `per PR`.
+
+| #   | Step            | Required                      | Who          | Skill            | Output                               | Runs                   |
+| --- | --------------- | ----------------------------- | ------------ | ---------------- | ------------------------------------ | ---------------------- |
+| 0   | Triage          | Always                        | You          | none             | Path                                 | per request            |
+| 1   | Research        | Features                      | Chat AI      | `research`       | `research/<topic>.research.md`       | per topic              |
+| 2   | PRD             | If product decisions          | Chat AI      | `write-prd`      | `prd/<feature>.prd.md`               | per feature            |
+| 3   | System Design   | If new boundary or high risk  | Chat AI      | `system-design`  | `system-design/<feature>.excalidraw` | per feature            |
+| 4   | UX/UI Design    | If UI changes                 | Chat AI      | `ux-design`      | `design/<feature>.design.html`       | per feature            |
+| 5   | Tech Spec       | Features                      | Coding agent | `write-spec`     | `spec/<feature>.spec.md`             | per feature            |
+| 6   | Implement       | Always                        | Coding agent | `implement`      | Code, tests, commit                  | per slice              |
+| 7   | Agent Verify    | Always                        | Coding agent | none             | Green checks                         | per slice, per feature |
+| 8   | Agent Review    | If risky slice; every feature | Coding agent | `review-changes` | Findings                             | per slice, per feature |
+| 9   | Human Verify    | Always                        | You          | none             | Pass or fix list                     | per slice, per feature |
+| 10  | Human Review    | Always                        | You          | none             | Approved PR                          | per PR                 |
+| 11  | Release & Learn | If the feature has measures   | You          | none             | Findings for the next research       | per feature            |
 
 ### 0. Triage
 
-Pick the path:
+- **Required:** Always
+- **Who:** You
+- **Skill:** none
+- **Input:** the request
+- **Output:** the path
 
-| Request                                                                                                                           | Path                            |
-| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| Small task: one area, no contract or data model change, no auth, money, migration or concurrency impact, revertable in one commit | 6 → 10                          |
-| Technical change with a known solution                                                                                            | 1 (short) → 5 → 10              |
-| Feature with product decisions                                                                                                    | 1 → 2 → 3, 4 if needed → 5 → 11 |
-| Question, no intent to build now                                                                                                  | 1 only                          |
+  | Request                                                                                                                    | Path                    |
+  | -------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
+  | Small task: one area, no contract or data model change, no auth, money, migration or concurrency, revertable in one commit | 6 → 10                  |
+  | Technical change with a known solution                                                                                     | 1 → 5 → 10              |
+  | Feature with product decisions                                                                                             | 1 → 2 → (3, 4) → 5 → 11 |
+  | Question, no intent to build now                                                                                           | 1                       |
 
-### Gates: when a step is done
+- **Done when:** the path is chosen.
+- **Runs:** per request
 
-- **Research:** every decision has a reason and rejected alternatives; open questions are written down, not guessed. The skill asks for the scale (feature, initiative or product). Product-scale findings update the product brief; anything agents do not need goes to the external store.
-- **PRD:** Scope Out is concrete, requirements are testable, non-functional requirements have numbers where they matter, no open question blocks the spec. Skip the PRD when there are no product decisions; the spec then carries Scope In, Scope Out and acceptance.
-- **System Design:** needed when the work adds a service, a boundary or a datastore, touches several systems, is critical for scale, security or performance, or the approach would not fit in about ten lines of the spec. One Excalidraw file: components, labeled data flow, and a Decisions text block (chosen and rejected options, constraints, accepted risks) that agents read. Shared for comments, it is the RFC.
-- **UX/UI Design:** one self-contained HTML file with the target app's tokens: every screen with its states (default, empty, loading, error, success) and interaction notes. No Figma or image generation.
-- **Tech Spec:** every slice is a user-visible result, fits one session, has testable acceptance and exact verify commands, and you approved the draft. If the code contradicts the PRD, the PRD is updated.
-- **Implement:** the slice acceptance holds and the checks pass. Anything outside the slice is reported, not built.
-- **Human Verify:** always for slice 1, because it validates the approach.
-- **Human Review:** one PR per slice if there are more than three slices or the diff cannot be read in one sitting. Run the ADR test on decisions made during the feature.
-- **Release & Learn:** risky changes behind a flag, migrations in backward-compatible steps, results compared with the PRD success measures, findings fed into the product brief or the next research.
+### 1. Research
 
-## Documents: when to create
+- **Required:** Features
+- **Who:** Chat AI; Coding agent when the question depends on code
+- **Skill:** `research`
+- **Input:** the question, `product-brief.md`
+- **Output:** `research/<topic>.research.md`; at product scale, changes to `product-brief.md`
+- **Done when:** every decision has a reason and rejected alternatives; open questions are written down, not guessed.
+- **Runs:** per topic (a feature, an initiative or the whole product)
 
-| Document                    | Trigger                                                                                                               |
-| --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| Product Brief               | Required once per project, before its first PRD, then kept current. Created or updated by `research` at product scale |
-| Architecture overview       | More than one app or service; updated with ADRs                                                                       |
-| Glossary                    | Agents confuse domain terms                                                                                           |
-| Research Brief              | Every feature; can be ten lines                                                                                       |
-| PRD                         | Features with product decisions                                                                                       |
-| System Design, UX/UI Design | See the gates above                                                                                                   |
-| Tech Spec                   | All non-trivial work                                                                                                  |
-| ADR                         | After implementation, two or more "yes" in the ADR test                                                               |
+### 2. PRD
 
-Not separate documents: acceptance criteria and non-functional requirements (sections of the PRD and spec), RFC (a System Design shared for comments).
+- **Required:** If the feature has product decisions. Otherwise the spec carries Scope In, Scope Out and acceptance.
+- **Who:** Chat AI
+- **Skill:** `write-prd`
+- **Input:** `research/<topic>.research.md`, `product-brief.md`
+- **Output:** `prd/<feature>.prd.md`
+- **Done when:** Scope Out is concrete, requirements are testable, non-functional requirements have numbers where they matter, no open question blocks the spec.
+- **Runs:** per feature
+
+### 3. System Design
+
+- **Required:** If the work adds a service, a boundary or a datastore, touches several systems, or is critical for scale, security or performance.
+- **Who:** Chat AI; Coding agent when it depends on code
+- **Skill:** `system-design`
+- **Input:** `prd/<feature>.prd.md` or the research brief, `architecture.md`, ADRs
+- **Output:** `system-design/<feature>.excalidraw` with components, labeled data flow and a Decisions block
+- **Done when:** the chosen and rejected options, constraints and accepted risks are in the Decisions block. Shared for comments, it is the RFC.
+- **Runs:** per feature
+
+### 4. UX/UI Design
+
+- **Required:** If the interface changes.
+- **Who:** Chat AI
+- **Skill:** `ux-design`
+- **Input:** `prd/<feature>.prd.md` or the research brief, the app's tokens and current screens
+- **Output:** `design/<feature>.design.html`
+- **Done when:** every screen shows its states (default, empty, loading, error, success) with interaction notes.
+- **Runs:** per feature
+
+### 5. Tech Spec
+
+- **Required:** Features
+- **Who:** Coding agent, in plan mode
+- **Skill:** `write-spec`
+- **Input:** PRD or research brief, designs, ADRs, the codebase
+- **Output:** `spec/<feature>.spec.md` with slices
+- **Done when:** you approved the draft; every slice is a user-visible result that fits one session, with testable acceptance and exact verify commands. If the code contradicts the PRD, the PRD is updated.
+- **Runs:** per feature
+
+### 6. Implement
+
+- **Required:** Always
+- **Who:** Coding agent, fresh session per slice
+- **Skill:** `implement`
+- **Input:** one slice of `spec/<feature>.spec.md`, or a small task
+- **Output:** code, tests, slice status `done`, a commit
+- **Done when:** the slice acceptance holds and the checks pass. Anything outside the slice is reported, not built.
+- **Runs:** per slice
+
+### 7. Agent Verify
+
+- **Required:** Always
+- **Who:** Coding agent
+- **Skill:** none (`pnpm verify:affected`, hooks, CI)
+- **Input:** the diff, the slice acceptance
+- **Output:** green checks
+- **Done when:** per slice, affected checks and the slice's verify commands pass. Per feature, also full build, end-to-end, PRD acceptance and Scope Out respected.
+- **Runs:** per slice, per feature
+
+### 8. Agent Review
+
+- **Required:** If the slice touches auth, money, migrations, concurrency or several modules; every feature before merge.
+- **Who:** Coding agent, clean session or subagent
+- **Skill:** `review-changes`
+- **Input:** the diff, the spec, the PRD, ADRs
+- **Output:** findings by severity
+- **Done when:** no open blockers.
+- **Runs:** per slice (risky ones), per feature
+
+### 9. Human Verify
+
+- **Required:** Always
+- **Who:** You, in the running app
+- **Skill:** none
+- **Input:** the built result, "Check by hand" from `implement`
+- **Output:** pass or a fix list
+- **Done when:** slice 1 passes (it validates the approach); every feature passes its PRD acceptance. Other slices on demand.
+- **Runs:** per slice, per feature
+
+### 10. Human Review
+
+- **Required:** Always
+- **Who:** You, on the PR
+- **Skill:** none
+- **Input:** the diff, agent review findings
+- **Output:** an approved PR
+- **Done when:** approved. One PR per slice if there are more than three slices or the diff cannot be read in one sitting. Decisions that pass the ADR test get an ADR.
+- **Runs:** per PR
+
+### 11. Release & Learn
+
+- **Required:** If the PRD has success measures or the change is risky.
+- **Who:** You
+- **Skill:** none
+- **Input:** the merged feature, PRD success measures
+- **Output:** findings for the product brief or the next research
+- **Done when:** risky changes are behind a flag, migrations are backward compatible, results are compared with the measures.
+- **Runs:** per feature
+
+## Supporting documents
+
+Documents that are not the output of a single step:
+
+| Document              | Created when                                                       |
+| --------------------- | ------------------------------------------------------------------ |
+| `product-brief.md`    | Once per project, before its first PRD; kept current by `research` |
+| `architecture.md`     | More than one app or service; updated with ADRs                    |
+| `glossary.md`         | Agents confuse domain terms                                        |
+| `adr/NNNN-<title>.md` | After implementation, two or more "yes" in the ADR test            |
 
 **ADR test:** Is it expensive to reverse in six months? Does it constrain future features? Would someone, or an agent, be tempted to "fix" it without knowing why? ADRs are never edited later; a changed decision gets a new ADR that supersedes the old one.
-
-## Verification levels
-
-| Step         | Per slice                 | Per feature                                                         |
-| ------------ | ------------------------- | ------------------------------------------------------------------- |
-| Agent Verify | Always                    | Always: full build, end-to-end, PRD acceptance, Scope Out respected |
-| Agent Review | Risky slices only         | Always                                                              |
-| Human Verify | Slice 1, others on demand | Always                                                              |
-| Human Review | If split into PRs         | Always                                                              |
 
 ## Toolkit
 

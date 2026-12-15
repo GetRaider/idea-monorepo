@@ -12,7 +12,7 @@ Postgres + Drizzle. One transaction per domain write; strong consistency inside 
 
 This file is the shape of the model and the rules that hold it together. Every table and column,
 one per line, is in [schema-reference.md](./schema-reference.md). What to change next, and the
-open product questions, are in [data-model-audit.md](./data-model-audit.md).
+open product questions, are in [data-model-audit.md](./research/data-model-audit.research.md).
 
 ## The rules
 

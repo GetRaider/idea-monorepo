@@ -8,7 +8,7 @@
 | Source  | `apps/todex-api/src/db/schema.ts`, `src/db/auth-schema.ts` |
 
 Every column of every table, one per line, with what each one is for. Findings and
-recommendations live in [data-model-audit.md](./data-model-audit.md) — this file is the
+recommendations live in [data-model-audit.md](./research/data-model-audit.research.md) — this file is the
 inventory.
 
 **Conventions**

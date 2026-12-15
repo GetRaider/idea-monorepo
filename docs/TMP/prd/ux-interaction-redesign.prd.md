@@ -6,9 +6,9 @@
 | Scope           | TMP                                        |
 | Apps / packages | `apps/tempo`                               |
 | Created         | 2026-09-04                                 |
-| Mocks           | [`mocks/v1`](./mocks/v1) (dial + glow) · [`mocks/v2`](./mocks/v2) (target) |
+| Mocks           | [`../design/mocks/v1`](../design/mocks/v1) (dial + glow) · [`../design/mocks/v2`](../design/mocks/v2) (target) |
 
-Companion: visual/layout/a11y/styling is [`ui-visual-redesign.md`](./ui-visual-redesign.md). **v2 mocks are the visual target.** Break offer modal and dual-record rules stay in [`break-timer-on-pause.md`](./break-timer-on-pause.md) — this PRD only fixes how those states are presented and which controls exist.
+Companion: visual/layout/a11y/styling is [`ui-visual-redesign.prd.md`](./ui-visual-redesign.prd.md). **v2 mocks are the visual target.** Break offer modal and dual-record rules stay in [`break-timer-on-pause.prd.md`](./break-timer-on-pause.prd.md) — this PRD only fixes how those states are presented and which controls exist.
 
 ## Problem
 

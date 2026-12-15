@@ -1393,7 +1393,7 @@ Each line is a **proposed default** already specified above. Change the PRD befo
 
 | # | Question | Default in this draft |
 | --- | --- | --- |
-| Q1 | Git scope code for Evolin? | `EVL`, and the PRD lives in `docs/prd/EVL/`. |
+| Q1 | Git scope code for Evolin? | `EVL`, and the PRD lives in `docs/EVL/prd/`. |
 | Q2 | Can an established habit return to establishing? | No. Terminal. |
 | Q3 | Can the user graduate while paused? | No. Resume, then graduate. |
 | Q4 | Is move-to-backlog a real action? | Yes, from establishing and from paused. |

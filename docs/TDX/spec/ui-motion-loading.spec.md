@@ -1,6 +1,6 @@
 # TDX UI motion & loading: Tech Spec
 
-PRD: none | Research: none | UX Design: [ui.md](./ui.md) (no motion section) | System Design: none
+PRD: none | Research: none | UX Design: [ui.md](../design/ui.design.md) (no motion section) | System Design: none
 Status: approved
 
 ## Scope
@@ -179,4 +179,4 @@ interface SpinnerProps { delay?: number } // ms before rendering; default 0 (unc
 
 ## PRD deviations
 
-None (no PRD). `ui.md` has no motion section; optionally add a short "Motion" section pointing at the tokens after Slice 2.
+None (no PRD). `../design/ui.design.md` has no motion section; optionally add a short "Motion" section pointing at the tokens after Slice 2.

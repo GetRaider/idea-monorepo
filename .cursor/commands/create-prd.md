@@ -6,7 +6,7 @@ Understand the problem, users, intended outcome, scope, and relevant existing im
 - Record goals and non-goals, user journeys, behavior/permissions, empty/loading/error states, and **testable** acceptance criteria.
 - Include technical constraints and affected architecture only when known from the repo or explicitly required. Do not pre-decide implementation details without evidence.
 - Identify dependencies, risks, success criteria, and unresolved decisions.
-- Save to `docs/prd/` in a relevant existing project subfolder, otherwise `docs/prd/GEN/`; use a concise kebab-case filename. Do not modify application code.
+- Save to `docs/<SCOPE>/prd/<feature>.prd.md`, where `<SCOPE>` is the commit scope (`GEN` for monorepo-wide work) and `<feature>` is a concise kebab-case slug that later specs and designs reuse. Do not modify application code.
 - Reply with the saved path and the most consequential assumptions/open questions.
 
 When refining an existing PRD, preserve valid decisions and update it rather than creating a duplicate.

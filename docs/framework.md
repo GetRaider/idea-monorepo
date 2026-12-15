@@ -16,7 +16,7 @@ Agent and tool setup: `docs/agent-setup.md`. The previous process, `docs/enginee
 ## Where docs live
 
 - `docs/`: general. Framework, agent setup, templates, repo-wide ADRs, architecture overview, research that spans projects.
-- `docs/<CODE>/`: one folder per project, using the commit scope as the code: `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`. Product brief, research, PRDs, designs, specs, project ADRs.
+- `docs/<CODE>/`: one folder per project, using the commit scope as the code: `GEN` for monorepo-wide features, `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`. Product brief, research, PRDs, designs, specs, project ADRs.
 - External docs store (Notion now, Todex later): everything no agent needs to build the product, such as market, users, marketing, roadmap.
 
 ```
@@ -42,31 +42,31 @@ The `<feature>` slug is identical across all documents of a feature; it is the o
 
 ## Workflow
 
-| # | Step | Required? | How | Output | Runs |
-|---|------|-----------|-----|--------|------|
-| 0 | Triage | Required | You decide | Path | Per request |
-| 1 | Research | Required for features | `research` in any chat AI; the coding agent if it depends on code | Research Brief | Per topic |
-| 2 | PRD | Skippable | `write-prd` | `prd/<feature>.prd.md` | Per feature |
-| 3 | System Design | Optional | Chat AI or coding agent | `system-design/<feature>.system-design.md` | Per feature or initiative |
-| 4 | UX/UI Design | Optional, UI only | Design artifact, Figma, v0 | `design/<feature>.design.md` | Per feature |
-| 5 | Tech Spec | Required for non-trivial work | `write-spec` in plan mode | `spec/<feature>.spec.md` with slices | Per feature |
-| 6 | Implement | Required | `implement` in a fresh session | Code, tests, slice marked done, commit | Per slice |
-| 7 | Agent Verify | Required | Hooks, verify script, CI | Green checks | Per slice and per feature |
-| 8 | Agent Review | Risky slices; always per feature | `review-slice` in a clean session or subagent | Findings | Risky slices and per feature |
-| 9 | Human Verify | Required | You, in the running app | Pass or fix list | Slice 1, on demand, per feature |
-| 10 | Human Review | Required | You, on the PR | Approve or changes | Per PR |
-| 11 | Release & Learn | Optional | Flags, logs, analytics | Findings for the next research | Per feature |
+| #   | Step            | Required?                        | How                                                               | Output                                     | Runs                            |
+| --- | --------------- | -------------------------------- | ----------------------------------------------------------------- | ------------------------------------------ | ------------------------------- |
+| 0   | Triage          | Required                         | You decide                                                        | Path                                       | Per request                     |
+| 1   | Research        | Required for features            | `research` in any chat AI; the coding agent if it depends on code | Research Brief                             | Per topic                       |
+| 2   | PRD             | Skippable                        | `write-prd`                                                       | `prd/<feature>.prd.md`                     | Per feature                     |
+| 3   | System Design   | Optional                         | Chat AI or coding agent                                           | `system-design/<feature>.system-design.md` | Per feature or initiative       |
+| 4   | UX/UI Design    | Optional, UI only                | Design artifact, Figma, v0                                        | `design/<feature>.design.md`               | Per feature                     |
+| 5   | Tech Spec       | Required for non-trivial work    | `write-spec` in plan mode                                         | `spec/<feature>.spec.md` with slices       | Per feature                     |
+| 6   | Implement       | Required                         | `implement` in a fresh session                                    | Code, tests, slice marked done, commit     | Per slice                       |
+| 7   | Agent Verify    | Required                         | Hooks, verify script, CI                                          | Green checks                               | Per slice and per feature       |
+| 8   | Agent Review    | Risky slices; always per feature | `review-slice` in a clean session or subagent                     | Findings                                   | Risky slices and per feature    |
+| 9   | Human Verify    | Required                         | You, in the running app                                           | Pass or fix list                           | Slice 1, on demand, per feature |
+| 10  | Human Review    | Required                         | You, on the PR                                                    | Approve or changes                         | Per PR                          |
+| 11  | Release & Learn | Optional                         | Flags, logs, analytics                                            | Findings for the next research             | Per feature                     |
 
 ### 0. Triage
 
 Pick the path:
 
-| Request | Path |
-|---|---|
-| Small task: one area, no contract or data model change, no auth, money, migration or concurrency impact, revertable in one commit | 6 → 10 |
-| Technical change with a known solution | 1 (short) → 5 → 10 |
-| Feature with product decisions | 1 → 2 → 3, 4 if needed → 5 → 11 |
-| Question, no intent to build now | 1 only |
+| Request                                                                                                                           | Path                            |
+| --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| Small task: one area, no contract or data model change, no auth, money, migration or concurrency impact, revertable in one commit | 6 → 10                          |
+| Technical change with a known solution                                                                                            | 1 (short) → 5 → 10              |
+| Feature with product decisions                                                                                                    | 1 → 2 → 3, 4 if needed → 5 → 11 |
+| Question, no intent to build now                                                                                                  | 1 only                          |
 
 ### Gates: when a step is done
 
@@ -82,16 +82,16 @@ Pick the path:
 
 ## Documents: when to create
 
-| Document | Trigger |
-|---|---|
-| Product Brief | Required once per project, before its first PRD, then kept current |
-| Architecture overview | More than one app or service; updated with ADRs |
-| Glossary | Agents confuse domain terms |
-| Research Brief | Every feature; can be ten lines |
-| PRD | Features with product decisions |
-| System Design, UX/UI Design | See the gates above |
-| Tech Spec | All non-trivial work |
-| ADR | After implementation, two or more "yes" in the ADR test |
+| Document                    | Trigger                                                            |
+| --------------------------- | ------------------------------------------------------------------ |
+| Product Brief               | Required once per project, before its first PRD, then kept current |
+| Architecture overview       | More than one app or service; updated with ADRs                    |
+| Glossary                    | Agents confuse domain terms                                        |
+| Research Brief              | Every feature; can be ten lines                                    |
+| PRD                         | Features with product decisions                                    |
+| System Design, UX/UI Design | See the gates above                                                |
+| Tech Spec                   | All non-trivial work                                               |
+| ADR                         | After implementation, two or more "yes" in the ADR test            |
 
 Not separate documents: acceptance criteria and non-functional requirements (sections of the PRD and spec), RFC (a System Design shared for comments).
 
@@ -99,31 +99,30 @@ Not separate documents: acceptance criteria and non-functional requirements (sec
 
 ## Verification levels
 
-| Step | Per slice | Per feature |
-|---|---|---|
-| Agent Verify | Always | Always: full build, end-to-end, PRD acceptance, Scope Out respected |
-| Agent Review | Risky slices only | Always |
-| Human Verify | Slice 1, others on demand | Always |
-| Human Review | If split into PRs | Always |
+| Step         | Per slice                 | Per feature                                                         |
+| ------------ | ------------------------- | ------------------------------------------------------------------- |
+| Agent Verify | Always                    | Always: full build, end-to-end, PRD acceptance, Scope Out respected |
+| Agent Review | Risky slices only         | Always                                                              |
+| Human Verify | Slice 1, others on demand | Always                                                              |
+| Human Review | If split into PRs         | Always                                                              |
 
 ## Toolkit
 
-| Item | Status |
-|---|---|
-| `research` | To do: own wrapper, search method from existing skills |
-| `write-prd` | To do |
-| `write-spec` | v0, not yet run |
-| `implement` | v0, not yet run |
-| `review-slice` | To do, based on the existing `review-changes` |
-| `own-task` | Remove after the first successful `implement` run |
-| `AGENTS.md`, `CLAUDE.md` | To do |
-| Templates: PRD, Tech Spec, Research Brief, ADR | To do |
-| Hooks, reviewer subagent (Claude Code) | To do |
+| Item                                           | Status                                                 |
+| ---------------------------------------------- | ------------------------------------------------------ |
+| `research`                                     | To do: own wrapper, search method from existing skills |
+| `write-prd`                                    | To do                                                  |
+| `write-spec`                                   | v0, not yet run                                        |
+| `implement`                                    | v0, not yet run                                        |
+| `review-slice`                                 | To do, based on the existing `review-changes`          |
+| `own-task`                                     | Remove after the first successful `implement` run      |
+| `AGENTS.md`, `CLAUDE.md`                       | To do                                                  |
+| Templates: PRD, Tech Spec, Research Brief, ADR | To do                                                  |
+| Hooks, reviewer subagent (Claude Code)         | To do                                                  |
 
 ## Open items
 
-1. Migrate existing docs from `docs/prd/<CODE>/` to `docs/<CODE>/prd/` (and specs to `docs/<CODE>/spec/`); update `create-prd`, `create-design` and links in app READMEs. Until then, look in both places.
-2. Templates, then `research`, `write-prd`, `review-slice`.
-3. Repo setup per `docs/agent-setup.md`: create `AGENTS.md`, move `.cursor/rules` and `.cursor/commands` into it and into skills.
-4. Claude Project: short version of this framework and the templates.
-5. Validate on one small real feature in both setups; then move v0 to v1.
+1. Templates, then `research`, `write-prd`, `review-slice`.
+2. Repo setup per `docs/agent-setup.md`: create `AGENTS.md`, move `.cursor/rules` and `.cursor/commands` into it and into skills.
+3. Claude Project: short version of this framework and the templates.
+4. Validate on one small real feature in both setups; then move v0 to v1.

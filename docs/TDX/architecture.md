@@ -6,7 +6,7 @@
 | Scope   | TDX        |
 | Created | 2026-08-31 |
 
-Companion: [prd.md](./prd.md), [data-model.md](./data-model.md), [flows.md](./flows.md), [impl-plan-v0.md](./impl-plan-v0.md), [excalidraw](./todex-architecture-v1.excalidraw).
+Companion: [prd/v0.prd.md](./prd/v0.prd.md), [data-model.md](./data-model.md), [flows.md](./flows.md), [spec/v0.spec.md](./spec/v0.spec.md), [excalidraw](./todex-architecture-v1.excalidraw).
 
 **Summary:** Unified AI context for Tasks, Calendar, and Docs — v0 builds the Nest/Next split, auth, and Tasks **list** that context will sit on.
 

@@ -14,9 +14,9 @@ If wishes are missing or too vague to compose a concrete mock, ask once — then
 3. Infer **SCOPE** (`GEN`, `TAD`, `TDX`, `DVN`, `PRT`, `TMP`, `ARV`) from the product/app in the wishes or the focused file — see `.cursor/rules/git-conventions.mdc`.
 4. Call the available image-generation tool (e.g. Cursor `GenerateImage`) once with a detailed `description`. Filename: `design-<kebab-slug>.png` (no directory — the tool writes to Cursor assets).
 5. **Copy into this repo.** If the tool writes outside the workspace, `cp` the returned absolute path to:
-   - the folder I named or have focused, if obvious (e.g. `docs/prd/TDX/`)
-   - otherwise `docs/prd/<SCOPE>/design-<kebab-slug>.png`
-   Create the directory if missing. Do not leave the only copy outside the repo.
+   - the folder I named or have focused, if obvious (e.g. `docs/TDX/design/`)
+   - otherwise `docs/<SCOPE>/design/<kebab-slug>.png`
+     Create the directory if missing. Do not leave the only copy outside the repo.
 6. Do not implement app code. Do not paste the image as Markdown — the client renders it. Reply with the **repo-relative path**.
 
 ## Prompt quality
@@ -32,14 +32,14 @@ The `description` must read as a **high-fidelity product mock**, not a concept c
 
 ## Output
 
-The generated image, the **repo path** (e.g. `docs/prd/TDX/design-todex-tasks-premium-bw.png`), plus **2–4 sentences**: what changed vs the reference (or what was invented if greenfield), aspect ratio used, and any assumption you had to make.
+The generated image, the **repo path** (e.g. `docs/TDX/design/tasks-premium-bw.png`), plus **2–4 sentences**: what changed vs the reference (or what was invented if greenfield), aspect ratio used, and any assumption you had to make.
 
 ## Examples
 
 **Input:** attach board screenshot + "darker, denser kanban, sticky column headers, subtler tags"
 
-**Action:** generate image + `cp` → `docs/prd/TAD/design-kanban-dense-dark.png`
+**Action:** generate image + `cp` → `docs/TAD/design/kanban-dense-dark.png`
 
 **Input:** "mobile onboarding for Tempo, 3 screens in one 9:16 mock, warm neutrals, no screenshot"
 
-**Action:** greenfield generate image + `cp` → `docs/prd/TMP/design-tempo-onboarding.png`
+**Action:** greenfield generate image + `cp` → `docs/TMP/design/tempo-onboarding.png`

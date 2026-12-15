@@ -7,7 +7,7 @@
 | Apps    | `apps/todex-desktop` (new), `apps/todex-web`, `apps/todex-api` (unchanged) |
 | Created | 2026-11-26                                                                 |
 
-Companion: [architecture.md](./architecture.md), [flows.md](./flows.md), [mcp-server-mvp.md](./mcp-server-mvp.md).
+Companion: [architecture.md](../architecture.md), [flows.md](../flows.md), [mcp-server-mvp.md](../prd/mcp-server-mvp.prd.md).
 
 **Summary:** An Electron shell that opens the already-running local Todex web app in its own window. No changes to `todex-web` or `todex-api`. Local dogfooding only; no production deploy, no distribution.
 

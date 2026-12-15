@@ -11,7 +11,7 @@
 
 Todex `/tasks` is a single-route prototype: client-state sidebar, nested list grouped by status, Sheet editor. It does not match Take & Do’s Tasks **navigation and views**: routed boards/schedules, kanban + list + single-list, task detail, quick create, space settings, folder/board management, labels, or rich descriptions.
 
-`docs/prd/TDX/tasks-page-plans.md` already decided to **carry TAD’s Tasks architecture** (sidebar = nav, main = views, root = index). v0 docs froze list-only / no Kanban / no labels / no `scheduleDate` UI — this PRD **supersedes that freeze for the Tasks page**.
+`docs/TDX/research/tasks-page-plans.research.md` already decided to **carry TAD’s Tasks architecture** (sidebar = nav, main = views, root = index). v0 docs froze list-only / no Kanban / no labels / no `scheduleDate` UI — this PRD **supersedes that freeze for the Tasks page**.
 
 Do **not** port TAD’s custom chrome. Match TAD **behavior**, implement with **shadcn / `@repo/ui`**. Prefer fewer, simpler surfaces.
 

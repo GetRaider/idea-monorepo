@@ -6,8 +6,8 @@
 | Scope           | TMP |
 | Apps / packages | `apps/tempo` |
 | Created         | 2026-09-11 |
-| Companion       | [`tray-notifications.md`](./tray-notifications.md) (menu bar actions + hidden-window chimes) |
-| Supersedes      | [`tempo-v2-focus-shell.md`](./tempo-v2-focus-shell.md) **My Activities footer**, duration chip sets (FR 3, FR 15 wrap-footer), brand mark as CSS circle. Break-offer **when** still [`break-timer-on-pause.md`](./break-timer-on-pause.md). |
+| Companion       | [`tray-notifications.prd.md`](./tray-notifications.prd.md) (menu bar actions + hidden-window chimes) |
+| Supersedes      | [`tempo-v2-focus-shell.prd.md`](./tempo-v2-focus-shell.prd.md) **My Activities footer**, duration chip sets (FR 3, FR 15 wrap-footer), brand mark as CSS circle. Break-offer **when** still [`break-timer-on-pause.prd.md`](./break-timer-on-pause.prd.md). |
 
 ## Problem
 

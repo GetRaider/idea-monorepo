@@ -6,8 +6,8 @@
 | Scope           | TMP |
 | Apps / packages | `apps/tempo` |
 | Created         | 2026-09-11 |
-| Companion       | [`focus-composer-ux.md`](./focus-composer-ux.md) (picker, duration, zoom, logo, dictation) |
-| Supersedes      | Tray menu **Show + Quit only** in [`tempo-v2-focus-shell.md`](./tempo-v2-focus-shell.md) (tooltip FR 11 stays). Does **not** change break-offer timing. |
+| Companion       | [`focus-composer-ux.prd.md`](./focus-composer-ux.prd.md) (picker, duration, zoom, logo, dictation) |
+| Supersedes      | Tray menu **Show + Quit only** in [`tempo-v2-focus-shell.prd.md`](./tempo-v2-focus-shell.prd.md) (tooltip FR 11 stays). Does **not** change break-offer timing. |
 
 ## Problem
 

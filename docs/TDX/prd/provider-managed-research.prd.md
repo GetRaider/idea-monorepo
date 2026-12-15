@@ -501,5 +501,5 @@ Update `apps/todex-api/README.md` with this contract, including the SearXNG serv
 - [ ] Widget stream: `lastSeq`, three reconnects, confirm/resume reuses `lastSeq`, live bubble clears when the persisted message arrives.
 - [ ] SearXNG service in `apps/todex-api/docker-compose.yml`, `searxng/settings.yml`, host port bound to `127.0.0.1`.
 - [ ] Tests listed under Testing.
-- [ ] `.env.example`, `README.md`, and `turbo.json` `globalEnv`.
+- [ ] `.env.example`, `../README.md`, and `turbo.json` `globalEnv`.
 - [ ] Do not add Anthropic, Tavily, a picker, a usage page, a research mode, a research table, or a crawler.

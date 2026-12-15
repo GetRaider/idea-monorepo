@@ -1,7 +1,7 @@
 /**
  * Calendar autoscale engine: a pure function that rescales the rest of one day.
  * All times are minutes from local midnight of that day (24:00 = next midnight).
- * Rules follow the Calendar Autoscale PRD v1 (docs/prd/TDX/calendar-autoscale-spec.md).
+ * Rules follow the Calendar Autoscale PRD v1 (docs/TDX/spec/calendar-autoscale.spec.md).
  */
 
 const GRID = 15;

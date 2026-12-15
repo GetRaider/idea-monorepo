@@ -28,7 +28,7 @@ Todex navigation treats Goals as a Docs document type. Planning (today labeled T
 - Explicit epic links. An epic appears because a linked task has `tasks.epicId`.
 - Goal templates, document template types, or template CRUD.
 - Changing mention tokens (`@docs`, `@tasks`). A goal mention may still resolve through `/docs/:id`, which redirects.
-- Rewriting historical PRDs (`docs/prd/TDX/prd.md`, `data-model.md`, `ui.md`).
+- Rewriting historical PRDs (`docs/TDX/prd/v0.prd.md`, `../data-model.md`, `../design/ui.design.md`).
 - Moving `planningProgress` out of `apps/todex-api`.
 
 ## User stories

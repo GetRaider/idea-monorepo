@@ -10,7 +10,7 @@ Produce `docs/<PROJECT>/spec/<feature>.spec.md`: the technical design and the li
 
 Input: `$ARGUMENTS` (project code and feature slug, e.g. `TDX execution-queue`, or a path to a PRD or Research Brief). If missing or ambiguous, look in `docs/<PROJECT>/prd/`, `docs/<PROJECT>/research/` and `docs/research/` and ask which one.
 
-Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). Older docs may still be in `docs/prd/<PROJECT>/`; check there too until they are migrated. General documents live in `docs/`. Infer the project from the argument or the code area; ask if unclear.
+Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `GEN` for monorepo-wide work, `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). General documents live in `docs/`. Infer the project from the argument or the code area; ask if unclear.
 
 ## Operating mode
 
@@ -19,6 +19,7 @@ Work read-only until the user approves the draft. Do not edit code. Do not creat
 ## Step 1. Locate inputs
 
 Read, when they exist:
+
 - Product brief: `docs/<PROJECT>/product-brief.md`
 - PRD: `docs/<PROJECT>/prd/<feature>.prd.md`
 - Research Brief: `docs/<PROJECT>/research/<topic>.research.md` or `docs/research/<topic>.research.md`
@@ -32,11 +33,13 @@ A PRD is optional. A Research Brief or an equivalent description is enough to st
 ## Step 2. Readiness gate (before reading code deeply)
 
 **With a PRD**, check:
+
 - Scope Out exists and is concrete
 - Requirements are testable
 - No blocking Open questions
 
 **Without a PRD**, derive from the brief and present for confirmation:
+
 - Scope In
 - Scope Out
 - Feature-level acceptance
@@ -61,6 +64,7 @@ If there are gaps, ask the questions in one batch (at most 5, each with your pro
 ## Step 5. Cut vertical slices
 
 Each slice must:
+
 - Deliver a user-visible or externally observable result, never a layer ("DB", "API", "UI")
 - Fit one agent session
 - Have testable Acceptance and exact Verify commands
@@ -85,30 +89,40 @@ Finish with: file path, slice list, deviations, open questions. Next step: `/imp
 
 If `docs/templates/spec.template.md` exists, use it instead of the template below.
 
-````markdown
+```markdown
 # <Feature>: Tech Spec
+
 PRD: link or "none" | Research: link | UX Design: link | System Design: link
 Status: draft | approved | in-progress | done
 
 ## Scope (only if there is no PRD)
+
 ### Scope In
+
 ### Scope Out
+
 ### Feature-level acceptance
 
 ## Approach
+
 Chosen design in 5-10 lines, with reasons and rejected alternatives.
 
 ## Changes by area
+
 Modules and files affected, new modules, data model changes.
 
 ## Contracts
+
 Types, API shapes, schemas, events. Prefer code blocks or links to real type files.
 
 ## Risks & unknowns
+
 What could break. What was verified in code and what was not.
 
 ## Slices
+
 ### Slice 1: <user-visible result>
+
 - Scope:
 - Out of scope:
 - Depends on:
@@ -117,8 +131,9 @@ What could break. What was verified in code and what was not.
 - Status: todo | in-progress | done
 
 ## PRD deviations
+
 Where the code contradicted the PRD, and the resulting PRD change.
-````
+```
 
 ## Rules
 

@@ -60,7 +60,7 @@ Rejected:
   - `disconnect(userId)`: get an access token, POST `https://oauth2.googleapis.com/revoke` with `token=<access token>` (Google revokes the paired refresh token too), then set `accessToken`, `refreshToken`, `accessTokenExpiresAt`, `scope` to `null` on the Google `accounts` row and disable the integration as today. Revoke failure is logged and does not block clearing.
 - `docker-compose.yml`: `127.0.0.1:5434:5432` and `127.0.0.1:6379:6379`; comment that the file is dev-only.
 - `.env.example`: fix the Google comment to name `calendar.events`; add `AUTH_COOKIE_SAMESITE`.
-- `README.md`: production checklist section (below).
+- `../README.md`: production checklist section (below).
 
 `apps/todex-web`
 - `src/app/oauth/consent/describe-redirect.ts` (new, pure) and `page.tsx`: show the redirect target; Allow stays disabled without `redirect_uri`.

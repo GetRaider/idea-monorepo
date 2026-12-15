@@ -28,7 +28,7 @@ What is not final yet falls into five groups:
 | 4   | One-workspace-per-user is welded into the schema  | High     | `workspace_members`             |
 | 5   | Ordering, enums, versioning, limits are per-table | Medium   | cross-cutting                   |
 
-Plus: `docs/prd/TDX/data-model.md` describes a product that no longer exists. If "final" means
+Plus: `docs/TDX/data-model.md` describes a product that no longer exists. If "final" means
 "documented and frozen", that file is the first thing to rewrite.
 
 **§13 covers the rebase onto calendar autoscale** — whether that schema is good enough, and the
@@ -133,7 +133,7 @@ the invariant structural instead of conventional.
 
 `uniqueIndex("workspace_members_user_id_unique").on(table.userId)` (`schema.ts:154`) enforces the
 v0 rule "one membership per user" at the schema level, while `workspace_members` otherwise models
-M:N with roles, and `shared-workspace-hierarchy.md` points at multi-member workspaces.
+M:N with roles, and `../system-design/shared-workspace-hierarchy.system-design.md` points at multi-member workspaces.
 
 If single-tenant-per-user is the final answer, say so and simplify: drop `workspace_members.role`
 and the composite index, and make `workspaces.id` reachable from the user row. If it is not the
@@ -262,7 +262,7 @@ some are `text` typed only in TypeScript with no DB guard: `jobs.mode`, `jobs.we
 columns. Rule worth adopting: a closed set gets a `pgEnum` if it is a domain concept, a `check` if
 it is infrastructure, and never bare `text`.
 
-**`workspaceId` on domain rows.** `data-model.md` states the rule "domain rows carry
+**`workspaceId` on domain rows.** `../data-model.md` states the rule "domain rows carry
 `workspaceId`", but many do not: `space_sections`, `space_progress_stages`, `epics`, `doc_tasks`,
 `knowledge_database_*`, `series_template_versions`, `series_exceptions`, `task_lifecycle_locks`,
 `execution_session_tasks`, `counter_spaces`, `counter_links`, `counter_occurrences`,
@@ -326,7 +326,7 @@ Derived from the query shapes in the services, not from guesses:
 4. One migration for the consistency pass: positions → fractional, missing enums/checks, goal
    status/deadline columns, `pending_change_effective_date`, the index list in §4.
 5. `execution_intervals` table and the dedup of `actualTimeByTask` (§2.4).
-6. Rewrite `docs/prd/TDX/data-model.md` against the real schema, and keep this audit as the record
+6. Rewrite `docs/TDX/data-model.md` against the real schema, and keep this audit as the record
    of what was decided and why.
 
 ---
@@ -620,7 +620,7 @@ interval, weekdays?, timeZone, end}`; `CounterScheduleSchema` is a discriminated
 
 ## 10. Policy rules to adopt (so this does not drift again)
 
-Write these into `data-model.md` and treat a schema change that breaks one as a bug:
+Write these into `../data-model.md` and treat a schema change that breaks one as a bug:
 
 1. All instants are `timestamptz`; all calendar days are `date` + an explicit `time_zone` column.
 2. Every table: `created_at` with a DB `defaultNow()`, `updated_at` with `$onUpdate` where rows mutate.
@@ -712,7 +712,7 @@ have a title, an icon, a cover and a ProseMirror body — they are doc-shaped.
 
 There is a second reason that is stronger than consistency: **"knowledge" is already taken by the
 retrieval layer.** `agent_documents`, `agent_chunks` and `agent_memories` are the embedding and
-semantic-search side, and `mcp-server-mvp.md` calls that "knowledge" throughout. Renaming frees the
+semantic-search side, and `../prd/mcp-server-mvp.prd.md` calls that "knowledge" throughout. Renaming frees the
 word for exactly one meaning.
 
 | Now                                                            | Rename to                                                            |
@@ -827,7 +827,7 @@ only if you expect a third focal kind soon.
 | 28                                                       | Three overlapping link mechanisms (`doc_tasks`, `task_references`, `entity_relations`) — pick which owns what and write it down | Audit                      | 3 tables                                                                            | §2.6    |
 | **Last**                                                 |                                                                                                                                 |                            |                                                                                     |         |
 | 29                                                       | `rm -rf drizzle/`, regenerate `0000_init`, recreate the local database                                                          | Audit                      | `drizzle/`                                                                          | §0      |
-| 30                                                       | Rewrite `data-model.md` against the real schema, or delete it                                                                   | Audit                      | `docs/prd/TDX`                                                                      | §0      |
+| 30                                                       | Rewrite `../data-model.md` against the real schema, or delete it                                                                   | Audit                      | `docs/TDX`                                                                      | §0      |
 
 Items 1–5 are yours to answer; I can do 6–30 without further decisions, in that order.
 
@@ -867,7 +867,7 @@ regenerated migration to a scratch database and running the database-backed suit
 | 27    | `tasks.recurrence` is kept, documented as the request echo and the seed for starting a series; `recurring_series.rule` is the only rule the materializer reads                                                                                                                                                                                                  |
 | 28    | Ownership of the three link mechanisms is written on the tables themselves: `doc_tasks` carries the goal link only, `task_references` a task's typed references, `entity_relations` the generic graph plus its cleanup rule                                                                                                                                     |
 | 29    | `drizzle/` squashed to one `0000_init.sql` with a fresh snapshot                                                                                                                                                                                                                                                                                                |
-| 30    | `data-model.md` rewritten against the live schema; `schema-reference.md` updated and checked column-by-column against the new snapshot                                                                                                                                                                                                                          |
+| 30    | `../data-model.md` rewritten against the live schema; `../schema-reference.md` updated and checked column-by-column against the new snapshot                                                                                                                                                                                                                          |
 
 ### Found while applying
 

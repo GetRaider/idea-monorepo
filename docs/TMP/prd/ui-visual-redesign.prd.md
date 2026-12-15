@@ -6,9 +6,9 @@
 | Scope           | TMP                                        |
 | Apps / packages | `apps/tempo`                               |
 | Created         | 2026-09-04                                 |
-| Mocks           | [`mocks/v1`](./mocks/v1) (superseded) · [`mocks/v2`](./mocks/v2) (**target**) |
+| Mocks           | [`../design/mocks/v1`](../design/mocks/v1) (superseded) · [`../design/mocks/v2`](../design/mocks/v2) (**target**) |
 
-Companion: flows, states, IA, and copy are [`ux-interaction-redesign.md`](./ux-interaction-redesign.md). Implement that state machine first or in the same branch; this PRD owns **how it looks**, density, a11y chrome, and **Tailwind + Radix** migration. Visual target is **v2** (no analog dial, no bloom, one Start, cards select-only). Do not change break-offer **behavior** ([`break-timer-on-pause.md`](./break-timer-on-pause.md)).
+Companion: flows, states, IA, and copy are [`ux-interaction-redesign.prd.md`](./ux-interaction-redesign.prd.md). Implement that state machine first or in the same branch; this PRD owns **how it looks**, density, a11y chrome, and **Tailwind + Radix** migration. Visual target is **v2** (no analog dial, no bloom, one Start, cards select-only). Do not change break-offer **behavior** ([`break-timer-on-pause.prd.md`](./break-timer-on-pause.prd.md)).
 
 ## Problem
 

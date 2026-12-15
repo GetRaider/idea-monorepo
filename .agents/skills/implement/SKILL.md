@@ -10,18 +10,18 @@ Act as a pragmatic Staff Product Engineer. Deliver the requested outcome end-to-
 
 Input: `$ARGUMENTS` can be a slice number (`2`), a project code, feature slug and slice (`TDX execution-queue 2`), a path to a spec, or a free-text task. If empty, find the first slice with `Status: todo` in the relevant spec under `docs/<PROJECT>/spec/`; if it is unclear which project or feature, ask.
 
-Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). Older docs may still be in `docs/prd/<PROJECT>/`; check there too until they are migrated. General documents live in `docs/`.
+Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `GEN` for monorepo-wide work, `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). General documents live in `docs/`.
 
 ## Step 1. Choose the path
 
 Look for `docs/<PROJECT>/spec/<feature>.spec.md` and read the related `prd/<feature>.prd.md`, `design/<feature>.design.md` and `system-design/<feature>.system-design.md` in the same `docs/<PROJECT>/` folder when they exist (same `<feature>` slug). Also read `AGENTS.md` / `CLAUDE.md` and the ADRs in `docs/adr/` and `docs/<PROJECT>/adr/` for the areas you will touch.
 
-| Situation | Action |
-|---|---|
-| `spec.md` has slices | Implement **one** slice (Path A) |
-| `spec.md` exists without slices | Propose adding slices to the spec. **Ask and stop**, do not slice on your own |
-| No spec and the task is not small | Propose running `/write-spec`. **Ask and stop** |
-| No spec and the task is small | Implement directly (Path B) |
+| Situation                         | Action                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `spec.md` has slices              | Implement **one** slice (Path A)                                              |
+| `spec.md` exists without slices   | Propose adding slices to the spec. **Ask and stop**, do not slice on your own |
+| No spec and the task is not small | Propose running `/write-spec`. **Ask and stop**                               |
+| No spec and the task is small     | Implement directly (Path B)                                                   |
 
 A task is **small** only if all hold: one module or area, no contract or data model change, no auth, money, migration or concurrency impact, and it can be reverted in one commit. When in doubt, it is not small.
 

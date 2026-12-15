@@ -23,16 +23,17 @@ CLAUDE.md                            # @AGENTS.md import, then Claude-only addit
 
 Verified against tool documentation in December 2026. Re-check when versions change.
 
-| Capability | Claude Code | Cursor | Zed agent |
-|---|---|---|---|
-| Skills location | `.claude/skills/` (does not read `.agents/`, hence the symlink) | `.agents/skills/`, `.cursor/skills/`, also `.claude/skills/` | `.agents/skills/` only, flat layout |
-| Invoke a skill | `/skill-name` | `/skill-name` | `/skill-name` |
-| Commands | Merged into skills | Being migrated to skills | Not available |
-| Always-on rules | `CLAUDE.md`; reads `AGENTS.md` only when there is no `CLAUDE.md`, so import it | `AGENTS.md`, `.cursor/rules` | `AGENTS.md`, `.rules`, `CLAUDE.md` |
-| Hooks | Yes | No | No |
-| Subagents | Yes | Partial | No |
+| Capability      | Claude Code                                                                    | Cursor                                                       | Zed agent                           |
+| --------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ | ----------------------------------- |
+| Skills location | `.claude/skills/` (does not read `.agents/`, hence the symlink)                | `.agents/skills/`, `.cursor/skills/`, also `.claude/skills/` | `.agents/skills/` only, flat layout |
+| Invoke a skill  | `/skill-name`                                                                  | `/skill-name`                                                | `/skill-name`                       |
+| Commands        | Merged into skills                                                             | Being migrated to skills                                     | Not available                       |
+| Always-on rules | `CLAUDE.md`; reads `AGENTS.md` only when there is no `CLAUDE.md`, so import it | `AGENTS.md`, `.cursor/rules`                                 | `AGENTS.md`, `.rules`, `CLAUDE.md`  |
+| Hooks           | Yes                                                                            | No                                                           | No                                  |
+| Subagents       | Yes                                                                            | Partial                                                      | No                                  |
 
 Not verified:
+
 - Whether Claude Code skills appear as slash commands when Claude Code runs inside Zed as an external agent. If not, ask in plain text: "Follow `.agents/skills/implement/SKILL.md` for TDX `<feature>` slice 1".
 - Whether Claude Code picks up the directory symlink. If not, symlink each skill folder instead.
 

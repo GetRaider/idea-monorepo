@@ -1,6 +1,6 @@
 # Todex landing waitlist: Tech Spec
 
-PRD: [todex-landing.md](./todex-landing.md) | Research: none | UX Design: none | System Design: none
+PRD: [todex-landing.md](../prd/todex-landing.prd.md) | Research: none | UX Design: none | System Design: none
 Status: approved
 
 Branch: `feat/TDX-waitlist-sheet` from the latest `main`.
@@ -54,7 +54,7 @@ All paths are under `apps/todex-landing` unless noted.
 | `package.json`                       | Add `"test": "vitest run"` and `"vitest": "catalog:"`.                                                                                                                                              |
 | `.env.example`                       | Replace `NEXT_PUBLIC_WAITLIST_CONTACT_EMAIL` with `WAITLIST_WEBHOOK_URL`, `WAITLIST_WEBHOOK_SECRET`.                                                                                                |
 | `/turbo.json`                        | Same replacement in `globalEnv`.                                                                                                                                                                    |
-| `/docs/prd/TDX/todex-landing.md`     | See PRD deviations.                                                                                                                                                                                 |
+| `/docs/TDX/prd/todex-landing.prd.md`     | See PRD deviations.                                                                                                                                                                                 |
 
 Outbound HTTP uses `httpClient` from `@repo/api/helpers` (`.cursor/rules/http-client.mdc`), in both the browser and the route.
 
@@ -178,7 +178,7 @@ After a later script edit, publish it with **Deploy → Manage deployments → E
 
 ## PRD deviations
 
-Update `docs/prd/TDX/todex-landing.md` in Slice 2:
+Update `docs/TDX/prd/todex-landing.prd.md` in Slice 2:
 
 | PRD says                                                                     | Change to                                                      |
 | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |

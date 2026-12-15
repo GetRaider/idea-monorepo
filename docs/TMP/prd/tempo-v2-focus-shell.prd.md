@@ -6,10 +6,10 @@
 | Scope           | TMP |
 | Apps / packages | `apps/tempo` |
 | Created         | 2026-09-10 |
-| Visual spec     | **Pixel still:** [`mocks/v4/image.png`](./mocks/v4/image.png) (this screenshot). **CSS source:** [`Tempo-v2.html`](../../../Tempo-v2.html) (`.t2-*` rules = implementer measurements). When still and HTML disagree on look, **match the still**; HTML wins on exact px/token values that the still cannot encode. |
-| Supersedes      | [`ui-visual-redesign.md`](./ui-visual-redesign.md) (v2 composer + sidebar). Absorbs Focus / copy / History-filter / Analytics-split work from [`ux-interaction-redesign.md`](./ux-interaction-redesign.md) |
+| Visual spec     | **Pixel still:** [`../design/mocks/v4/image.png`](../design/mocks/v4/image.png) (this screenshot). **CSS source:** [`Tempo-v2.html`](../../../Tempo-v2.html) (`.t2-*` rules = implementer measurements). When still and HTML disagree on look, **match the still**; HTML wins on exact px/token values that the still cannot encode. |
+| Supersedes      | [`ui-visual-redesign.prd.md`](./ui-visual-redesign.prd.md) (v2 composer + sidebar). Absorbs Focus / copy / History-filter / Analytics-split work from [`ux-interaction-redesign.prd.md`](./ux-interaction-redesign.prd.md) |
 
-Break-offer **when** it appears stays in [`break-timer-on-pause.md`](./break-timer-on-pause.md). This PRD owns layout, copy, and which controls exist in each Focus state.
+Break-offer **when** it appears stays in [`break-timer-on-pause.prd.md`](./break-timer-on-pause.prd.md). This PRD owns layout, copy, and which controls exist in each Focus state.
 
 ## Problem
 
@@ -199,7 +199,7 @@ N/A — local single-user Electron.
 
 - **Unit:** `resolveFocusViewState` (five states). `formatStageClock` (0, 59, 60, 3599, 3600, 3601). `buildAnalyticsMetrics` focus/break split. `buildHistoryEntries` `recordRole`. History day groups. Existing session/elapsed tests still pass (no `"25m"` in Focus UI — parser can remain).
 - **E2E:** none.
-- **Manual:** idle select → Start; Break select → countdown; Pause → break offer; rest layout; Resume disabled + hint; Stop Escape; History day groups + Break badge; Analytics week with a break; top nav all four screens; resize 720; reduced-motion; tab order top bar → stage → pills; VoiceOver dialog titles. **Visual:** idle Focus side-by-side with `mocks/v4/image.png` (type, clock weight, white Start, accent chip, dots, hairlines, no purple sidebar).
+- **Manual:** idle select → Start; Break select → countdown; Pause → break offer; rest layout; Resume disabled + hint; Stop Escape; History day groups + Break badge; Analytics week with a break; top nav all four screens; resize 720; reduced-motion; tab order top bar → stage → pills; VoiceOver dialog titles. **Visual:** idle Focus side-by-side with `../design/mocks/v4/image.png` (type, clock weight, white Start, accent chip, dots, hairlines, no purple sidebar).
 
 ### Deployment & ops
 
@@ -209,7 +209,7 @@ N/A — local single-user Electron.
 
 ## Design system
 
-Screenshot (`mocks/v4/image.png`) mapped to `Tempo-v2.html` `.t2-root` variables. **Replace** current `App.styles.tsx` `colors` and IBM Plex.
+Screenshot (`../design/mocks/v4/image.png`) mapped to `Tempo-v2.html` `.t2-root` variables. **Replace** current `App.styles.tsx` `colors` and IBM Plex.
 
 ### Color
 
@@ -329,7 +329,7 @@ Break identity + remaining + **Stop break**.
 - **`App.tsx` size** — extract stage or the shell will stay bolted on.
 - **Font licensing** — Bricolage Grotesque / Inter Tight are OFL; bundling is fine.
 - **Select-only pills** — if one-click start is missed later, add it then; not this PRD.
-- Old PRDs: treat this file as the implementer spec. Do not implement `ui-visual-redesign.md` v2 composer layout.
+- Old PRDs: treat this file as the implementer spec. Do not implement `ui-visual-redesign.prd.md` v2 composer layout.
 
 ## Open questions
 
@@ -337,7 +337,7 @@ Break identity + remaining + **Stop break**.
 
 ## Success criteria
 
-- Focus matches [`mocks/v4/image.png`](./mocks/v4/image.png): Inter Tight + Bricolage 250 clock, `#08090C` canvas, `#8B7CFF` accent, white Start, hairline chips/pills — with scope always visible and Stop instead of Reset.
+- Focus matches [`../design/mocks/v4/image.png`](../design/mocks/v4/image.png): Inter Tight + Bricolage 250 clock, `#08090C` canvas, `#8B7CFF` accent, white Start, hairline chips/pills — with scope always visible and Stop instead of Reset.
 - Zero Regular Session user-facing strings in Tempo renderer.
 - `DurationDial` gone; `styled-components` gone from Tempo `package.json`.
 - One Start path; activity click does not start.

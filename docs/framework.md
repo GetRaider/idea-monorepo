@@ -88,7 +88,7 @@ Every step uses the same fields:
 
 - **Required:** Features
 - **Who:** Chat AI; Coding agent when the question depends on code
-- **Skill:** `research`
+- **Skill:** `research`; to capture a finished chat, `write-research-brief` (one page, feeds the PRD) and `write-research-overview` (full record, for the external docs store)
 - **Input:** the question, `product-brief.md`
 - **Output:** `research/<topic>.research.md`; at product scale, changes to `product-brief.md`
 - **Done when:** every decision has a reason and rejected alternatives; open questions are written down, not guessed.
@@ -211,18 +211,18 @@ Documents that are not the output of a single step:
 
 Every procedure is a skill in `.agents/skills/` (ADR 0003). Templates are in `docs/templates/`.
 
-| Step          | Skill                                        | Template                                            | Status                                            |
-| ------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------- |
-| Research      | `research`                                   | `research.template.md`, `product-brief.template.md` | v0                                                |
-| PRD           | `write-prd`                                  | `prd.template.md`                                   | v0                                                |
-| System Design | `system-design`                              | `system-design.template.excalidraw`                 | v0                                                |
-| UX/UI Design  | `ux-design`                                  | `design.template.html`                              | v0                                                |
-| Tech Spec     | `write-spec`                                 | `spec.template.md`                                  | v0                                                |
-| Implement     | `implement`                                  | none                                                | v0                                                |
-| Agent Review  | `review-changes`                             | none                                                | Extended for spec and PRD checks                  |
-| ADR           | none                                         | `adr.template.md`                                   | Ready                                             |
-| Git helpers   | `new-branch`, `commit-msg`, `pr-description` | none                                                | Moved from Cursor commands                        |
-| Legacy        | `own-task`                                   | none                                                | Remove after the first successful `implement` run |
+| Step          | Skill                                                         | Template                                                                             | Status                                            |
+| ------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| Research      | `research`, `write-research-brief`, `write-research-overview` | `research.template.md`, `research-overview.template.md`, `product-brief.template.md` | v0                                                |
+| PRD           | `write-prd`                                                   | `prd.template.md`                                                                    | v0                                                |
+| System Design | `system-design`                                               | `system-design.template.excalidraw`                                                  | v0                                                |
+| UX/UI Design  | `ux-design`                                                   | `design.template.html`                                                               | v0                                                |
+| Tech Spec     | `write-spec`                                                  | `spec.template.md`                                                                   | v0                                                |
+| Implement     | `implement`                                                   | none                                                                                 | v0                                                |
+| Agent Review  | `review-changes`                                              | none                                                                                 | Extended for spec and PRD checks                  |
+| ADR           | none                                                          | `adr.template.md`                                                                    | Ready                                             |
+| Git helpers   | `new-branch`, `commit-msg`, `pr-description`                  | none                                                                                 | Moved from Cursor commands                        |
+| Legacy        | `own-task`                                                    | none                                                                                 | Remove after the first successful `implement` run |
 
 ## Open items
 

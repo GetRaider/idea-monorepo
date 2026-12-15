@@ -17,6 +17,8 @@ At the start of any research, PRD, product brief, UX design or system design req
 1. Attach the repo GetRaider/idea-monorepo if it is not attached.
 2. Read docs/framework.md and the skill that matches the request:
    - research or a product brief: .agents/skills/research/SKILL.md
+   - a one-page brief of this chat: .agents/skills/write-research-brief/SKILL.md
+   - a full overview of this chat: .agents/skills/write-research-overview/SKILL.md
    - PRD: .agents/skills/write-prd/SKILL.md
    - UX/UI design: .agents/skills/ux-design/SKILL.md (HTML only)
    - system design: .agents/skills/system-design/SKILL.md (Excalidraw only)

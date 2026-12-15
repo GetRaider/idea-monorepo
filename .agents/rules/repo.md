@@ -17,7 +17,7 @@ order: 0
 
 ## Skills
 
-Procedures live in `.agents/skills/`. Main flow: `research` → `write-prd` → `system-design` / `ux-design` → `write-spec` → `implement` → `review-changes`.
+Procedures live in `.agents/skills/`. Main flow: `research` (or, to capture a finished chat, `write-research-brief` for the one-page brief and `write-research-overview` for the full record) → `write-prd` → `system-design` / `ux-design` → `write-spec` → `implement` → `review-changes`.
 
 ## Verification
 

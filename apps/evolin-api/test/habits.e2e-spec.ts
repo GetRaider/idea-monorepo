@@ -1,29 +1,32 @@
-import { RequestMethod } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
-import type { INestApplication } from '@nestjs/common';
-import type { Server } from 'node:http';
-import type { Pool } from 'pg';
-import request from 'supertest';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { RequestMethod } from "@nestjs/common";
+import { NestFactory } from "@nestjs/core";
+import type { INestApplication } from "@nestjs/common";
+import type { Server } from "node:http";
+import type { Pool } from "pg";
+import request from "supertest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import {
   addDays,
   isoWeekday,
   type CreateHabitInput,
-} from '@repo/evolin-shared';
+} from "@repo/evolin-shared";
 
-import { AppModule } from '../src/app.module';
-import { DATABASE_POOL } from '../src/database/database.module';
+import { AppModule } from "../src/app.module";
+import { DATABASE_POOL } from "../src/database/database.module";
 
-describe('habits API', () => {
+let activeCookie = "";
+
+describe("habits API", () => {
   let app: INestApplication;
   let server: Server;
   let pool: Pool;
+  let cookie: string;
 
   beforeAll(async () => {
     app = await NestFactory.create(AppModule, { logger: false });
-    app.setGlobalPrefix('v1', {
-      exclude: [{ path: 'health', method: RequestMethod.GET }],
+    app.setGlobalPrefix("v1", {
+      exclude: [{ path: "health", method: RequestMethod.GET }],
     });
     await app.init();
     server = app.getHttpServer() as Server;
@@ -31,73 +34,81 @@ describe('habits API', () => {
   });
 
   beforeEach(async () => {
-    await pool.query('truncate table check_ins, habits cascade');
+    await pool.query(
+      "truncate table check_ins, habits, sessions, users cascade",
+    );
+    cookie = await signUp(server, `owner-${crypto.randomUUID()}@example.com`);
+    activeCookie = cookie;
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  it('blocks a third establishing habit in a full life area and allows another area', async () => {
-    const first = await createHabit(server, 'One');
-    const second = await createHabit(server, 'Two');
-    const third = await createHabit(server, 'Three');
-    const elsewhere = await createHabit(server, 'Elsewhere', 'mind');
+  it("blocks a third establishing habit in a full life area and allows another area", async () => {
+    const first = await createHabit(server, "One");
+    const second = await createHabit(server, "Two");
+    const third = await createHabit(server, "Three");
+    const elsewhere = await createHabit(server, "Elsewhere", "mind");
 
     await startHabit(server, first).expect(200);
     await startHabit(server, second).expect(200);
 
     const blocked = await startHabit(server, third).expect(409);
-    expect(blocked.body.code).toBe('AREA_FULL');
-    expect(blocked.body.message).toContain('Health is full');
+    expect(blocked.body.code).toBe("AREA_FULL");
+    expect(blocked.body.message).toContain("Health is full");
 
     const detail = await request(server)
       .get(`/v1/habits/${third}`)
+      .set("Cookie", cookie)
       .query(requestContext())
       .expect(200);
-    expect(detail.body.habit.status).toBe('backlog');
+    expect(detail.body.habit.status).toBe("backlog");
 
     const started = await startHabit(server, elsewhere).expect(200);
-    expect(started.body.habit.status).toBe('establishing');
+    expect(started.body.habit.status).toBe("establishing");
     const health = started.body.lifeAreas.find(
-      (lifeArea: { id: string }) => lifeArea.id === 'health',
+      (lifeArea: { id: string }) => lifeArea.id === "health",
     );
     expect(health.slotsUsed).toBe(2);
   });
 
-  it('stores a skip reason and rejects a skip without one', async () => {
-    const habitId = await createHabit(server, 'Walk');
+  it("stores a skip reason and rejects a skip without one", async () => {
+    const habitId = await createHabit(server, "Walk");
     await startHabit(server, habitId).expect(200);
     const context = requestContext();
 
     const rejected = await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
-      .send({ status: 'skipped', timeZone: context.timeZone })
+      .set("Cookie", activeCookie)
+      .send({ status: "skipped", timeZone: context.timeZone })
       .expect(400);
-    expect(rejected.body.code).toBe('VALIDATION_ERROR');
+    expect(rejected.body.code).toBe("VALIDATION_ERROR");
 
     await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
+      .set("Cookie", activeCookie)
       .send({
-        status: 'skipped',
-        skipReason: 'travel',
+        status: "skipped",
+        skipReason: "travel",
         timeZone: context.timeZone,
       })
       .expect(200);
 
     const detail = await request(server)
       .get(`/v1/habits/${habitId}`)
+      .set("Cookie", activeCookie)
       .query(context)
       .expect(200);
     expect(detail.body.habit.todayCheckpoints[0]).toMatchObject({
-      status: 'skipped',
-      skipReason: 'travel',
+      status: "skipped",
+      skipReason: "travel",
     });
     expect(detail.body.checkIns).toHaveLength(1);
   });
 
-  it('records checkpoints independently', async () => {
-    const habitId = await createHabit(server, 'Water', 'health', {
+  it("records checkpoints independently", async () => {
+    const habitId = await createHabit(server, "Water", "health", {
       checkpointsPerDay: 3,
     });
     await startHabit(server, habitId).expect(200);
@@ -105,26 +116,29 @@ describe('habits API', () => {
 
     await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
-      .send({ status: 'completed', timeZone: context.timeZone })
+      .set("Cookie", activeCookie)
+      .send({ status: "completed", timeZone: context.timeZone })
       .expect(200);
     await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/1`)
-      .send({ status: 'failed', timeZone: context.timeZone })
+      .set("Cookie", activeCookie)
+      .send({ status: "failed", timeZone: context.timeZone })
       .expect(200);
 
     const detail = await request(server)
       .get(`/v1/habits/${habitId}`)
+      .set("Cookie", activeCookie)
       .query(context)
       .expect(200);
     expect(
       detail.body.habit.todayCheckpoints.map(
         (checkpoint: { status: string }) => checkpoint.status,
       ),
-    ).toEqual(['completed', 'failed', 'open']);
+    ).toEqual(["completed", "failed", "open"]);
   });
 
-  it('establishes on the rule and keeps check-in history', async () => {
-    const habitId = await createHabit(server, 'Wake up');
+  it("establishes on the rule and keeps check-in history", async () => {
+    const habitId = await createHabit(server, "Wake up");
     await startHabit(server, habitId).expect(200);
     const context = requestContext();
     const startedOn = addDays(context.date, -29);
@@ -150,32 +164,35 @@ describe('habits API', () => {
 
     const stillEstablishing = await request(server)
       .get(`/v1/habits/${habitId}`)
+      .set("Cookie", activeCookie)
       .query(context)
       .expect(200);
-    expect(stillEstablishing.body.habit.status).toBe('establishing');
+    expect(stillEstablishing.body.habit.status).toBe("establishing");
     expect(stillEstablishing.body.habit.completionRate).toBeCloseTo(8 / 9);
 
     const established = await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
-      .send({ status: 'completed', timeZone: context.timeZone })
+      .set("Cookie", activeCookie)
+      .send({ status: "completed", timeZone: context.timeZone })
       .expect(200);
-    expect(established.body.habit.status).toBe('established');
+    expect(established.body.habit.status).toBe("established");
     expect(established.body.habit.establishedAt).toEqual(expect.any(String));
     const health = established.body.lifeAreas.find(
-      (lifeArea: { id: string }) => lifeArea.id === 'health',
+      (lifeArea: { id: string }) => lifeArea.id === "health",
     );
     expect(health.slotsUsed).toBe(0);
 
     const history = await request(server)
       .get(`/v1/habits/${habitId}`)
+      .set("Cookie", activeCookie)
       .query(context)
       .expect(200);
     expect(history.body.checkIns).toHaveLength(10);
     expect(history.body.habit.scheduledToday).toBe(false);
   });
 
-  it('keeps a streak across a skip and drops it on a failure', async () => {
-    const habitId = await createHabit(server, 'Read', 'health', {
+  it("keeps a streak across a skip and drops it on a failure", async () => {
+    const habitId = await createHabit(server, "Read", "health", {
       weekdays: [1, 2, 3, 4, 5, 6, 7],
     });
     await startHabit(server, habitId).expect(200);
@@ -195,9 +212,10 @@ describe('habits API', () => {
 
     const skipped = await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
+      .set("Cookie", activeCookie)
       .send({
-        status: 'skipped',
-        skipReason: 'day_off',
+        status: "skipped",
+        skipReason: "day_off",
         timeZone: context.timeZone,
       })
       .expect(200);
@@ -205,27 +223,118 @@ describe('habits API', () => {
 
     const failed = await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
-      .send({ status: 'failed', timeZone: context.timeZone })
+      .set("Cookie", activeCookie)
+      .send({ status: "failed", timeZone: context.timeZone })
       .expect(200);
     expect(failed.body.habit.streak).toBe(0);
+  });
+
+  it("keeps habits private to the signed-in user", async () => {
+    const habitId = await createHabit(server, "Secret");
+    const otherCookie = await signUp(
+      server,
+      `other-${crypto.randomUUID()}@example.com`,
+    );
+
+    const hidden = await request(server)
+      .get(`/v1/habits/${habitId}`)
+      .set("Cookie", otherCookie)
+      .query(requestContext())
+      .expect(404);
+    expect(hidden.body.code).toBe("HABIT_NOT_FOUND");
+
+    const otherList = await request(server)
+      .get("/v1/habits")
+      .set("Cookie", otherCookie)
+      .query(requestContext())
+      .expect(200);
+    expect(otherList.body.habits).toHaveLength(0);
+
+    await request(server)
+      .post(`/v1/habits/${habitId}/start`)
+      .set("Cookie", otherCookie)
+      .send(requestContext())
+      .expect(404);
+
+    const ownerList = await request(server)
+      .get("/v1/habits")
+      .set("Cookie", cookie)
+      .query(requestContext())
+      .expect(200);
+    expect(ownerList.body.habits).toHaveLength(1);
+  });
+
+  it("counts establishing slots per user", async () => {
+    const first = await createHabit(server, "One");
+    const second = await createHabit(server, "Two");
+    await startHabit(server, first).expect(200);
+    await startHabit(server, second).expect(200);
+
+    const otherCookie = await signUp(
+      server,
+      `slots-${crypto.randomUUID()}@example.com`,
+    );
+    activeCookie = otherCookie;
+    const theirs = await createHabit(server, "Theirs");
+    const started = await startHabit(server, theirs).expect(200);
+    const health = started.body.lifeAreas.find(
+      (lifeArea: { id: string }) => lifeArea.id === "health",
+    );
+    expect(health.slotsUsed).toBe(1);
+  });
+
+  it("requires a session and signs an existing user back in", async () => {
+    await request(server).get("/v1/me").expect(401);
+    await request(server).get("/v1/habits").query(requestContext()).expect(401);
+
+    const email = `return-${crypto.randomUUID()}@example.com`;
+    const password = "correct-horse";
+    const signedUp = await request(server)
+      .post("/v1/auth/sign-up")
+      .send({ email, password, displayName: "Return" })
+      .expect(201);
+    const signedUpCookie = sessionCookie(signedUp);
+    expect(signedUp.body.displayName).toBe("Return");
+
+    await request(server)
+      .post("/v1/auth/sign-out")
+      .set("Cookie", signedUpCookie)
+      .expect(204);
+    await request(server)
+      .get("/v1/me")
+      .set("Cookie", signedUpCookie)
+      .expect(401);
+
+    const signedIn = await request(server)
+      .post("/v1/auth/sign-in")
+      .send({ email, password })
+      .expect(200);
+    expect(signedIn.body.email).toBe(email);
+
+    const rejected = await request(server)
+      .post("/v1/auth/sign-in")
+      .send({ email, password: "wrong-password" })
+      .expect(401);
+    expect(rejected.body.code).toBe("INVALID_CREDENTIALS");
   });
 });
 
 async function createHabit(
   server: Server,
   name: string,
-  lifeAreaId: CreateHabitInput['lifeAreaId'] = 'health',
+  lifeAreaId: CreateHabitInput["lifeAreaId"] = "health",
   overrides: Partial<CreateHabitInput> = {},
 ): Promise<string> {
   const context = requestContext();
   const response = await request(server)
-    .post('/v1/habits')
+    .post("/v1/habits")
+    .set("Cookie", activeCookie)
     .send({
       lifeAreaId,
       name,
-      why: 'It matters',
-      trigger: 'After breakfast',
-      acceptanceCriteria: 'Do the action once',
+      why: "It matters",
+      trigger: "After breakfast",
+      acceptanceCriteria: "Do the action once",
       checkpointsPerDay: 1,
       checkpointLabels: null,
       weekdays: [isoWeekday(context.date, context.timeZone)],
@@ -239,13 +348,34 @@ async function createHabit(
 function startHabit(server: Server, habitId: string) {
   return request(server)
     .post(`/v1/habits/${habitId}/start`)
+    .set("Cookie", activeCookie)
     .send(requestContext());
+}
+
+async function signUp(server: Server, email: string): Promise<string> {
+  const response = await request(server)
+    .post("/v1/auth/sign-up")
+    .send({
+      email,
+      password: "password-ok",
+      displayName: "Owner",
+    })
+    .expect(201);
+  return sessionCookie(response);
+}
+
+function sessionCookie(response: request.Response): string {
+  const header = response.headers["set-cookie"];
+  const value = Array.isArray(header) ? header[0] : header;
+  const cookie = value?.split(";")[0];
+  if (!cookie) throw new Error("Sign-up did not set a session cookie");
+  return cookie;
 }
 
 function requestContext() {
   const now = new Date();
   return {
-    timeZone: 'UTC',
+    timeZone: "UTC",
     date: now.toISOString().slice(0, 10),
   };
 }

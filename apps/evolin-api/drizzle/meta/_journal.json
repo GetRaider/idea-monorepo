@@ -15,6 +15,13 @@
       "when": 1795646274437,
       "tag": "0001_evolin_checkpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797378549137,
+      "tag": "0002_lethal_chimera",
+      "breakpoints": true
     }
   ]
 }

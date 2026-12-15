@@ -1,15 +1,18 @@
 import type {
   CheckInStatus,
   CreateHabitInput,
+  CurrentUser,
   HabitDetailResponse,
   HabitListResponse,
   HabitMutationResponse,
   SkipReason,
+  SignInInput,
+  SignUpInput,
   UpdateHabitInput,
   WeekResponse,
 } from "@repo/evolin-shared";
 
-import { apiRequest } from "./client";
+import { ApiClientError, apiRequest } from "./client";
 
 export function getRequestContext() {
   const timeZone =
@@ -91,6 +94,34 @@ export function putCheckIn(
       }),
     },
   );
+}
+
+export async function getMe(): Promise<CurrentUser | null> {
+  try {
+    return await apiRequest<CurrentUser>("/v1/me");
+  } catch (error) {
+    if (error instanceof ApiClientError && error.statusCode === 401)
+      return null;
+    throw error;
+  }
+}
+
+export function signUp(input: SignUpInput): Promise<CurrentUser> {
+  return apiRequest("/v1/auth/sign-up", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function signIn(input: SignInInput): Promise<CurrentUser> {
+  return apiRequest("/v1/auth/sign-in", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function signOut(): Promise<void> {
+  return apiRequest("/v1/auth/sign-out", { method: "POST" });
 }
 
 function formatLocalDate(date: Date): string {

@@ -1,6 +1,6 @@
-import Constants from 'expo-constants';
+import Constants from "expo-constants";
 
-import { errorEnvelopeSchema, type ErrorEnvelope } from '@repo/evolin-shared';
+import { errorEnvelopeSchema, type ErrorEnvelope } from "@repo/evolin-shared";
 
 const apiPort = 8092;
 
@@ -13,16 +13,17 @@ export async function apiRequest<T>(
   try {
     response = await fetch(`${resolveApiBaseUrl()}${path}`, {
       ...options,
+      credentials: "include",
       headers: {
-        'Content-Type': 'application/json',
+        "Content-Type": "application/json",
         ...options?.headers,
       },
     });
   } catch {
     throw new ApiClientError({
       statusCode: 0,
-      code: 'NETWORK_ERROR',
-      message: 'Could not reach Evolin API.',
+      code: "NETWORK_ERROR",
+      message: "Could not reach Evolin API.",
       details: {},
     });
   }
@@ -36,8 +37,8 @@ export async function apiRequest<T>(
         ? parsedError.data
         : {
             statusCode: response.status,
-            code: 'UNKNOWN_ERROR',
-            message: 'The request failed.',
+            code: "UNKNOWN_ERROR",
+            message: "The request failed.",
             details: {},
           },
     );
@@ -48,7 +49,7 @@ export async function apiRequest<T>(
 }
 
 function resolveApiBaseUrl(): string {
-  const configured = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '');
+  const configured = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, "");
   if (configured && !isLoopbackUrl(configured)) return configured;
 
   const host = metroHostname();
@@ -61,20 +62,20 @@ function metroHostname(): string | undefined {
   const hostUri = Constants.expoConfig?.hostUri;
   if (!hostUri) return undefined;
 
-  const withProtocol = hostUri.includes('://') ? hostUri : `http://${hostUri}`;
+  const withProtocol = hostUri.includes("://") ? hostUri : `http://${hostUri}`;
   try {
     return new URL(withProtocol).hostname;
   } catch {
-    return hostUri.split(':')[0];
+    return hostUri.split(":")[0];
   }
 }
 
 function isLoopbackUrl(url: string): boolean {
-  return url.includes('://localhost') || url.includes('://127.0.0.1');
+  return url.includes("://localhost") || url.includes("://127.0.0.1");
 }
 
 function isLoopbackHost(host: string): boolean {
-  return host === 'localhost' || host === '127.0.0.1';
+  return host === "localhost" || host === "127.0.0.1";
 }
 
 export class ApiClientError extends Error {
@@ -84,7 +85,7 @@ export class ApiClientError extends Error {
 
   constructor(error: ErrorEnvelope) {
     super(error.message);
-    this.name = 'ApiClientError';
+    this.name = "ApiClientError";
     this.statusCode = error.statusCode;
     this.code = error.code;
     this.details = error.details;

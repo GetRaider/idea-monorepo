@@ -1,5 +1,5 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, asc, count, desc, eq, gte, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import {
   LIFE_AREAS,
@@ -53,22 +53,26 @@ export class HabitsService implements OnModuleInit {
       .onConflictDoNothing();
   }
 
-  async list(input: RequestContext): Promise<HabitListResponse> {
+  async list(
+    userId: string,
+    input: RequestContext,
+  ): Promise<HabitListResponse> {
     this.assertCurrentLocalDate(input);
-    const [lifeAreaViews, habitRows, checkInRows] = await Promise.all([
-      this.listLifeAreas(),
-      this.database
-        .select()
-        .from(habits)
-        .orderBy(
-          sql`case ${habits.status}
+    const habitRows = await this.database
+      .select()
+      .from(habits)
+      .where(eq(habits.userId, userId))
+      .orderBy(
+        sql`case ${habits.status}
             when 'establishing' then 1
             when 'backlog' then 2
             else 3
           end`,
-          asc(habits.name),
-        ),
-      this.database.select().from(checkIns),
+        asc(habits.name),
+      );
+    const [lifeAreaViews, checkInRows] = await Promise.all([
+      this.listLifeAreas(userId),
+      this.checkInsFor(habitRows.map((habit) => habit.id)),
     ]);
     const checkInsByHabit = groupCheckIns(checkInRows);
 
@@ -80,7 +84,7 @@ export class HabitsService implements OnModuleInit {
     };
   }
 
-  async week(input: RequestContext): Promise<WeekResponse> {
+  async week(userId: string, input: RequestContext): Promise<WeekResponse> {
     const today = localDateInTimeZone(new Date(), input.timeZone);
     if (input.date > today) {
       throw new ApiError(
@@ -93,10 +97,14 @@ export class HabitsService implements OnModuleInit {
     const dates = Array.from({ length: 7 }, (_, index) =>
       addDays(input.date, index - 6),
     );
-    const [habitRows, checkInRows] = await Promise.all([
-      this.database.select().from(habits).orderBy(asc(habits.name)),
-      this.database.select().from(checkIns),
-    ]);
+    const habitRows = await this.database
+      .select()
+      .from(habits)
+      .where(eq(habits.userId, userId))
+      .orderBy(asc(habits.name));
+    const checkInRows = await this.checkInsFor(
+      habitRows.map((habit) => habit.id),
+    );
     const checkInsByHabit = groupCheckIns(checkInRows);
     const streakContext = { timeZone: input.timeZone, date: today };
 
@@ -130,13 +138,17 @@ export class HabitsService implements OnModuleInit {
     };
   }
 
-  async create(input: CreateHabitInput): Promise<HabitMutationResponse> {
+  async create(
+    userId: string,
+    input: CreateHabitInput,
+  ): Promise<HabitMutationResponse> {
     await this.requireLifeArea(input.lifeAreaId);
     const now = new Date();
     const insertedRows = await this.database
       .insert(habits)
       .values({
         id: crypto.randomUUID(),
+        userId,
         lifeAreaId: input.lifeAreaId,
         name: input.name,
         why: input.why,
@@ -153,25 +165,26 @@ export class HabitsService implements OnModuleInit {
     const insertedHabit = insertedRows[0];
     if (!insertedHabit) throw new Error("Habit insert returned no row");
 
-    return this.presentHabit(insertedHabit.id, {
+    return this.presentHabit(userId, insertedHabit.id, {
       timeZone: "UTC",
       date: localDateInTimeZone(new Date(), "UTC"),
     });
   }
 
   async detail(
+    userId: string,
     habitId: string,
     input: RequestContext,
   ): Promise<HabitDetailResponse> {
     this.assertCurrentLocalDate(input);
-    const habit = await this.getHabitRow(habitId);
+    const habit = await this.getHabitRow(userId, habitId);
     const [checkInRows, lifeAreaViews] = await Promise.all([
       this.database
         .select()
         .from(checkIns)
         .where(eq(checkIns.habitId, habitId))
         .orderBy(desc(checkIns.checkInDate), asc(checkIns.checkpointIndex)),
-      this.listLifeAreas(),
+      this.listLifeAreas(userId),
     ]);
     const lifeArea = lifeAreaViews.find((area) => area.id === habit.lifeAreaId);
     if (!lifeArea) throw new Error("Life area missing for habit");
@@ -184,6 +197,7 @@ export class HabitsService implements OnModuleInit {
   }
 
   async update(
+    userId: string,
     habitId: string,
     input: UpdateHabitInput,
   ): Promise<HabitMutationResponse> {
@@ -200,7 +214,7 @@ export class HabitsService implements OnModuleInit {
     };
 
     await this.database.transaction(async (transaction) => {
-      const currentHabit = await this.getHabitRow(habitId, transaction);
+      const currentHabit = await this.getHabitRow(userId, habitId, transaction);
       if (
         updates.lifeAreaId &&
         updates.lifeAreaId !== currentHabit.lifeAreaId &&
@@ -259,28 +273,29 @@ export class HabitsService implements OnModuleInit {
         .where(eq(habits.id, habitId));
     });
 
-    return this.presentHabit(habitId, {
+    return this.presentHabit(userId, habitId, {
       timeZone: input.timeZone,
       date: input.date,
     });
   }
 
-  async delete(habitId: string): Promise<void> {
+  async delete(userId: string, habitId: string): Promise<void> {
     const deletedRows = await this.database
       .delete(habits)
-      .where(eq(habits.id, habitId))
+      .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
       .returning({ id: habits.id });
     if (deletedRows.length === 0) this.throwHabitNotFound();
   }
 
   async startEstablishing(
+    userId: string,
     habitId: string,
     input: RequestContext,
   ): Promise<HabitMutationResponse> {
     this.assertCurrentLocalDate(input);
 
     await this.database.transaction(async (transaction) => {
-      const currentHabit = await this.getHabitRow(habitId, transaction);
+      const currentHabit = await this.getHabitRow(userId, habitId, transaction);
       if (currentHabit.status !== "backlog") {
         throw new ApiError(
           409,
@@ -294,9 +309,13 @@ export class HabitsService implements OnModuleInit {
         transaction,
       );
       await transaction.execute(
-        sql`select pg_advisory_xact_lock(hashtext(${lifeArea.id}))`,
+        sql`select pg_advisory_xact_lock(hashtext(${`${userId}:${lifeArea.id}`}))`,
       );
-      const used = await this.countEstablishing(lifeArea.id, transaction);
+      const used = await this.countEstablishing(
+        userId,
+        lifeArea.id,
+        transaction,
+      );
       if (used >= lifeArea.slotLimit) {
         throw new ApiError(
           409,
@@ -322,10 +341,11 @@ export class HabitsService implements OnModuleInit {
         .where(eq(habits.id, habitId));
     });
 
-    return this.presentHabit(habitId, input);
+    return this.presentHabit(userId, habitId, input);
   }
 
   async putCheckIn(
+    userId: string,
     habitId: string,
     date: string,
     checkpointIndex: number,
@@ -342,7 +362,7 @@ export class HabitsService implements OnModuleInit {
     }
 
     await this.database.transaction(async (transaction) => {
-      const habit = await this.getHabitRow(habitId, transaction);
+      const habit = await this.getHabitRow(userId, habitId, transaction);
       if (habit.status !== "establishing") {
         throw new ApiError(
           409,
@@ -430,23 +450,24 @@ export class HabitsService implements OnModuleInit {
       }
     });
 
-    return this.presentHabit(habitId, {
+    return this.presentHabit(userId, habitId, {
       timeZone: input.timeZone,
       date: today,
     });
   }
 
   private async presentHabit(
+    userId: string,
     habitId: string,
     input: RequestContext,
   ): Promise<HabitMutationResponse> {
-    const habit = await this.getHabitRow(habitId);
+    const habit = await this.getHabitRow(userId, habitId);
     const [checkInRows, lifeAreaViews] = await Promise.all([
       this.database
         .select()
         .from(checkIns)
         .where(eq(checkIns.habitId, habitId)),
-      this.listLifeAreas(),
+      this.listLifeAreas(userId),
     ]);
 
     return {
@@ -534,7 +555,7 @@ export class HabitsService implements OnModuleInit {
     };
   }
 
-  private async listLifeAreas(): Promise<LifeArea[]> {
+  private async listLifeAreas(userId: string): Promise<LifeArea[]> {
     const [areaRows, usedRows] = await Promise.all([
       this.database.select().from(lifeAreas).orderBy(asc(lifeAreas.name)),
       this.database
@@ -543,7 +564,9 @@ export class HabitsService implements OnModuleInit {
           value: count(),
         })
         .from(habits)
-        .where(eq(habits.status, "establishing"))
+        .where(
+          and(eq(habits.status, "establishing"), eq(habits.userId, userId)),
+        )
         .groupBy(habits.lifeAreaId),
     ]);
     const usedByArea = new Map(
@@ -559,6 +582,7 @@ export class HabitsService implements OnModuleInit {
   }
 
   private async countEstablishing(
+    userId: string,
     lifeAreaId: string,
     transaction: DatabaseExecutor,
   ): Promise<number> {
@@ -569,6 +593,7 @@ export class HabitsService implements OnModuleInit {
         and(
           eq(habits.status, "establishing"),
           eq(habits.lifeAreaId, lifeAreaId),
+          eq(habits.userId, userId),
         ),
       );
     return rows[0]?.value ?? 0;
@@ -590,14 +615,25 @@ export class HabitsService implements OnModuleInit {
     return lifeArea;
   }
 
+  private async checkInsFor(
+    habitIds: readonly string[],
+  ): Promise<CheckInRow[]> {
+    if (habitIds.length === 0) return [];
+    return this.database
+      .select()
+      .from(checkIns)
+      .where(inArray(checkIns.habitId, [...habitIds]));
+  }
+
   private async getHabitRow(
+    userId: string,
     habitId: string,
     transaction: DatabaseExecutor = this.database,
   ): Promise<HabitRow> {
     const rows = await transaction
       .select()
       .from(habits)
-      .where(eq(habits.id, habitId))
+      .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
       .limit(1);
     const habit = rows[0];
     if (!habit) this.throwHabitNotFound();

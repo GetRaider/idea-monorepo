@@ -1,9 +1,10 @@
-import { Link } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { Text } from "@/components/ui";
+import { getRequestContext, signOut } from "@/lib/api/habits";
 import { cn } from "@/lib/utils";
-import { getRequestContext } from "@/lib/api/habits";
 
 const NAV_ITEMS = [
   { href: "/", label: "Today", id: "today" },
@@ -21,6 +22,8 @@ export function AppShell({
   width?: string;
 }) {
   const { date } = getRequestContext();
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   return (
     <View className="h-screen bg-background">
@@ -64,7 +67,21 @@ export function AppShell({
             })}
           </View>
         </View>
-        <Text className="text-sm text-muted">{formatHeaderDate(date)}</Text>
+        <View className="flex-row items-center gap-3">
+          <Text className="text-sm text-muted">{formatHeaderDate(date)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            className="min-h-11 items-center justify-center rounded-full px-3"
+            onPress={() => {
+              void signOut().finally(() => {
+                queryClient.clear();
+                router.replace("/sign-in");
+              });
+            }}
+          >
+            <Text className="text-sm font-medium">Sign out</Text>
+          </Pressable>
+        </View>
       </View>
       <ScrollView className="flex-1" contentContainerClassName="pb-16">
         <View className={cn("mx-auto w-full px-6 pt-4 sm:px-10", width)}>

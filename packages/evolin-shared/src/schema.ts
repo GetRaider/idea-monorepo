@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const DEFAULT_SLOT_LIMIT = 2;
 export const MAX_CHECKPOINTS_PER_DAY = 12;
+export const MIN_PASSWORD_LENGTH = 8;
+export const LOCAL_USER_EMAIL = "local@evolin.app";
 
 export const LIFE_AREA_IDS = [
   "health",
@@ -112,6 +114,36 @@ export const requestContextSchema = z
     date: isoDateSchema,
   })
   .strict();
+
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200)
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Expected an email address");
+const passwordSchema = z.string().min(MIN_PASSWORD_LENGTH).max(200);
+const displayNameSchema = z.string().trim().min(1).max(80);
+
+export const signUpSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+    displayName: displayNameSchema,
+  })
+  .strict();
+
+export const signInSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+  })
+  .strict();
+
+export const currentUserSchema = z.object({
+  id: z.string().uuid(),
+  email: emailSchema,
+  displayName: displayNameSchema,
+});
 
 export const createHabitSchema = habitFieldsSchema;
 
@@ -286,6 +318,9 @@ export type LifeAreaId = z.infer<typeof lifeAreaIdSchema>;
 export type HabitStatus = z.infer<typeof habitStatusSchema>;
 export type CheckInStatus = z.infer<typeof checkInStatusSchema>;
 export type SkipReason = z.infer<typeof skipReasonSchema>;
+export type SignUpInput = z.infer<typeof signUpSchema>;
+export type SignInInput = z.infer<typeof signInSchema>;
+export type CurrentUser = z.infer<typeof currentUserSchema>;
 export type CreateHabitInput = z.infer<typeof createHabitSchema>;
 export type UpdateHabitInput = z.infer<typeof updateHabitSchema>;
 export type RequestContext = z.infer<typeof requestContextSchema>;

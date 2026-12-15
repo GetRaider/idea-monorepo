@@ -15,7 +15,7 @@ From repo root: `pnpm dev:todex` (starts API + web after `@repo/api` / `@repo/ui
 
 ## Agent jobs (local Ollama)
 
-Spec: `docs/prd/TDX/ai-agent.md`. A conversation holds the transcript. Each message enqueues a job. Each worker attempt is an agent run. Task CRUD is the first tool pack and the smoke test below. Ollama stays on the host. Postgres and Redis come from Compose.
+Spec: `docs/TDX/prd/ai-agent.prd.md`. A conversation holds the transcript. Each message enqueues a job. Each worker attempt is an agent run. Task CRUD is the first tool pack and the smoke test below. Ollama stays on the host. Postgres and Redis come from Compose.
 
 ```bash
 # host

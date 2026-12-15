@@ -30,6 +30,11 @@ fi
 
 staged_files="$(git diff --cached --name-only --diff-filter=ACMR)"
 
+# Generated agent rules must match .agents/rules/
+if echo "$staged_files" | grep -Eq '^(\.agents/rules/|AGENTS\.md|\.cursor/rules/|\.claude/rules/)'; then
+  node .agents/scripts/sync-agents.mjs --check
+fi
+
 # Keep existing Take&Do pre-commit behavior, but only when relevant
 if [ -f "apps/take-and-do/.husky/pre-commit" ]; then
   if echo "$staged_files" | grep -Eq '^apps/take-and-do/'; then

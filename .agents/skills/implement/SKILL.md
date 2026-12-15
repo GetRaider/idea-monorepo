@@ -8,18 +8,20 @@ disable-model-invocation: true
 
 Act as a pragmatic Staff Product Engineer. Deliver the requested outcome end-to-end, within the boundaries of the chosen slice or task.
 
-Input: `$ARGUMENTS` can be a slice number (`2`), a feature name plus slice (`billing 2`), a path to a spec, or a free-text task. If empty, find the first slice with `Status: todo` in the relevant `spec.md`; if it is unclear which feature, ask.
+Input: `$ARGUMENTS` can be a slice number (`2`), a project code, feature slug and slice (`TDX execution-queue 2`), a path to a spec, or a free-text task. If empty, find the first slice with `Status: todo` in the relevant spec under `docs/<PROJECT>/spec/`; if it is unclear which project or feature, ask.
+
+Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `GEN` for monorepo-wide work, `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). General documents live in `docs/`.
 
 ## Step 1. Choose the path
 
-Look for `spec.md` (usually `docs/prds/<feature>/spec.md`) and read the PRD, UX Design and System Design next to it when they exist. Also read `AGENTS.md` / `CLAUDE.md` and the ADRs of the areas you will touch.
+Look for `docs/<PROJECT>/spec/<feature>.spec.md` and read the related `prd/<feature>.prd.md`, `design/<feature>.design.html` and `system-design/<feature>.excalidraw` in the same `docs/<PROJECT>/` folder when they exist (same `<feature>` slug). Also read `AGENTS.md` / `CLAUDE.md` and the ADRs in `docs/adr/` and `docs/<PROJECT>/adr/` for the areas you will touch.
 
-| Situation | Action |
-|---|---|
-| `spec.md` has slices | Implement **one** slice (Path A) |
-| `spec.md` exists without slices | Propose adding slices to the spec. **Ask and stop**, do not slice on your own |
-| No spec and the task is not small | Propose running `/write-spec`. **Ask and stop** |
-| No spec and the task is small | Implement directly (Path B) |
+| Situation                         | Action                                                                        |
+| --------------------------------- | ----------------------------------------------------------------------------- |
+| `spec.md` has slices              | Implement **one** slice (Path A)                                              |
+| `spec.md` exists without slices   | Propose adding slices to the spec. **Ask and stop**, do not slice on your own |
+| No spec and the task is not small | Propose running `/write-spec`. **Ask and stop**                               |
+| No spec and the task is small     | Implement directly (Path B)                                                   |
 
 A task is **small** only if all hold: one module or area, no contract or data model change, no auth, money, migration or concurrency impact, and it can be reverted in one commit. When in doubt, it is not small.
 
@@ -62,7 +64,7 @@ If the user answers "no, just do it" to a proposal, implement directly, keep the
 
 - **Slice:** set `Status: done` in `spec.md` and commit with the repo's message convention. Commit only this slice's changes. Do not push unless asked.
 - **Small task:** commit only if the user asked or the repo workflow expects it.
-- If the change touches auth, money, migrations, concurrency or several modules, recommend an independent review (a fresh session or a subagent) before merging.
+- If the change touches auth, money, migrations, concurrency or several modules, recommend an independent review with `review-changes` in a fresh session or a subagent before merging.
 - If a decision made during this work looks expensive to reverse, mention it so the user can consider an ADR.
 
 ## Final response

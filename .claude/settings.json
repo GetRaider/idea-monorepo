@@ -4,7 +4,13 @@
     "PostToolUse": [
       {
         "matcher": "Edit|Write",
-        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.cursor/hooks/format-after-edit.cjs\"", "timeout": 15 }]
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.agents/hooks/format-after-edit.cjs\"",
+            "timeout": 15
+          }
+        ]
       }
     ]
   }

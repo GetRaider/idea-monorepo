@@ -6,9 +6,11 @@ disable-model-invocation: true
 
 # Write Tech Spec
 
-Produce `spec.md`: the technical design and the list of vertical slices that `/implement` will execute one by one.
+Produce `docs/<PROJECT>/spec/<feature>.spec.md`: the technical design and the list of vertical slices that `/implement` will execute one by one.
 
-Input: `$ARGUMENTS` (feature name, or a path to a PRD or Research Brief). If missing or ambiguous, look in `docs/prds/` and `docs/research/` and ask which one.
+Input: `$ARGUMENTS` (project code and feature slug, e.g. `TDX execution-queue`, or a path to a PRD or Research Brief). If missing or ambiguous, look in `docs/<PROJECT>/prd/`, `docs/<PROJECT>/research/` and `docs/research/` and ask which one.
+
+Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `GEN` for monorepo-wide work, `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). General documents live in `docs/`. Infer the project from the argument or the code area; ask if unclear.
 
 ## Operating mode
 
@@ -18,11 +20,13 @@ Work read-only until the user approves the draft. Do not edit code. Do not creat
 
 Read, when they exist:
 
-- PRD: `docs/prds/<feature>/prd.md`
-- Research Brief: `docs/research/<topic>.md`
-- UX Design: `docs/prds/<feature>/design.md`
-- System Design: `docs/prds/<feature>/system-design.md`
-- Repo rules: `AGENTS.md` / `CLAUDE.md`, and `docs/decisions/` (ADRs) for every area you expect to touch
+- Product brief: `docs/<PROJECT>/product-brief.md`
+- PRD: `docs/<PROJECT>/prd/<feature>.prd.md`
+- Research Brief: `docs/<PROJECT>/research/<topic>.research.md` or `docs/research/<topic>.research.md`
+- UX/UI Design: `docs/<PROJECT>/design/<feature>.design.html` (screens in `<section data-screen>`, states in `<figure data-state>`)
+- System Design: `docs/<PROJECT>/system-design/<feature>.excalidraw` (read the component and arrow labels and the Decisions text block)
+- Architecture overview: `docs/architecture.md`
+- Repo rules: `AGENTS.md` / `CLAUDE.md`, plus `docs/adr/` and `docs/<PROJECT>/adr/` for every area you expect to touch
 
 A PRD is optional. A Research Brief or an equivalent description is enough to start.
 
@@ -53,8 +57,8 @@ If there are gaps, ask the questions in one batch (at most 5, each with your pro
 
 ## Step 4. Design the approach
 
-- If a System Design exists, follow it. If it is missing and the work adds a service, a boundary or a datastore, or touches several systems, recommend a separate System Design step. Recommend only, do not block.
-- If a UX Design exists, every user-visible slice must reference its screens and states.
+- If a System Design exists, follow its Decisions block. If it is missing and the work adds a service, a boundary or a datastore, or touches several systems, recommend running `system-design`. Recommend only, do not block.
+- If a UX Design exists, every user-visible slice must reference its screens and states by their `data-screen` and `data-state` names.
 - Never invent a contract. If something is unknown, record it under Risks & unknowns.
 
 ## Step 5. Cut vertical slices
@@ -75,7 +79,7 @@ Show in chat: approach summary, slice list (title and acceptance), PRD deviation
 
 ## Step 7. Write the file
 
-After approval, write `spec.md` next to the PRD (default `docs/prds/<feature>/spec.md`, or next to the brief if there is no PRD folder).
+After approval, write `docs/<PROJECT>/spec/<feature>.spec.md`, using the same `<feature>` slug as the PRD. Without a PRD, agree the slug with the user.
 
 If the code contradicted a PRD decision, list it under PRD deviations and propose the exact PRD edit. Edit the PRD only with the user's approval, never silently.
 
@@ -83,51 +87,7 @@ Finish with: file path, slice list, deviations, open questions. Next step: `/imp
 
 ## Template
 
-```markdown
-# <Feature>: Tech Spec
-
-PRD: link or "none" | Research: link | UX Design: link | System Design: link
-Status: draft | approved | in-progress | done
-
-## Scope (only if there is no PRD)
-
-### Scope In
-
-### Scope Out
-
-### Feature-level acceptance
-
-## Approach
-
-Chosen design in 5-10 lines, with reasons and rejected alternatives.
-
-## Changes by area
-
-Modules and files affected, new modules, data model changes.
-
-## Contracts
-
-Types, API shapes, schemas, events. Prefer code blocks or links to real type files.
-
-## Risks & unknowns
-
-What could break. What was verified in code and what was not.
-
-## Slices
-
-### Slice 1: <user-visible result>
-
-- Scope:
-- Out of scope:
-- Depends on:
-- Acceptance: testable conditions (test, command, behavior)
-- Verify: exact commands
-- Status: todo | in-progress | done
-
-## PRD deviations
-
-Where the code contradicted the PRD, and the resulting PRD change.
-```
+Use `docs/templates/spec.template.md`. Keep its sections and order; leave out the Scope section when a PRD exists.
 
 ## Rules
 

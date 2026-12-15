@@ -1,13 +1,10 @@
 # Repo instructions
 
-Always-on rules (shared with Cursor; source of truth is `.cursor/rules/`):
+@AGENTS.md
 
-@.cursor/rules/smart.mdc
-@.cursor/rules/git-conventions.mdc
-@.cursor/rules/monorepo-architecture.mdc
-@.cursor/rules/frontend-styling.mdc
+## Claude Code only
 
-Path-scoped rules live in `.claude/rules/` (generated from `.cursor/rules/*.mdc`; edit the `.cursor` copy and regenerate).
-Skills: `.claude/skills` → `.agents/skills`. Commands: `.claude/commands` → `.cursor/commands`.
-
-Commits: header only, no body and no footer (commitlint). Never add `Co-Authored-By` lines.
+- Path-scoped rules in `.claude/rules/` and `AGENTS.md` are generated from `.agents/rules/`. Edit the source and run `pnpm agents:sync`.
+- `.claude/skills` is a symlink to `.agents/skills`.
+- Hooks: `.claude/settings.json` runs `.agents/hooks/format-after-edit.cjs` after edits.
+- Never add `Co-Authored-By` lines to commits.

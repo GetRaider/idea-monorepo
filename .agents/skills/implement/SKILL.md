@@ -8,11 +8,13 @@ disable-model-invocation: true
 
 Act as a pragmatic Staff Product Engineer. Deliver the requested outcome end-to-end, within the boundaries of the chosen slice or task.
 
-Input: `$ARGUMENTS` can be a slice number (`2`), a feature name plus slice (`billing 2`), a path to a spec, or a free-text task. If empty, find the first slice with `Status: todo` in the relevant `spec.md`; if it is unclear which feature, ask.
+Input: `$ARGUMENTS` can be a slice number (`2`), a project code, feature slug and slice (`TDX execution-queue 2`), a path to a spec, or a free-text task. If empty, find the first slice with `Status: todo` in the relevant spec under `docs/<PROJECT>/spec/`; if it is unclear which project or feature, ask.
+
+Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). Older docs may still be in `docs/prd/<PROJECT>/`; check there too until they are migrated. General documents live in `docs/`.
 
 ## Step 1. Choose the path
 
-Look for `spec.md` (usually `docs/prds/<feature>/spec.md`) and read the PRD, UX Design and System Design next to it when they exist. Also read `AGENTS.md` / `CLAUDE.md` and the ADRs of the areas you will touch.
+Look for `docs/<PROJECT>/spec/<feature>.spec.md` and read the related `prd/<feature>.prd.md`, `design/<feature>.design.md` and `system-design/<feature>.system-design.md` in the same `docs/<PROJECT>/` folder when they exist (same `<feature>` slug). Also read `AGENTS.md` / `CLAUDE.md` and the ADRs in `docs/adr/` and `docs/<PROJECT>/adr/` for the areas you will touch.
 
 | Situation | Action |
 |---|---|

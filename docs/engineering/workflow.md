@@ -1,5 +1,7 @@
 # Agent development workflow
 
+> A new process is in validation: [`docs/framework.md`](../framework.md). This one stays in use until the new one replaces it.
+
 Treat **rules** as constraints, **task prompts** as explicit entry points, and **skills** as reusable procedures. The steps below are the same in any IDE. Point the agent at these files if the editor does not load them automatically.
 
 ## Repo inputs

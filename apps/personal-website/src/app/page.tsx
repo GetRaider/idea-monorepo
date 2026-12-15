@@ -44,7 +44,7 @@ export default function HomePage() {
       <section aria-labelledby="about-title" className="px-5 py-16 sm:py-24">
         <div className="mx-auto grid max-w-page gap-10 lg:grid-cols-[1fr_1.2fr]">
           <Reveal>
-            <SectionHeader id="about-title" eyebrow="About" title="Product and engineering, end to end." align="left" />
+            <SectionHeader id="about-title" eyebrow="About" title="From problem to production." align="left" />
           </Reveal>
           <Reveal delay={100} className="space-y-5 text-[15px] leading-relaxed text-cream/90">
             <dl className="space-y-6">
@@ -61,7 +61,7 @@ export default function HomePage() {
                 <dd className="mt-1.5">
                   {about.ai.join(", ")}.{" "}
                   <Link href={`/products/${about.aiProofSlug}`} className={textLink}>
-                    See Todex
+                    See it in Todex
                   </Link>
                 </dd>
               </div>
@@ -105,7 +105,7 @@ export default function HomePage() {
                 id="products-title"
                 eyebrow="Products"
                 title="What I'm building."
-                lead="Each one started as a problem I had myself. I solve it for me first, then for everyone who has it too."
+                lead="Each one started as a problem of my own. I build it for myself first, then for people who have the same problem."
                 align="left"
               />
               <ArrowLink href="/products">All products</ArrowLink>

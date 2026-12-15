@@ -1,7 +1,16 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import { AUDIENCES, FOUNDER_EXAMPLE, HOME_COPY, TOOL_LOGOS, VALUES, WORKFLOW_STEPS } from "@/content/home";
+import {
+  AUDIENCES,
+  FOUNDER_EXAMPLE,
+  HOME_COPY,
+  PRODUCT_PREVIEWS,
+  TOOL_LOGOS,
+  VALUES,
+  WORKFLOW_STEPS,
+} from "@/content/home";
 
 import { ClosingCta } from "./closing-cta";
 import { ParticleField } from "./particle-field";
@@ -27,6 +36,15 @@ const example = FOUNDER_EXAMPLE;
 
 const PROBLEM_ICONS = [<ChatIcon key="chat" />, <ListIcon key="list" />, <CodeIcon key="code" />];
 const VALUE_ICONS = [<LinkIcon key="link" />, <EyeIcon key="eye" />, <LayersIcon key="layers" />];
+const PREVIEW_LAYOUT: Record<(typeof PRODUCT_PREVIEWS)[number]["module"], string> = {
+  Planning: "lg:col-span-4",
+  "Todex AI": "lg:col-span-2 lg:row-span-2",
+  Execution: "lg:col-span-4",
+  Knowledge: "lg:col-span-3",
+  Inbox: "lg:col-span-3",
+  Calendar: "lg:col-span-3",
+  Goals: "lg:col-span-3",
+};
 
 export function HomePage() {
   return (
@@ -111,6 +129,8 @@ export function HomePage() {
         </div>
       </section>
 
+      <ProductShowcase />
+
       <section id="faq" className="scroll-mt-20 px-5 py-20 sm:py-28" aria-labelledby="objections-title">
         <div className="mx-auto max-w-page">
           <SectionHeader id="objections-title" eyebrow={HOME_COPY.objections.eyebrow} title={HOME_COPY.objections.title} />
@@ -178,57 +198,65 @@ function Hero() {
           </div>
         </div>
 
-        <figure className={`${card} mx-auto mt-14 max-w-3xl bg-zinc-950/80 shadow-[0_-12px_80px_rgba(255,255,255,0.08)] backdrop-blur-sm sm:mt-20`}>
-          <figcaption className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-3 text-sm text-zinc-400 sm:px-6">
-            <span className="flex gap-1.5" aria-hidden="true">
-              <span className="size-2.5 rounded-full bg-white/15" />
-              <span className="size-2.5 rounded-full bg-white/15" />
-              <span className="size-2.5 rounded-full bg-white/15" />
-            </span>
-            <span>
-              Planning <span aria-hidden="true">/</span> {example.space}
-            </span>
-          </figcaption>
-          <div className="p-5 sm:p-8">
-            <p className="text-2xl font-medium tracking-tight text-white sm:text-3xl">{example.task}</p>
-            <div className="mt-6 grid gap-6 sm:grid-cols-[1.4fr_1fr]">
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-zinc-400">Acceptance criteria</p>
-                <ul className="mt-3 list-disc space-y-2 pl-4 text-sm text-zinc-300">
-                  {example.criteria.map((criterion) => (
-                    <li key={criterion}>{criterion}</li>
-                  ))}
-                </ul>
-              </div>
-              <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.16em] text-zinc-400">References</p>
-                <ul className="mt-3 space-y-2">
-                  {example.references.map(({ href, label, origin }) => (
-                    <li key={label} className="text-sm">
-                      <a href={href} className={textLink}>
-                        {label}
-                      </a>
-                      <span className="ml-2 text-zinc-400">{origin}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          </div>
-          <div className="border-t border-white/[0.08] bg-white/[0.025] px-5 py-4 sm:px-8">
-            <p className="text-sm font-medium text-zinc-200">
-              Handed off to {example.handoff.agent} <span className="font-normal text-zinc-400">via Todex MCP</span>
-            </p>
-            <ul className="mt-3 space-y-2 text-sm text-zinc-400">
-              {example.handoff.steps.map((step) => (
-                <li key={step} className="flex gap-2">
-                  <CheckIcon className="mt-0.5 size-4 shrink-0 text-zinc-300" />
-                  {step}
-                </li>
-              ))}
-            </ul>
-          </div>
+        <figure
+          className={`${card} mx-auto mt-14 max-w-5xl bg-zinc-950/80 p-1.5 shadow-[0_-12px_80px_rgba(255,255,255,0.08)] backdrop-blur-sm sm:mt-20`}
+        >
+          <Image
+            src={HOME_COPY.heroPreview.src}
+            alt={HOME_COPY.heroPreview.alt}
+            width={HOME_COPY.heroPreview.width}
+            height={HOME_COPY.heroPreview.height}
+            sizes="(min-width: 1024px) 1024px, 100vw"
+            priority
+            className="h-auto w-full rounded-xl"
+          />
         </figure>
+      </div>
+    </section>
+  );
+}
+
+function ProductShowcase() {
+  return (
+    <section id="product" className="scroll-mt-20 px-5 py-20 sm:py-28" aria-labelledby="showcase-title">
+      <div className="mx-auto max-w-page">
+        <SectionHeader
+          id="showcase-title"
+          eyebrow={HOME_COPY.showcase.eyebrow}
+          title={HOME_COPY.showcase.title}
+          lead={HOME_COPY.showcase.description}
+        />
+        <ul className="mt-12 grid gap-4 lg:grid-cols-6">
+          {PRODUCT_PREVIEWS.map((preview) => (
+            <li key={preview.module} className={`${card} flex flex-col p-1.5 ${PREVIEW_LAYOUT[preview.module]}`}>
+              {preview.height > preview.width ? (
+                <div className="flex justify-center overflow-hidden rounded-xl border border-white/[0.06] bg-[#0d0d0d] px-6 py-6 lg:flex-1 lg:items-center lg:px-3">
+                  <Image
+                    src={preview.src}
+                    alt={preview.alt}
+                    width={preview.width}
+                    height={preview.height}
+                    sizes="(min-width: 1024px) 360px, 80vw"
+                    className="h-auto w-full max-w-72 lg:max-w-none"
+                  />
+                </div>
+              ) : (
+                <Image
+                  src={preview.src}
+                  alt={preview.alt}
+                  width={preview.width}
+                  height={preview.height}
+                  sizes="(min-width: 1024px) 760px, 100vw"
+                  className="h-auto w-full rounded-xl border border-white/[0.06]"
+                />
+              )}
+              <div className="px-4 pb-3.5 pt-4">
+                <h3 className="font-mono text-[11px] uppercase tracking-[0.16em] text-zinc-400">{preview.module}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-zinc-300">{preview.description}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
       </div>
     </section>
   );

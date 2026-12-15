@@ -12,12 +12,12 @@ export const profile = {
   name: "Andrew Polovets",
   title: "Product Engineer (Full-Stack)",
   oneLiner:
-    "I turn ambiguous product and business requirements into end-to-end solutions, owning implementation from user experience through to backend systems.",
+    "I find where a product loses users, time or money, then design and ship the fix, from the interface down to the backend.",
   status: "Open to opportunities",
-  location: "Remote · Anywhere in the world",
+  location: "Remote, worldwide",
   about: {
     summary:
-      "Product-minded builder with 7 years of experience shipping data-intensive and real-time platforms at the intersection of product, data, and engineering. Focused on turning ambiguous product and technical problems into scalable solutions, with a track record of improving user workflows, engineering execution, and delivery speed.",
+      "7 years in software, most of them building data-heavy, real-time products: drilling analytics at Corva AI, currency infrastructure at Mento, digital identity at Spherity. I work best close to the decision, talking a problem through with product, design and the business, then choosing the simplest engineering that solves it.",
     stack: [
       "TypeScript",
       "JavaScript",
@@ -36,11 +36,11 @@ export const profile = {
     ],
     aiProofSlug: "todex",
     domains: [
-      "AI systems",
-      "Real-time systems",
-      "Identity infrastructure",
-      "Fintech platforms",
-      "Enterprise tooling",
+      "Real-time data",
+      "AI products",
+      "Digital identity",
+      "Fintech",
+      "Enterprise tools",
     ],
   },
   metrics: [
@@ -63,7 +63,7 @@ export const profile = {
       label: "fewer production incidents (~8–10 → ~3–4/month) after establishing pre-release gates with automated regression and smoke tests across 15 teams",
     },
   ] satisfies MetricRef[],
-  lookingFor: "Product Engineer roles, remote.",
+  lookingFor: "A Product Engineer role where I own the outcome.",
   contact: {
     /** Set NEXT_PUBLIC_PERSONAL_WEBSITE_CONTACT_EMAIL; the email row is hidden while it is empty. */
     email: process.env.NEXT_PUBLIC_PERSONAL_WEBSITE_CONTACT_EMAIL ?? "",

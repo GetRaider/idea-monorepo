@@ -10,8 +10,14 @@ export const HOME_COPY = {
   headlineRest: "Without losing context.",
   // Thesis supporting message.
   description:
-    "Research, plan, and execute in one connected workspace. Keep humans and AI agents aligned with the same context, priorities, and progress.",
+    "Make your knowledge via AI Agent, plan, and execute your work in one connected workspace. Keep humans and AI agents aligned with the same context, priorities, and progress.",
   heroSecondary: "See how it works",
+  heroPreview: {
+    src: "/previews/overview.webp",
+    alt: "Todex overview: the execution queue, inbox, next calendar block, and today’s plan grouped by space.",
+    width: 1567,
+    height: 858,
+  },
   proof: {
     eyebrow: "Works with",
     title: "Keep your stack. Give it one shared context.",
@@ -37,6 +43,12 @@ export const HOME_COPY = {
     title: "From research to results, and back again.",
     description:
       "Start at any step: a finding, a decision, or a task you already have. You don’t need a goal or formal research first.",
+  },
+  showcase: {
+    eyebrow: "Inside Todex",
+    title: "Plan, schedule, and execute in one workspace.",
+    description:
+      "Every view works on the same spaces, tasks, and estimates, so nothing gets copied between apps.",
   },
   objections: {
     eyebrow: "FAQ",
@@ -82,27 +94,17 @@ export const HOME_COPY = {
 // The thesis' concrete solo-founder scenario: competitor research in ChatGPT → Knowledge via MCP
 // → MVP scope and tasks → Cursor pulls the task with its context → results come back to Todex.
 export const FOUNDER_EXAMPLE = {
-  space: "Invoicing for freelancers",
   task: "Build the invoice draft screen",
-  criteria: [
-    "Create a draft from a client and line items",
-    "Export the draft as a PDF",
-  ],
-  references: [
-    { href: "#research-note", label: "Competitor research", origin: "Saved from ChatGPT" },
-    { href: "#workflow", label: "MVP scope", origin: "Decision" },
-  ],
-  handoff: {
-    agent: "Cursor",
-    steps: [
-      "Read the task, its criteria, the MVP scope, and the competitor research",
-      "Moved the task to review and attached an implementation summary",
-    ],
-  },
   fragmentedWorkflow: [
-    { tool: "ChatGPT", detail: "Freelancers want fast invoices. Time tracking can wait." },
+    {
+      tool: "ChatGPT",
+      detail: "Freelancers want fast invoices. Time tracking can wait.",
+    },
     { tool: "Task tracker", detail: "Build invoicing." },
-    { tool: "Cursor", detail: "What’s in scope, and how will I know it’s done?" },
+    {
+      tool: "Cursor",
+      detail: "What’s in scope, and how will I know it’s done?",
+    },
   ],
 } as const;
 
@@ -131,7 +133,7 @@ export const WORKFLOW_STEPS = [
   {
     id: "research-note",
     module: "Research & capture",
-    title: "Bring research in from where you do it.",
+    title: "Bring research from anywhere",
     description:
       "Research in ChatGPT or Claude and save the findings and sources through Todex MCP, or write them in Todex.",
     example: "Competitor research",
@@ -139,13 +141,15 @@ export const WORKFLOW_STEPS = [
   {
     module: "Knowledge",
     title: "Keep the why next to the work.",
-    description: "Findings, requirements, and decisions stay linked as working context.",
+    description:
+      "Findings, requirements, and decisions stay linked as working context.",
     example: "MVP: invoices only",
   },
   {
     module: "Planning",
     title: "Turn context into a plan.",
-    description: "Break it into tasks with estimates, priorities, and a definition of done.",
+    description:
+      "Break it into tasks with estimates, priorities, and a definition of done.",
     example: "3 tasks, each with criteria",
   },
   {
@@ -164,21 +168,89 @@ export const WORKFLOW_STEPS = [
   },
 ] as const;
 
+// Captures from todex-web in `public/previews/`. Counters stay off the site (PRD non-goal).
+export const PRODUCT_PREVIEWS = [
+  {
+    module: "Planning",
+    description:
+      "Spaces with sections, boards, priorities, and an estimate on every task.",
+    src: "/previews/planning.webp",
+    alt: "Todex planning view: the Software Growth space board with sections and To Do, In Progress, Done, and Cancelled columns.",
+    width: 1567,
+    height: 855,
+  },
+  {
+    module: "Todex AI",
+    description: "Ask or hand work to an agent inside the space it belongs to.",
+    src: "/previews/ai-chat.webp",
+    alt: "Todex AI panel: recent chats grouped by day, each tagged with its space and Agent or Ask mode.",
+    width: 810,
+    height: 1568,
+  },
+  {
+    module: "Execution",
+    description:
+      "Queue today’s tasks, see when they overflow your capacity, and start a session.",
+    src: "/previews/execution.webp",
+    alt: "Todex execution view: suggestions, a task queue with a capacity overflow marker, and the session panel.",
+    width: 1567,
+    height: 745,
+  },
+  {
+    module: "Knowledge",
+    description:
+      "Research, notes, and templates grouped by space and linked to the tasks that use them.",
+    src: "/previews/knowledge.webp",
+    alt: "Todex knowledge: docs grouped by space, each with its folder, linked tasks, and last update.",
+    width: 1567,
+    height: 745,
+  },
+  {
+    module: "Goals",
+    description:
+      "Goals by quarter, with status, due dates, progress, and linked tasks.",
+    src: "/previews/goals.webp",
+    alt: "Todex goals: goals grouped by year and quarter with status, due date, and progress.",
+    width: 1567,
+    height: 745,
+  },
+  {
+    module: "Inbox",
+    description:
+      "Tasks without a space, including ones an agent added through MCP, ready to sort.",
+    src: "/previews/inbox.webp",
+    alt: "Todex inbox: two tasks to sort, one marked as created by Claude via MCP, with buttons to move each to a space.",
+    width: 1567,
+    height: 858,
+  },
+  {
+    module: "Calendar",
+    description: "Time blocks per space next to the tasks that are due.",
+    src: "/previews/calendar.webp",
+    alt: "Todex calendar: a three-day view with time blocks per space and due tasks.",
+    width: 1567,
+    height: 858,
+  },
+] as const;
+
 export const AUDIENCES = [
   {
     id: "solo-founders",
     audience: "Solo founders",
-    description: "Go from competitor research to an MVP built in Cursor without retelling the plan.",
+    description:
+      "Go from competitor research to an MVP built in Cursor without retelling the plan.",
   },
   {
     id: "small-teams",
     audience: "Small AI-native teams",
-    description: "See what people and agents are working on, why, and what’s done.",
+    description:
+      "See what people and agents are working on, why, and what’s done.",
   },
   {
     id: "ai-assisted-builders",
     audience: "AI-assisted builders",
-    description: "Give your coding agent the task, its criteria, and the decisions behind it.",
+    description:
+      "Give your coding agent the task, its criteria, and the decisions behind it.",
   },
 ] as const;
 
@@ -195,6 +267,11 @@ export const AUDIENCES = [
 export const TOOL_LOGOS = [
   { name: "ChatGPT" },
   { name: "Claude", src: "/logos/claude.svg", width: 101, height: 22 },
-  { name: "Claude Code", src: "/logos/claude-code.svg", width: 146, height: 20 },
+  {
+    name: "Claude Code",
+    src: "/logos/claude-code.svg",
+    width: 146,
+    height: 20,
+  },
   { name: "Cursor", src: "/logos/cursor.svg", width: 101, height: 24 },
 ] as const;

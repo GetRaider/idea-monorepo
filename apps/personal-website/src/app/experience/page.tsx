@@ -21,7 +21,7 @@ export default function ExperiencePage() {
           id="experience-title"
           eyebrow="Experience"
           title="Where I've shipped."
-          lead={`${profile.title}. Roles in reverse chronological order; open one for highlights and stack.`}
+          lead="Newest first. Open a role to see the results and the stack."
           align="left"
         />
         <ol className="mt-12 space-y-6">

@@ -7,6 +7,9 @@ export type ProductMedia = {
   alt: string;
   width: number;
   height: number;
+  title?: string;
+  /** One short sentence under the screenshot. */
+  caption?: string;
 };
 
 export type Product = {
@@ -37,10 +40,10 @@ export const products: Product[] = [
   {
     slug: "todex",
     name: "Todex",
-    tagline: "AI-Native Work OS for people and agents",
+    tagline: "AI-native Work OS for people and agents",
     status: "Pre-launch, waitlist open",
     tier: "featured",
-    why: "Solo founders and small AI-native teams target the context fragmentation: research lives in one tool, decisions in another, tasks in a tracker, code in an editor, and every handoff means re-explaining what to build and why. Todex keeps research, decisions, plans, and results linked, so people and AI agents work from the same context and outcomes flow back into it.",
+    why: "Research lives in one tool, decisions in another, tasks in a tracker and code in an editor, so every handoff means explaining again what to build and why. Todex keeps all of it linked for solo founders and small AI-native teams. People and agents work from the same context, and results flow back into it.",
     links: [{ label: "trytodex.com", href: "https://www.trytodex.com/" }],
     stack: [
       "Next.js",
@@ -52,16 +55,66 @@ export const products: Product[] = [
     logo: "/products/todex.png",
     media: [
       {
+        src: "/products/todex-overview.webp",
+        alt: "Todex Overview: the execution queue, inbox and next calendar block, and today's plan grouped by space against an 8-hour budget.",
+        width: 1567,
+        height: 858,
+        title: "Overview",
+        caption:
+          "Today's plan across every space against an 8-hour budget, next to the queue, the inbox and the next calendar block.",
+      },
+      {
         src: "/products/todex-planning.webp",
-        alt: "Todex Planning view: a Kanban board for the Todex space with To Do, In Progress, Done and Cancelled columns.",
-        width: 2000,
-        height: 1085,
+        alt: "Todex Planning view: the Software Growth space board with sections and To Do, In Progress, Done and Cancelled columns.",
+        width: 1567,
+        height: 855,
+        title: "Planning",
+        caption:
+          "A board per space, with sections, priorities and an estimate on every task.",
+      },
+      {
+        src: "/products/todex-calendar.webp",
+        alt: "Todex Calendar: a three-day view with time blocks per space, all-day events and due tasks.",
+        width: 1567,
+        height: 858,
+        title: "Calendar",
+        caption:
+          "Time blocks per space next to the tasks that are due, planned against actual.",
       },
       {
         src: "/products/todex-execution.webp",
-        alt: "Todex Execution view: suggestions, a task queue, and an execution panel with timer, Focus Mode and work summary.",
-        width: 2000,
-        height: 1093,
+        alt: "Todex Execution view: suggestions, a task queue with a capacity overflow marker, and an empty session panel.",
+        width: 1567,
+        height: 745,
+        title: "Execution",
+        caption:
+          "A queue checked against today's capacity that feeds a focused session.",
+      },
+      {
+        src: "/products/todex-knowledge.webp",
+        alt: "Todex Knowledge: docs grouped by space, each with its folder, linked tasks and last update.",
+        width: 1567,
+        height: 745,
+        title: "Knowledge",
+        caption:
+          "Research and notes grouped by space and linked to the tasks that use them.",
+      },
+      {
+        src: "/products/todex-goals.webp",
+        alt: "Todex Goals: goals grouped by year and quarter, each with its space, status, due date and progress.",
+        width: 1567,
+        height: 745,
+        title: "Goals",
+        caption:
+          "Goals by year and quarter, with status, progress and linked tasks.",
+      },
+      {
+        src: "/products/todex-counters.webp",
+        alt: "Todex Counters: habit counters grouped into sections, with a weekly strip of daily check-ins.",
+        width: 1567,
+        height: 745,
+        title: "Counters",
+        caption: "Daily check-ins on a weekly strip, grouped into sections.",
       },
     ],
   },
@@ -69,11 +122,11 @@ export const products: Product[] = [
     slug: "take-and-do",
     name: "Take & Do",
     tagline:
-      "Predecessor of Todex: unified context for tasks, calendar events, and docs",
+      "Where Todex began: tasks, calendar events and docs in one context",
     status: "Closed",
     statusTone: "closed",
     tier: "secondary",
-    why: "Most people don't fail because they lack an app, they fail because context doesn't travel with their work. Take & Do links tasks, calendar events, and documents in one workspace so context stays with the work.",
+    why: "Work slips when its context is scattered: the task is in one app, the meeting in another, the notes in a third. Take & Do linked all three in one workspace.",
     // take-and-do.vercel.app returned 404 on 2026-11-26; add the link back once the deploy is live.
     links: [],
     stack: ["Next.js", "React", "TypeScript", "PostgreSQL", "Drizzle"],
@@ -82,25 +135,25 @@ export const products: Product[] = [
     details: [
       {
         title: "Problem research",
-        body: "Long Reddit and Hacker News threads about Todoist, Things, Notion and Apple Reminders. The recurring complaints were structural: tasks and calendar events don't stay linked as plans change, and notes and tasks duplicate.",
+        body: "I read long Reddit and Hacker News threads about Todoist, Things, Notion and Apple Reminders. Two complaints kept coming back: tasks and calendar events drift apart as plans change, and notes duplicate tasks.",
       },
       {
         title: "Non-goals",
-        body: "Not a replacement for an enterprise calendar and not a generic wiki.",
+        body: "Replacing an enterprise calendar or becoming a general-purpose wiki.",
       },
       {
         title: "Analytics",
-        body: "Mixpanel events separate anonymous guest sessions from waitlist leads, so funnels don't mix the two populations.",
+        body: "Mixpanel events kept anonymous guests apart from waitlist leads, so each group had a clean funnel.",
       },
     ],
   },
   {
     slug: "devinity",
     name: "Devinity",
-    tagline: "AI engineering intelligence for engineering leaders",
+    tagline: "The reasons behind GitHub activity, for engineering leaders",
     status: "In development",
     tier: "compact",
-    why: "Engineering leaders see activity in GitHub but not the reason behind it. Devinity connects pull requests, diffs, reviews, tasks, and product intent to explain what is happening, where, when, and why.",
+    why: "GitHub shows engineering leaders what changed, but rarely why. Devinity uses AI to connect pull requests, diffs and reviews with tasks and product intent, and explains what is happening and what it is for.",
     links: [],
     stack: ["Next.js", "NestJS", "GitHub MCP"],
     logo: "/products/devinity.png",
@@ -108,17 +161,17 @@ export const products: Product[] = [
   {
     slug: "evolin",
     name: "Evolin",
-    tagline: "Habit establishment app",
+    tagline: "Build a few habits at a time, until they stick",
     status: "In development",
     tier: "compact",
-    why: "Habit trackers record activity instead of building behavior: they lean on streaks and punish missed days. Evolin limits how many habits you start, defines when each one is established, and then takes it out of daily tracking.",
+    why: "Most habit trackers count activity: they lean on streaks and punish missed days. Evolin limits how many habits you start, defines when each one is established, then takes it out of daily tracking.",
     links: [],
     stack: ["Expo", "React Native", "NestJS", "PostgreSQL"],
   },
   {
     slug: "tempo",
     name: "Tempo",
-    tagline: "Desktop focus and time-tracking app",
+    tagline: "Desktop app for focus sessions and time tracking",
     logo: "/products/tempo.png",
     media: [
       {
@@ -130,14 +183,14 @@ export const products: Product[] = [
     ],
     status: "Prototype",
     tier: "compact",
-    why: "A problem I have myself: understanding where work time actually goes and improving how it is spent.",
+    why: "I wanted to know where my work time actually goes. Tempo times focus sessions by activity, so I can see how the hours split and spend them better.",
     links: [],
     stack: ["Electron", "React", "TypeScript", "Tailwind", "SQLite"],
   },
   {
     slug: "airove",
     name: "Airove",
-    tagline: "One desktop workspace for ChatGPT and Claude",
+    tagline: "ChatGPT and Claude in one desktop workspace",
     media: [
       {
         src: "/products/airove-new-chat.webp",
@@ -148,7 +201,7 @@ export const products: Product[] = [
     ],
     status: "In development",
     tier: "compact",
-    why: "Chats with different AI providers live in separate apps and tabs. Airove brings ChatGPT and Claude into one desktop app, with Spaces and folders to organize chats.",
+    why: "Chats with different AI providers end up scattered across apps and tabs. Airove puts ChatGPT and Claude in one desktop app, with Spaces and folders to keep them organized.",
     links: [],
     stack: ["Electron", "React", "TypeScript", "Tailwind", "SQLite"],
   },

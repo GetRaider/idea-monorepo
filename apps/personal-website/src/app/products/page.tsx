@@ -24,7 +24,7 @@ export default function ProductsPage() {
           id="products-title"
           eyebrow="Products"
           title="What I'm building."
-          lead="Every one of these products started with me. I build them around problems I have myself first, so I understand the problem fully and can then help people who need the same thing solved."
+          lead="Every product here began with a problem I ran into myself. Living with it first shows me what a solution has to do for anyone else."
           align="left"
         />
         <div className="mt-12 space-y-4">

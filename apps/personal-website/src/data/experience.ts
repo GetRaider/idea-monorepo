@@ -17,6 +17,8 @@ export type ExperienceEntry = {
   /** `null` = present. */
   end: YearMonth | null;
   highlights: Highlight[];
+  /** More achievements from the same role, collapsed under "Other achievements" in the card. */
+  other?: Highlight[];
   stack: string[];
 };
 
@@ -52,6 +54,20 @@ export const experience: ExperienceEntry[] = [
         text: "Drove +25% growth in new user interest and +87% satisfaction among existing users by identifying outdated UI/UX flows across app.mento, governance, reserve, website apps, pitching, partnering with CPO and eventually shipping V3 redesign (Next.js, ShadcnUI + pure Radix).",
       },
     ],
+    other: [
+      {
+        verified: true,
+        text: "Built a Playwright test framework from scratch, covering 4 applications with 536 tests.",
+      },
+      {
+        verified: true,
+        text: "Enabled pre-release validation across 6 blockchain networks with fork-based tests for smart contract interactions and critical DeFi workflows.",
+      },
+      {
+        verified: true,
+        text: "Set up CI/CD for 4 applications in a monorepo, with smoke tests on every pull request and full regression on each release and every night.",
+      },
+    ],
     stack: [
       "TypeScript",
       "Node.js",
@@ -77,9 +93,9 @@ export const experience: ExperienceEntry[] = [
   {
     id: "corva",
     company: "Corva AI",
-    role: "Product Engineer",
+    role: "Software Engineer",
     summary:
-      "AI real-time platform for optimizing Oil & Gas operations.",
+      "Real-time AI platform for oil and gas drilling operations.",
     start: { year: 2022, month: 3 },
     end: { year: 2024, month: 9 },
     highlights: [
@@ -102,6 +118,16 @@ export const experience: ExperienceEntry[] = [
       {
         verified: true,
         text: "Cut delivery time ~20% (5 → 4 weeks per cycle) and reduced feature rework by identifying misalignment between engineering and design, and establishing RFC, acceptance criteria, and delivery scoping standards adopted across the engineering & PM departments.",
+      },
+    ],
+    other: [
+      {
+        verified: true,
+        text: "Reduced customer configuration time 20% by introducing reusable workflows for configuring rigs, wells, and other customer-specific data sources.",
+      },
+      {
+        verified: true,
+        text: "Enabled test automation across 30 environments in multiple countries with a configurable framework for region-specific deployments and shared test scenarios.",
       },
     ],
     stack: [
@@ -132,7 +158,7 @@ export const experience: ExperienceEntry[] = [
     id: "spherity",
     company: "Spherity",
     role: "Full-Stack Engineer",
-    summary: "Decentralized identity solutions for enterprises.",
+    summary: "Digital identity and verifiable credentials for enterprises.",
     start: { year: 2020, month: 4 },
     end: { year: 2022, month: 3 },
     highlights: [
@@ -147,6 +173,16 @@ export const experience: ExperienceEntry[] = [
       {
         verified: true,
         text: "Reduced debugging time from ~5h to ~2h (~60%) average resolution time by introducing structured Pino logging, centralized error tracking, and monitoring dashboards in Sentry.",
+      },
+    ],
+    other: [
+      {
+        verified: true,
+        text: "Simplified user onboarding from 2 hours to 30 minutes by introducing a reusable, configurable workflow on the frontend.",
+      },
+      {
+        verified: true,
+        text: "Reduced CI regression time 67% (3h → 1h) by running API and E2E suites in parallel and automating test data and environment cleanup.",
       },
     ],
     stack: [
@@ -181,7 +217,7 @@ export const experience: ExperienceEntry[] = [
     id: "evolved-ideas",
     company: "Evolved Ideas",
     role: "Test Engineer",
-    summary: "Service company for startups and enterprise solutions.",
+    summary: "Software services company for startups and enterprises.",
     start: { year: 2019, month: 3 },
     end: { year: 2020, month: 4 },
     highlights: [
@@ -217,6 +253,11 @@ export const experience: ExperienceEntry[] = [
 /** Highlights that may appear on the site. */
 export function visibleHighlights(entry: ExperienceEntry): Highlight[] {
   return entry.highlights.filter((highlight) => highlight.verified);
+}
+
+/** "Other" achievements that may appear on the site. */
+export function visibleOther(entry: ExperienceEntry): Highlight[] {
+  return entry.other?.filter((highlight) => highlight.verified) ?? [];
 }
 
 export function getExperience(id: string): ExperienceEntry {

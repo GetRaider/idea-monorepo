@@ -47,7 +47,9 @@
     "codeCheck": "npx tsc && pnpm lint",
     "prepare": "husky",
     "dev:airove": "turbo run dev --filter=airove",
-    "verify:affected": "node .cursor/scripts/verify-affected.mjs"
+    "verify:affected": "node .agents/scripts/verify-affected.mjs",
+    "agents:sync": "node .agents/scripts/sync-agents.mjs",
+    "agents:check": "node .agents/scripts/sync-agents.mjs --check"
   },
   "devDependencies": {
     "@commitlint/cli": "^20.5.0",

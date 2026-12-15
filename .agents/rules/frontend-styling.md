@@ -1,6 +1,7 @@
 ---
 description: Frontend styling — Tailwind + Radix + shadcn; no styled-components
 alwaysApply: true
+order: 40
 ---
 
 # Frontend styling

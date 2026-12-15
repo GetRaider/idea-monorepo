@@ -2,8 +2,8 @@
 
 The process for taking work from an idea to released code with any chat AI and any coding agent.
 
-Status: v0.3 (December 2026). Skills are v0, not yet validated on a real feature.
-Agent and tool setup: `docs/agent-setup.md`. The previous process, `docs/engineering/workflow.md`, stays in use until this one is validated. Decisions behind this framework: `docs/adr/0001` to `0004`.
+Status: v0.4 (December 2026). Skills are v0, not yet validated on a real feature.
+Agent and tool setup: `docs/agent-setup.md`. Templates: `docs/templates/`. Decisions behind this framework: `docs/adr/0001` to `0004`.
 
 ## Principles
 
@@ -32,8 +32,8 @@ docs/
     glossary.md                      # optional
     research/<topic>.research.md
     prd/<feature>.prd.md
-    design/<feature>.design.md
-    system-design/<feature>.system-design.md
+    design/<feature>.design.html       # UX/UI: HTML only
+    system-design/<feature>.excalidraw # System Design: Excalidraw only
     spec/<feature>.spec.md
     adr/NNNN-<title>.md
 ```
@@ -42,20 +42,20 @@ The `<feature>` slug is identical across all documents of a feature; it is the o
 
 ## Workflow
 
-| #   | Step            | Required?                        | How                                                               | Output                                     | Runs                            |
-| --- | --------------- | -------------------------------- | ----------------------------------------------------------------- | ------------------------------------------ | ------------------------------- |
-| 0   | Triage          | Required                         | You decide                                                        | Path                                       | Per request                     |
-| 1   | Research        | Required for features            | `research` in any chat AI; the coding agent if it depends on code | Research Brief                             | Per topic                       |
-| 2   | PRD             | Skippable                        | `write-prd`                                                       | `prd/<feature>.prd.md`                     | Per feature                     |
-| 3   | System Design   | Optional                         | Chat AI or coding agent                                           | `system-design/<feature>.system-design.md` | Per feature or initiative       |
-| 4   | UX/UI Design    | Optional, UI only                | Design artifact, Figma, v0                                        | `design/<feature>.design.md`               | Per feature                     |
-| 5   | Tech Spec       | Required for non-trivial work    | `write-spec` in plan mode                                         | `spec/<feature>.spec.md` with slices       | Per feature                     |
-| 6   | Implement       | Required                         | `implement` in a fresh session                                    | Code, tests, slice marked done, commit     | Per slice                       |
-| 7   | Agent Verify    | Required                         | Hooks, verify script, CI                                          | Green checks                               | Per slice and per feature       |
-| 8   | Agent Review    | Risky slices; always per feature | `review-slice` in a clean session or subagent                     | Findings                                   | Risky slices and per feature    |
-| 9   | Human Verify    | Required                         | You, in the running app                                           | Pass or fix list                           | Slice 1, on demand, per feature |
-| 10  | Human Review    | Required                         | You, on the PR                                                    | Approve or changes                         | Per PR                          |
-| 11  | Release & Learn | Optional                         | Flags, logs, analytics                                            | Findings for the next research             | Per feature                     |
+| #   | Step            | Required?                        | How                                                               | Output                                 | Runs                            |
+| --- | --------------- | -------------------------------- | ----------------------------------------------------------------- | -------------------------------------- | ------------------------------- |
+| 0   | Triage          | Required                         | You decide                                                        | Path                                   | Per request                     |
+| 1   | Research        | Required for features            | `research` in any chat AI; the coding agent if it depends on code | `research/<topic>.research.md`         | Per topic                       |
+| 2   | PRD             | Skippable                        | `write-prd`                                                       | `prd/<feature>.prd.md`                 | Per feature                     |
+| 3   | System Design   | Optional                         | `system-design`                                                   | `system-design/<feature>.excalidraw`   | Per feature or initiative       |
+| 4   | UX/UI Design    | Optional, UI only                | `ux-design`                                                       | `design/<feature>.design.html`         | Per feature                     |
+| 5   | Tech Spec       | Required for non-trivial work    | `write-spec` in plan mode                                         | `spec/<feature>.spec.md` with slices   | Per feature                     |
+| 6   | Implement       | Required                         | `implement` in a fresh session                                    | Code, tests, slice marked done, commit | Per slice                       |
+| 7   | Agent Verify    | Required                         | Hooks, verify script, CI                                          | Green checks                           | Per slice and per feature       |
+| 8   | Agent Review    | Risky slices; always per feature | `review-changes` in a clean session or subagent                   | Findings                               | Risky slices and per feature    |
+| 9   | Human Verify    | Required                         | You, in the running app                                           | Pass or fix list                       | Slice 1, on demand, per feature |
+| 10  | Human Review    | Required                         | You, on the PR                                                    | Approve or changes                     | Per PR                          |
+| 11  | Release & Learn | Optional                         | Flags, logs, analytics                                            | Findings for the next research         | Per feature                     |
 
 ### 0. Triage
 
@@ -72,8 +72,8 @@ Pick the path:
 
 - **Research:** every decision has a reason and rejected alternatives; open questions are written down, not guessed. The skill asks for the scale (feature, initiative or product). Product-scale findings update the product brief; anything agents do not need goes to the external store.
 - **PRD:** Scope Out is concrete, requirements are testable, non-functional requirements have numbers where they matter, no open question blocks the spec. Skip the PRD when there are no product decisions; the spec then carries Scope In, Scope Out and acceptance.
-- **System Design:** needed when the work adds a service, a boundary or a datastore, touches several systems, is critical for scale, security or performance, or the approach would not fit in about ten lines of the spec. Shared for comments, it is the RFC.
-- **UX/UI Design:** flows, screens, states (empty, loading, error, success), components. Low fidelity is enough.
+- **System Design:** needed when the work adds a service, a boundary or a datastore, touches several systems, is critical for scale, security or performance, or the approach would not fit in about ten lines of the spec. One Excalidraw file: components, labeled data flow, and a Decisions text block (chosen and rejected options, constraints, accepted risks) that agents read. Shared for comments, it is the RFC.
+- **UX/UI Design:** one self-contained HTML file with the target app's tokens: every screen with its states (default, empty, loading, error, success) and interaction notes. No Figma or image generation.
 - **Tech Spec:** every slice is a user-visible result, fits one session, has testable acceptance and exact verify commands, and you approved the draft. If the code contradicts the PRD, the PRD is updated.
 - **Implement:** the slice acceptance holds and the checks pass. Anything outside the slice is reported, not built.
 - **Human Verify:** always for slice 1, because it validates the approach.
@@ -82,16 +82,16 @@ Pick the path:
 
 ## Documents: when to create
 
-| Document                    | Trigger                                                            |
-| --------------------------- | ------------------------------------------------------------------ |
-| Product Brief               | Required once per project, before its first PRD, then kept current |
-| Architecture overview       | More than one app or service; updated with ADRs                    |
-| Glossary                    | Agents confuse domain terms                                        |
-| Research Brief              | Every feature; can be ten lines                                    |
-| PRD                         | Features with product decisions                                    |
-| System Design, UX/UI Design | See the gates above                                                |
-| Tech Spec                   | All non-trivial work                                               |
-| ADR                         | After implementation, two or more "yes" in the ADR test            |
+| Document                    | Trigger                                                                                                               |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Product Brief               | Required once per project, before its first PRD, then kept current. Created or updated by `research` at product scale |
+| Architecture overview       | More than one app or service; updated with ADRs                                                                       |
+| Glossary                    | Agents confuse domain terms                                                                                           |
+| Research Brief              | Every feature; can be ten lines                                                                                       |
+| PRD                         | Features with product decisions                                                                                       |
+| System Design, UX/UI Design | See the gates above                                                                                                   |
+| Tech Spec                   | All non-trivial work                                                                                                  |
+| ADR                         | After implementation, two or more "yes" in the ADR test                                                               |
 
 Not separate documents: acceptance criteria and non-functional requirements (sections of the PRD and spec), RFC (a System Design shared for comments).
 
@@ -108,21 +108,25 @@ Not separate documents: acceptance criteria and non-functional requirements (sec
 
 ## Toolkit
 
-| Item                                           | Status                                                 |
-| ---------------------------------------------- | ------------------------------------------------------ |
-| `research`                                     | To do: own wrapper, search method from existing skills |
-| `write-prd`                                    | To do                                                  |
-| `write-spec`                                   | v0, not yet run                                        |
-| `implement`                                    | v0, not yet run                                        |
-| `review-slice`                                 | To do, based on the existing `review-changes`          |
-| `own-task`                                     | Remove after the first successful `implement` run      |
-| `AGENTS.md`, `CLAUDE.md`                       | To do                                                  |
-| Templates: PRD, Tech Spec, Research Brief, ADR | To do                                                  |
-| Hooks, reviewer subagent (Claude Code)         | To do                                                  |
+Every procedure is a skill in `.agents/skills/` (ADR 0003). Templates are in `docs/templates/`.
+
+| Step          | Skill                                        | Template                                            | Status                                            |
+| ------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------- |
+| Research      | `research`                                   | `research.template.md`, `product-brief.template.md` | v0                                                |
+| PRD           | `write-prd`                                  | `prd.template.md`                                   | v0                                                |
+| System Design | `system-design`                              | `system-design.template.excalidraw`                 | v0                                                |
+| UX/UI Design  | `ux-design`                                  | `design.template.html`                              | v0                                                |
+| Tech Spec     | `write-spec`                                 | `spec.template.md`                                  | v0                                                |
+| Implement     | `implement`                                  | none                                                | v0                                                |
+| Agent Review  | `review-changes`                             | none                                                | Extended for spec and PRD checks                  |
+| ADR           | none                                         | `adr.template.md`                                   | Ready                                             |
+| Git helpers   | `new-branch`, `commit-msg`, `pr-description` | none                                                | Moved from Cursor commands                        |
+| Legacy        | `own-task`                                   | none                                                | Remove after the first successful `implement` run |
 
 ## Open items
 
-1. Templates, then `research`, `write-prd`, `review-slice`.
-2. Repo setup per `docs/agent-setup.md`: create `AGENTS.md`, move `.cursor/rules` and `.cursor/commands` into it and into skills.
-3. Claude Project: short version of this framework and the templates.
-4. Validate on one small real feature in both setups; then move v0 to v1.
+1. Validate on one small real feature in both setups: run every skill once, then move v0 to v1. Measure how often lost context had to be restored by hand and how often the agent left the slice boundaries.
+2. Open the Excalidraw template in Excalidraw and the HTML template in a browser.
+3. Check in practice: the `.claude/skills` symlink, skills as slash commands in Zed with Claude Code, and whether `review-changes` should run as a Claude Code subagent.
+4. Create the Claude Project from `docs/claude-project.md`.
+5. Review the drafted product briefs for TDX, TMP and EVL.

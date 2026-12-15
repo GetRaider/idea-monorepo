@@ -10,7 +10,7 @@ The monorepo holds several products. Documents must be easy for agents and peopl
 
 - General documents live in `docs/`: framework, agent setup, templates, repo-wide ADRs, architecture overview, research spanning projects.
 - Project documents live in `docs/<CODE>/` (e.g. `docs/TDX/` for Todex), grouped by type: `research/`, `prd/`, `design/`, `system-design/`, `spec/`, `adr/`, plus `product-brief.md`.
-- Files are named `<feature>.<type>.md`. The `<feature>` slug is identical across all documents of a feature.
+- Files are named `<feature>.<type>.md`, except designs (`<feature>.design.html`) and system designs (`<feature>.excalidraw`). The `<feature>` slug is identical across all documents of a feature.
 - ADRs are numbered `NNNN-<title>.md`, with separate sequences in `docs/adr/` and in each `docs/<CODE>/adr/`.
 - Project codes are the commit scopes (`GEN` for monorepo-wide features, `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`), listed in the git conventions rule and later in `AGENTS.md`.
 

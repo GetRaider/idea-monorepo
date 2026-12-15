@@ -56,7 +56,7 @@ All paths are under `apps/todex-landing` unless noted.
 | `/turbo.json`                        | Same replacement in `globalEnv`.                                                                                                                                                                    |
 | `/docs/TDX/prd/todex-landing.prd.md`     | See PRD deviations.                                                                                                                                                                                 |
 
-Outbound HTTP uses `httpClient` from `@repo/api/helpers` (`.cursor/rules/http-client.mdc`), in both the browser and the route.
+Outbound HTTP uses `httpClient` from `@repo/api/helpers` (`.agents/rules/http-client.md`), in both the browser and the route.
 
 ## Contracts
 

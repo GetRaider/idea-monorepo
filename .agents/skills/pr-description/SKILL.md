@@ -1,3 +1,9 @@
+---
+name: pr-description
+description: Draft a PR description for the current branch against main from the real diff and verification results. Does not open the PR.
+disable-model-invocation: true
+---
+
 Draft a PR description for the current branch against `main`.
 
 Inspect `git diff main...HEAD`, `git log main..HEAD`, and working-tree changes when relevant; do not invent results or verification.

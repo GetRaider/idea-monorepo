@@ -415,7 +415,7 @@ When `NEXT_PUBLIC_MIXPANEL_TOKEN` is unset, tracking is a no-op. No second vendo
   - `src/lib/waitlist.ts`, `waitlist.test.ts`, `app-url.ts`, `analytics.ts`, `analytics.test.ts`
   - `public/todex-mark.png`, `public/noise.png`, `public/previews/*.png`
 - **Import boundaries:** `@repo/ui` and `@repo/api` only.
-- **Scope docs:** add `apps/todex-landing` under TDX in `.cursor/rules/monorepo-architecture.mdc` and `.cursor/rules/git-conventions.mdc`.
+- **Scope docs:** add `apps/todex-landing` under TDX in `.agents/rules/monorepo-architecture.md` and `.agents/rules/git-conventions.md`.
 
 ### Data layer
 

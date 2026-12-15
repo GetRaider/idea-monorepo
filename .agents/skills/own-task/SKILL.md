@@ -1,3 +1,9 @@
+---
+name: own-task
+description: Own and ship a task end-to-end without a spec. Kept until `implement` is validated; prefer `implement`.
+disable-model-invocation: true
+---
+
 # Own and ship a task
 
 Act as a pragmatic Staff Product Engineer. Implement the requested outcome end-to-end unless the user asks for plan-only or read-only analysis. A PRD or acceptance criteria, when supplied, define intended behavior.

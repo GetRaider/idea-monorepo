@@ -14,7 +14,7 @@ Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes
 
 ## Step 1. Choose the path
 
-Look for `docs/<PROJECT>/spec/<feature>.spec.md` and read the related `prd/<feature>.prd.md`, `design/<feature>.design.md` and `system-design/<feature>.system-design.md` in the same `docs/<PROJECT>/` folder when they exist (same `<feature>` slug). Also read `AGENTS.md` / `CLAUDE.md` and the ADRs in `docs/adr/` and `docs/<PROJECT>/adr/` for the areas you will touch.
+Look for `docs/<PROJECT>/spec/<feature>.spec.md` and read the related `prd/<feature>.prd.md`, `design/<feature>.design.html` and `system-design/<feature>.excalidraw` in the same `docs/<PROJECT>/` folder when they exist (same `<feature>` slug). Also read `AGENTS.md` / `CLAUDE.md` and the ADRs in `docs/adr/` and `docs/<PROJECT>/adr/` for the areas you will touch.
 
 | Situation                         | Action                                                                        |
 | --------------------------------- | ----------------------------------------------------------------------------- |
@@ -64,7 +64,7 @@ If the user answers "no, just do it" to a proposal, implement directly, keep the
 
 - **Slice:** set `Status: done` in `spec.md` and commit with the repo's message convention. Commit only this slice's changes. Do not push unless asked.
 - **Small task:** commit only if the user asked or the repo workflow expects it.
-- If the change touches auth, money, migrations, concurrency or several modules, recommend an independent review (a fresh session or a subagent) before merging.
+- If the change touches auth, money, migrations, concurrency or several modules, recommend an independent review with `review-changes` in a fresh session or a subagent before merging.
 - If a decision made during this work looks expensive to reverse, mention it so the user can consider an ADR.
 
 ## Final response

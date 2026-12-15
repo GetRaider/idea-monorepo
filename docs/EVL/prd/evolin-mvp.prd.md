@@ -837,7 +837,7 @@ Node:
 
 - `commitlint.config.cjs` `scope-enum`
 - `.husky/pre-commit` and `.husky/pre-push` branch regex
-- `.cursor/rules/git-conventions.mdc`, `.cursor/rules/monorepo-architecture.mdc`, and the root `README.md` scope lists
+- `.agents/rules/git-conventions.md`, `.agents/rules/monorepo-architecture.md`, and the root `README.md` scope lists
 
 Until that lands, commits on Evolin files cannot pass hooks. That tooling edit is part of milestone 0, not a product feature.
 

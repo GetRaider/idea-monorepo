@@ -1,6 +1,7 @@
 ---
 description: Branch and commit naming enforced by Husky and Commitlint
 alwaysApply: true
+order: 30
 ---
 
 # Git Conventions

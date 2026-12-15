@@ -1,6 +1,7 @@
 ---
 description: Monorepo boundaries, package imports, and Turborepo pipeline expectations
 alwaysApply: true
+order: 20
 ---
 
 # Monorepo Architecture

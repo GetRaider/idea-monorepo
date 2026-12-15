@@ -3,7 +3,7 @@
   "hooks": {
     "afterFileEdit": [
       {
-        "command": "node .cursor/hooks/format-after-edit.cjs",
+        "command": "node .agents/hooks/format-after-edit.cjs",
         "timeout": 15
       }
     ]

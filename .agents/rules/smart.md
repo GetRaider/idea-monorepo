@@ -1,6 +1,7 @@
 ---
 description: General AI assistant behavior and coding principles
 alwaysApply: true
+order: 10
 ---
 
 # Communication Style
@@ -35,7 +36,7 @@ DO NOT GIVE ME HIGH LEVEL STUFF, IF I ASK FOR FIX OR EXPLANATION, I WANT ACTUAL 
 
 # Monorepo Context
 
-pnpm + Turborepo monorepo; layout and import boundaries are in `monorepo-architecture.mdc`. Import shared code via `@repo/api`, `@repo/ui`, etc.
+pnpm + Turborepo monorepo; layout and import boundaries are in `.agents/rules/monorepo-architecture.md`. Import shared code via `@repo/api`, `@repo/ui`, etc.
 
 # General
 

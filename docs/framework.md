@@ -88,7 +88,7 @@ Every step uses the same fields:
 
 - **Required:** Features
 - **Who:** Chat AI; Coding agent when the question depends on code
-- **Skill:** `research`
+- **Skill:** `research`; `write-research-overview` turns a finished chat into the brief
 - **Input:** the question, `product-brief.md`
 - **Output:** `research/<topic>.research.md`; at product scale, changes to `product-brief.md`
 - **Done when:** every decision has a reason and rejected alternatives; open questions are written down, not guessed.
@@ -213,7 +213,7 @@ Every procedure is a skill in `.agents/skills/` (ADR 0003). Templates are in `do
 
 | Step          | Skill                                        | Template                                            | Status                                            |
 | ------------- | -------------------------------------------- | --------------------------------------------------- | ------------------------------------------------- |
-| Research      | `research`                                   | `research.template.md`, `product-brief.template.md` | v0                                                |
+| Research      | `research`, `write-research-overview`        | `research.template.md`, `product-brief.template.md` | v0                                                |
 | PRD           | `write-prd`                                  | `prd.template.md`                                   | v0                                                |
 | System Design | `system-design`                              | `system-design.template.excalidraw`                 | v0                                                |
 | UX/UI Design  | `ux-design`                                  | `design.template.html`                              | v0                                                |

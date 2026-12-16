@@ -11,3 +11,15 @@ pnpm dev:evolin
 
 API: `http://localhost:8092`  
 Postgres: `postgresql://postgres:password@localhost:5435/evolin`
+
+## Dev account
+
+Set `EVOLIN_DEV_LOGIN=true` and `EVOLIN_DEV_PASSWORD` (8–200 characters) in
+`apps/evolin-api/.env.local`, then restart the API. Sign in normally with
+`dev@evolin.test`, or set `EVOLIN_DEV_EMAIL` before the first seed. As with Todex,
+seeding leaves existing accounts untouched; editing the environment does not
+change credentials on an already seeded account. The dev account cannot sign in
+when the flag is off, and the API rejects the flag in production.
+
+The migration account (`local@evolin.app`) is separate. It retains habits from
+before accounts were added and is unavailable in production.

@@ -83,6 +83,7 @@ export const habits = pgTable(
     name: text("name").notNull(),
     why: text("why").notNull(),
     trigger: text("trigger").notNull(),
+    triggerTime: text("trigger_time"),
     acceptanceCriteria: text("acceptance_criteria").notNull(),
     checkpointsPerDay: smallint("checkpoints_per_day").notNull(),
     checkpointLabels: text("checkpoint_labels").array(),
@@ -115,6 +116,10 @@ export const habits = pgTable(
     check(
       "habits_trigger_length_check",
       sql`char_length(${table.trigger}) between 1 and 200`,
+    ),
+    check(
+      "habits_trigger_time_check",
+      sql`${table.triggerTime} ~ '^([01][0-9]|2[0-3]):[0-5][0-9]$'`,
     ),
     check(
       "habits_acceptance_criteria_length_check",

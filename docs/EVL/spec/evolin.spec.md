@@ -45,11 +45,12 @@ Cookie auth on Expo web depends on CORS `credentials: true` and `fetch` `credent
 ### Slice 2: Set a clock time on the trigger
 
 - Scope: Optional `HH:mm` on create and edit. Today shows it beside the trigger and sorts timed habits first.
+- Approved addition: An opt-in local developer account seeded from `EVOLIN_DEV_LOGIN`, `EVOLIN_DEV_EMAIL`, and `EVOLIN_DEV_PASSWORD`. Existing accounts are not overwritten. Production rejects dev login.
 - Out of scope: Notifications. Slices 3–5.
 - Depends on: Slice 1
-- Acceptance: Omitted time stays null. `25:00` is rejected. Two habits on Today order by time.
+- Acceptance: Omitted time stays null. `25:00` is rejected. Two habits on Today order by time. The seeded account uses normal sign-in and is unavailable when dev login is off.
 - Verify: `pnpm --filter evolin-api test:e2e`
-- Status: todo
+- Status: done
 
 ### Slice 3: Review a habit before it is established
 

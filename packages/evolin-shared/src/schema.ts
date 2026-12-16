@@ -3,7 +3,6 @@ import { z } from "zod";
 export const DEFAULT_SLOT_LIMIT = 2;
 export const MAX_CHECKPOINTS_PER_DAY = 12;
 export const MIN_PASSWORD_LENGTH = 8;
-export const LOCAL_USER_EMAIL = "local@evolin.app";
 
 export const LIFE_AREA_IDS = [
   "health",
@@ -65,6 +64,9 @@ export const timeZoneSchema = z
 const nameSchema = z.string().trim().min(1).max(80);
 const whySchema = z.string().trim().min(1).max(500);
 const triggerSchema = z.string().trim().min(1).max(200);
+export const triggerTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a 24-hour time (HH:mm).");
 const acceptanceCriteriaSchema = z.string().trim().min(1).max(500);
 const checkpointsPerDaySchema = z
   .number()
@@ -89,6 +91,7 @@ const habitFieldsSchema = z
     name: nameSchema,
     why: whySchema,
     trigger: triggerSchema,
+    triggerTime: triggerTimeSchema.nullable().optional(),
     acceptanceCriteria: acceptanceCriteriaSchema,
     checkpointsPerDay: checkpointsPerDaySchema,
     checkpointLabels: z.array(checkpointLabelSchema).nullable(),
@@ -153,6 +156,7 @@ export const updateHabitSchema = z
     name: nameSchema.optional(),
     why: whySchema.optional(),
     trigger: triggerSchema.optional(),
+    triggerTime: triggerTimeSchema.nullable().optional(),
     acceptanceCriteria: acceptanceCriteriaSchema.optional(),
     checkpointsPerDay: checkpointsPerDaySchema.optional(),
     checkpointLabels: z.array(checkpointLabelSchema).nullable().optional(),
@@ -221,6 +225,7 @@ export const habitSchema = z.object({
   name: nameSchema,
   why: z.string(),
   trigger: z.string(),
+  triggerTime: triggerTimeSchema.nullable(),
   acceptanceCriteria: z.string(),
   checkpointsPerDay: checkpointsPerDaySchema,
   checkpointLabels: z.array(z.string()).nullable(),

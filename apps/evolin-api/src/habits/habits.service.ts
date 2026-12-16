@@ -68,6 +68,7 @@ export class HabitsService implements OnModuleInit {
             when 'backlog' then 2
             else 3
           end`,
+        sql`${habits.triggerTime} asc nulls last`,
         asc(habits.name),
       );
     const [lifeAreaViews, checkInRows] = await Promise.all([
@@ -153,6 +154,7 @@ export class HabitsService implements OnModuleInit {
         name: input.name,
         why: input.why,
         trigger: input.trigger,
+        triggerTime: input.triggerTime,
         acceptanceCriteria: input.acceptanceCriteria,
         checkpointsPerDay: input.checkpointsPerDay,
         checkpointLabels: input.checkpointLabels,
@@ -207,6 +209,7 @@ export class HabitsService implements OnModuleInit {
       name: input.name,
       why: input.why,
       trigger: input.trigger,
+      triggerTime: input.triggerTime,
       acceptanceCriteria: input.acceptanceCriteria,
       checkpointsPerDay: input.checkpointsPerDay,
       checkpointLabels: input.checkpointLabels,
@@ -522,6 +525,7 @@ export class HabitsService implements OnModuleInit {
       name: habit.name,
       why: habit.why,
       trigger: habit.trigger,
+      triggerTime: habit.triggerTime,
       acceptanceCriteria: habit.acceptanceCriteria,
       checkpointsPerDay: habit.checkpointsPerDay,
       checkpointLabels: habit.checkpointLabels,

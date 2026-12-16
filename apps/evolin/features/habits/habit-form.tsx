@@ -6,6 +6,7 @@ import { z } from "zod";
 import {
   LIFE_AREA_IDS,
   MAX_CHECKPOINTS_PER_DAY,
+  triggerTimeSchema,
   type CreateHabitInput,
 } from "@repo/evolin-shared";
 
@@ -20,6 +21,7 @@ const formSchema = z
     lifeAreaId: z.enum(LIFE_AREA_IDS),
     why: z.string().trim().min(1, "Why is required.").max(500),
     trigger: z.string().trim().min(1, "Trigger is required.").max(200),
+    triggerTime: z.union([z.literal(""), triggerTimeSchema]),
     acceptanceCriteria: z
       .string()
       .trim()
@@ -164,6 +166,27 @@ export function HabitForm({
       </FormField>
 
       <FormField
+        label="Trigger time (optional)"
+        hint="Local time in 24-hour format (HH:mm)."
+        error={errors.triggerTime?.message}
+      >
+        <Controller
+          control={control}
+          name="triggerTime"
+          render={({ field }) => (
+            <Input
+              accessibilityLabel="Trigger time (optional)"
+              placeholder="08:30"
+              maxLength={5}
+              value={field.value}
+              onBlur={field.onBlur}
+              onChangeText={field.onChange}
+            />
+          )}
+        />
+      </FormField>
+
+      <FormField
         label="Counts as done"
         hint="What one checkpoint has to be."
         error={errors.acceptanceCriteria?.message}
@@ -296,6 +319,7 @@ function toPayload(values: HabitFormValues): CreateHabitInput {
     lifeAreaId: values.lifeAreaId,
     why: values.why.trim(),
     trigger: values.trigger.trim(),
+    triggerTime: values.triggerTime || null,
     acceptanceCriteria: values.acceptanceCriteria.trim(),
     checkpointsPerDay: Number(values.checkpointsPerDay),
     checkpointLabels: labels.length > 0 ? labels : null,
@@ -315,6 +339,7 @@ const EMPTY_FORM: HabitFormValues = {
   lifeAreaId: "health",
   why: "",
   trigger: "",
+  triggerTime: "",
   acceptanceCriteria: "",
   checkpointsPerDay: "1",
   checkpointLabels: "",
@@ -326,6 +351,7 @@ export type HabitFormValues = {
   lifeAreaId: (typeof LIFE_AREA_IDS)[number];
   why: string;
   trigger: string;
+  triggerTime: string;
   acceptanceCriteria: string;
   checkpointsPerDay: string;
   checkpointLabels: string;

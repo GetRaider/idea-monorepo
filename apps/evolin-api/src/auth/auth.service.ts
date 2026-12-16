@@ -1,10 +1,11 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
 import { eq } from "drizzle-orm";
 
-import { LOCAL_USER_EMAIL, type CurrentUser } from "@repo/evolin-shared";
+import type { CurrentUser } from "@repo/evolin-shared";
 
 import { DATABASE, type Database } from "../database/database.module";
 import { sessions, users } from "../database/schema";
+import { env } from "../env/env";
 import { ApiError } from "../http/api-error";
 import {
   hashPassword,
@@ -14,8 +15,7 @@ import {
 } from "./password";
 
 const LOCAL_USER_ID = "00000000-0000-4000-8000-000000000001";
-const LOCAL_USER_PASSWORD = "evolin-local";
-const LOCAL_USER_NAME = "Local";
+const DEV_USER_ID = "00000000-0000-4000-8000-000000000002";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30;
 
 @Injectable()
@@ -23,20 +23,16 @@ export class AuthService implements OnModuleInit {
   constructor(@Inject(DATABASE) private readonly database: Database) {}
 
   async onModuleInit(): Promise<void> {
-    const existing = await this.database
-      .select({ id: users.id })
-      .from(users)
-      .where(eq(users.email, LOCAL_USER_EMAIL))
-      .limit(1);
-
-    if (!existing[0]) {
-      await this.database.insert(users).values({
-        id: LOCAL_USER_ID,
-        email: LOCAL_USER_EMAIL,
-        displayName: LOCAL_USER_NAME,
-        passwordHash: hashPassword(LOCAL_USER_PASSWORD),
-      });
-    }
+    if (!env.devAccount) return;
+    await this.database
+      .insert(users)
+      .values({
+        id: DEV_USER_ID,
+        email: env.devAccount.email,
+        displayName: "Developer",
+        passwordHash: hashPassword(env.devAccount.password),
+      })
+      .onConflictDoNothing();
   }
 
   async signUp(input: {
@@ -83,7 +79,11 @@ export class AuthService implements OnModuleInit {
       .where(eq(users.email, input.email))
       .limit(1);
     const user = rows[0];
-    if (!user || !verifyPassword(input.password, user.passwordHash)) {
+    if (
+      !user ||
+      !canUseAccount(user.id) ||
+      !verifyPassword(input.password, user.passwordHash)
+    ) {
       throw new ApiError(
         401,
         "INVALID_CREDENTIALS",
@@ -124,7 +124,7 @@ export class AuthService implements OnModuleInit {
       .where(eq(sessions.tokenHash, hashSessionToken(token)))
       .limit(1);
     const session = rows[0];
-    if (!session) return null;
+    if (!session || !canUseAccount(session.id)) return null;
     if (session.expiresAt.getTime() <= Date.now()) {
       await this.database
         .delete(sessions)
@@ -149,6 +149,12 @@ export class AuthService implements OnModuleInit {
     });
     return token;
   }
+}
+
+function canUseAccount(userId: string): boolean {
+  if (userId === LOCAL_USER_ID) return env.nodeEnv !== "production";
+  if (userId === DEV_USER_ID) return env.devAccount !== null;
+  return true;
 }
 
 function isUniqueViolation(error: unknown): boolean {

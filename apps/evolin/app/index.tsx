@@ -214,7 +214,10 @@ function HabitRow({
             <Text className="text-lg font-semibold">{habit.name}</Text>
             <StreakChip days={habit.streak} />
           </View>
-          <Text className="text-sm text-muted">{habit.trigger}</Text>
+          <Text className="text-sm text-muted">
+            {habit.triggerTime ? `${habit.triggerTime} · ` : null}
+            {habit.trigger}
+          </Text>
           <Text className="text-sm">
             <Text className="text-sm font-semibold">Counts as done: </Text>
             {habit.acceptanceCriteria}

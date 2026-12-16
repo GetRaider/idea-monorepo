@@ -13,7 +13,9 @@ import {
 } from "@repo/evolin-shared";
 
 import { AppModule } from "../src/app.module";
+import { AuthService } from "../src/auth/auth.service";
 import { DATABASE_POOL } from "../src/database/database.module";
+import { env } from "../src/env/env";
 
 let activeCookie = "";
 
@@ -43,6 +45,76 @@ describe("habits API", () => {
 
   afterAll(async () => {
     await app.close();
+  });
+
+  it("seeds an opt-in dev account without overwriting it on restart", async () => {
+    const previousDevAccount = env.devAccount;
+    const email = "dev@evolin.test";
+    const password = "test-dev-password";
+    const auth = app.get(AuthService);
+    try {
+      env.devAccount = { email, password };
+      await auth.onModuleInit();
+      env.devAccount = { email, password: "changed-password" };
+      await auth.onModuleInit();
+
+      const signedIn = await request(server)
+        .post("/v1/auth/sign-in")
+        .send({ email, password })
+        .expect(200);
+      const devCookie = sessionCookie(signedIn);
+      await request(server).get("/v1/me").set("Cookie", devCookie).expect(200);
+
+      env.devAccount = null;
+      await request(server)
+        .post("/v1/auth/sign-in")
+        .send({ email, password })
+        .expect(401);
+      await request(server).get("/v1/me").set("Cookie", devCookie).expect(401);
+    } finally {
+      env.devAccount = previousDevAccount;
+    }
+  });
+
+  it("orders today's timed habits first and lets the owner clear the time", async () => {
+    const untimed = await createHabit(server, "A habit without a time", "mind");
+    const late = await createHabit(server, "Late", "health", {
+      triggerTime: "18:30",
+    });
+    const early = await createHabit(server, "Early", "health", {
+      triggerTime: "07:15",
+    });
+    for (const habitId of [untimed, late, early]) {
+      await startHabit(server, habitId).expect(200);
+    }
+
+    const context = requestContext();
+    const today = await request(server)
+      .get("/v1/habits")
+      .set("Cookie", cookie)
+      .query(context)
+      .expect(200);
+    expect(today.body.habits).toMatchObject([
+      { id: early, triggerTime: "07:15", scheduledToday: true },
+      { id: late, triggerTime: "18:30", scheduledToday: true },
+      { id: untimed, triggerTime: null, scheduledToday: true },
+    ]);
+
+    await request(server)
+      .patch(`/v1/habits/${early}`)
+      .set("Cookie", cookie)
+      .send({ ...context, triggerTime: "25:00" })
+      .expect(400);
+
+    const cleared = await request(server)
+      .patch(`/v1/habits/${early}`)
+      .set("Cookie", cookie)
+      .send({ ...context, triggerTime: null })
+      .expect(200);
+    expect(cleared.body.habit).toMatchObject({
+      triggerTime: null,
+      trigger: "After breakfast",
+    });
   });
 
   it("blocks a third establishing habit in a full life area and allows another area", async () => {

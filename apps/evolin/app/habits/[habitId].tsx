@@ -1,23 +1,23 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useLocalSearchParams, useRouter } from 'expo-router';
-import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Link, useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { ScrollView, View } from "react-native";
 
 import {
   ESTABLISHMENT_WINDOW_DAYS,
   LIFE_AREA_NAMES,
-} from '@repo/evolin-shared';
+} from "@repo/evolin-shared";
 
-import { Badge, Button, Card, Text } from '@/components/ui';
+import { Badge, Button, Card, Text } from "@/components/ui";
 import {
   CHECKPOINT_STATUS_PRESENTATION,
   ConfirmDialog,
   SKIP_REASON_LABELS,
   STATUS_LABELS,
   formatRate,
-} from '@/features/habits';
-import { ApiClientError } from '@/lib/api/client';
-import { deleteHabit, getHabit, startEstablishing } from '@/lib/api/habits';
+} from "@/features/habits";
+import { ApiClientError } from "@/lib/api/client";
+import { deleteHabit, getHabit, startEstablishing } from "@/lib/api/habits";
 
 export default function HabitDetailScreen() {
   const { habitId } = useLocalSearchParams<{ habitId: string }>();
@@ -25,7 +25,7 @@ export default function HabitDetailScreen() {
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const habitQuery = useQuery({
-    queryKey: ['habit', habitId],
+    queryKey: ["habit", habitId],
     queryFn: () => getHabit(habitId),
     enabled: Boolean(habitId),
   });
@@ -33,14 +33,14 @@ export default function HabitDetailScreen() {
     mutationFn: () => startEstablishing(habitId),
     onSuccess: () => {
       void habitQuery.refetch();
-      void queryClient.invalidateQueries({ queryKey: ['habits'] });
+      void queryClient.invalidateQueries({ queryKey: ["habits"] });
     },
   });
   const deleteMutation = useMutation({
     mutationFn: () => deleteHabit(habitId),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['habits'] });
-      router.replace('/board');
+      void queryClient.invalidateQueries({ queryKey: ["habits"] });
+      router.replace("/board");
     },
   });
 
@@ -95,24 +95,27 @@ export default function HabitDetailScreen() {
 
         <Card className="gap-2">
           <Text>Why: {habit.why}</Text>
-          <Text>Trigger: {habit.trigger}</Text>
+          <Text>
+            Trigger: {habit.triggerTime ? `${habit.triggerTime} · ` : null}
+            {habit.trigger}
+          </Text>
           <Text>Counts as done: {habit.acceptanceCriteria}</Text>
           <Text>
             {habit.checkpointsPerDay} checkpoint
-            {habit.checkpointsPerDay === 1 ? '' : 's'} a day
+            {habit.checkpointsPerDay === 1 ? "" : "s"} a day
           </Text>
-          {habit.status === 'establishing' ? (
+          {habit.status === "establishing" ? (
             <Text>
-              Day {habit.establishingDay ?? 1} of {ESTABLISHMENT_WINDOW_DAYS} ·{' '}
+              Day {habit.establishingDay ?? 1} of {ESTABLISHMENT_WINDOW_DAYS} ·{" "}
               {formatRate(habit.completionRate)} · streak {habit.streak}
             </Text>
           ) : null}
-          {habit.status === 'established' ? (
+          {habit.status === "established" ? (
             <Text>
-              Established{' '}
+              Established{" "}
               {habit.establishedAt
                 ? new Date(habit.establishedAt).toLocaleDateString()
-                : ''}{' '}
+                : ""}{" "}
               · {formatRate(habit.completionRate)} · history kept
             </Text>
           ) : null}
@@ -122,21 +125,21 @@ export default function HabitDetailScreen() {
           <Link href={`/habits/${habit.id}/edit`} asChild>
             <Button variant="outline">Edit</Button>
           </Link>
-          {habit.status === 'backlog' ? (
+          {habit.status === "backlog" ? (
             <Button
               disabled={startMutation.isPending || areaFull}
               onPress={() => startMutation.mutate()}
             >
-              {startMutation.isPending ? 'Starting…' : 'Start establishing'}
+              {startMutation.isPending ? "Starting…" : "Start establishing"}
             </Button>
           ) : null}
           <Button variant="destructive" onPress={() => setConfirmDelete(true)}>
             Delete
           </Button>
         </View>
-        {habit.status === 'backlog' && areaFull ? (
+        {habit.status === "backlog" && areaFull ? (
           <Text className="text-sm text-muted">
-            {lifeArea.name} is full ({lifeArea.slotsUsed} of{' '}
+            {lifeArea.name} is full ({lifeArea.slotsUsed} of{" "}
             {lifeArea.slotLimit} slots used).
           </Text>
         ) : null}
@@ -161,12 +164,12 @@ export default function HabitDetailScreen() {
                       CHECKPOINT_STATUS_PRESENTATION[checkIn.status];
                     return (
                       <Text key={checkIn.id}>
-                        {presentation.icon} Checkpoint{' '}
+                        {presentation.icon} Checkpoint{" "}
                         {checkIn.checkpointIndex + 1}: {presentation.label}
                         {checkIn.skipReason
                           ? ` · ${SKIP_REASON_LABELS[checkIn.skipReason]}`
-                          : ''}
-                        {checkIn.note ? ` · ${checkIn.note}` : ''}
+                          : ""}
+                        {checkIn.note ? ` · ${checkIn.note}` : ""}
                       </Text>
                     );
                   })}

@@ -1,9 +1,21 @@
 import { Inject, Injectable, type OnModuleInit } from "@nestjs/common";
-import { and, asc, count, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  inArray,
+  ne,
+  or,
+  sql,
+} from "drizzle-orm";
 
 import {
   LIFE_AREAS,
   addDays,
+  completionRateFromCounts,
   currentStreak,
   isoDateSchema,
   isoWeekday,
@@ -18,10 +30,12 @@ import {
   type HabitListResponse,
   type HabitMutationResponse,
   type LifeArea,
+  type MarketplaceHabit,
   type PutCheckInInput,
   type RequestContext,
   type TodayCheckpoint,
   type UpdateHabitInput,
+  type UpdateHabitVisibilityInput,
   type WeekResponse,
 } from "@repo/evolin-shared";
 
@@ -30,6 +44,7 @@ import {
   checkIns,
   habits,
   lifeAreas,
+  users,
   type CheckInRow,
   type HabitRow,
   type LifeAreaRow,
@@ -144,33 +159,138 @@ export class HabitsService implements OnModuleInit {
     input: CreateHabitInput,
   ): Promise<HabitMutationResponse> {
     await this.requireLifeArea(input.lifeAreaId);
-    const now = new Date();
-    const insertedRows = await this.database
-      .insert(habits)
-      .values({
-        id: crypto.randomUUID(),
-        userId,
-        lifeAreaId: input.lifeAreaId,
-        name: input.name,
-        why: input.why,
-        trigger: input.trigger,
-        triggerTime: input.triggerTime,
-        acceptanceCriteria: input.acceptanceCriteria,
-        checkpointsPerDay: input.checkpointsPerDay,
-        checkpointLabels: input.checkpointLabels,
-        weekdays: input.weekdays,
-        status: "backlog",
-        createdAt: now,
-        updatedAt: now,
-      })
-      .returning();
-    const insertedHabit = insertedRows[0];
-    if (!insertedHabit) throw new Error("Habit insert returned no row");
-
-    return this.presentHabit(userId, insertedHabit.id, {
-      timeZone: "UTC",
-      date: localDateInTimeZone(new Date(), "UTC"),
+    const habitId = crypto.randomUUID();
+    await this.database.insert(habits).values({
+      id: habitId,
+      userId,
+      lifeAreaId: input.lifeAreaId,
+      name: input.name,
+      why: input.why,
+      trigger: input.trigger,
+      triggerTime: input.triggerTime,
+      acceptanceCriteria: input.acceptanceCriteria,
+      checkpointsPerDay: input.checkpointsPerDay,
+      checkpointLabels: input.checkpointLabels,
+      weekdays: input.weekdays,
     });
+    return this.presentHabit(userId, habitId, utcContext());
+  }
+
+  async listMarketplace(userId: string): Promise<MarketplaceHabit[]> {
+    const rows = await this.database
+      .select({
+        id: habits.id,
+        name: habits.name,
+        lifeAreaId: habits.lifeAreaId,
+        trigger: habits.trigger,
+        triggerTime: habits.triggerTime,
+        acceptanceCriteria: habits.acceptanceCriteria,
+        checkpointsPerDay: habits.checkpointsPerDay,
+        checkpointLabels: habits.checkpointLabels,
+        weekdays: habits.weekdays,
+        authorName: users.displayName,
+        progressVisibility: habits.progressVisibility,
+        completed:
+          sql<number>`count(*) filter (where ${checkIns.status} = 'completed')`.mapWith(
+            Number,
+          ),
+        failed:
+          sql<number>`count(*) filter (where ${checkIns.status} = 'failed')`.mapWith(
+            Number,
+          ),
+        skipped:
+          sql<number>`count(*) filter (where ${checkIns.status} = 'skipped')`.mapWith(
+            Number,
+          ),
+      })
+      .from(habits)
+      .innerJoin(users, eq(users.id, habits.userId))
+      .leftJoin(
+        checkIns,
+        and(
+          eq(checkIns.habitId, habits.id),
+          eq(habits.progressVisibility, "public"),
+        ),
+      )
+      .where(
+        and(
+          eq(habits.definitionVisibility, "public"),
+          ne(habits.userId, userId),
+        ),
+      )
+      .groupBy(habits.id, users.displayName)
+      .orderBy(asc(habits.name), asc(habits.id));
+
+    return rows.map(
+      ({ progressVisibility, completed, failed, skipped, ...habit }) => {
+        const counts = { completed, failed, skipped };
+        return {
+          ...habit,
+          lifeAreaId: habit.lifeAreaId as Habit["lifeAreaId"],
+          progress:
+            progressVisibility === "public"
+              ? { counts, completionRate: completionRateFromCounts(counts) }
+              : null,
+        };
+      },
+    );
+  }
+
+  async updateVisibility(
+    userId: string,
+    habitId: string,
+    input: UpdateHabitVisibilityInput,
+  ): Promise<void> {
+    const updated = await this.database
+      .update(habits)
+      .set({ ...input, updatedAt: new Date() })
+      .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
+      .returning({ id: habits.id });
+    if (!updated.length) this.throwHabitNotFound();
+  }
+
+  async copy(userId: string, sourceHabitId: string, why: string) {
+    const habitId = await this.database.transaction(async (transaction) => {
+      const [source] = await transaction
+        .select()
+        .from(habits)
+        .where(
+          and(
+            eq(habits.id, sourceHabitId),
+            or(
+              eq(habits.userId, userId),
+              eq(habits.definitionVisibility, "public"),
+            ),
+          ),
+        )
+        .for("share");
+      if (!source) this.throwHabitNotFound();
+      if (source.userId === userId) {
+        throw new ApiError(
+          409,
+          "CANNOT_COPY_OWN_HABIT",
+          "You already own this habit.",
+        );
+      }
+
+      const id = crypto.randomUUID();
+      await transaction.insert(habits).values({
+        id,
+        userId,
+        sourceHabitId,
+        why,
+        name: source.name,
+        lifeAreaId: source.lifeAreaId,
+        trigger: source.trigger,
+        triggerTime: source.triggerTime,
+        acceptanceCriteria: source.acceptanceCriteria,
+        checkpointsPerDay: source.checkpointsPerDay,
+        checkpointLabels: source.checkpointLabels,
+        weekdays: source.weekdays,
+      });
+      return id;
+    });
+    return this.presentHabit(userId, habitId, utcContext());
   }
 
   async detail(
@@ -556,6 +676,9 @@ export class HabitsService implements OnModuleInit {
           : null,
       establishmentEligible:
         habit.status === "establishing" && summary?.established === true,
+      definitionVisibility: habit.definitionVisibility,
+      progressVisibility: habit.progressVisibility,
+      sourceHabitId: habit.sourceHabitId,
       completionRate: summary?.completionRate ?? null,
       windowCounts: summary?.counts ?? { completed: 0, failed: 0, skipped: 0 },
       streak:
@@ -673,6 +796,10 @@ export class HabitsService implements OnModuleInit {
   private throwHabitNotFound(): never {
     throw new ApiError(404, "HABIT_NOT_FOUND", "Habit not found.");
   }
+}
+
+function utcContext(): RequestContext {
+  return { timeZone: "UTC", date: localDateInTimeZone(new Date(), "UTC") };
 }
 
 function groupCheckIns(rows: readonly CheckInRow[]): Map<string, CheckInRow[]> {

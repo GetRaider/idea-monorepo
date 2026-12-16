@@ -347,6 +347,163 @@ describe("habits API", () => {
     expect(failed.body.habit.streak).toBe(0);
   });
 
+  it("publishes only opted-in data and copies the setup into a private backlog habit", async () => {
+    const habitId = await createHabit(server, "Evening walk", "health", {
+      why: "A private motivation",
+      triggerTime: "18:30",
+      checkpointLabels: ["Loop"],
+    });
+    const buyer = await signUp(server, "marketplace-reader@example.com");
+    const context = requestContext();
+
+    await startHabit(server, habitId).expect(200);
+    await request(server)
+      .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
+      .set("Cookie", cookie)
+      .send({
+        status: "skipped",
+        skipReason: "travel",
+        note: "A private note",
+        timeZone: context.timeZone,
+      })
+      .expect(200);
+    await request(server).get("/v1/marketplace").expect(401);
+    await request(server)
+      .get("/v1/marketplace")
+      .set("Cookie", buyer)
+      .expect(200, []);
+    await request(server)
+      .post(`/v1/habits/${habitId}/copy`)
+      .set("Cookie", buyer)
+      .send({ why: "My own reason" })
+      .expect(404);
+
+    const publicDefinition = {
+      definitionVisibility: "public",
+      progressVisibility: "private",
+    };
+    await request(server)
+      .patch(`/v1/habits/${habitId}/visibility`)
+      .set("Cookie", buyer)
+      .send(publicDefinition)
+      .expect(404);
+    await request(server)
+      .patch(`/v1/habits/${habitId}/visibility`)
+      .set("Cookie", cookie)
+      .send({ definitionVisibility: "private", progressVisibility: "public" })
+      .expect(400);
+    await request(server)
+      .patch(`/v1/habits/${habitId}/visibility`)
+      .set("Cookie", cookie)
+      .send(publicDefinition)
+      .expect(204);
+
+    const publicSetup = {
+      id: habitId,
+      name: "Evening walk",
+      lifeAreaId: "health",
+      trigger: "After breakfast",
+      triggerTime: "18:30",
+      acceptanceCriteria: "Do the action once",
+      checkpointsPerDay: 1,
+      checkpointLabels: ["Loop"],
+      weekdays: [isoWeekday(context.date, context.timeZone)],
+      authorName: "Owner",
+    };
+    await request(server)
+      .get("/v1/marketplace")
+      .set("Cookie", buyer)
+      .expect(200, [{ ...publicSetup, progress: null }]);
+    await request(server)
+      .get("/v1/marketplace")
+      .set("Cookie", cookie)
+      .expect(200, []);
+    await request(server)
+      .get(`/v1/habits/${habitId}`)
+      .set("Cookie", buyer)
+      .query(context)
+      .expect(404);
+
+    await request(server)
+      .patch(`/v1/habits/${habitId}/visibility`)
+      .set("Cookie", cookie)
+      .send({ ...publicDefinition, progressVisibility: "public" })
+      .expect(204);
+    await request(server)
+      .get("/v1/marketplace")
+      .set("Cookie", buyer)
+      .expect(200, [
+        {
+          ...publicSetup,
+          progress: {
+            counts: { completed: 0, failed: 0, skipped: 1 },
+            completionRate: null,
+          },
+        },
+      ]);
+
+    await request(server)
+      .post(`/v1/habits/${habitId}/copy`)
+      .set("Cookie", buyer)
+      .send({ why: " " })
+      .expect(400);
+    await request(server)
+      .post(`/v1/habits/${habitId}/copy`)
+      .set("Cookie", cookie)
+      .send({ why: "My own reason" })
+      .expect(409);
+
+    const copy = await request(server)
+      .post(`/v1/habits/${habitId}/copy`)
+      .set("Cookie", buyer)
+      .send({ why: " My own reason " })
+      .expect(201);
+    const copyId = copy.body.habit.id as string;
+    expect(copyId).not.toBe(habitId);
+    expect(copy.body.habit).toMatchObject({
+      name: publicSetup.name,
+      triggerTime: publicSetup.triggerTime,
+      checkpointLabels: publicSetup.checkpointLabels,
+      weekdays: publicSetup.weekdays,
+      why: "My own reason",
+      status: "backlog",
+      definitionVisibility: "private",
+      progressVisibility: "private",
+      sourceHabitId: habitId,
+    });
+    const detail = await request(server)
+      .get(`/v1/habits/${copyId}`)
+      .set("Cookie", buyer)
+      .query(context)
+      .expect(200);
+    expect(detail.body.checkIns).toEqual([]);
+
+    await request(server)
+      .patch(`/v1/habits/${habitId}/visibility`)
+      .set("Cookie", cookie)
+      .send({ definitionVisibility: "private", progressVisibility: "private" })
+      .expect(204);
+    await request(server)
+      .get("/v1/marketplace")
+      .set("Cookie", buyer)
+      .expect(200, []);
+    await request(server)
+      .post(`/v1/habits/${habitId}/copy`)
+      .set("Cookie", buyer)
+      .send({ why: "My own reason" })
+      .expect(404);
+    await request(server)
+      .delete(`/v1/habits/${habitId}`)
+      .set("Cookie", cookie)
+      .expect(204);
+    const independent = await request(server)
+      .get(`/v1/habits/${copyId}`)
+      .set("Cookie", buyer)
+      .query(context)
+      .expect(200);
+    expect(independent.body.habit.sourceHabitId).toBeNull();
+  });
+
   it("keeps habits private to the signed-in user", async () => {
     const habitId = await createHabit(server, "Secret");
     const otherCookie = await signUp(

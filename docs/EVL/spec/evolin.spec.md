@@ -63,12 +63,12 @@ Cookie auth on Expo web depends on CORS `credentials: true` and `fetch` `credent
 
 ### Slice 4: Publish, browse, and copy
 
-- Scope: Visibility toggles, marketplace, copy with a required why. Progress rates show only when progress is public. Notes and skip reasons never show on the marketplace.
+- Scope: Visibility toggles, marketplace, copy with a required why. Marketplace shows all-time check-in counts and completion rate only when progress is public. Personal why, notes, and skip reasons stay private.
 - Out of scope: Challenges.
 - Depends on: Slice 1
 - Acceptance: Copy is a private Backlog habit, `sourceHabitId` is set, source check-ins and source why are absent. Copying your own habit returns 409.
 - Verify: `pnpm --filter evolin-api test:e2e`
-- Status: todo
+- Status: done
 
 ### Slice 5: Join a challenge of up to 5
 

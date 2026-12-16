@@ -9,16 +9,22 @@ import {
   text,
   timestamp,
   unique,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 
 import {
   CHECK_IN_STATUSES,
   DEFAULT_SLOT_LIMIT,
   HABIT_STATUSES,
+  HABIT_VISIBILITIES,
   SKIP_REASONS,
 } from "@repo/evolin-shared";
 
 export const habitStatusEnum = pgEnum("habit_status", HABIT_STATUSES);
+export const habitVisibilityEnum = pgEnum(
+  "habit_visibility",
+  HABIT_VISIBILITIES,
+);
 export const checkInStatusEnum = pgEnum("check_in_status", CHECK_IN_STATUSES);
 export const skipReasonEnum = pgEnum("skip_reason", SKIP_REASONS);
 
@@ -89,6 +95,16 @@ export const habits = pgTable(
     checkpointLabels: text("checkpoint_labels").array(),
     weekdays: smallint("weekdays").array().notNull(),
     status: habitStatusEnum("status").notNull().default("backlog"),
+    definitionVisibility: habitVisibilityEnum("definition_visibility")
+      .notNull()
+      .default("private"),
+    progressVisibility: habitVisibilityEnum("progress_visibility")
+      .notNull()
+      .default("private"),
+    sourceHabitId: text("source_habit_id").references(
+      (): AnyPgColumn => habits.id,
+      { onDelete: "set null" },
+    ),
     establishingStartedAt: timestamp("establishing_started_at", {
       withTimezone: true,
       mode: "date",
@@ -105,6 +121,10 @@ export const habits = pgTable(
       .defaultNow(),
   },
   (table) => [
+    check(
+      "habits_progress_visibility_check",
+      sql`${table.definitionVisibility} = 'public' or ${table.progressVisibility} = 'private'`,
+    ),
     check(
       "habits_name_length_check",
       sql`char_length(${table.name}) between 1 and 80`,

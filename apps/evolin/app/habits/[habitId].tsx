@@ -17,6 +17,7 @@ import {
   formatRate,
 } from "@/features/habits";
 import { ApiClientError } from "@/lib/api/client";
+import { HabitSharing } from "@/features/habits/habit-sharing";
 import {
   deleteHabit,
   establishHabit,
@@ -186,6 +187,7 @@ export default function HabitDetailScreen() {
           </Text>
         ) : null}
 
+        <HabitSharing habit={habit} />
         <View className="gap-3">
           <Text className="text-xl font-bold">Practice history</Text>
           {dates.length === 0 ? (

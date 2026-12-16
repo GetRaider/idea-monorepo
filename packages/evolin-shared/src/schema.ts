@@ -39,6 +39,7 @@ export const HABIT_STATUSES = [
 ] as const;
 
 export const CHECK_IN_STATUSES = ["completed", "failed", "skipped"] as const;
+export const HABIT_VISIBILITIES = ["private", "public"] as const;
 
 export const SKIP_REASONS = [
   "sick",
@@ -49,6 +50,7 @@ export const SKIP_REASONS = [
 ] as const;
 
 export const habitStatusSchema = z.enum(HABIT_STATUSES);
+export const habitVisibilitySchema = z.enum(HABIT_VISIBILITIES);
 export const checkInStatusSchema = z.enum(CHECK_IN_STATUSES);
 export const skipReasonSchema = z.enum(SKIP_REASONS);
 export const lifeAreaIdSchema = z.enum(LIFE_AREA_IDS);
@@ -150,6 +152,24 @@ export const currentUserSchema = z.object({
 
 export const createHabitSchema = habitFieldsSchema;
 
+export const copyHabitSchema = z.object({ why: whySchema }).strict();
+
+export const updateHabitVisibilitySchema = z
+  .object({
+    definitionVisibility: habitVisibilitySchema,
+    progressVisibility: habitVisibilitySchema,
+  })
+  .strict()
+  .refine(
+    (visibility) =>
+      visibility.definitionVisibility === "public" ||
+      visibility.progressVisibility === "private",
+    {
+      path: ["progressVisibility"],
+      message: "Publish the habit before sharing progress.",
+    },
+  );
+
 export const updateHabitSchema = z
   .object({
     lifeAreaId: lifeAreaIdSchema.optional(),
@@ -238,11 +258,36 @@ export const habitSchema = z.object({
   scheduledToday: z.boolean(),
   establishingDay: z.number().int().positive().nullable(),
   establishmentEligible: z.boolean(),
+  definitionVisibility: habitVisibilitySchema,
+  progressVisibility: habitVisibilitySchema,
+  sourceHabitId: z.string().uuid().nullable(),
   completionRate: z.number().min(0).max(1).nullable(),
   windowCounts: windowCountsSchema,
   streak: z.number().int().nonnegative(),
   todayCheckpoints: z.array(todayCheckpointSchema),
 });
+
+export const marketplaceHabitSchema = habitSchema
+  .pick({
+    id: true,
+    name: true,
+    lifeAreaId: true,
+    trigger: true,
+    triggerTime: true,
+    acceptanceCriteria: true,
+    checkpointsPerDay: true,
+    checkpointLabels: true,
+    weekdays: true,
+  })
+  .extend({
+    authorName: displayNameSchema,
+    progress: z
+      .object({
+        counts: windowCountsSchema,
+        completionRate: z.number().min(0).max(1).nullable(),
+      })
+      .nullable(),
+  });
 
 export const checkInSchema = z.object({
   id: z.string(),
@@ -322,6 +367,11 @@ function isValidTimeZone(value: string): boolean {
 
 export type LifeAreaId = z.infer<typeof lifeAreaIdSchema>;
 export type HabitStatus = z.infer<typeof habitStatusSchema>;
+export type CopyHabitInput = z.infer<typeof copyHabitSchema>;
+export type UpdateHabitVisibilityInput = z.infer<
+  typeof updateHabitVisibilitySchema
+>;
+export type MarketplaceHabit = z.infer<typeof marketplaceHabitSchema>;
 export type CheckInStatus = z.infer<typeof checkInStatusSchema>;
 export type SkipReason = z.infer<typeof skipReasonSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;

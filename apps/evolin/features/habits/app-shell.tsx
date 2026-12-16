@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Today", id: "today" },
   { href: "/board", label: "Board", id: "board" },
   { href: "/week", label: "Week", id: "week" },
+  { href: "/marketplace", label: "Marketplace", id: "marketplace" },
 ] as const;
 
 export function AppShell({
@@ -17,7 +18,7 @@ export function AppShell({
   children,
   width = "max-w-[920px]",
 }: {
-  current: "today" | "board" | "week";
+  current: (typeof NAV_ITEMS)[number]["id"];
   children: React.ReactNode;
   width?: string;
 }) {
@@ -27,8 +28,8 @@ export function AppShell({
 
   return (
     <View className="h-screen bg-background">
-      <View className="flex-row items-center justify-between px-6 py-4 sm:px-10">
-        <View className="flex-row items-center gap-6">
+      <View className="flex-row flex-wrap items-center justify-between gap-2 px-6 py-4 sm:px-10">
+        <View className="flex-row flex-wrap items-center gap-x-6">
           <Link href="/" asChild>
             <Pressable
               accessibilityRole="link"
@@ -40,7 +41,7 @@ export function AppShell({
               <Text className="text-lg font-semibold">Evolin</Text>
             </Pressable>
           </Link>
-          <View className="flex-row items-center gap-1">
+          <View className="flex-row flex-wrap items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const selected = item.id === current;
               return (

@@ -13,16 +13,20 @@ import {
 } from "@nestjs/common";
 
 import {
+  copyHabitSchema,
   createHabitSchema,
   isoDateSchema,
   putCheckInSchema,
   requestContextSchema,
   startEstablishingSchema,
   updateHabitSchema,
+  updateHabitVisibilitySchema,
+  type CopyHabitInput,
   type CreateHabitInput,
   type PutCheckInInput,
   type RequestContext,
   type UpdateHabitInput,
+  type UpdateHabitVisibilityInput,
 } from "@repo/evolin-shared";
 
 import { CurrentUser } from "../auth/current-user";
@@ -78,6 +82,26 @@ export class HabitsController {
     @Body(new ZodPipe(updateHabitSchema)) body: UpdateHabitInput,
   ) {
     return this.habitsService.update(user.id, habitId, body);
+  }
+
+  @Patch(":id/visibility")
+  @HttpCode(204)
+  updateVisibility(
+    @CurrentUser() user: AuthUser,
+    @Param("id") habitId: string,
+    @Body(new ZodPipe(updateHabitVisibilitySchema))
+    body: UpdateHabitVisibilityInput,
+  ) {
+    return this.habitsService.updateVisibility(user.id, habitId, body);
+  }
+
+  @Post(":id/copy")
+  copy(
+    @CurrentUser() user: AuthUser,
+    @Param("id") habitId: string,
+    @Body(new ZodPipe(copyHabitSchema)) body: CopyHabitInput,
+  ) {
+    return this.habitsService.copy(user.id, habitId, body.why);
   }
 
   @Delete(":id")

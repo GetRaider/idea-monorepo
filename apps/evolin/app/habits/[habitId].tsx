@@ -17,13 +17,19 @@ import {
   formatRate,
 } from "@/features/habits";
 import { ApiClientError } from "@/lib/api/client";
-import { deleteHabit, getHabit, startEstablishing } from "@/lib/api/habits";
+import {
+  deleteHabit,
+  establishHabit,
+  getHabit,
+  startEstablishing,
+} from "@/lib/api/habits";
 
 export default function HabitDetailScreen() {
   const { habitId } = useLocalSearchParams<{ habitId: string }>();
   const router = useRouter();
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmEstablishment, setConfirmEstablishment] = useState(false);
   const habitQuery = useQuery({
     queryKey: ["habit", habitId],
     queryFn: () => getHabit(habitId),
@@ -42,6 +48,16 @@ export default function HabitDetailScreen() {
       void queryClient.invalidateQueries({ queryKey: ["habits"] });
       router.replace("/board");
     },
+  });
+  const establishMutation = useMutation({
+    mutationFn: () => establishHabit(habitId),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["habit", habitId] }),
+        queryClient.invalidateQueries({ queryKey: ["habits"] }),
+        queryClient.invalidateQueries({ queryKey: ["week"] }),
+      ]),
+    onError: () => void habitQuery.refetch(),
   });
 
   if (habitQuery.isLoading) {
@@ -121,6 +137,27 @@ export default function HabitDetailScreen() {
           ) : null}
         </Card>
 
+        {habit.establishmentEligible ? (
+          <Card className="gap-3">
+            <Text className="font-semibold">Ready to review</Text>
+            <Text>
+              Does this habit feel like part of your routine? If not, you can
+              edit your trigger or why and keep practicing.
+            </Text>
+            <Button
+              disabled={establishMutation.isPending}
+              onPress={() => setConfirmEstablishment(true)}
+            >
+              Mark established
+            </Button>
+          </Card>
+        ) : null}
+        {establishMutation.error ? (
+          <Text className="text-destructive" accessibilityRole="alert">
+            {establishMutation.error.message}
+          </Text>
+        ) : null}
+
         <View className="flex-row flex-wrap gap-3">
           <Link href={`/habits/${habit.id}/edit`} asChild>
             <Button variant="outline">Edit</Button>
@@ -178,6 +215,15 @@ export default function HabitDetailScreen() {
           )}
         </View>
       </View>
+      <ConfirmDialog
+        confirmLabel="Mark established"
+        description="This habit will leave Today and free up a slot. Your check-in history stays."
+        isPending={establishMutation.isPending}
+        open={confirmEstablishment}
+        title="Mark this habit established?"
+        onConfirm={() => establishMutation.mutate()}
+        onOpenChange={setConfirmEstablishment}
+      />
       <ConfirmDialog
         confirmLabel="Delete habit"
         description="The habit and its check-in history are removed."

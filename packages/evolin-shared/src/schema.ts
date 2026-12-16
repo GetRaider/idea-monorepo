@@ -237,6 +237,7 @@ export const habitSchema = z.object({
   updatedAt: z.string().datetime(),
   scheduledToday: z.boolean(),
   establishingDay: z.number().int().positive().nullable(),
+  establishmentEligible: z.boolean(),
   completionRate: z.number().min(0).max(1).nullable(),
   windowCounts: windowCountsSchema,
   streak: z.number().int().nonnegative(),

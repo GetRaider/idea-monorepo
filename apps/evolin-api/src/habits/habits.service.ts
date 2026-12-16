@@ -421,42 +421,54 @@ export class HabitsService implements OnModuleInit {
           },
         });
 
-      const habitCheckIns = await transaction
-        .select()
-        .from(checkIns)
-        .where(eq(checkIns.habitId, habitId));
-      const startedOn = habit.establishingStartedAt
-        ? localDateInTimeZone(habit.establishingStartedAt, input.timeZone)
-        : null;
-      if (!startedOn)
-        throw new Error("Establishing habit is missing a start date");
-
-      const summary = summarizeEstablishment({
-        establishingStartedOn: startedOn,
-        asOfDate: today,
-        checkIns: habitCheckIns.map(toDatedCheckIn),
-      });
-      if (summary.established) {
-        await transaction
-          .update(habits)
-          .set({
-            status: "established",
-            establishedAt: now,
-            updatedAt: now,
-          })
-          .where(eq(habits.id, habitId));
-      } else {
-        await transaction
-          .update(habits)
-          .set({ updatedAt: now })
-          .where(eq(habits.id, habitId));
-      }
+      await transaction
+        .update(habits)
+        .set({ updatedAt: now })
+        .where(eq(habits.id, habitId));
     });
 
     return this.presentHabit(userId, habitId, {
       timeZone: input.timeZone,
       date: today,
     });
+  }
+
+  async establish(
+    userId: string,
+    habitId: string,
+    input: RequestContext,
+  ): Promise<HabitMutationResponse> {
+    this.assertCurrentLocalDate(input);
+    await this.database.transaction(async (transaction) => {
+      const habit = await this.getHabitRow(userId, habitId, transaction);
+      if (habit.status === "established") return;
+      if (habit.status !== "establishing") {
+        throw new ApiError(
+          409,
+          "INVALID_TRANSITION",
+          "Only an establishing habit can be marked established.",
+        );
+      }
+
+      const habitCheckIns = await transaction
+        .select()
+        .from(checkIns)
+        .where(eq(checkIns.habitId, habitId));
+      if (!this.toHabit(habit, habitCheckIns, input).establishmentEligible) {
+        throw new ApiError(
+          409,
+          "ESTABLISHMENT_NOT_ELIGIBLE",
+          "This habit is not ready to mark established yet.",
+        );
+      }
+      const now = new Date();
+      await transaction
+        .update(habits)
+        .set({ status: "established", establishedAt: now, updatedAt: now })
+        .where(eq(habits.id, habitId));
+    });
+
+    return this.presentHabit(userId, habitId, input);
   }
 
   private async presentHabit(
@@ -542,6 +554,8 @@ export class HabitsService implements OnModuleInit {
         habit.status === "establishing"
           ? (summary?.establishingDay ?? null)
           : null,
+      establishmentEligible:
+        habit.status === "establishing" && summary?.established === true,
       completionRate: summary?.completionRate ?? null,
       windowCounts: summary?.counts ?? { completed: 0, failed: 0, skipped: 0 },
       streak:
@@ -632,13 +646,14 @@ export class HabitsService implements OnModuleInit {
   private async getHabitRow(
     userId: string,
     habitId: string,
-    transaction: DatabaseExecutor = this.database,
+    transaction?: DatabaseExecutor,
   ): Promise<HabitRow> {
-    const rows = await transaction
+    const query = (transaction ?? this.database)
       .select()
       .from(habits)
       .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
       .limit(1);
+    const rows = await (transaction ? query.for("update") : query);
     const habit = rows[0];
     if (!habit) this.throwHabitNotFound();
     return habit;

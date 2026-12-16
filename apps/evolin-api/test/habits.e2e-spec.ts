@@ -209,7 +209,7 @@ describe("habits API", () => {
     ).toEqual(["completed", "failed", "open"]);
   });
 
-  it("establishes on the rule and keeps check-in history", async () => {
+  it("requires an explicit establishment review and keeps check-in history", async () => {
     const habitId = await createHabit(server, "Wake up");
     await startHabit(server, habitId).expect(200);
     const context = requestContext();
@@ -242,13 +242,59 @@ describe("habits API", () => {
     expect(stillEstablishing.body.habit.status).toBe("establishing");
     expect(stillEstablishing.body.habit.completionRate).toBeCloseTo(8 / 9);
 
-    const established = await request(server)
+    const notEligible = await request(server)
+      .post(`/v1/habits/${habitId}/establish`)
+      .set("Cookie", activeCookie)
+      .send(context)
+      .expect(409);
+    expect(notEligible.body.code).toBe("ESTABLISHMENT_NOT_ELIGIBLE");
+
+    const eligible = await request(server)
       .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
       .set("Cookie", activeCookie)
       .send({ status: "completed", timeZone: context.timeZone })
       .expect(200);
+    expect(eligible.body.habit).toMatchObject({
+      status: "establishing",
+      establishmentEligible: true,
+      scheduledToday: true,
+      establishedAt: null,
+    });
+
+    const edited = await request(server)
+      .patch(`/v1/habits/${habitId}`)
+      .set("Cookie", activeCookie)
+      .send({ ...context, trigger: "After my alarm", why: "Start calmly" })
+      .expect(200);
+    expect(edited.body.habit).toMatchObject({
+      status: "establishing",
+      establishmentEligible: true,
+      establishingStartedAt: eligible.body.habit.establishingStartedAt,
+    });
+
+    const otherCookie = await signUp(server, "review-other@example.com");
+    await request(server)
+      .post(`/v1/habits/${habitId}/establish`)
+      .set("Cookie", otherCookie)
+      .send(context)
+      .expect(404);
+
+    const established = await request(server)
+      .post(`/v1/habits/${habitId}/establish`)
+      .set("Cookie", activeCookie)
+      .send(context)
+      .expect(200);
     expect(established.body.habit.status).toBe("established");
+    expect(established.body.habit.establishmentEligible).toBe(false);
     expect(established.body.habit.establishedAt).toEqual(expect.any(String));
+    const retried = await request(server)
+      .post(`/v1/habits/${habitId}/establish`)
+      .set("Cookie", activeCookie)
+      .send(context)
+      .expect(200);
+    expect(retried.body.habit.establishedAt).toBe(
+      established.body.habit.establishedAt,
+    );
     const health = established.body.lifeAreas.find(
       (lifeArea: { id: string }) => lifeArea.id === "health",
     );

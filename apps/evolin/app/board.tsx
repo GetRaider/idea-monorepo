@@ -229,6 +229,11 @@ function BoardCard({
             {habit.windowCounts.completed} done · {habit.windowCounts.failed}{" "}
             failed · {habit.windowCounts.skipped} skipped
           </Text>
+          {habit.establishmentEligible ? (
+            <Link href={`/habits/${habit.id}`} asChild>
+              <Button variant="outline">Review habit</Button>
+            </Link>
+          ) : null}
         </>
       ) : null}
 

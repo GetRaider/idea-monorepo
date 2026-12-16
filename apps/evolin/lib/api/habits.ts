@@ -74,6 +74,15 @@ export function startEstablishing(
   });
 }
 
+export function establishHabit(
+  habitId: string,
+): Promise<HabitMutationResponse> {
+  return apiRequest(`/v1/habits/${encodeURIComponent(habitId)}/establish`, {
+    method: "POST",
+    body: JSON.stringify(getRequestContext()),
+  });
+}
+
 export function putCheckIn(
   habitId: string,
   date: string,

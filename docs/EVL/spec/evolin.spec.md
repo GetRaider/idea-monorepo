@@ -59,7 +59,7 @@ Cookie auth on Expo web depends on CORS `credentials: true` and `fetch` `credent
 - Depends on: Slice 1
 - Acceptance: Replaces the e2e that expects the status to flip on check-in.
 - Verify: `pnpm --filter @repo/evolin-shared test && pnpm --filter evolin-api test:e2e`
-- Status: todo
+- Status: done
 
 ### Slice 4: Publish, browse, and copy
 
@@ -81,4 +81,4 @@ Cookie auth on Expo web depends on CORS `credentials: true` and `fetch` `credent
 
 ## PRD deviations
 
-The PRD matches this spec. The code still auto-establishes on check-in and has no `userId`. Slice 1 adds accounts. Slice 3 removes the automatic transition. No further PRD edit. `docs/EVL/prd/evolin-mvp.prd.md` stays superseded.
+The original implementation auto-established on check-in and had no `userId`. Slice 1 added accounts; slice 3 replaced the automatic transition with explicit review. No further PRD edit. `docs/EVL/prd/evolin-mvp.prd.md` stays superseded.

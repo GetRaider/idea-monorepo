@@ -99,6 +99,16 @@ export class HabitsController {
     return this.habitsService.startEstablishing(user.id, habitId, body);
   }
 
+  @Post(":id/establish")
+  @HttpCode(200)
+  establish(
+    @CurrentUser() user: AuthUser,
+    @Param("id") habitId: string,
+    @Body(new ZodPipe(requestContextSchema)) body: RequestContext,
+  ) {
+    return this.habitsService.establish(user.id, habitId, body);
+  }
+
   @Put(":id/check-ins/:date/:checkpointIndex")
   putCheckIn(
     @CurrentUser() user: AuthUser,

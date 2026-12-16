@@ -1,15 +1,17 @@
 import type {
-  CheckInStatus,
   CreateHabitInput,
+  CurrentUser,
   HabitDetailResponse,
   HabitListResponse,
   HabitMutationResponse,
-  SkipReason,
+  PutCheckInInput,
+  SignInInput,
+  SignUpInput,
   UpdateHabitInput,
   WeekResponse,
 } from "@repo/evolin-shared";
 
-import { apiRequest } from "./client";
+import { ApiClientError, apiRequest } from "./client";
 
 export function getRequestContext() {
   const timeZone =
@@ -71,26 +73,61 @@ export function startEstablishing(
   });
 }
 
+export function establishHabit(
+  habitId: string,
+): Promise<HabitMutationResponse> {
+  return apiRequest(`/v1/habits/${encodeURIComponent(habitId)}/establish`, {
+    method: "POST",
+    body: JSON.stringify(getRequestContext()),
+  });
+}
+
 export function putCheckIn(
   habitId: string,
   date: string,
   checkpointIndex: number,
-  input: {
-    status: CheckInStatus;
-    skipReason: SkipReason | null;
-    note: string | null;
-  },
+  { status, skipReason, note }: Omit<PutCheckInInput, "timeZone">,
 ): Promise<HabitMutationResponse> {
   return apiRequest(
     `/v1/habits/${encodeURIComponent(habitId)}/check-ins/${date}/${checkpointIndex}`,
     {
       method: "PUT",
       body: JSON.stringify({
-        ...input,
+        status,
+        skipReason,
+        note,
         timeZone: getRequestContext().timeZone,
       }),
     },
   );
+}
+
+export async function getMe(): Promise<CurrentUser | null> {
+  try {
+    return await apiRequest<CurrentUser>("/v1/me");
+  } catch (error) {
+    if (error instanceof ApiClientError && error.statusCode === 401)
+      return null;
+    throw error;
+  }
+}
+
+export function signUp(input: SignUpInput): Promise<CurrentUser> {
+  return apiRequest("/v1/auth/sign-up", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function signIn(input: SignInInput): Promise<CurrentUser> {
+  return apiRequest("/v1/auth/sign-in", {
+    method: "POST",
+    body: JSON.stringify(input),
+  });
+}
+
+export function signOut(): Promise<void> {
+  return apiRequest("/v1/auth/sign-out", { method: "POST" });
 }
 
 function formatLocalDate(date: Date): string {

@@ -1,14 +1,16 @@
-import { Link } from "expo-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Link, useRouter } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { Text } from "@/components/ui";
+import { getRequestContext, signOut } from "@/lib/api/habits";
 import { cn } from "@/lib/utils";
-import { getRequestContext } from "@/lib/api/habits";
 
 const NAV_ITEMS = [
   { href: "/", label: "Today", id: "today" },
   { href: "/board", label: "Board", id: "board" },
   { href: "/week", label: "Week", id: "week" },
+  { href: "/marketplace", label: "Marketplace", id: "marketplace" },
 ] as const;
 
 export function AppShell({
@@ -16,16 +18,18 @@ export function AppShell({
   children,
   width = "max-w-[920px]",
 }: {
-  current: "today" | "board" | "week";
+  current: (typeof NAV_ITEMS)[number]["id"];
   children: React.ReactNode;
   width?: string;
 }) {
   const { date } = getRequestContext();
+  const router = useRouter();
+  const queryClient = useQueryClient();
 
   return (
     <View className="h-screen bg-background">
-      <View className="flex-row items-center justify-between px-6 py-4 sm:px-10">
-        <View className="flex-row items-center gap-6">
+      <View className="flex-row flex-wrap items-center justify-between gap-2 px-6 py-4 sm:px-10">
+        <View className="max-w-full flex-row flex-wrap items-center gap-x-6">
           <Link href="/" asChild>
             <Pressable
               accessibilityRole="link"
@@ -37,7 +41,7 @@ export function AppShell({
               <Text className="text-lg font-semibold">Evolin</Text>
             </Pressable>
           </Link>
-          <View className="flex-row items-center gap-1">
+          <View className="max-w-full flex-row flex-wrap items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const selected = item.id === current;
               return (
@@ -46,7 +50,7 @@ export function AppShell({
                     accessibilityRole="link"
                     accessibilityState={{ selected }}
                     className={cn(
-                      "min-h-11 items-center justify-center rounded-full px-4",
+                      "min-h-11 items-center justify-center rounded-full px-3 sm:px-4",
                       selected ? "bg-[#e7f2ea]" : "",
                     )}
                   >
@@ -64,7 +68,21 @@ export function AppShell({
             })}
           </View>
         </View>
-        <Text className="text-sm text-muted">{formatHeaderDate(date)}</Text>
+        <View className="flex-row items-center gap-3">
+          <Text className="text-sm text-muted">{formatHeaderDate(date)}</Text>
+          <Pressable
+            accessibilityRole="button"
+            className="min-h-11 items-center justify-center rounded-full px-3"
+            onPress={() => {
+              void signOut().finally(() => {
+                queryClient.clear();
+                router.replace("/sign-in");
+              });
+            }}
+          >
+            <Text className="text-sm font-medium">Sign out</Text>
+          </Pressable>
+        </View>
       </View>
       <ScrollView className="flex-1" contentContainerClassName="pb-16">
         <View className={cn("mx-auto w-full px-6 pt-4 sm:px-10", width)}>

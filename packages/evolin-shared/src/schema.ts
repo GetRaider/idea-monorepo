@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const DEFAULT_SLOT_LIMIT = 2;
 export const MAX_CHECKPOINTS_PER_DAY = 12;
+export const MIN_PASSWORD_LENGTH = 8;
+export const CHALLENGE_MEMBER_LIMIT = 5;
 
 export const LIFE_AREA_IDS = [
   "health",
@@ -38,6 +40,7 @@ export const HABIT_STATUSES = [
 ] as const;
 
 export const CHECK_IN_STATUSES = ["completed", "failed", "skipped"] as const;
+export const HABIT_VISIBILITIES = ["private", "public"] as const;
 
 export const SKIP_REASONS = [
   "sick",
@@ -48,6 +51,7 @@ export const SKIP_REASONS = [
 ] as const;
 
 export const habitStatusSchema = z.enum(HABIT_STATUSES);
+export const habitVisibilitySchema = z.enum(HABIT_VISIBILITIES);
 export const checkInStatusSchema = z.enum(CHECK_IN_STATUSES);
 export const skipReasonSchema = z.enum(SKIP_REASONS);
 export const lifeAreaIdSchema = z.enum(LIFE_AREA_IDS);
@@ -63,6 +67,9 @@ export const timeZoneSchema = z
 const nameSchema = z.string().trim().min(1).max(80);
 const whySchema = z.string().trim().min(1).max(500);
 const triggerSchema = z.string().trim().min(1).max(200);
+export const triggerTimeSchema = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use a 24-hour time (HH:mm).");
 const acceptanceCriteriaSchema = z.string().trim().min(1).max(500);
 const checkpointsPerDaySchema = z
   .number()
@@ -87,6 +94,7 @@ const habitFieldsSchema = z
     name: nameSchema,
     why: whySchema,
     trigger: triggerSchema,
+    triggerTime: triggerTimeSchema.nullable().optional(),
     acceptanceCriteria: acceptanceCriteriaSchema,
     checkpointsPerDay: checkpointsPerDaySchema,
     checkpointLabels: z.array(checkpointLabelSchema).nullable(),
@@ -113,7 +121,55 @@ export const requestContextSchema = z
   })
   .strict();
 
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(200)
+  .regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/, "Expected an email address");
+const passwordSchema = z.string().min(MIN_PASSWORD_LENGTH).max(200);
+const displayNameSchema = z.string().trim().min(1).max(80);
+
+export const signUpSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+    displayName: displayNameSchema,
+  })
+  .strict();
+
+export const signInSchema = z
+  .object({
+    email: emailSchema,
+    password: passwordSchema,
+  })
+  .strict();
+
+export const currentUserSchema = z.object({
+  id: z.string().uuid(),
+  email: emailSchema,
+  displayName: displayNameSchema,
+});
+
 export const createHabitSchema = habitFieldsSchema;
+
+export const copyHabitSchema = z.object({ why: whySchema }).strict();
+
+export const updateHabitVisibilitySchema = z
+  .object({
+    definitionVisibility: habitVisibilitySchema,
+    progressVisibility: habitVisibilitySchema,
+  })
+  .strict()
+  .refine(
+    (visibility) =>
+      visibility.definitionVisibility === "public" ||
+      visibility.progressVisibility === "private",
+    {
+      path: ["progressVisibility"],
+      message: "Publish the habit before sharing progress.",
+    },
+  );
 
 export const updateHabitSchema = z
   .object({
@@ -121,6 +177,7 @@ export const updateHabitSchema = z
     name: nameSchema.optional(),
     why: whySchema.optional(),
     trigger: triggerSchema.optional(),
+    triggerTime: triggerTimeSchema.nullable().optional(),
     acceptanceCriteria: acceptanceCriteriaSchema.optional(),
     checkpointsPerDay: checkpointsPerDaySchema.optional(),
     checkpointLabels: z.array(checkpointLabelSchema).nullable().optional(),
@@ -137,9 +194,11 @@ export const updateHabitSchema = z
 
 export const startEstablishingSchema = requestContextSchema;
 
+const checkpointStatusSchema = z.enum(["open", ...CHECK_IN_STATUSES]);
+
 export const putCheckInSchema = z
   .object({
-    status: checkInStatusSchema,
+    status: checkpointStatusSchema,
     skipReason: skipReasonSchema.nullable().optional().default(null),
     note: noteSchema.optional().default(null),
     timeZone: timeZoneSchema,
@@ -160,6 +219,13 @@ export const putCheckInSchema = z
         message: "A skip reason is only stored when the checkpoint is skipped.",
       });
     }
+    if (value.status === "open" && value.note) {
+      context.addIssue({
+        code: "custom",
+        path: ["note"],
+        message: "An open checkpoint cannot have a note.",
+      });
+    }
   });
 
 export const lifeAreaSchema = z.object({
@@ -172,7 +238,7 @@ export const lifeAreaSchema = z.object({
 export const todayCheckpointSchema = z.object({
   index: z.number().int().nonnegative(),
   label: z.string().nullable(),
-  status: z.enum(["open", ...CHECK_IN_STATUSES]),
+  status: checkpointStatusSchema,
   skipReason: skipReasonSchema.nullable(),
   note: z.string().nullable(),
 });
@@ -189,6 +255,7 @@ export const habitSchema = z.object({
   name: nameSchema,
   why: z.string(),
   trigger: z.string(),
+  triggerTime: triggerTimeSchema.nullable(),
   acceptanceCriteria: z.string(),
   checkpointsPerDay: checkpointsPerDaySchema,
   checkpointLabels: z.array(z.string()).nullable(),
@@ -200,10 +267,60 @@ export const habitSchema = z.object({
   updatedAt: z.string().datetime(),
   scheduledToday: z.boolean(),
   establishingDay: z.number().int().positive().nullable(),
+  establishmentEligible: z.boolean(),
+  definitionVisibility: habitVisibilitySchema,
+  progressVisibility: habitVisibilitySchema,
+  sourceHabitId: z.string().uuid().nullable(),
+  challengeId: z.string().uuid().nullable(),
   completionRate: z.number().min(0).max(1).nullable(),
   windowCounts: windowCountsSchema,
   streak: z.number().int().nonnegative(),
   todayCheckpoints: z.array(todayCheckpointSchema),
+});
+
+export const sharedHabitDefinitionSchema = habitSchema.pick({
+  name: true,
+  lifeAreaId: true,
+  trigger: true,
+  triggerTime: true,
+  acceptanceCriteria: true,
+  checkpointsPerDay: true,
+  checkpointLabels: true,
+  weekdays: true,
+});
+
+export const sharedProgressSchema = z.object({
+  counts: windowCountsSchema,
+  completionRate: z.number().min(0).max(1).nullable(),
+});
+
+export const marketplaceHabitSchema = sharedHabitDefinitionSchema.extend({
+  id: z.string().uuid(),
+  authorName: displayNameSchema,
+  progress: sharedProgressSchema.nullable(),
+});
+
+export const createChallengeSchema = z
+  .object({ habitId: z.string().uuid() })
+  .strict();
+export const joinChallengeSchema = z.object({ why: whySchema }).strict();
+
+export const challengeSummarySchema = sharedHabitDefinitionSchema.extend({
+  id: z.string().uuid(),
+  authorName: displayNameSchema,
+  memberCount: z.number().int().nonnegative(),
+  myHabitId: z.string().uuid().nullable(),
+});
+
+export const challengeDetailSchema = challengeSummarySchema.extend({
+  members: z
+    .array(
+      sharedProgressSchema.extend({
+        displayName: displayNameSchema,
+        isMe: z.boolean(),
+      }),
+    )
+    .nullable(),
 });
 
 export const checkInSchema = z.object({
@@ -284,8 +401,19 @@ function isValidTimeZone(value: string): boolean {
 
 export type LifeAreaId = z.infer<typeof lifeAreaIdSchema>;
 export type HabitStatus = z.infer<typeof habitStatusSchema>;
+export type CopyHabitInput = z.infer<typeof copyHabitSchema>;
+export type UpdateHabitVisibilityInput = z.infer<
+  typeof updateHabitVisibilitySchema
+>;
+export type MarketplaceHabit = z.infer<typeof marketplaceHabitSchema>;
+export type SharedHabitDefinition = z.infer<typeof sharedHabitDefinitionSchema>;
+export type ChallengeSummary = z.infer<typeof challengeSummarySchema>;
+export type ChallengeDetail = z.infer<typeof challengeDetailSchema>;
 export type CheckInStatus = z.infer<typeof checkInStatusSchema>;
 export type SkipReason = z.infer<typeof skipReasonSchema>;
+export type SignUpInput = z.infer<typeof signUpSchema>;
+export type SignInInput = z.infer<typeof signInSchema>;
+export type CurrentUser = z.infer<typeof currentUserSchema>;
 export type CreateHabitInput = z.infer<typeof createHabitSchema>;
 export type UpdateHabitInput = z.infer<typeof updateHabitSchema>;
 export type RequestContext = z.infer<typeof requestContextSchema>;

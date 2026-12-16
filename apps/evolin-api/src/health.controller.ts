@@ -1,9 +1,12 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get } from "@nestjs/common";
 
-@Controller('health')
+import { Public } from "./auth/public";
+
+@Public()
+@Controller("health")
 export class HealthController {
   @Get()
   health() {
-    return { status: 'ok' as const };
+    return { status: "ok" as const };
   }
 }

@@ -15,6 +15,34 @@
       "when": 1795646274437,
       "tag": "0001_evolin_checkpoints",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797378549137,
+      "tag": "0002_lethal_chimera",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797379281624,
+      "tag": "0003_habit_trigger_time",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797411657741,
+      "tag": "0004_habit_marketplace",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797412126869,
+      "tag": "0005_habit_challenges",
+      "breakpoints": true
     }
   ]
 }

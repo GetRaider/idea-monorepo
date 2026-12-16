@@ -56,7 +56,13 @@ export function localDateInTimeZone(date: Date, timeZone: string): string {
 export function completionRate(
   checkIns: readonly { status: CheckInStatus }[],
 ): number | null {
-  const counts = countCheckInStatuses(checkIns);
+  return completionRateFromCounts(countCheckInStatuses(checkIns));
+}
+
+export function completionRateFromCounts(counts: {
+  completed: number;
+  failed: number;
+}): number | null {
   const denominator = counts.completed + counts.failed;
   if (denominator === 0) return null;
   return counts.completed / denominator;

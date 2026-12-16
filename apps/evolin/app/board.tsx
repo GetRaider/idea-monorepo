@@ -196,7 +196,10 @@ function BoardCard({
 
       {habit.status === "establishing" ? (
         <>
-          <Text className="text-sm text-muted">{habit.trigger}</Text>
+          <Text className="text-sm text-muted">
+            {habit.triggerTime ? `${habit.triggerTime} · ` : null}
+            {habit.trigger}
+          </Text>
           <View className="flex-row items-center justify-between gap-2">
             <Text className="text-sm">
               Day {habit.establishingDay ?? 1} of {ESTABLISHMENT_WINDOW_DAYS}
@@ -226,6 +229,11 @@ function BoardCard({
             {habit.windowCounts.completed} done · {habit.windowCounts.failed}{" "}
             failed · {habit.windowCounts.skipped} skipped
           </Text>
+          {habit.establishmentEligible ? (
+            <Link href={`/habits/${habit.id}`} asChild>
+              <Button variant="outline">Review habit</Button>
+            </Link>
+          ) : null}
         </>
       ) : null}
 

@@ -1,7 +1,7 @@
 # Evolin: Tech Spec
 
 PRD: [docs/EVL/prd/evolin.prd.md](../prd/evolin.prd.md) | Research: none | UX Design: none | System Design: none
-Status: in-progress
+Status: done
 
 ## Approach
 
@@ -77,7 +77,7 @@ Cookie auth on Expo web depends on CORS `credentials: true` and `fetch` `credent
 - Depends on: Slices 1 and 4
 - Acceptance: Member cap and progress privacy covered in e2e.
 - Verify: `pnpm --filter evolin-api test:e2e && pnpm --filter evolin typecheck`
-- Status: todo
+- Status: done
 
 ## PRD deviations
 

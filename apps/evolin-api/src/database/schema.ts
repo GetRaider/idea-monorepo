@@ -3,6 +3,7 @@ import {
   check,
   date,
   index,
+  jsonb,
   pgEnum,
   pgTable,
   smallint,
@@ -18,6 +19,7 @@ import {
   HABIT_STATUSES,
   HABIT_VISIBILITIES,
   SKIP_REASONS,
+  type SharedHabitDefinition,
 } from "@repo/evolin-shared";
 
 export const habitStatusEnum = pgEnum("habit_status", HABIT_STATUSES);
@@ -76,6 +78,17 @@ export const lifeAreas = pgTable("life_areas", {
   slotLimit: smallint("slot_limit").notNull().default(DEFAULT_SLOT_LIMIT),
 });
 
+export const challenges = pgTable("challenges", {
+  id: text("id").primaryKey(),
+  ownerId: text("owner_id")
+    .notNull()
+    .references(() => users.id),
+  definition: jsonb("definition").$type<SharedHabitDefinition>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true, mode: "date" })
+    .notNull()
+    .defaultNow(),
+});
+
 export const habits = pgTable(
   "habits",
   {
@@ -105,6 +118,7 @@ export const habits = pgTable(
       (): AnyPgColumn => habits.id,
       { onDelete: "set null" },
     ),
+    challengeId: text("challenge_id").references(() => challenges.id),
     establishingStartedAt: timestamp("establishing_started_at", {
       withTimezone: true,
       mode: "date",
@@ -158,6 +172,7 @@ export const habits = pgTable(
       sql`${table.checkpointLabels} is null or cardinality(${table.checkpointLabels}) = ${table.checkpointsPerDay}`,
     ),
     index("habits_user_id_idx").on(table.userId),
+    unique("habits_challenge_user_key").on(table.challengeId, table.userId),
     index("habits_status_life_area_idx").on(table.status, table.lifeAreaId),
   ],
 );

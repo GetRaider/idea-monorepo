@@ -153,6 +153,11 @@ function useCheckInMutation(onSaved: () => void) {
         };
       });
       void queryClient.invalidateQueries({ queryKey: ["week"] });
+      if (response.habit.challengeId) {
+        void queryClient.invalidateQueries({
+          queryKey: ["challenge", response.habit.challengeId],
+        });
+      }
       onSaved();
     },
   });

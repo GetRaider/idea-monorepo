@@ -36,6 +36,13 @@
       "when": 1797411657741,
       "tag": "0004_habit_marketplace",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797412126869,
+      "tag": "0005_habit_challenges",
+      "breakpoints": true
     }
   ]
 }

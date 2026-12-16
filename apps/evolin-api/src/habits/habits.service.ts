@@ -39,6 +39,7 @@ import {
   type WeekResponse,
 } from "@repo/evolin-shared";
 
+import { checkInCounts } from "../database/check-in-counts";
 import { DATABASE, type Database } from "../database/database.module";
 import {
   checkIns,
@@ -190,18 +191,7 @@ export class HabitsService implements OnModuleInit {
         weekdays: habits.weekdays,
         authorName: users.displayName,
         progressVisibility: habits.progressVisibility,
-        completed:
-          sql<number>`count(*) filter (where ${checkIns.status} = 'completed')`.mapWith(
-            Number,
-          ),
-        failed:
-          sql<number>`count(*) filter (where ${checkIns.status} = 'failed')`.mapWith(
-            Number,
-          ),
-        skipped:
-          sql<number>`count(*) filter (where ${checkIns.status} = 'skipped')`.mapWith(
-            Number,
-          ),
+        ...checkInCounts,
       })
       .from(habits)
       .innerJoin(users, eq(users.id, habits.userId))
@@ -403,11 +393,17 @@ export class HabitsService implements OnModuleInit {
   }
 
   async delete(userId: string, habitId: string): Promise<void> {
-    const deletedRows = await this.database
-      .delete(habits)
-      .where(and(eq(habits.id, habitId), eq(habits.userId, userId)))
-      .returning({ id: habits.id });
-    if (deletedRows.length === 0) this.throwHabitNotFound();
+    await this.database.transaction(async (transaction) => {
+      const habit = await this.getHabitRow(userId, habitId, transaction);
+      if (habit.challengeId) {
+        throw new ApiError(
+          409,
+          "HABIT_IN_CHALLENGE",
+          "Leave the challenge before deleting this habit.",
+        );
+      }
+      await transaction.delete(habits).where(eq(habits.id, habitId));
+    });
   }
 
   async startEstablishing(
@@ -679,6 +675,7 @@ export class HabitsService implements OnModuleInit {
       definitionVisibility: habit.definitionVisibility,
       progressVisibility: habit.progressVisibility,
       sourceHabitId: habit.sourceHabitId,
+      challengeId: habit.challengeId,
       completionRate: summary?.completionRate ?? null,
       windowCounts: summary?.counts ?? { completed: 0, failed: 0, skipped: 0 },
       streak:

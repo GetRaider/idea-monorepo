@@ -4,6 +4,7 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 
 import {
+  CHALLENGE_MEMBER_LIMIT,
   ESTABLISHMENT_WINDOW_DAYS,
   LIFE_AREA_NAMES,
 } from "@repo/evolin-shared";
@@ -16,8 +17,9 @@ import {
   STATUS_LABELS,
   formatRate,
 } from "@/features/habits";
-import { ApiClientError } from "@/lib/api/client";
 import { HabitSharing } from "@/features/habits/habit-sharing";
+import { createChallenge } from "@/lib/api/challenges";
+import { ApiClientError } from "@/lib/api/client";
 import {
   deleteHabit,
   establishHabit,
@@ -31,6 +33,7 @@ export default function HabitDetailScreen() {
   const queryClient = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmEstablishment, setConfirmEstablishment] = useState(false);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const habitQuery = useQuery({
     queryKey: ["habit", habitId],
     queryFn: () => getHabit(habitId),
@@ -59,6 +62,16 @@ export default function HabitDetailScreen() {
         queryClient.invalidateQueries({ queryKey: ["week"] }),
       ]),
     onError: () => void habitQuery.refetch(),
+  });
+  const publishMutation = useMutation({
+    mutationFn: () => createChallenge(habitId),
+    onSuccess: ({ id }) => {
+      setConfirmPublish(false);
+      void queryClient.invalidateQueries({ queryKey: ["habit", habitId] });
+      void queryClient.invalidateQueries({ queryKey: ["habits"] });
+      void queryClient.invalidateQueries({ queryKey: ["challenges"] });
+      router.push(`/challenges/${id}`);
+    },
   });
 
   if (habitQuery.isLoading) {
@@ -171,9 +184,14 @@ export default function HabitDetailScreen() {
               {startMutation.isPending ? "Starting…" : "Start establishing"}
             </Button>
           ) : null}
-          <Button variant="destructive" onPress={() => setConfirmDelete(true)}>
-            Delete
-          </Button>
+          {!habit.challengeId ? (
+            <Button
+              variant="destructive"
+              onPress={() => setConfirmDelete(true)}
+            >
+              Delete
+            </Button>
+          ) : null}
         </View>
         {habit.status === "backlog" && areaFull ? (
           <Text className="text-sm text-muted">
@@ -188,6 +206,32 @@ export default function HabitDetailScreen() {
         ) : null}
 
         <HabitSharing habit={habit} />
+        <Card className="gap-2">
+          <Text className="text-xl font-bold">Challenge</Text>
+          {habit.challengeId ? (
+            <>
+              <Text className="text-muted">
+                Leave the challenge before deleting this habit.
+              </Text>
+              <Link href={`/challenges/${habit.challengeId}`} asChild>
+                <Button variant="outline">View challenge</Button>
+              </Link>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              disabled={publishMutation.isPending}
+              onPress={() => setConfirmPublish(true)}
+            >
+              Publish as a challenge
+            </Button>
+          )}
+          {publishMutation.error ? (
+            <Text accessibilityRole="alert" className="text-destructive">
+              {publishMutation.error.message}
+            </Text>
+          ) : null}
+        </Card>
         <View className="gap-3">
           <Text className="text-xl font-bold">Practice history</Text>
           {dates.length === 0 ? (
@@ -235,6 +279,15 @@ export default function HabitDetailScreen() {
         title="Delete this habit?"
         onConfirm={() => deleteMutation.mutate()}
         onOpenChange={setConfirmDelete}
+      />
+      <ConfirmDialog
+        confirmLabel="Publish challenge"
+        description={`Your habit setup will be public and up to ${CHALLENGE_MEMBER_LIMIT} people, including you, can participate. Fellow members can see your display name and progress totals, including past check-ins in those totals. Your reason, individual check-ins, and notes are not shared through the challenge.`}
+        open={confirmPublish}
+        title="Publish this habit as a challenge?"
+        isPending={publishMutation.isPending}
+        onConfirm={() => publishMutation.mutate()}
+        onOpenChange={setConfirmPublish}
       />
     </ScrollView>
   );

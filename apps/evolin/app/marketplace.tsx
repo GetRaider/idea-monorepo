@@ -1,13 +1,18 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { Link, useRouter } from "expo-router";
 import { useState } from "react";
 import { View } from "react-native";
 
-import { LIFE_AREA_NAMES, type MarketplaceHabit } from "@repo/evolin-shared";
+import {
+  CHALLENGE_MEMBER_LIMIT,
+  LIFE_AREA_NAMES,
+  type MarketplaceHabit,
+} from "@repo/evolin-shared";
 
 import { Button, Card, Text, Textarea } from "@/components/ui";
 import { AppShell } from "@/features/habits/app-shell";
 import { formatRate, WEEKDAYS } from "@/features/habits/constants";
+import { listChallenges } from "@/lib/api/challenges";
 import { copyHabit, listMarketplace } from "@/lib/api/marketplace";
 
 export default function MarketplaceScreen() {
@@ -24,6 +29,8 @@ export default function MarketplaceScreen() {
         <Text className="text-muted">
           Find a habit to try. Add your own reason before you copy it.
         </Text>
+        <ChallengeList />
+        <Text className="text-xl font-bold">Public habits</Text>
         {marketplace.isPending ? <Text>Loading habits…</Text> : null}
         {marketplace.isError ? (
           <View className="gap-2">
@@ -84,6 +91,48 @@ export default function MarketplaceScreen() {
         ))}
       </View>
     </AppShell>
+  );
+}
+
+function ChallengeList() {
+  const challenges = useQuery({
+    queryKey: ["challenges"],
+    queryFn: listChallenges,
+  });
+
+  return (
+    <View className="gap-3">
+      <Text className="text-xl font-bold">Challenges</Text>
+      {challenges.isPending ? <Text>Loading challenges…</Text> : null}
+      {challenges.isError ? (
+        <View className="gap-2">
+          <Text accessibilityRole="alert">Could not load challenges.</Text>
+          <Button variant="outline" onPress={() => void challenges.refetch()}>
+            Retry
+          </Button>
+        </View>
+      ) : null}
+      {challenges.data?.length === 0 ? (
+        <Text className="text-muted">No open challenges yet.</Text>
+      ) : null}
+      {challenges.data?.map((challenge) => (
+        <Card key={challenge.id} className="gap-2">
+          <Text className="text-lg font-semibold">{challenge.name}</Text>
+          <Text className="text-muted">
+            {challenge.authorName} · {challenge.memberCount} of{" "}
+            {CHALLENGE_MEMBER_LIMIT} members
+          </Text>
+          <Link href={`/challenges/${challenge.id}`} asChild>
+            <Button
+              variant="outline"
+              accessibilityLabel={`View ${challenge.name}`}
+            >
+              {challenge.myHabitId ? "View joined challenge" : "View challenge"}
+            </Button>
+          </Link>
+        </Card>
+      ))}
+    </View>
   );
 }
 

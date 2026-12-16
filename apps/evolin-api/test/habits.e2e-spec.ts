@@ -37,7 +37,7 @@ describe("habits API", () => {
 
   beforeEach(async () => {
     await pool.query(
-      "truncate table check_ins, habits, sessions, users cascade",
+      "truncate table check_ins, habits, challenges, sessions, users cascade",
     );
     cookie = await signUp(server, `owner-${crypto.randomUUID()}@example.com`);
     activeCookie = cookie;
@@ -556,6 +556,201 @@ describe("habits API", () => {
       (lifeArea: { id: string }) => lifeArea.id === "health",
     );
     expect(health.slotsUsed).toBe(1);
+  });
+
+  it("shares only challenge setup publicly and retains personal history on leave", async () => {
+    const habitId = await createHabit(server, "Evening walk", "health", {
+      triggerTime: "18:30",
+      why: "Private motivation",
+    });
+    const participant = await signUp(server, "participant@example.com");
+    const context = requestContext();
+    await startHabit(server, habitId).expect(200);
+    await request(server)
+      .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
+      .set("Cookie", cookie)
+      .send({
+        status: "skipped",
+        skipReason: "travel",
+        note: "Private note",
+        timeZone: context.timeZone,
+      })
+      .expect(200);
+
+    await request(server).get("/v1/challenges").expect(401);
+    await request(server)
+      .post("/v1/challenges")
+      .set("Cookie", participant)
+      .send({ habitId })
+      .expect(404);
+    const created = await request(server)
+      .post("/v1/challenges")
+      .set("Cookie", cookie)
+      .send({ habitId })
+      .expect(201);
+    const challengePath = `/v1/challenges/${created.body.id}`;
+    const publicSummary = {
+      id: created.body.id,
+      name: "Evening walk",
+      lifeAreaId: "health",
+      trigger: "After breakfast",
+      triggerTime: "18:30",
+      acceptanceCriteria: "Do the action once",
+      checkpointsPerDay: 1,
+      checkpointLabels: null,
+      weekdays: [isoWeekday(context.date, context.timeZone)],
+      authorName: "Owner",
+      memberCount: 1,
+      myHabitId: null,
+    };
+    await request(server).get(challengePath).expect(401);
+    await request(server)
+      .get("/v1/challenges")
+      .set("Cookie", participant)
+      .expect(200, [publicSummary]);
+    await request(server)
+      .get(challengePath)
+      .set("Cookie", participant)
+      .expect(200, { ...publicSummary, members: null });
+    await request(server)
+      .post(`${challengePath}/join`)
+      .set("Cookie", participant)
+      .send({ why: " " })
+      .expect(400);
+
+    const joined = await request(server)
+      .post(`${challengePath}/join`)
+      .set("Cookie", participant)
+      .send({ why: " My own reason " })
+      .expect(201);
+    const personalHabitId = joined.body.habitId as string;
+    expect(personalHabitId).not.toBe(habitId);
+    const personalHabit = await request(server)
+      .get(`/v1/habits/${personalHabitId}`)
+      .set("Cookie", participant)
+      .query(context)
+      .expect(200);
+    expect(personalHabit.body.habit).toMatchObject({
+      name: publicSummary.name,
+      triggerTime: publicSummary.triggerTime,
+      weekdays: publicSummary.weekdays,
+      challengeId: created.body.id,
+      why: "My own reason",
+      status: "backlog",
+      definitionVisibility: "private",
+      progressVisibility: "private",
+    });
+    expect(personalHabit.body.checkIns).toEqual([]);
+    const memberView = await request(server)
+      .get(challengePath)
+      .set("Cookie", participant)
+      .expect(200);
+    expect(memberView.body).toEqual({
+      ...publicSummary,
+      memberCount: 2,
+      myHabitId: personalHabitId,
+      members: expect.arrayContaining([
+        {
+          displayName: "Owner",
+          isMe: false,
+          counts: { completed: 0, failed: 0, skipped: 1 },
+          completionRate: null,
+        },
+        {
+          displayName: "Owner",
+          isMe: true,
+          counts: { completed: 0, failed: 0, skipped: 0 },
+          completionRate: null,
+        },
+      ]),
+    });
+    expect(memberView.body.members).toHaveLength(2);
+    await request(server)
+      .delete(`/v1/habits/${habitId}`)
+      .set("Cookie", cookie)
+      .expect(409);
+    await request(server)
+      .delete(`${challengePath}/membership`)
+      .set("Cookie", cookie)
+      .expect(204);
+    await request(server)
+      .get(challengePath)
+      .set("Cookie", cookie)
+      .expect(200, { ...publicSummary, members: null });
+    const remainingView = await request(server)
+      .get(challengePath)
+      .set("Cookie", participant)
+      .expect(200);
+    expect(remainingView.body.members).toEqual([
+      {
+        displayName: "Owner",
+        isMe: true,
+        counts: { completed: 0, failed: 0, skipped: 0 },
+        completionRate: null,
+      },
+    ]);
+    const retained = await request(server)
+      .get(`/v1/habits/${habitId}`)
+      .set("Cookie", cookie)
+      .query(context)
+      .expect(200);
+    expect(retained.body.habit).toMatchObject({
+      challengeId: null,
+      status: "establishing",
+    });
+    expect(retained.body.checkIns).toMatchObject([
+      { status: "skipped", note: "Private note" },
+    ]);
+    await request(server)
+      .delete(`${challengePath}/membership`)
+      .set("Cookie", participant)
+      .expect(204);
+    await request(server)
+      .get(challengePath)
+      .set("Cookie", participant)
+      .expect(404);
+  });
+
+  it("serializes concurrent claims on the fifth challenge slot and makes join retries idempotent", async () => {
+    const habitId = await createHabit(server, "Evening walk");
+    const created = await request(server)
+      .post("/v1/challenges")
+      .set("Cookie", cookie)
+      .send({ habitId })
+      .expect(201);
+    const challengePath = `/v1/challenges/${created.body.id}`;
+    const join = (session: string) =>
+      request(server)
+        .post(`${challengePath}/join`)
+        .set("Cookie", session)
+        .send({ why: "My own reason" });
+    const participants = await Promise.all(
+      Array.from({ length: 5 }, (_, index) =>
+        signUp(server, `member-${index}@example.com`),
+      ),
+    );
+    for (const participant of participants.slice(0, 3)) {
+      await join(participant).expect(201);
+    }
+
+    const contenders = participants.slice(3);
+    const results = await Promise.all(contenders.map(join));
+    expect(results.map((result) => result.status).sort()).toEqual([201, 409]);
+    const winnerIndex = results.findIndex((result) => result.status === 201);
+    const loserIndex = 1 - winnerIndex;
+    expect(results[loserIndex].body.code).toBe("CHALLENGE_FULL");
+    await join(contenders[winnerIndex]).expect(201, results[winnerIndex].body);
+    await request(server)
+      .get("/v1/challenges")
+      .set("Cookie", contenders[loserIndex])
+      .expect(200, []);
+    await request(server)
+      .get("/v1/challenges")
+      .set("Cookie", cookie)
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body).toMatchObject([{ memberCount: 5, myHabitId: habitId }]),
+      );
   });
 
   it("requires a session and signs an existing user back in", async () => {

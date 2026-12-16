@@ -3,6 +3,7 @@ import { z } from "zod";
 export const DEFAULT_SLOT_LIMIT = 2;
 export const MAX_CHECKPOINTS_PER_DAY = 12;
 export const MIN_PASSWORD_LENGTH = 8;
+export const CHALLENGE_MEMBER_LIMIT = 5;
 
 export const LIFE_AREA_IDS = [
   "health",
@@ -261,33 +262,57 @@ export const habitSchema = z.object({
   definitionVisibility: habitVisibilitySchema,
   progressVisibility: habitVisibilitySchema,
   sourceHabitId: z.string().uuid().nullable(),
+  challengeId: z.string().uuid().nullable(),
   completionRate: z.number().min(0).max(1).nullable(),
   windowCounts: windowCountsSchema,
   streak: z.number().int().nonnegative(),
   todayCheckpoints: z.array(todayCheckpointSchema),
 });
 
-export const marketplaceHabitSchema = habitSchema
-  .pick({
-    id: true,
-    name: true,
-    lifeAreaId: true,
-    trigger: true,
-    triggerTime: true,
-    acceptanceCriteria: true,
-    checkpointsPerDay: true,
-    checkpointLabels: true,
-    weekdays: true,
-  })
-  .extend({
-    authorName: displayNameSchema,
-    progress: z
-      .object({
-        counts: windowCountsSchema,
-        completionRate: z.number().min(0).max(1).nullable(),
-      })
-      .nullable(),
-  });
+export const sharedHabitDefinitionSchema = habitSchema.pick({
+  name: true,
+  lifeAreaId: true,
+  trigger: true,
+  triggerTime: true,
+  acceptanceCriteria: true,
+  checkpointsPerDay: true,
+  checkpointLabels: true,
+  weekdays: true,
+});
+
+export const sharedProgressSchema = z.object({
+  counts: windowCountsSchema,
+  completionRate: z.number().min(0).max(1).nullable(),
+});
+
+export const marketplaceHabitSchema = sharedHabitDefinitionSchema.extend({
+  id: z.string().uuid(),
+  authorName: displayNameSchema,
+  progress: sharedProgressSchema.nullable(),
+});
+
+export const createChallengeSchema = z
+  .object({ habitId: z.string().uuid() })
+  .strict();
+export const joinChallengeSchema = z.object({ why: whySchema }).strict();
+
+export const challengeSummarySchema = sharedHabitDefinitionSchema.extend({
+  id: z.string().uuid(),
+  authorName: displayNameSchema,
+  memberCount: z.number().int().nonnegative(),
+  myHabitId: z.string().uuid().nullable(),
+});
+
+export const challengeDetailSchema = challengeSummarySchema.extend({
+  members: z
+    .array(
+      sharedProgressSchema.extend({
+        displayName: displayNameSchema,
+        isMe: z.boolean(),
+      }),
+    )
+    .nullable(),
+});
 
 export const checkInSchema = z.object({
   id: z.string(),
@@ -372,6 +397,9 @@ export type UpdateHabitVisibilityInput = z.infer<
   typeof updateHabitVisibilitySchema
 >;
 export type MarketplaceHabit = z.infer<typeof marketplaceHabitSchema>;
+export type SharedHabitDefinition = z.infer<typeof sharedHabitDefinitionSchema>;
+export type ChallengeSummary = z.infer<typeof challengeSummarySchema>;
+export type ChallengeDetail = z.infer<typeof challengeDetailSchema>;
 export type CheckInStatus = z.infer<typeof checkInStatusSchema>;
 export type SkipReason = z.infer<typeof skipReasonSchema>;
 export type SignUpInput = z.infer<typeof signUpSchema>;

@@ -27,6 +27,10 @@ export default function RootLayout() {
             <Stack.Screen name="board" options={{ headerShown: false }} />
             <Stack.Screen name="week" options={{ headerShown: false }} />
             <Stack.Screen name="marketplace" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="challenges/[challengeId]"
+              options={{ title: "Challenge" }}
+            />
             <Stack.Screen name="habits/new" options={{ title: "New habit" }} />
             <Stack.Screen
               name="habits/[habitId]"

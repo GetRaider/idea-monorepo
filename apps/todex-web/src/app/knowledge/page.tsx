@@ -10,6 +10,7 @@ import { SpaceSwatch } from "@components/space-swatch";
 import { DocRows, docsSectionClassName, filterDocs } from "./doc-collection";
 import { DocsCanvasHeader } from "./docs-header";
 import { useDocs } from "./docs-provider";
+import { KnowledgeTabs } from "./knowledge-tabs";
 import { NewSpaceDialog } from "./new-space-dialog";
 import { isTreeDoc } from "./tree-doc";
 
@@ -29,6 +30,7 @@ export default function DocsPage() {
   return (
     <section className={docsSectionClassName()}>
       <DocsCanvasHeader crumbs={[{ label: "Knowledge" }]} />
+      <KnowledgeTabs />
       <div className="flex w-full flex-col gap-8">
         <section>
           <h2 className="mb-3 text-lg font-semibold tracking-tight">Spaces</h2>

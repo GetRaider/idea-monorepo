@@ -140,6 +140,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   });
 
   const loadedTasks = useMemo(() => {
+    if (view.kind === "none") return [];
     if (view.kind === "schedule") return scheduleTasksQuery.data ?? [];
     if (view.kind === "root") return rootTasksQuery.data ?? [];
     return boardTasksQuery.data ?? [];
@@ -209,7 +210,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       anchorIdRef.current = null;
       setSelectedTaskIds(new Set());
     }
-    if (view.kind === "root") {
+    if (view.kind === "root" || view.kind === "none") {
       dismissedTaskKeyRef.current = null;
       setSelectedTaskIdState(null);
       return;
@@ -812,6 +813,7 @@ function hrefForTasksView(
 }
 
 function resolveTasksView(pathname: string, boards: Space[]): TasksView {
+  if (!/^\/planning(?:\/|$)/.test(pathname)) return { kind: "none" };
   const activeView = tasksUrlHelper.routing.getActiveViewFromPathname(pathname);
   if (activeView === "today" || activeView === "tomorrow") {
     return { kind: "schedule", schedule: activeView };
@@ -824,6 +826,7 @@ function resolveTasksView(pathname: string, boards: Space[]): TasksView {
 }
 
 export type TasksView =
+  | { kind: "none" }
   | { kind: "root" }
   | { kind: "board"; spaceId: string }
   | { kind: "schedule"; schedule: "today" | "tomorrow" };

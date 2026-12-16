@@ -19,14 +19,15 @@ import {
   useExecution,
 } from "../app/execution/execution-provider";
 import { formatClock } from "../app/execution/execution-time";
+import { SpaceDialogsProvider } from "../app/planning/space-dialogs";
+import { TasksProvider } from "../app/planning/tasks-provider";
 import { AgentWidget } from "./agent-widget";
-import { AppNavRail } from "./AppNavRail";
 import { AuthGuard } from "./AuthGuard";
 import { CreateMenu, CreateMenuProvider } from "./create-menu";
 import { PauseIcon, PlayIcon } from "./icons";
-import { ModuleSidebarProvider, SidebarToggle } from "./module-sidebar";
 import { NavProgress } from "./nav-progress";
 import { PlatformSearchProvider, SearchButton } from "./platform-search";
+import { AppSidebar } from "./shell";
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -53,38 +54,25 @@ export function AppFrame({ children }: { children: ReactNode }) {
         <ExecutionProvider>
           <PlatformSearchProvider>
             <CreateMenuProvider>
-              <ModuleSidebarProvider>
-                <div className="app-chrome relative flex h-screen flex-col overflow-hidden">
-                  <NavProgress />
-                  <header className="flex h-14 shrink-0 items-center px-4">
-                    <div className="flex shrink-0 items-center gap-2.5">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- static logo; next/image flashes on navigation */}
-                      <img
-                        src="/todex-mark.png"
-                        alt="Todex"
-                        width={40}
-                        height={40}
-                        decoding="sync"
-                        fetchPriority="high"
-                        className="size-10 shrink-0"
-                      />
-                      <SidebarToggle />
-                    </div>
-                    <div className="ml-auto flex min-w-0 items-center gap-2">
-                      <ExecutionStatusBar />
-                      <SearchButton />
-                      <AgentWidget />
-                      <CreateMenu />
-                    </div>
-                  </header>
-                  <div className="flex min-h-0 min-w-0 flex-1 pl-1.5">
-                    <AppNavRail />
-                    <div className="flex min-h-0 min-w-0 flex-1">
-                      {children}
+              <TasksProvider>
+                <SpaceDialogsProvider>
+                  <div className="relative flex h-screen overflow-hidden bg-[#09090a]">
+                    <NavProgress />
+                    <AppSidebar />
+                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                      <header className="flex h-14 shrink-0 items-center justify-end gap-2 px-4">
+                        <ExecutionStatusBar />
+                        <SearchButton />
+                        <AgentWidget />
+                        <CreateMenu />
+                      </header>
+                      <div className="flex min-h-0 min-w-0 flex-1">
+                        {children}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </ModuleSidebarProvider>
+                </SpaceDialogsProvider>
+              </TasksProvider>
             </CreateMenuProvider>
           </PlatformSearchProvider>
         </ExecutionProvider>

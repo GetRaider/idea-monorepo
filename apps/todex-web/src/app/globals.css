@@ -48,10 +48,6 @@
 }
 
 @layer components {
-  .app-chrome {
-    background: linear-gradient(180deg, #171717 0%, #303030 100%);
-  }
-
   .module-surface {
     position: relative;
     background-color: #131313;

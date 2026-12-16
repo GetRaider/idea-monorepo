@@ -29,7 +29,7 @@ export function AppShell({
   return (
     <View className="h-screen bg-background">
       <View className="flex-row flex-wrap items-center justify-between gap-2 px-6 py-4 sm:px-10">
-        <View className="flex-row flex-wrap items-center gap-x-6">
+        <View className="max-w-full flex-row flex-wrap items-center gap-x-6">
           <Link href="/" asChild>
             <Pressable
               accessibilityRole="link"
@@ -41,7 +41,7 @@ export function AppShell({
               <Text className="text-lg font-semibold">Evolin</Text>
             </Pressable>
           </Link>
-          <View className="flex-row flex-wrap items-center gap-1">
+          <View className="max-w-full flex-row flex-wrap items-center gap-1">
             {NAV_ITEMS.map((item) => {
               const selected = item.id === current;
               return (
@@ -50,7 +50,7 @@ export function AppShell({
                     accessibilityRole="link"
                     accessibilityState={{ selected }}
                     className={cn(
-                      "min-h-11 items-center justify-center rounded-full px-4",
+                      "min-h-11 items-center justify-center rounded-full px-3 sm:px-4",
                       selected ? "bg-[#e7f2ea]" : "",
                     )}
                   >

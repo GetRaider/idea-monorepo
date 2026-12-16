@@ -4,7 +4,13 @@ import { z } from "zod";
 
 import { MIN_PASSWORD_LENGTH } from "@repo/evolin-shared";
 
-config({ path: resolve(process.cwd(), ".env.local") });
+const localEnvPath = resolve(process.cwd(), ".env.local");
+config({
+  path:
+    (process.env.NODE_ENV ?? "development") === "development"
+      ? [localEnvPath, resolve(process.cwd(), ".env")]
+      : localEnvPath,
+});
 
 const parsedEnv = z
   .object({

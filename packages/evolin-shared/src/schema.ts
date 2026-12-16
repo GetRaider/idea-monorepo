@@ -194,9 +194,11 @@ export const updateHabitSchema = z
 
 export const startEstablishingSchema = requestContextSchema;
 
+const checkpointStatusSchema = z.enum(["open", ...CHECK_IN_STATUSES]);
+
 export const putCheckInSchema = z
   .object({
-    status: checkInStatusSchema,
+    status: checkpointStatusSchema,
     skipReason: skipReasonSchema.nullable().optional().default(null),
     note: noteSchema.optional().default(null),
     timeZone: timeZoneSchema,
@@ -217,6 +219,13 @@ export const putCheckInSchema = z
         message: "A skip reason is only stored when the checkpoint is skipped.",
       });
     }
+    if (value.status === "open" && value.note) {
+      context.addIssue({
+        code: "custom",
+        path: ["note"],
+        message: "An open checkpoint cannot have a note.",
+      });
+    }
   });
 
 export const lifeAreaSchema = z.object({
@@ -229,7 +238,7 @@ export const lifeAreaSchema = z.object({
 export const todayCheckpointSchema = z.object({
   index: z.number().int().nonnegative(),
   label: z.string().nullable(),
-  status: z.enum(["open", ...CHECK_IN_STATUSES]),
+  status: checkpointStatusSchema,
   skipReason: skipReasonSchema.nullable(),
   note: z.string().nullable(),
 });

@@ -510,6 +510,19 @@ export class HabitsService implements OnModuleInit {
       }
 
       const now = new Date();
+      if (input.status === "open") {
+        await transaction
+          .delete(checkIns)
+          .where(
+            and(
+              eq(checkIns.habitId, habitId),
+              eq(checkIns.checkInDate, checkInDate),
+              eq(checkIns.checkpointIndex, checkpointIndex),
+            ),
+          );
+        return;
+      }
+
       await transaction
         .insert(checkIns)
         .values({

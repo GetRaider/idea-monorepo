@@ -207,6 +207,32 @@ describe("habits API", () => {
         (checkpoint: { status: string }) => checkpoint.status,
       ),
     ).toEqual(["completed", "failed", "open"]);
+
+    const clear = () =>
+      request(server)
+        .put(`/v1/habits/${habitId}/check-ins/${context.date}/0`)
+        .set("Cookie", activeCookie)
+        .send({ status: "open", timeZone: context.timeZone });
+    await clear().expect(200);
+    const cleared = await clear().expect(200);
+    expect(cleared.body.habit.todayCheckpoints).toMatchObject([
+      { status: "open", note: null, skipReason: null },
+      { status: "failed" },
+      { status: "open" },
+    ]);
+    expect(cleared.body.habit.windowCounts).toEqual({
+      completed: 0,
+      failed: 1,
+      skipped: 0,
+    });
+    const history = await request(server)
+      .get(`/v1/habits/${habitId}`)
+      .set("Cookie", activeCookie)
+      .query(context)
+      .expect(200);
+    expect(history.body.checkIns).toMatchObject([
+      { checkpointIndex: 1, status: "failed" },
+    ]);
   });
 
   it("requires an explicit establishment review and keeps check-in history", async () => {

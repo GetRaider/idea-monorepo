@@ -1,11 +1,10 @@
 import type {
-  CheckInStatus,
   CreateHabitInput,
   CurrentUser,
   HabitDetailResponse,
   HabitListResponse,
   HabitMutationResponse,
-  SkipReason,
+  PutCheckInInput,
   SignInInput,
   SignUpInput,
   UpdateHabitInput,
@@ -87,18 +86,16 @@ export function putCheckIn(
   habitId: string,
   date: string,
   checkpointIndex: number,
-  input: {
-    status: CheckInStatus;
-    skipReason: SkipReason | null;
-    note: string | null;
-  },
+  { status, skipReason, note }: Omit<PutCheckInInput, "timeZone">,
 ): Promise<HabitMutationResponse> {
   return apiRequest(
     `/v1/habits/${encodeURIComponent(habitId)}/check-ins/${date}/${checkpointIndex}`,
     {
       method: "PUT",
       body: JSON.stringify({
-        ...input,
+        status,
+        skipReason,
+        note,
         timeZone: getRequestContext().timeZone,
       }),
     },

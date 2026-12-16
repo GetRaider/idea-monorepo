@@ -183,7 +183,7 @@ The number of habits in Establishing is limited **per life area and per user**, 
 - Each checkpoint status is `completed`, `failed` or `skipped`.
 - `skipped` requires a skip reason. Saving without one is not possible.
 - A checkpoint counts as `completed` only if it meets the habit's acceptance criteria. The app records the user's judgment; it does not verify the action.
-- A status can be changed after being set. Editing days other than today is **[Open]** (Q1).
+- A status can be changed or cleared back to open. Editing days other than today is **[Open]** (Q1).
 
 **[Assumption]** Preset skip reasons: Sick, Travel, Day off, Too busy, Other, plus an optional free-text note.
 
@@ -231,7 +231,7 @@ Purpose: do the day's check-ins quickly.
 - Habits with a clock time are listed before habits without one.
 - Cell states: open, completed, failed, skipped. A skipped checkpoint shows its reason.
 - A summary line counts done, failed, skipped, open.
-- Tapping a cell opens the Check-in sheet (§6.3).
+- Tapping a cell completes that checkpoint; tapping a completed cell clears it. Each habit shows how many checkpoints are done out of its daily total. The habit's options or a long press on a checkpoint open the Check-in sheet (§6.3).
 - Established and Backlog habits do not appear.
 
 ### 6.2 Board
@@ -247,8 +247,8 @@ Purpose: see where each habit is in its life and manage capacity.
 
 ### 6.3 Check-in sheet
 
-- Shows habit, life area, checkpoint (n of N) and the acceptance criteria.
-- Status choice: completed, failed, skipped.
+- Shows the habit, life area, and acceptance criteria. For a habit with multiple checkpoints, choose which checkpoint to edit without closing the sheet.
+- Status choice: completed, failed, skipped. Clear removes the recorded outcome for that checkpoint.
 - When skipped is chosen: reason is required (preset chips) plus an optional note; **Save is disabled** until a reason is chosen, with an inline message.
 - Cancel discards the change.
 

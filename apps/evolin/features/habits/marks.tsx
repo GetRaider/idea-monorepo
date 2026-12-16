@@ -1,8 +1,6 @@
 import { Check, Flame, X } from "lucide-react-native";
 import { View } from "react-native";
 
-import type { TodayCheckpoint } from "@repo/evolin-shared";
-
 import { Text } from "@/components/ui";
 import { cn } from "@/lib/utils";
 
@@ -30,43 +28,22 @@ export function SummaryChip({
   );
 }
 
-export function CheckpointButton({
-  checkpoint,
-  label,
-}: {
-  checkpoint: TodayCheckpoint;
-  label?: string | null;
-}) {
-  const kind = checkpoint.status === "open" ? "open" : checkpoint.status;
-  return (
-    <View className="items-center gap-1">
-      <Mark kind={kind} size="lg" />
-      {label ? <Text className="text-xs text-muted">{label}</Text> : null}
-    </View>
-  );
-}
-
 export function Mark({
   kind,
   size,
 }: {
   kind: "completed" | "failed" | "skipped" | "open" | "partial";
-  size: "sm" | "lg" | "week";
+  size: "sm" | "week";
 }) {
   const dimension =
-    size === "lg"
-      ? "h-14 w-14 rounded-2xl"
-      : size === "week"
-        ? "h-8 w-8 rounded-full"
-        : "h-5 w-5 rounded-md";
-  const iconSize = size === "lg" ? 22 : 14;
+    size === "week" ? "h-8 w-8 rounded-full" : "h-5 w-5 rounded-md";
 
   if (kind === "completed") {
     return (
       <View
         className={cn(dimension, "items-center justify-center bg-[#1f6b45]")}
       >
-        <Check color="#ffffff" size={iconSize} strokeWidth={2.5} />
+        <Check color="#ffffff" size={14} strokeWidth={2.5} />
       </View>
     );
   }
@@ -78,7 +55,7 @@ export function Mark({
           "items-center justify-center border border-[#e4b2aa] bg-white",
         )}
       >
-        <X color="#c4544a" size={iconSize} strokeWidth={2.5} />
+        <X color="#c4544a" size={14} strokeWidth={2.5} />
       </View>
     );
   }
@@ -90,13 +67,7 @@ export function Mark({
           "items-center justify-center border border-[#e4d3a4] bg-[#fbf6ea]",
         )}
       >
-        <Text
-          className={
-            size === "lg" ? "text-lg text-[#b08a3e]" : "text-xs text-[#b08a3e]"
-          }
-        >
-          »
-        </Text>
+        <Text className="text-xs text-[#856324]">»</Text>
       </View>
     );
   }

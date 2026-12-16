@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useRouter } from "expo-router";
+import { CalendarCheck2 } from "lucide-react-native";
 import { useState } from "react";
-import { Pressable, View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
 
 import {
   LIFE_AREA_IDS,
@@ -9,19 +9,16 @@ import {
   type Habit,
   type HabitListResponse,
   type LifeArea,
+  type PutCheckInInput,
   type TodayCheckpoint,
 } from "@repo/evolin-shared";
 
-import { Button, Text } from "@/components/ui";
+import { Button, Card, Text } from "@/components/ui";
 import { AppShell } from "@/features/habits/app-shell";
 import { CheckInSheet } from "@/features/habits/check-in-sheet";
-import { SKIP_REASON_LABELS } from "@/features/habits/constants";
-import {
-  CheckpointButton,
-  StreakChip,
-  SummaryChip,
-} from "@/features/habits/marks";
-import { listHabits, putCheckIn } from "@/lib/api/habits";
+import { SummaryChip } from "@/features/habits/marks";
+import { TodayHabitCard } from "@/features/habits/today-habit-card";
+import { getRequestContext, listHabits, putCheckIn } from "@/lib/api/habits";
 
 export default function TodayScreen() {
   const habitsQuery = useQuery({
@@ -33,20 +30,61 @@ export default function TodayScreen() {
   const scheduledHabits =
     habitsQuery.data?.habits.filter((habit) => habit.scheduledToday) ?? [];
   const summary = summarizeToday(scheduledHabits);
+  const checkpointTotal =
+    summary.completed + summary.failed + summary.skipped + summary.open;
+  const saving = checkInMutation.isPending
+    ? checkInMutation.variables
+    : undefined;
   const lifeAreas = [...(habitsQuery.data?.lifeAreas ?? [])].sort(
     (left, right) =>
       LIFE_AREA_IDS.indexOf(left.id) - LIFE_AREA_IDS.indexOf(right.id),
   );
 
+  function setCheckpoint(
+    habit: Habit,
+    checkpoint: TodayCheckpoint,
+    input: Omit<PutCheckInInput, "timeZone">,
+  ) {
+    checkInMutation.mutate({
+      habitId: habit.id,
+      checkpointIndex: checkpoint.index,
+      ...input,
+    });
+  }
+
   return (
     <AppShell current="today">
       <Text className="text-4xl font-bold">Today</Text>
-      <View className="mt-4 flex-row flex-wrap gap-4">
-        <SummaryChip kind="completed" label={`${summary.completed} done`} />
-        <SummaryChip kind="failed" label={`${summary.failed} failed`} />
-        <SummaryChip kind="skipped" label={`${summary.skipped} skipped`} />
-        <SummaryChip kind="open" label={`${summary.open} open`} />
-      </View>
+      {checkpointTotal > 0 ? (
+        <Card className="mt-4 gap-3 border-[#cbded0] bg-[#edf6ef] p-4 sm:p-5">
+          <View className="flex-row flex-wrap items-baseline justify-between gap-2">
+            <Text className="text-lg font-semibold">Daily check-in</Text>
+            <Text className="text-sm font-semibold text-accent">
+              {summary.open === 0
+                ? "All checkpoints logged"
+                : `${summary.open} left to log`}
+            </Text>
+          </View>
+          <View className="flex-row flex-wrap gap-x-4 gap-y-1">
+            <SummaryChip kind="completed" label={`${summary.completed} done`} />
+            <SummaryChip kind="failed" label={`${summary.failed} failed`} />
+            <SummaryChip kind="skipped" label={`${summary.skipped} skipped`} />
+          </View>
+          <Text className="text-sm text-muted">
+            Tap to complete or undo. Use the habit’s options to fail or skip.
+          </Text>
+        </Card>
+      ) : null}
+
+      {habitsQuery.isPending ? (
+        <View
+          className="mt-6 flex-row items-center gap-3"
+          accessibilityLiveRegion="polite"
+        >
+          <ActivityIndicator color="#1f6b45" />
+          <Text className="text-muted">Loading today’s habits…</Text>
+        </View>
+      ) : null}
 
       {habitsQuery.isError ? (
         <View className="mt-6 gap-3 rounded-2xl bg-white p-4">
@@ -56,19 +94,31 @@ export default function TodayScreen() {
           </Button>
         </View>
       ) : null}
-
-      {habitsQuery.data && scheduledHabits.length === 0 ? (
-        <View className="mt-8 rounded-2xl bg-white p-5">
-          <Text className="text-lg font-semibold">
-            Nothing scheduled today.
+      {!selection && checkInMutation.error ? (
+        <Card
+          className="mt-4 gap-1 border-[#edcdc8] bg-[#fff6f5]"
+          accessibilityRole="alert"
+        >
+          <Text className="font-semibold text-destructive">
+            Check-in wasn’t saved
           </Text>
-          <Text className="mt-1 text-muted">
-            Establishing habits show up here on their scheduled days.
+          <Text className="text-sm text-destructive">
+            {checkInMutation.error.message}
           </Text>
-        </View>
+        </Card>
       ) : null}
 
-      <View className="mt-8 gap-8">
+      {habitsQuery.data && scheduledHabits.length === 0 ? (
+        <Card className="mt-6 gap-2 p-5">
+          <CalendarCheck2 color="#1f6b45" size={22} />
+          <Text className="text-lg font-semibold">Nothing scheduled today</Text>
+          <Text className="text-muted">
+            Habits you’re establishing show up on their scheduled days.
+          </Text>
+        </Card>
+      ) : null}
+
+      <View className="mt-6 gap-6">
         {lifeAreas.map((lifeArea) => (
           <LifeAreaGroup
             key={lifeArea.id}
@@ -76,9 +126,23 @@ export default function TodayScreen() {
               (habit) => habit.lifeAreaId === lifeArea.id,
             )}
             lifeArea={lifeArea}
-            onSelectCheckpoint={(habit, checkpoint) =>
-              setSelection({ habit, checkpoint })
+            savingCheckpoint={
+              saving
+                ? { habitId: saving.habitId, index: saving.checkpointIndex }
+                : null
             }
+            onToggle={(habit, checkpoint) =>
+              setCheckpoint(habit, checkpoint, {
+                status:
+                  checkpoint.status === "completed" ? "open" : "completed",
+                skipReason: null,
+                note: null,
+              })
+            }
+            onOptions={(habit, checkpoint) => {
+              checkInMutation.reset();
+              setSelection({ habit, checkpoint });
+            }}
           />
         ))}
       </View>
@@ -88,16 +152,18 @@ export default function TodayScreen() {
           checkpoint={selection.checkpoint}
           habit={selection.habit}
           isPending={checkInMutation.isPending}
-          lifeArea={habitsQuery.data?.lifeAreas.find(
-            (lifeArea) => lifeArea.id === selection.habit.lifeAreaId,
-          )}
-          onClose={() => setSelection(null)}
+          error={checkInMutation.error?.message}
+          onSelectCheckpoint={(checkpoint) => {
+            checkInMutation.reset();
+            setSelection({ habit: selection.habit, checkpoint });
+          }}
+          onClose={() => {
+            if (checkInMutation.isPending) return;
+            checkInMutation.reset();
+            setSelection(null);
+          }}
           onSave={(input) =>
-            checkInMutation.mutate({
-              habitId: selection.habit.id,
-              checkpointIndex: selection.checkpoint.index,
-              ...input,
-            })
+            setCheckpoint(selection.habit, selection.checkpoint, input)
           }
         />
       ) : null}
@@ -109,7 +175,12 @@ function useCheckInMutation(onSaved: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (input: CheckInMutationInput) =>
-      putCheckIn(input.habitId, todayDate(), input.checkpointIndex, input),
+      putCheckIn(
+        input.habitId,
+        getRequestContext().date,
+        input.checkpointIndex,
+        input,
+      ),
     onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: ["habits"] });
       const previous = queryClient.getQueryData<HabitListResponse>(["habits"]);
@@ -153,6 +224,12 @@ function useCheckInMutation(onSaved: () => void) {
         };
       });
       void queryClient.invalidateQueries({ queryKey: ["week"] });
+      void queryClient.invalidateQueries({
+        queryKey: ["habit", response.habit.id],
+      });
+      if (response.habit.progressVisibility === "public") {
+        void queryClient.invalidateQueries({ queryKey: ["marketplace"] });
+      }
       if (response.habit.challengeId) {
         void queryClient.invalidateQueries({
           queryKey: ["challenge", response.habit.challengeId],
@@ -166,12 +243,11 @@ function useCheckInMutation(onSaved: () => void) {
 function LifeAreaGroup({
   lifeArea,
   habits,
-  onSelectCheckpoint,
+  ...actions
 }: {
   lifeArea: LifeArea;
   habits: Habit[];
-  onSelectCheckpoint: (habit: Habit, checkpoint: TodayCheckpoint) => void;
-}) {
+} & Omit<React.ComponentProps<typeof TodayHabitCard>, "habit">) {
   if (habits.length === 0) return null;
 
   return (
@@ -185,80 +261,8 @@ function LifeAreaGroup({
         </Text>
       </View>
       {habits.map((habit) => (
-        <HabitRow
-          key={habit.id}
-          habit={habit}
-          onSelectCheckpoint={onSelectCheckpoint}
-        />
+        <TodayHabitCard key={habit.id} habit={habit} {...actions} />
       ))}
-    </View>
-  );
-}
-
-function HabitRow({
-  habit,
-  onSelectCheckpoint,
-}: {
-  habit: Habit;
-  onSelectCheckpoint: (habit: Habit, checkpoint: TodayCheckpoint) => void;
-}) {
-  const router = useRouter();
-  const skipped = habit.todayCheckpoints.filter(
-    (checkpoint) => checkpoint.status === "skipped" && checkpoint.skipReason,
-  );
-
-  return (
-    <View className="rounded-3xl bg-white px-5 py-4">
-      <View className="flex-row items-center justify-between gap-4">
-        <Pressable
-          accessibilityRole="link"
-          className="min-w-0 flex-1 gap-1"
-          onPress={() => router.push(`/habits/${habit.id}`)}
-        >
-          <View className="flex-row items-center gap-2">
-            <Text className="text-lg font-semibold">{habit.name}</Text>
-            <StreakChip days={habit.streak} />
-          </View>
-          <Text className="text-sm text-muted">
-            {habit.triggerTime ? `${habit.triggerTime} · ` : null}
-            {habit.trigger}
-          </Text>
-          <Text className="text-sm">
-            <Text className="text-sm font-semibold">Counts as done: </Text>
-            {habit.acceptanceCriteria}
-          </Text>
-        </Pressable>
-        <View className="flex-row gap-2">
-          {habit.todayCheckpoints.map((checkpoint) => (
-            <Pressable
-              key={checkpoint.index}
-              accessibilityLabel={
-                checkpoint.label ?? `Checkpoint ${checkpoint.index + 1}`
-              }
-              accessibilityRole="button"
-              className="min-h-11 min-w-11 items-center justify-center"
-              onPress={() => onSelectCheckpoint(habit, checkpoint)}
-            >
-              <CheckpointButton
-                checkpoint={checkpoint}
-                label={habit.checkpointsPerDay > 1 ? checkpoint.label : null}
-              />
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      {skipped.map((checkpoint) =>
-        checkpoint.skipReason ? (
-          <View
-            key={checkpoint.index}
-            className="mt-3 rounded-xl bg-[#f8f1dc] px-3 py-2"
-          >
-            <Text className="text-sm text-[#8a6a2f]">
-              » Skipped · Reason: {SKIP_REASON_LABELS[checkpoint.skipReason]}
-            </Text>
-          </View>
-        ) : null,
-      )}
     </View>
   );
 }
@@ -272,22 +276,12 @@ function summarizeToday(habits: Habit[]) {
   return summary;
 }
 
-function todayDate(): string {
-  const now = new Date();
-  const month = String(now.getMonth() + 1).padStart(2, "0");
-  const day = String(now.getDate()).padStart(2, "0");
-  return `${now.getFullYear()}-${month}-${day}`;
-}
-
 type CheckInSelection = {
   habit: Habit;
   checkpoint: TodayCheckpoint;
 };
 
-type CheckInMutationInput = {
+type CheckInMutationInput = Omit<PutCheckInInput, "timeZone"> & {
   habitId: string;
   checkpointIndex: number;
-  status: "completed" | "failed" | "skipped";
-  skipReason: TodayCheckpoint["skipReason"];
-  note: string | null;
 };

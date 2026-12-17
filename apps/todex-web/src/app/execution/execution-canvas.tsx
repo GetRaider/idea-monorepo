@@ -4,7 +4,13 @@ import type { ReactNode } from "react";
 
 import { useOpenCreateMenu } from "@components/create-menu";
 import { NewButton } from "@components/new-button";
-import { SectionTabs, type SectionTab } from "@components/shell";
+import {
+  PageHeader,
+  pageCanvasClassName,
+  SectionTabs,
+  type SectionTab,
+} from "@components/shell";
+import { cn } from "@repo/ui";
 
 import { useExecution } from "./execution-provider";
 
@@ -20,12 +26,18 @@ export function ExecutionCanvas({
   const openCreateMenu = useOpenCreateMenu();
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden px-6 pb-6 pt-3">
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        {actions ?? <NewButton onClick={openCreateMenu} />}
-      </div>
-      <ExecutionTabs />
+    <section
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+        pageCanvasClassName,
+      )}
+    >
+      <PageHeader
+        title={title}
+        actions={actions ?? <NewButton onClick={openCreateMenu} />}
+      >
+        <ExecutionTabs />
+      </PageHeader>
       {children}
     </section>
   );
@@ -52,5 +64,5 @@ function ExecutionTabs() {
     });
   }
 
-  return <SectionTabs label="Execution" className="mb-6" tabs={tabs} />;
+  return <SectionTabs label="Execution" tabs={tabs} />;
 }

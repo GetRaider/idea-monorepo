@@ -13,7 +13,6 @@ export function KnowledgeTabs() {
   return (
     <SectionTabs
       label="Knowledge"
-      className="mb-6"
       tabs={[
         {
           href: "/knowledge",

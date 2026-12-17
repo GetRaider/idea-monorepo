@@ -494,11 +494,7 @@ export function ColumnMenu({
     options?: string[];
   }) =>
     ctx.run(() =>
-      todexClient.docDatabases.updateProperty(
-        database.id,
-        property.id,
-        body,
-      ),
+      todexClient.docDatabases.updateProperty(database.id, property.id, body),
     );
 
   return (
@@ -602,10 +598,7 @@ export function ColumnMenu({
           onClose={() => setDialog(null)}
           onConfirm={() =>
             ctx.run(() =>
-              todexClient.docDatabases.deleteProperty(
-                database.id,
-                property.id,
-              ),
+              todexClient.docDatabases.deleteProperty(database.id, property.id),
             )
           }
         />

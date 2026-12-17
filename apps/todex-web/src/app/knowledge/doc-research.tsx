@@ -111,7 +111,10 @@ function ResearchForm({
   }
 
   return (
-    <form className="flex min-w-0 items-center gap-2 px-2 py-1" onSubmit={submit}>
+    <form
+      className="flex min-w-0 items-center gap-2 px-2 py-1"
+      onSubmit={submit}
+    >
       <input
         autoFocus
         value={name}

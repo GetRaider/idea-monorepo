@@ -9,7 +9,10 @@ import {
   PopoverTrigger,
   cn,
 } from "@repo/ui";
-import type { DocDatabaseCellValue, DocDatabaseProperty } from "@repo/api/todex";
+import type {
+  DocDatabaseCellValue,
+  DocDatabaseProperty,
+} from "@repo/api/todex";
 
 export function DocDatabaseCellEditor({
   value,

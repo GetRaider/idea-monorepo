@@ -26,6 +26,7 @@ import { DocType } from "@repo/api/todex";
 import { NewButton } from "@components/new-button";
 
 import { useDocs } from "./docs-provider";
+import { PageHeader } from "@/components/shell";
 
 export function DocsCanvasHeader({
   crumbs,
@@ -33,7 +34,12 @@ export function DocsCanvasHeader({
   folderId = null,
   showNew = true,
   trailing,
+  title,
+  children,
 }: {
+  /** With a title the header is a page header; otherwise it shows the crumbs. */
+  title?: string;
+  children?: ReactNode;
   crumbs: DocsCrumb[];
   spaceId?: string | null;
   folderId?: string | null;
@@ -56,9 +62,8 @@ export function DocsCanvasHeader({
     void createDoc(DocType.COMMON, targetSpaceId, folderId);
   }
 
-  return (
-    <div className="mb-6 flex items-center justify-between gap-4">
-      <DocsBreadcrumb className="min-w-0" crumbs={crumbs} />
+  const actions = (
+    <>
       {showNew || trailing ? (
         <div className="flex shrink-0 items-center gap-2">
           {trailing}
@@ -108,6 +113,21 @@ export function DocsCanvasHeader({
           }}
         />
       ) : null}
+    </>
+  );
+
+  if (title) {
+    return (
+      <PageHeader title={title} actions={actions}>
+        {children}
+      </PageHeader>
+    );
+  }
+
+  return (
+    <div className="mb-6 flex items-center justify-between gap-4">
+      <DocsBreadcrumb className="min-w-0" crumbs={crumbs} />
+      {actions}
     </div>
   );
 }

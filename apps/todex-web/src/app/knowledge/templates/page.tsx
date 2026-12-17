@@ -13,8 +13,10 @@ export default function TemplatesPage() {
           { label: "Templates" },
         ]}
         showNew={false}
-      />
-      <KnowledgeTabs />
+        title="Knowledge"
+      >
+        <KnowledgeTabs />
+      </DocsCanvasHeader>
       <p className="text-sm text-muted-foreground">
         Document templates are not available yet.
       </p>

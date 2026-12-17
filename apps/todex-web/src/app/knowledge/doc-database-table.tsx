@@ -57,8 +57,7 @@ export function DocDatabaseTable({
     [data],
   );
   const busy = mutation.isPending;
-  const run = (perform: () => Promise<DocDatabase>) =>
-    mutation.mutate(perform);
+  const run = (perform: () => Promise<DocDatabase>) => mutation.mutate(perform);
   const reload = () => todexClient.docDatabases.get(databaseId);
   // A row is a doc: change the doc, then reload the database it belongs to.
   const runOnDoc = (perform: () => Promise<unknown>) =>
@@ -256,9 +255,7 @@ export function DocDatabaseTable({
         ) : null}
         <button
           type="button"
-          onClick={() =>
-            run(() => todexClient.docDatabases.addDoc(databaseId))
-          }
+          onClick={() => run(() => todexClient.docDatabases.addDoc(databaseId))}
           disabled={busy}
           className="flex h-[38px] w-full items-center px-3 text-left text-[13px] text-[#8a8a8a] hover:bg-[#242424] hover:text-foreground"
         >
@@ -269,9 +266,7 @@ export function DocDatabaseTable({
         <AddPropertyDialog
           onClose={() => setAddingColumn(false)}
           onSubmit={(body) =>
-            run(() =>
-              todexClient.docDatabases.addProperty(databaseId, body),
-            )
+            run(() => todexClient.docDatabases.addProperty(databaseId, body))
           }
         />
       ) : null}

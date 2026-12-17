@@ -327,7 +327,7 @@ Reused as they are:
   - at 1440, 1280 and 1024px the five pages match v9 `.view .ohead`;
   - only tabs have underlines.
 - Verify: `pnpm verify:affected`, then a manual visual check.
-- Status: todo
+- Status: done
 
 ### Slice 8: Shared feedback
 

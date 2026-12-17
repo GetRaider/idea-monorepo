@@ -29,8 +29,9 @@ export default function DocsPage() {
 
   return (
     <section className={docsSectionClassName()}>
-      <DocsCanvasHeader crumbs={[{ label: "Knowledge" }]} />
-      <KnowledgeTabs />
+      <DocsCanvasHeader crumbs={[{ label: "Knowledge" }]} title="Knowledge">
+        <KnowledgeTabs />
+      </DocsCanvasHeader>
       <div className="flex w-full flex-col gap-8">
         <section>
           <h2 className="mb-3 text-lg font-semibold tracking-tight">Spaces</h2>

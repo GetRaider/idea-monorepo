@@ -6,7 +6,7 @@ import type { DocSummary } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { useDocs } from "./docs-provider";
-import { OpenMenu } from "@/components/shell";
+import { OpenMenu, pageCanvasClassName } from "@/components/shell";
 
 export function DocRows({
   docs,
@@ -121,6 +121,7 @@ export function filterDocs(docs: DocSummary[], search: string) {
 
 export function docsSectionClassName() {
   return cn(
-    "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3",
+    "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto",
+    pageCanvasClassName,
   );
 }

@@ -30,6 +30,7 @@ import {
   useSectionActions,
 } from "./use-counters";
 import { BackToToday, CounterWeekHeader, WeekArrow } from "./week-header";
+import { SegmentedControl } from "@/components/segmented-control";
 
 export default function CountersPage() {
   const router = useRouter();
@@ -182,24 +183,15 @@ export default function CountersPage() {
               }}
             />
           ) : null}
-          <div role="group" aria-label="Counter status" className="flex gap-1">
-            {STATUS_TABS.map((tab) => (
-              <button
-                key={tab.status}
-                type="button"
-                aria-pressed={status === tab.status}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm",
-                  status === tab.status
-                    ? "bg-surface text-foreground"
-                    : "text-muted-foreground hover:bg-surface hover:text-foreground",
-                )}
-                onClick={() => setStatus(tab.status)}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
+          <SegmentedControl
+            label="Counter status"
+            value={status}
+            onChange={setStatus}
+            options={STATUS_TABS.map((tab) => ({
+              value: tab.status,
+              label: tab.label,
+            }))}
+          />
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <NewButton />

@@ -250,7 +250,7 @@ Reused as they are:
   - at 1024px the sidebar starts collapsed and ⌘\ expands it;
   - the chosen state survives a reload.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 4: Top bar and breadcrumbs
 

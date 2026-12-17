@@ -27,7 +27,7 @@ import { CreateMenu, CreateMenuProvider } from "./create-menu";
 import { PauseIcon, PlayIcon } from "./icons";
 import { NavProgress } from "./nav-progress";
 import { PlatformSearchProvider, SearchButton } from "./platform-search";
-import { AppSidebar } from "./shell";
+import { AppSidebar, ShellProvider } from "./shell";
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -56,6 +56,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
             <CreateMenuProvider>
               <TasksProvider>
                 <SpaceDialogsProvider>
+                  <ShellProvider>
                   <div className="relative flex h-screen overflow-hidden bg-[#09090a]">
                     <NavProgress />
                     <AppSidebar />
@@ -71,6 +72,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
                       </div>
                     </div>
                   </div>
+                  </ShellProvider>
                 </SpaceDialogsProvider>
               </TasksProvider>
             </CreateMenuProvider>

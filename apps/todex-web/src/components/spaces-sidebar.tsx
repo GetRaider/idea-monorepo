@@ -140,7 +140,7 @@ function FolderBlock({
         droppable.setNodeRef(node);
       }}
       className={cn(
-        "relative flex h-8 items-center rounded-[9px] text-[13.5px] text-[#c4c4ca] hover:bg-white/[0.03] hover:text-white",
+        "relative flex h-8 items-center rounded-[9px] text-[13.5px] text-[#c4c4ca] hover:bg-white/[0.03] hover:text-white group-data-[collapsed]/sidebar:h-6 group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:opacity-55",
         draggable.isDragging && "opacity-0",
         "cursor-grab active:cursor-grabbing",
       )}
@@ -148,13 +148,13 @@ function FolderBlock({
       {...draggable.attributes}
     >
       {showNest ? <NestOutline /> : null}
-      <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-2.5 text-left">
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-2.5 text-left group-data-[collapsed]/sidebar:flex-none group-data-[collapsed]/sidebar:pl-0">
         {rendered.content}
       </div>
       <CollapsibleTrigger asChild>
         <button
           type="button"
-          className="flex size-8 shrink-0 items-center justify-center rounded-[9px] text-[#6f6f76] hover:text-white"
+          className="flex size-8 shrink-0 items-center justify-center rounded-[9px] text-[#6f6f76] hover:text-white group-data-[collapsed]/sidebar:hidden"
           aria-label={`${isExpanded ? "Collapse" : "Expand"} ${folder.name}`}
         >
           <ChevronIcon

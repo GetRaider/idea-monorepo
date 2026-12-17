@@ -36,7 +36,7 @@ export function WorkspaceSwitcher() {
         <button
           type="button"
           aria-label="Switch workspace"
-          className="mb-3 flex w-full items-center gap-2.5 rounded-xl border border-[#1f1f23] bg-[linear-gradient(#141417,#0f0f11)] px-[9px] py-[7px] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.043)] outline-none hover:border-[#2a2a2f] focus-visible:ring-2 focus-visible:ring-white/20"
+          className="mb-3 flex w-full items-center gap-2.5 rounded-xl border border-[#1f1f23] bg-[linear-gradient(#141417,#0f0f11)] px-[9px] py-[7px] text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.043)] outline-none hover:border-[#2a2a2f] focus-visible:ring-2 focus-visible:ring-white/20 group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:border-transparent group-data-[collapsed]/sidebar:bg-none group-data-[collapsed]/sidebar:px-0 group-data-[collapsed]/sidebar:py-1.5 group-data-[collapsed]/sidebar:shadow-none"
         >
           <span className="size-[30px] shrink-0 overflow-hidden rounded-[9px] shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_4px_12px_-4px_rgba(0,0,0,0.8)]">
             {/* eslint-disable-next-line @next/next/no-img-element -- static logo; next/image flashes on navigation */}
@@ -50,7 +50,7 @@ export function WorkspaceSwitcher() {
               className="block size-full object-cover"
             />
           </span>
-          <span className="flex min-w-0 flex-1 flex-col">
+          <span className="flex min-w-0 flex-1 flex-col group-data-[collapsed]/sidebar:hidden">
             <b className="truncate text-[13.5px] font-semibold leading-tight text-[#dedee2]">
               {workspaceName}
             </b>

@@ -121,20 +121,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     placeholderData: keepPreviousData,
   });
   const boardTasksQuery = useQuery({
-    queryKey: ["tasks", selectedBoardId],
-    queryFn: () => todexClient.tasks.list({ spaceId: selectedBoardId! }),
+    ...spaceTasksQueryOptions(selectedBoardId),
     enabled: view.kind === "board" && !!selectedBoardId,
     placeholderData: keepPreviousData,
   });
   const scheduleTasksQuery = useQuery({
-    queryKey: [
-      "tasks",
-      "schedule",
-      scheduleQuery?.scheduleFrom,
-      scheduleQuery?.scheduleTo,
-    ],
-    queryFn: () =>
-      todexClient.tasks.list(scheduleQuery!).then((range) => range.tasks),
+    ...scheduleTasksQueryOptions(scheduleQuery),
     enabled: view.kind === "schedule" && !!scheduleQuery,
     placeholderData: keepPreviousData,
   });
@@ -709,6 +701,20 @@ export function useTasks() {
   return value;
 }
 
+export function spaceTasksQueryOptions(spaceId: string | null) {
+  return {
+    queryKey: ["tasks", spaceId],
+    queryFn: () => todexClient.tasks.list({ spaceId: spaceId! }),
+  };
+}
+
+export function scheduleTasksQueryOptions(range: ScheduleRange | null) {
+  return {
+    queryKey: ["tasks", "schedule", range?.scheduleFrom, range?.scheduleTo],
+    queryFn: () => todexClient.tasks.list(range!).then((result) => result.tasks),
+  };
+}
+
 function applyOptimisticTaskPatch(
   tasks: Task[] | undefined,
   taskId: string,
@@ -930,5 +936,6 @@ function cachedTask(
   );
 }
 
+type ScheduleRange = ReturnType<typeof localDayScheduleQuery>;
 type TaskPatch = Omit<UpdateTaskBody, "version"> & { version?: number };
 type TaskMove = Omit<MoveTaskBody, "version" | "transitionId">;

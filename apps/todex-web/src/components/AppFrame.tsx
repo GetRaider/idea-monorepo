@@ -1,33 +1,17 @@
 "use client";
 
-import Link from "next/link";
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
-import { usePresence } from "@repo/ui/lib/use-presence";
+import { TooltipProvider } from "@repo/ui";
 
-import {
-  ConfirmDialog,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  TooltipProvider,
-} from "@repo/ui";
-
-import {
-  ExecutionProvider,
-  useExecution,
-} from "../app/execution/execution-provider";
-import { formatClock } from "../app/execution/execution-time";
+import { ExecutionProvider } from "../app/execution/execution-provider";
 import { SpaceDialogsProvider } from "../app/planning/space-dialogs";
 import { TasksProvider } from "../app/planning/tasks-provider";
-import { AgentWidget } from "./agent-widget";
 import { AuthGuard } from "./AuthGuard";
-import { CreateMenu, CreateMenuProvider } from "./create-menu";
-import { PauseIcon, PlayIcon } from "./icons";
+import { CreateMenuProvider } from "./create-menu";
 import { NavProgress } from "./nav-progress";
-import { PlatformSearchProvider, SearchButton } from "./platform-search";
-import { AppSidebar, ShellProvider } from "./shell";
+import { PlatformSearchProvider } from "./platform-search";
+import { AppSidebar, ShellProvider, TopBar } from "./shell";
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -61,12 +45,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
                     <NavProgress />
                     <AppSidebar />
                     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                      <header className="flex h-14 shrink-0 items-center justify-end gap-2 px-4">
-                        <ExecutionStatusBar />
-                        <SearchButton />
-                        <AgentWidget />
-                        <CreateMenu />
-                      </header>
+                      <TopBar />
                       <div className="flex min-h-0 min-w-0 flex-1">
                         {children}
                       </div>
@@ -81,107 +60,4 @@ export function AppFrame({ children }: { children: ReactNode }) {
       </AuthGuard>
     </TooltipProvider>
   );
-}
-
-function ExecutionStatusBar() {
-  const [finishOpen, setFinishOpen] = useState(false);
-  const {
-    state: { session },
-    actions: { pause, resume, complete },
-    meta: { shownSeconds, tracking, isCompleting },
-  } = useExecution();
-  const [heldSession, setHeldSession] = useState(session);
-
-  useEffect(() => {
-    if (session) setHeldSession(session);
-  }, [session]);
-
-  const shown = session ?? heldSession;
-  if (!shown) return null;
-
-  const title = shown.title;
-
-  return (
-    <ExecutionStatusPresence
-      open={session != null}
-      onExited={() => setHeldSession(null)}
-    >
-      {(state, statusRef) => (
-        <>
-          <span
-            ref={statusRef}
-            data-state={state}
-            className="data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-top-2 data-[state=closed]:slide-out-to-top-2 duration-base data-[state=open]:ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none"
-          >
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={`Active execution session: ${title}`}
-                  className="flex h-8 min-w-0 max-w-xs items-center gap-2 rounded-lg px-2 text-[#c8c8c4] transition-colors hover:bg-white/5 hover:text-foreground"
-                >
-                  {tracking ? <PauseIcon size={16} /> : <PlayIcon size={16} />}
-                  <span className="text-xs font-medium tabular-nums leading-none">
-                    {shownSeconds == null ? "—" : formatClock(shownSeconds)}
-                  </span>
-                  <span className="min-w-0 truncate text-sm">{title}</span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem asChild>
-                  <Link href="/execution/session">Open Session</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={() => (tracking ? pause() : resume())}
-                >
-                  {tracking ? "Pause" : "Resume"}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  disabled={isCompleting}
-                  onSelect={() => setFinishOpen(true)}
-                >
-                  Finish
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          </span>
-          {finishOpen ? (
-            <ConfirmDialog
-              title="Finish execution"
-              description="Unfinished tasks stay as they are. This session is saved to History."
-              confirmLabel="Finish"
-              onConfirm={() => {
-                complete();
-                setFinishOpen(false);
-              }}
-              onClose={() => setFinishOpen(false)}
-            />
-          ) : null}
-        </>
-      )}
-    </ExecutionStatusPresence>
-  );
-}
-
-function ExecutionStatusPresence({
-  open,
-  onExited,
-  children,
-}: ExecutionStatusPresenceProps) {
-  const { state, requestClose, ref } = usePresence({ onExited, exitMs: 200 });
-
-  useEffect(() => {
-    if (!open) requestClose();
-  }, [open, requestClose]);
-
-  return children(state, ref);
-}
-
-interface ExecutionStatusPresenceProps {
-  open: boolean;
-  onExited: () => void;
-  children: (
-    state: "open" | "closed",
-    statusRef: (node: HTMLElement | null) => void,
-  ) => ReactNode;
 }

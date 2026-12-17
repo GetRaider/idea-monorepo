@@ -1,4 +1,7 @@
 export { AppSidebar } from "./app-sidebar";
 export { SectionTabs } from "./section-tabs";
-export { ShellProvider, useShell } from "./shell-provider";
+export { ShellProvider, usePageCrumbs, useShell } from "./shell-provider";
+export { spaceCrumb } from "./shell-routes";
+export { TopBar } from "./top-bar";
 export type { SectionTab } from "./section-tabs";
+export type { Crumb } from "./shell-routes";

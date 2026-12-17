@@ -32,6 +32,7 @@ import {
 import { toast } from "sonner";
 
 import { CloseIcon, PlusIcon } from "@components/icons";
+import { usePageCrumbs } from "@/components/shell";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { applyDocsQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
@@ -53,6 +54,11 @@ export function GoalEditor({ goalId }: { goalId: string }) {
   const loadedGoalIdRef = useRef<string | null>(null);
   const saveDraftRef = useRef<(next: GoalDraft) => void>(() => undefined);
   const goal = goalQuery.data?.type === DocType.GOAL ? goalQuery.data : null;
+  usePageCrumbs(
+    goal
+      ? [{ label: "Goals", href: "/planning/goals" }, { label: goal.title }]
+      : null,
+  );
 
   useEffect(() => {
     if (!goal || goal.id !== goalId || loadedGoalIdRef.current === goal.id)

@@ -50,6 +50,7 @@ import {
   SidebarLink,
 } from "./app-sidebar.ui";
 import { useShell } from "./shell-provider";
+import { isUnder } from "./shell-routes";
 import { buildSidebarCounts, type SidebarCounts } from "./sidebar-counts";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
@@ -276,10 +277,6 @@ function FolderMenu({ folder }: { folder: SpaceFolder }) {
       </ContextMenuItem>
     </ContextMenuContent>
   );
-}
-
-function isUnder(pathname: string, prefix: string) {
-  return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
 const PAGES: SidebarPage[] = [

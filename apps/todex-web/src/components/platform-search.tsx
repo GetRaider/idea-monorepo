@@ -98,18 +98,15 @@ export function SearchButton() {
       type="button"
       aria-label="Search"
       onClick={openSearch}
-      className="flex h-8 w-48 shrink-0 items-center gap-2 rounded-lg border border-[#1f1f1f] bg-[#121212] px-2.5 text-sm text-[#8f8f8c] transition-colors hover:border-white/15 hover:text-[#cfcfcc]"
+      className="mr-1.5 flex h-7 shrink-0 items-center gap-2 rounded-[7px] border border-[#26262b] bg-[linear-gradient(#1f1f23,#17171a)] pl-[9px] pr-1.5 text-[12.5px] text-[#8d8d93] shadow-[inset_0_1px_0_rgba(255,255,255,0.043)] transition-colors hover:border-[#34343a] hover:text-[#dedee2] min-[1321px]:w-[260px]"
     >
-      <SearchIcon size={16} />
-      <span className="min-w-0 flex-1 truncate text-left">Search</span>
-      <span className="flex items-center gap-0.5">
-        <kbd className="flex h-5 min-w-5 items-center justify-center rounded border border-white/10 bg-white/[0.04] px-1 font-sans text-[10px] leading-none">
-          ⌘
-        </kbd>
-        <kbd className="flex h-5 min-w-5 items-center justify-center rounded border border-white/10 bg-white/[0.04] px-1 font-sans text-[10px] leading-none">
-          F
-        </kbd>
+      <SearchIcon size={13} />
+      <span className="hidden min-w-0 flex-1 truncate text-left text-[#7a7a80] min-[1321px]:block">
+        Search tasks, docs, goals…
       </span>
+      <kbd className="rounded border border-white/10 bg-white/[0.03] px-[5px] py-px font-sans text-[10.5px] leading-[14px] text-[#8a8a90]">
+        ⌘F
+      </kbd>
     </button>
   );
 }

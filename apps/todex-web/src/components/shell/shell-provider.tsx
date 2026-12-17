@@ -6,10 +6,13 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useState,
   useSyncExternalStore,
   type ReactNode,
 } from "react";
 import { useRouter } from "next/navigation";
+
+import type { Crumb } from "./shell-routes";
 
 const SIDEBAR_COLLAPSED_KEY = "todex:sidebar-collapsed";
 const NARROW_QUERY = "(max-width: 1099px)";
@@ -30,6 +33,7 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     () => false,
   );
   const sidebarCollapsed = storedCollapsed ?? narrowViewport;
+  const [pageCrumbs, setPageCrumbs] = useState<Crumb[] | null>(null);
 
   const toggleSidebar = useCallback(
     () => writeStoredCollapsed(!sidebarCollapsed),
@@ -55,8 +59,11 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   }, [router, toggleSidebar]);
 
   const value = useMemo(
-    () => ({ state: { sidebarCollapsed }, actions: { toggleSidebar } }),
-    [sidebarCollapsed, toggleSidebar],
+    () => ({
+      state: { sidebarCollapsed, pageCrumbs },
+      actions: { toggleSidebar, setPageCrumbs },
+    }),
+    [sidebarCollapsed, pageCrumbs, toggleSidebar],
   );
 
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
@@ -66,6 +73,20 @@ export function useShell() {
   const context = useContext(ShellContext);
   if (!context) throw new Error("useShell must be used inside ShellProvider");
   return context;
+}
+
+/** Publishes the current page's breadcrumbs; `null` falls back to the route defaults. */
+export function usePageCrumbs(crumbs: Crumb[] | null) {
+  const {
+    actions: { setPageCrumbs },
+  } = useShell();
+  const crumbsKey = crumbs ? JSON.stringify(crumbs) : null;
+
+  useEffect(() => {
+    if (!crumbsKey) return;
+    setPageCrumbs(JSON.parse(crumbsKey) as Crumb[]);
+    return () => setPageCrumbs(null);
+  }, [crumbsKey, setPageCrumbs]);
 }
 
 function readStoredCollapsed() {
@@ -104,6 +125,9 @@ function subscribeNarrowViewport(listener: () => void) {
 }
 
 interface ShellContextValue {
-  state: { sidebarCollapsed: boolean };
-  actions: { toggleSidebar: () => void };
+  state: { sidebarCollapsed: boolean; pageCrumbs: Crumb[] | null };
+  actions: {
+    toggleSidebar: () => void;
+    setPageCrumbs: (crumbs: Crumb[] | null) => void;
+  };
 }

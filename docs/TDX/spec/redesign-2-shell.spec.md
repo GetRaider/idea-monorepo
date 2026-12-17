@@ -271,7 +271,7 @@ Reused as they are:
   - the divider and "+" show even with zero tabs (R8);
   - the top bar does not wrap at 1024px or 1280px (NFR3).
 - Verify: `pnpm verify:affected`, then a manual check at 1024, 1280 and 1440px.
-- Status: todo
+- Status: done
 
 ### Slice 5: Browser-like tabs
 

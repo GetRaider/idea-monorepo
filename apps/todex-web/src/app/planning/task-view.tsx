@@ -124,6 +124,7 @@ import {
 import { collectDescendantIds } from "./task-selection";
 import { DeleteTaskDialog, type DeleteTaskScope } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
+import { spaceCrumb, usePageCrumbs, type Crumb } from "@/components/shell";
 import { useUpdateEpic } from "./use-update-epic";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -142,6 +143,7 @@ export function TaskView() {
       removeTask,
     },
   } = useTasks();
+  usePageCrumbs(taskCrumbs(selectedTask, boards));
   const queryClient = useQueryClient();
   const { execute, enqueue } = useExecutionCommands();
   const isLargeScreen = useMinWidthLg();
@@ -377,6 +379,19 @@ export function TaskView() {
       )}
     </TaskPanelPresence>
   );
+}
+
+function taskCrumbs(task: Task | null, spaces: Space[]): Crumb[] | null {
+  const space = task ? spaces.find((item) => item.id === task.spaceId) : null;
+  if (!task || !space) return null;
+  return [
+    spaceCrumb(space),
+    {
+      label: "Planning",
+      href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+    },
+    { label: task.summary },
+  ];
 }
 
 function TaskPanelPresence({

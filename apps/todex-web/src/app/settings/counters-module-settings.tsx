@@ -33,7 +33,7 @@ export function CountersModuleSettings() {
     <section className="mt-6 max-w-lg rounded-xl border border-border p-4">
       <h2 className="text-sm font-medium">Counters</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Counters stay out of Planning, Today and Tomorrow until you enable them.
+        Shows Counters in the sidebar, Planning, Today and Tomorrow.
       </p>
       <label className="mt-4 flex items-center gap-2 text-sm">
         <Checkbox

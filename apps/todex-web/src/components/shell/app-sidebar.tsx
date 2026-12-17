@@ -1,28 +1,19 @@
 "use client";
 
 import type { ReactNode } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
 import {
-  cn,
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuTrigger,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@repo/ui";
 import type { Space, SpaceFolder } from "@repo/api/todex";
 
-import { signOut, useSession } from "@lib/auth-client";
-import { todexClient } from "@lib/todex-client";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { useCalendarEnabled } from "@/app/settings/use-calendar-enabled";
 import { useCountersEnabled } from "@/app/settings/use-counters-enabled";
@@ -42,17 +33,16 @@ import {
 } from "../icons";
 import { SpaceSwatch } from "../space-swatch";
 import { SpacesSidebarList } from "../spaces-sidebar";
-import {
-  SidebarDivider,
-  SidebarIcon,
-  SidebarLink,
-  sidebarRowClassName,
-} from "./app-sidebar.ui";
+import { AccountMenu } from "./account-menu";
+import { SidebarDivider, SidebarIcon, SidebarLink } from "./app-sidebar.ui";
+import { useSettingsShortcut } from "./use-settings-shortcut";
+import { WorkspaceSwitcher } from "./workspace-switcher";
 
 export function AppSidebar() {
   const pathname = usePathname() ?? "";
   const { enabled: calendarEnabled } = useCalendarEnabled();
   const { enabled: countersEnabled } = useCountersEnabled();
+  useSettingsShortcut();
   const pages = PAGES.filter(
     (page) =>
       (page.module !== "calendar" || calendarEnabled) &&
@@ -64,7 +54,7 @@ export function AppSidebar() {
       aria-label="Sidebar"
       className="flex h-full w-60 shrink-0 flex-col gap-px px-2.5 py-3"
     >
-      <WorkspaceBlock />
+      <WorkspaceSwitcher />
       <nav aria-label="Pages" className="flex flex-col gap-px">
         {pages.map((page) => (
           <SidebarLink
@@ -78,45 +68,8 @@ export function AppSidebar() {
       </nav>
       <SidebarDivider />
       <SpacesSection pathname={pathname} />
-      <AccountBlock />
+      <AccountMenu />
     </aside>
-  );
-}
-
-function WorkspaceBlock() {
-  const {
-    state: { boards },
-  } = useTasks();
-  const workspaceQuery = useQuery({
-    queryKey: ["workspace"],
-    queryFn: () => todexClient.workspaces.list(),
-    staleTime: Infinity,
-  });
-  const spaceCount = boards.filter((board) => !board.isInbox).length;
-
-  return (
-    <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-[#1f1f23] bg-[linear-gradient(#141417,#0f0f11)] px-[9px] py-[7px] shadow-[inset_0_1px_0_rgba(255,255,255,0.043)]">
-      <span className="size-[30px] shrink-0 overflow-hidden rounded-[9px] shadow-[0_0_0_1px_rgba(255,255,255,0.06),0_4px_12px_-4px_rgba(0,0,0,0.8)]">
-        {/* eslint-disable-next-line @next/next/no-img-element -- static logo; next/image flashes on navigation */}
-        <img
-          src="/todex-mark.png"
-          alt=""
-          width={30}
-          height={30}
-          decoding="sync"
-          fetchPriority="high"
-          className="block size-full object-cover"
-        />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <b className="truncate text-[13.5px] font-semibold leading-tight text-[#dedee2]">
-          {workspaceQuery.data?.workspace.name ?? "Todex"}
-        </b>
-        <small className="truncate text-[11.5px] leading-tight text-[#8d8d93]">
-          {spaceCount === 1 ? "1 Space" : `${spaceCount} Spaces`}
-        </small>
-      </span>
-    </div>
   );
 }
 
@@ -247,47 +200,6 @@ function FolderMenu({ folder }: { folder: SpaceFolder }) {
         Delete
       </ContextMenuItem>
     </ContextMenuContent>
-  );
-}
-
-function AccountBlock() {
-  const { data: session } = useSession();
-  const name = session?.user.name ?? "";
-  const email = session?.user.email ?? "";
-  const initial = name.charAt(0).toUpperCase() || "T";
-
-  return (
-    <div className="mt-2 shrink-0">
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            aria-label="Account"
-            className={cn(sidebarRowClassName(false), "h-11")}
-          >
-            <span className="grid size-6 shrink-0 place-items-center rounded-full bg-[#f0b9a5] text-[11px] font-semibold text-[#080808]">
-              {initial}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col">
-              <b className="truncate text-[13px] font-medium leading-tight text-[#dedee2]">
-                {name}
-              </b>
-              <small className="truncate text-[11px] leading-tight text-[#5b5b62]">
-                {email}
-              </small>
-            </span>
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="top" align="start" className="w-56">
-          <DropdownMenuItem asChild>
-            <Link href="/settings">Settings</Link>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => signOut()}>
-            Sign out
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </div>
   );
 }
 

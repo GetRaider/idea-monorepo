@@ -97,7 +97,7 @@ Status: in-progress
 
 **`apps/todex-api`**
 
-- `calendarEnabled` and `countersEnabled` default to `true` in `src/db/schema.ts` and in `DEFAULTS` in `src/modules/preferences/preferences.service.ts`.
+- The defaults are edited in place in `drizzle/0000_init.sql` and its snapshot; no new migration (only local databases exist so far).
 - New drizzle migration via `pnpm --filter todex-api db:generate`.
 - Existing rows are not backfilled.
 
@@ -223,7 +223,7 @@ Reused as they are:
     - Keyboard shortcuts, which opens a dialog listing ⌘K, ⌘F, ⌘\ and ⌘,;
     - Sign out, which leads to `/sign-in`.
   - ⌘, opens Settings.
-  - The API defaults for Calendar and Counters become `true`, with a migration.
+  - The API defaults for Calendar and Counters become `true` (edited into the initial migration).
 - Depends on: 1.
 - Acceptance:
   - each menu has exactly the PRD items;
@@ -232,7 +232,7 @@ Reused as they are:
   - a new user sees Calendar and Counters in the sidebar;
   - the preferences test passes.
 - Verify: `pnpm --filter todex-api test && pnpm --filter todex-web test && pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ### Slice 3: Sidebar counts and collapse
 

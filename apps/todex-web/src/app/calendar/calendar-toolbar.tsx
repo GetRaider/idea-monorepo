@@ -2,7 +2,13 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { Checkbox, Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import {
+  Checkbox,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  cn,
+} from "@repo/ui";
 
 import {
   ChevronIcon,
@@ -13,6 +19,8 @@ import {
   SlidersIcon,
 } from "@components/icons";
 import { NewButton } from "@components/new-button";
+import { SegmentedControl } from "@components/segmented-control";
+import { pageTitleClassName } from "@components/shell";
 
 import { CalendarDayBounds } from "./calendar-day-bounds";
 import { useElementWidth } from "./calendar-resize";
@@ -63,10 +71,11 @@ export function CalendarToolbar({
   return (
     <div
       ref={toolbar.ref}
-      className="todex-cal-toolbar flex min-w-0 items-center gap-2 overflow-hidden border-b border-border px-3 py-2"
-      data-compact={toolbar.width > 0 && toolbar.width < 960 ? "" : undefined}
-      data-tight={toolbar.width > 0 && toolbar.width < 720 ? "" : undefined}
+      className="todex-cal-toolbar flex min-w-0 items-center gap-2 overflow-hidden px-4 pb-4 pt-5 xl:px-8"
+      data-compact={toolbar.width > 0 && toolbar.width < 1080 ? "" : undefined}
+      data-tight={toolbar.width > 0 && toolbar.width < 840 ? "" : undefined}
     >
+      <h1 className={cn(pageTitleClassName, "mr-1 shrink-0")}>Calendar</h1>
       <TodayMark onClick={onToday} />
       <Popover
         open={dateOpen}
@@ -133,24 +142,16 @@ export function CalendarToolbar({
           </PopoverTrigger>
           <PopoverContent align="end" className="w-48 p-2">
             <p className="px-1 pb-1 text-xs text-muted-foreground">Show</p>
-            <div className="mb-2 grid grid-cols-3 overflow-hidden rounded-lg border border-border">
-              {MODES.map((option) => (
-                <button
-                  key={option.id}
-                  type="button"
-                  aria-pressed={mode === option.id}
-                  className={cn(
-                    "h-7 text-xs",
-                    mode === option.id
-                      ? "bg-accent text-foreground"
-                      : "bg-surface text-muted-foreground",
-                  )}
-                  onClick={() => setMode(option.id)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              label="Show"
+              className="mb-2 flex w-full"
+              value={mode}
+              onChange={setMode}
+              options={MODES.map((option) => ({
+                value: option.id,
+                label: option.label,
+              }))}
+            />
             <p className="px-1 pb-1 text-xs text-muted-foreground">Days</p>
             <div className="grid grid-cols-7 gap-0.5">
               {DAY_OPTIONS.map((count) => {
@@ -196,7 +197,9 @@ export function CalendarToolbar({
                 id="filter-events"
                 label="Events"
                 checked={visibility.events}
-                onCheckedChange={(checked) => setVisibility({ events: checked })}
+                onCheckedChange={(checked) =>
+                  setVisibility({ events: checked })
+                }
               />
               <FilterRow
                 id="filter-tasks"
@@ -275,7 +278,9 @@ function PanelToggle({
       title={label}
       className={cn(
         "inline-flex items-center gap-1.5 px-2.5 text-sm",
-        pressed ? "bg-accent text-foreground" : "bg-surface text-muted-foreground",
+        pressed
+          ? "bg-accent text-foreground"
+          : "bg-surface text-muted-foreground",
       )}
       onClick={onClick}
     >
@@ -300,7 +305,9 @@ function TodayMark({ onClick }: { onClick: () => void }) {
       <span className="text-[8px] font-semibold tracking-wide text-muted-foreground">
         {month}
       </span>
-      <span className="text-sm font-semibold tabular-nums">{today.getDate()}</span>
+      <span className="text-sm font-semibold tabular-nums">
+        {today.getDate()}
+      </span>
     </button>
   );
 }
@@ -381,7 +388,10 @@ function MiniMonth({
           <ChevronIcon size={14} className="rotate-180" />
         </button>
         <span className="text-xs font-medium">
-          {month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+          {month.toLocaleDateString(undefined, {
+            month: "long",
+            year: "numeric",
+          })}
         </span>
         <button
           type="button"

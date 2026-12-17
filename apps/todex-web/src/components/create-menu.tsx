@@ -32,8 +32,8 @@ import {
   cn,
 } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
 
@@ -100,7 +100,7 @@ export function CreateMenu() {
           type="button"
           aria-label="Create"
           onClick={openMenu}
-          className="primary-noise flex size-8 shrink-0 items-center justify-center rounded-lg bg-[#f2f2f0] text-[#0b0b0b] transition-colors hover:bg-white"
+          className="primary-noise ml-1.5 flex size-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#e9e9ea] text-[#0b0b0c] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f3f3f4]"
         >
           <PlusIcon size={20} />
         </button>

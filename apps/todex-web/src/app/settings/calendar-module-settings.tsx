@@ -2,8 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Checkbox, SpinnerRing } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
 import {
@@ -33,7 +33,7 @@ export function CalendarModuleSettings() {
     <section className="mt-6 max-w-lg rounded-xl border border-border p-4">
       <h2 className="text-sm font-medium">Calendar</h2>
       <p className="mt-1 text-sm text-muted-foreground">
-        Calendar stays out of Planning until you enable it.
+        Shows Calendar in the sidebar and Planning.
       </p>
       <label className="mt-4 flex items-center gap-2 text-sm">
         <Checkbox

@@ -875,8 +875,8 @@ CREATE TABLE "time_allocations" (
 --> statement-breakpoint
 CREATE TABLE "user_preferences" (
 	"user_id" text PRIMARY KEY NOT NULL,
-	"calendar_enabled" boolean DEFAULT false NOT NULL,
-	"counters_enabled" boolean DEFAULT false NOT NULL,
+	"calendar_enabled" boolean DEFAULT true NOT NULL,
+	"counters_enabled" boolean DEFAULT true NOT NULL,
 	"ai_enabled" boolean DEFAULT false NOT NULL,
 	"sleep_mode" "sleep_mode" DEFAULT 'derived' NOT NULL,
 	"sleep_min_minutes" integer DEFAULT 480 NOT NULL,

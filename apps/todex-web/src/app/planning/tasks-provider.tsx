@@ -18,7 +18,6 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { TaskStatus } from "@repo/api/todex";
 import type {
   MoveTaskBody,
@@ -31,6 +30,7 @@ import type {
   UpdateTaskBody,
 } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { TASKS_ROOT_VIEW_ID, tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
@@ -121,25 +121,18 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     placeholderData: keepPreviousData,
   });
   const boardTasksQuery = useQuery({
-    queryKey: ["tasks", selectedBoardId],
-    queryFn: () => todexClient.tasks.list({ spaceId: selectedBoardId! }),
+    ...spaceTasksQueryOptions(selectedBoardId),
     enabled: view.kind === "board" && !!selectedBoardId,
     placeholderData: keepPreviousData,
   });
   const scheduleTasksQuery = useQuery({
-    queryKey: [
-      "tasks",
-      "schedule",
-      scheduleQuery?.scheduleFrom,
-      scheduleQuery?.scheduleTo,
-    ],
-    queryFn: () =>
-      todexClient.tasks.list(scheduleQuery!).then((range) => range.tasks),
+    ...scheduleTasksQueryOptions(scheduleQuery),
     enabled: view.kind === "schedule" && !!scheduleQuery,
     placeholderData: keepPreviousData,
   });
 
   const loadedTasks = useMemo(() => {
+    if (view.kind === "none") return [];
     if (view.kind === "schedule") return scheduleTasksQuery.data ?? [];
     if (view.kind === "root") return rootTasksQuery.data ?? [];
     return boardTasksQuery.data ?? [];
@@ -209,7 +202,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       anchorIdRef.current = null;
       setSelectedTaskIds(new Set());
     }
-    if (view.kind === "root") {
+    if (view.kind === "root" || view.kind === "none") {
       dismissedTaskKeyRef.current = null;
       setSelectedTaskIdState(null);
       return;
@@ -683,8 +676,25 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         createTask.mutate({ summary, parentTaskId, ...draft }),
       updateTask: (taskId, body, options) =>
         updateTask.mutateAsync({ taskId, body, optimistic: options?.quiet }),
-      updateTaskStatus: (taskId, status) =>
-        updateTask.mutate({ taskId, body: { status }, optimistic: true }),
+      updateTaskStatus: (taskId, status) => {
+        const previousStatus = cachedTask(queryClient, taskId)?.status;
+        updateTask.mutate(
+          { taskId, body: { status }, optimistic: true },
+          {
+            onSuccess: (updated) => {
+              if (status !== TaskStatus.CANCELLED || !previousStatus) return;
+              toast.success("Task cancelled", {
+                undo: () =>
+                  updateTask.mutate({
+                    taskId,
+                    body: { status: previousStatus, version: updated.version },
+                    optimistic: true,
+                  }),
+              });
+            },
+          },
+        );
+      },
       moveTask: (taskId, body) => moveTask.mutate({ taskId, body }),
       removeTask: (taskId, scope) => removeTask.mutate({ taskId, scope }),
       removeTasks,
@@ -706,6 +716,21 @@ export function useTasks() {
   const value = use(TasksContext);
   if (!value) throw new Error("useTasks must be used within TasksProvider");
   return value;
+}
+
+export function spaceTasksQueryOptions(spaceId: string | null) {
+  return {
+    queryKey: ["tasks", spaceId],
+    queryFn: () => todexClient.tasks.list({ spaceId: spaceId! }),
+  };
+}
+
+export function scheduleTasksQueryOptions(range: ScheduleRange | null) {
+  return {
+    queryKey: ["tasks", "schedule", range?.scheduleFrom, range?.scheduleTo],
+    queryFn: () =>
+      todexClient.tasks.list(range!).then((result) => result.tasks),
+  };
 }
 
 function applyOptimisticTaskPatch(
@@ -812,6 +837,7 @@ function hrefForTasksView(
 }
 
 function resolveTasksView(pathname: string, boards: Space[]): TasksView {
+  if (!/^\/planning(?:\/|$)/.test(pathname)) return { kind: "none" };
   const activeView = tasksUrlHelper.routing.getActiveViewFromPathname(pathname);
   if (activeView === "today" || activeView === "tomorrow") {
     return { kind: "schedule", schedule: activeView };
@@ -824,6 +850,7 @@ function resolveTasksView(pathname: string, boards: Space[]): TasksView {
 }
 
 export type TasksView =
+  | { kind: "none" }
   | { kind: "root" }
   | { kind: "board"; spaceId: string }
   | { kind: "schedule"; schedule: "today" | "tomorrow" };
@@ -927,5 +954,6 @@ function cachedTask(
   );
 }
 
+type ScheduleRange = ReturnType<typeof localDayScheduleQuery>;
 type TaskPatch = Omit<UpdateTaskBody, "version"> & { version?: number };
 type TaskMove = Omit<MoveTaskBody, "version" | "transitionId">;

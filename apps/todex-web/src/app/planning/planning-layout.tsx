@@ -8,22 +8,14 @@ import { ModuleSurface } from "@components/module-surface";
 
 import { BoardPreferencesProvider } from "./board-preferences-provider";
 import { TaskView } from "./task-view";
-import { TasksModuleSidebar } from "./module-sidebar";
-import { SpaceDialogsProvider } from "./space-dialogs";
-import { TasksProvider } from "./tasks-provider";
 
 export function PlanningLayout({ children }: PlanningLayoutProps) {
   return (
-    <TasksProvider>
-      <SpaceDialogsProvider>
-        <BoardPreferencesProvider>
-          <ModuleSurface>
-            <TasksModuleSidebar />
-            <PlanningCanvas>{children}</PlanningCanvas>
-          </ModuleSurface>
-        </BoardPreferencesProvider>
-      </SpaceDialogsProvider>
-    </TasksProvider>
+    <BoardPreferencesProvider>
+      <ModuleSurface>
+        <PlanningCanvas>{children}</PlanningCanvas>
+      </ModuleSurface>
+    </BoardPreferencesProvider>
   );
 }
 

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat, Search } from "lucide-react";
-import { toast } from "sonner";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import type { CalendarTaskLink } from "@repo/api/todex";
 

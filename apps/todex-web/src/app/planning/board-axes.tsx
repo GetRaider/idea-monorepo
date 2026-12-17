@@ -14,7 +14,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -33,6 +32,7 @@ import {
 } from "@repo/api/todex";
 import type { SpaceProgressStage } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { PlusIcon } from "@components/icons";
 import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";

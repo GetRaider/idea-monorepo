@@ -36,6 +36,8 @@ import {
   RepeatIcon,
   StatusDoneIcon,
 } from "@components/icons";
+import { useShell } from "@/components/shell";
+import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { useExecutionCommands } from "../execution/execution-commands";
 import { useBoardAxes } from "./board-axes";
@@ -132,6 +134,9 @@ function TaskContextMenuItems({
     actions: { updateTask, updateTaskStatus, createTask },
   } = useTasks();
   const { execute, enqueue } = useExecutionCommands();
+  const {
+    actions: { openInNewTab },
+  } = useShell();
   const single = targets.length === 1 ? (targets[0] ?? null) : null;
   const sharedBoardId = sharedValue(targets, (task) => task.spaceId);
   const boardAxes = useBoardAxes(sharedBoardId);
@@ -462,6 +467,27 @@ function TaskContextMenuItems({
         {single ? single.taskKey : `${targets.length} tasks`}
       </ContextMenuLabel>
       <ContextMenuSeparator />
+      {single ? (
+        <ContextMenuItem
+          onSelect={() =>
+            openInNewTab(
+              {
+                href: tasksUrlHelper.routing.buildBoardUrl(
+                  single.spaceId,
+                  single.taskKey,
+                ),
+                label: single.summary,
+                spaceColor:
+                  boards.find((board) => board.id === single.spaceId)?.color ??
+                  null,
+              },
+              { activate: false },
+            )
+          }
+        >
+          Open in a new tab
+        </ContextMenuItem>
+      ) : null}
       {single ? (
         <>
           <ContextMenuItem onSelect={() => execute(single.id)}>

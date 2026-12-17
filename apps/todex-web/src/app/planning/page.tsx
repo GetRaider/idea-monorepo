@@ -15,8 +15,8 @@ import {
   SpinnerRing,
   cn,
 } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { ListSkeleton } from "@components/list-skeleton";
 import { NewButton } from "@components/new-button";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";

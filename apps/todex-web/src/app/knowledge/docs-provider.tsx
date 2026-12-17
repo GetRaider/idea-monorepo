@@ -10,8 +10,8 @@ import {
 } from "@tanstack/react-query";
 import { DocType } from "@repo/api/todex";
 import type { DocFolder, DocSummary, Space, SpaceColor } from "@repo/api/todex";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
 const DocsContext = createContext<DocsContextValue | null>(null);

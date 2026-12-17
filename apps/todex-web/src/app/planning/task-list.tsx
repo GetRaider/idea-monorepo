@@ -46,8 +46,8 @@ import {
 } from "@repo/ui";
 import { DocType, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import {
   ChevronIcon,
   CounterIcon,
@@ -62,13 +62,7 @@ import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@/lib/todex-client";
 
 import { boardCollisionDetection, type BoardDropData } from "./task-board-dnd";
-import {
-  BoardDropZone,
-  BoardGlyph,
-  StatusGlyph,
-  TaskRow,
-  TasksBreadcrumb,
-} from "./task-board.ui";
+import { BoardDropZone, StatusGlyph, TaskRow } from "./task-board.ui";
 import { useBoardPreferences } from "./board-preferences-provider";
 import {
   CountersScheduleBlock,
@@ -109,6 +103,8 @@ import {
 } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
+import { PageHeader, pageCanvasClassName } from "@/components/shell";
+import { SegmentedControl } from "@/components/segmented-control";
 
 export function TaskList() {
   const {
@@ -535,93 +531,91 @@ export function TaskList() {
     <StageNameProvider spaceIds={stageBoardIds}>
       <section
         className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3",
+          "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto",
+          pageCanvasClassName,
           (isTasksStale || epicsQuery.isPlaceholderData) &&
             staleContentClassName,
         )}
       >
-        <div className="mb-6 flex items-start justify-between gap-4">
-          <div className="flex min-w-0 flex-col gap-3">
-            <TasksBreadcrumb
-              className="text-2xl font-semibold tracking-tight"
-              spaceName={title}
-              trailing={view.kind === "board" ? <BoardGlyph /> : null}
-            />
-            {isBoard && selectedBoard && !selectedBoard.isInbox ? (
-              <BoardAxes
-                spaceId={selectedBoard.id}
-                sectionId={selectedAreaId}
-                onAreaId={setAreaFilter}
+        <PageHeader
+          title={title}
+          actions={
+            <>
+              <ViewModeSwitch
+                viewMode={viewMode}
+                onViewModeChange={setViewMode}
               />
-            ) : null}
-          </div>
-          <div className="flex items-center gap-2">
-            <ViewModeSwitch
-              viewMode={viewMode}
-              onViewModeChange={setViewMode}
-            />
-            <ViewSettingsMenu
-              spaceId={isBoard ? selectedBoard?.id : null}
-              listSubmode={listSubmode}
-              listSort={listSort}
-              onListSubmodeChange={setListSubmode}
-              onListSortChange={setListSort}
-              showEpics={spaceId ? showEpics : undefined}
-              showTasks={spaceId ? showTasks : undefined}
-              onShowEpicsChange={setShowEpics}
-              onShowTasksChange={setShowTasks}
-              scheduleCounters={
-                scheduledCounters.enabled
-                  ? scheduledCounters.counters.map((counter) => ({
-                      id: counter.id,
-                      name: counter.name,
-                      visible: !hiddenCounterIds.has(counter.id),
-                    }))
-                  : undefined
-              }
-              onToggleScheduleCounter={toggleCounterVisible}
-            />
-            {view.kind === "board" ? (
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <NewButton
-                    disabled={!createBoardId}
-                    loading={creatingEpic || creatingGoal}
-                  />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
-                  <DropdownMenuItem onSelect={openComposer}>
-                    Task
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!spaceId || creatingEpic}
-                    onSelect={() => createEpic.mutate()}
-                  >
-                    <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    disabled={!spaceId || creatingGoal}
-                    onSelect={() => createGoal.mutate()}
-                  >
-                    <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <NewButton
-                onClick={() => {
-                  const nextSpaceId = scheduleSections[0]?.board.id;
-                  if (!nextSpaceId) return;
-                  if (collapsedBoardIds.has(nextSpaceId)) {
-                    toggleBoardCollapsed(nextSpaceId);
-                  }
-                  setComposerBoardId(nextSpaceId);
-                }}
-                disabled={!createBoardId}
+              <ViewSettingsMenu
+                spaceId={isBoard ? selectedBoard?.id : null}
+                listSubmode={listSubmode}
+                listSort={listSort}
+                onListSubmodeChange={setListSubmode}
+                onListSortChange={setListSort}
+                showEpics={spaceId ? showEpics : undefined}
+                showTasks={spaceId ? showTasks : undefined}
+                onShowEpicsChange={setShowEpics}
+                onShowTasksChange={setShowTasks}
+                scheduleCounters={
+                  scheduledCounters.enabled
+                    ? scheduledCounters.counters.map((counter) => ({
+                        id: counter.id,
+                        name: counter.name,
+                        visible: !hiddenCounterIds.has(counter.id),
+                      }))
+                    : undefined
+                }
+                onToggleScheduleCounter={toggleCounterVisible}
               />
-            )}
-          </div>
-        </div>
+              {view.kind === "board" ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <NewButton
+                      disabled={!createBoardId}
+                      loading={creatingEpic || creatingGoal}
+                    />
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={openComposer}>
+                      Task
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!spaceId || creatingEpic}
+                      onSelect={() => createEpic.mutate()}
+                    >
+                      <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      disabled={!spaceId || creatingGoal}
+                      onSelect={() => createGoal.mutate()}
+                    >
+                      <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <NewButton
+                  onClick={() => {
+                    const nextSpaceId = scheduleSections[0]?.board.id;
+                    if (!nextSpaceId) return;
+                    if (collapsedBoardIds.has(nextSpaceId)) {
+                      toggleBoardCollapsed(nextSpaceId);
+                    }
+                    setComposerBoardId(nextSpaceId);
+                  }}
+                  disabled={!createBoardId}
+                />
+              )}
+            </>
+          }
+        >
+          {isBoard && selectedBoard && !selectedBoard.isInbox ? (
+            <BoardAxes
+              spaceId={selectedBoard.id}
+              sectionId={selectedAreaId}
+              onAreaId={setAreaFilter}
+            />
+          ) : null}
+        </PageHeader>
         {view.kind === "schedule" && boards.length === 0 ? (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
             <span>Create a space to schedule tasks.</span>
@@ -1296,24 +1290,15 @@ function ViewModeSwitch({
   onViewModeChange: (next: BoardViewMode) => void;
 }) {
   return (
-    <div className="flex h-9 items-center rounded-md border border-border p-0.5">
-      {(["kanban", "list"] as const).map((mode) => (
-        <button
-          key={mode}
-          type="button"
-          aria-pressed={viewMode === mode}
-          className={cn(
-            "h-8 rounded px-2.5 text-sm",
-            viewMode === mode
-              ? "bg-surface text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-          onClick={() => onViewModeChange(mode)}
-        >
-          {mode === "kanban" ? "Kanban" : "List"}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      label="View"
+      value={viewMode}
+      onChange={onViewModeChange}
+      options={[
+        { value: "kanban", label: "Kanban" },
+        { value: "list", label: "List" },
+      ]}
+    />
   );
 }
 

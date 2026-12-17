@@ -6,6 +6,7 @@ import type { DocSummary } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { useDocs } from "./docs-provider";
+import { OpenMenu, pageCanvasClassName } from "@/components/shell";
 
 export function DocRows({
   docs,
@@ -44,20 +45,28 @@ export function DocRows({
               key={doc.id}
               className="grid grid-cols-[minmax(0,1fr)_10rem_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface"
             >
-              <Link
-                href={`/knowledge/${doc.id}`}
-                className="flex min-w-0 items-center gap-3 py-2"
+              <OpenMenu
+                target={{
+                  href: `/knowledge/${doc.id}`,
+                  label: doc.title,
+                  spaceColor: null,
+                }}
               >
-                <span className="font-mono text-xs text-muted-foreground">
-                  {doc.docKey}
-                </span>
-                <span className="min-w-0 flex-1 truncate">{doc.title}</span>
-                {folderName ? (
-                  <span className="max-w-40 truncate text-xs text-muted-foreground">
-                    {folderName}
+                <Link
+                  href={`/knowledge/${doc.id}`}
+                  className="flex min-w-0 items-center gap-3 py-2"
+                >
+                  <span className="font-mono text-xs text-muted-foreground">
+                    {doc.docKey}
                   </span>
-                ) : null}
-              </Link>
+                  <span className="min-w-0 flex-1 truncate">{doc.title}</span>
+                  {folderName ? (
+                    <span className="max-w-40 truncate text-xs text-muted-foreground">
+                      {folderName}
+                    </span>
+                  ) : null}
+                </Link>
+              </OpenMenu>
               <DocResearchLink research={doc.research} />
               <span className="text-xs text-muted-foreground">
                 {formatUpdated(doc.updatedAt)}
@@ -112,6 +121,7 @@ export function filterDocs(docs: DocSummary[], search: string) {
 
 export function docsSectionClassName() {
   return cn(
-    "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3",
+    "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto",
+    pageCanvasClassName,
   );
 }

@@ -12,7 +12,7 @@ import Placeholder from "@tiptap/extension-placeholder";
 import { TaskList, TaskItem } from "@tiptap/extension-list";
 import { ProseDocSchema, type ProseDoc } from "@repo/api/todex";
 import { cn } from "@repo/ui";
-import { toast } from "sonner";
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { DocDatabaseNode } from "../knowledge/doc-database-node";
 import { MarkdownHeadingShortcuts } from "./markdown-heading-shortcuts";
@@ -110,7 +110,8 @@ const Callout = Node.create({
     return {
       variant: {
         default: "info",
-        parseHTML: (element: HTMLElement) => element.getAttribute("data-variant") ?? "info",
+        parseHTML: (element: HTMLElement) =>
+          element.getAttribute("data-variant") ?? "info",
       },
     };
   },
@@ -118,11 +119,15 @@ const Callout = Node.create({
     return [{ tag: 'div[data-type="callout"]' }];
   },
   renderHTML({ node, HTMLAttributes }) {
-    return ["div", mergeAttributes(HTMLAttributes, {
-      class: "todex-callout",
-      "data-type": "callout",
-      "data-variant": node.attrs.variant,
-    }), 0];
+    return [
+      "div",
+      mergeAttributes(HTMLAttributes, {
+        class: "todex-callout",
+        "data-type": "callout",
+        "data-variant": node.attrs.variant,
+      }),
+      0,
+    ];
   },
 });
 
@@ -132,40 +137,55 @@ const DOCUMENT_SLASH_COMMANDS: SlashCommandItem[] = [
     shortcut: "3 × 3",
     aliases: ["simple table", "table", "grid", "rows", "columns"],
     command: (editor, range) =>
-      editor.chain().focus().deleteRange(range)
-        .insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run(),
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertTable({ rows: 3, cols: 3, withHeaderRow: true })
+        .run(),
   },
   {
     title: "Callout",
     aliases: ["callout", "info", "note", "tip"],
     command: (editor, range) =>
-      editor.chain().focus().deleteRange(range).insertContent({
-        type: "callout",
-        attrs: { variant: "info" },
-        content: [{ type: "paragraph" }],
-      }).run(),
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent({
+          type: "callout",
+          attrs: { variant: "info" },
+          content: [{ type: "paragraph" }],
+        })
+        .run(),
   },
   {
     title: "Toggle",
     aliases: ["toggle", "details", "collapse", "expand"],
     command: (editor, range) =>
-      editor.chain().focus().deleteRange(range).insertContent({
-        type: "details",
-        attrs: { open: true },
-        content: [
-          { type: "detailsSummary" },
-          { type: "detailsContent", content: [{ type: "paragraph" }] },
-        ],
-      }).command(({ tr, commands }) => {
-        // insertContent leaves the cursor in the body; start in the empty summary instead.
-        const { $from } = tr.selection;
-        for (let depth = $from.depth; depth > 0; depth -= 1) {
-          if ($from.node(depth).type.name === "details") {
-            return commands.setTextSelection($from.before(depth) + 2);
+      editor
+        .chain()
+        .focus()
+        .deleteRange(range)
+        .insertContent({
+          type: "details",
+          attrs: { open: true },
+          content: [
+            { type: "detailsSummary" },
+            { type: "detailsContent", content: [{ type: "paragraph" }] },
+          ],
+        })
+        .command(({ tr, commands }) => {
+          // insertContent leaves the cursor in the body; start in the empty summary instead.
+          const { $from } = tr.selection;
+          for (let depth = $from.depth; depth > 0; depth -= 1) {
+            if ($from.node(depth).type.name === "details") {
+              return commands.setTextSelection($from.before(depth) + 2);
+            }
           }
-        }
-        return true;
-      }).run(),
+          return true;
+        })
+        .run(),
   },
   {
     title: "Divider",
@@ -181,8 +201,12 @@ const DOCUMENT_SLASH_COMMANDS: SlashCommandItem[] = [
         try {
           const url = new URL(src);
           if (url.protocol !== "https:" && url.protocol !== "http:") return;
-          editor.chain().focus().deleteRange(range)
-            .setImage({ src: url.toString() }).run();
+          editor
+            .chain()
+            .focus()
+            .deleteRange(range)
+            .setImage({ src: url.toString() })
+            .run();
         } catch {
           // Invalid URLs are ignored; do not persist unsafe image sources.
         }
@@ -245,21 +269,33 @@ export function TaskDescriptionEditor({
       TaskList,
       TaskItem.configure({ nested: true }),
       MentionNode,
-      ...(knowledgeMode ? [
-        TableKit.configure({ table: { resizable: true, HTMLAttributes: { class: "todex-table" } } }),
-        Details.configure({ persist: true, HTMLAttributes: { class: "todex-details" } }),
-        DetailsSummary,
-        DetailsContent,
-        ToggleSummaryEnter,
-        Image,
-        Callout,
-        DocDatabaseNode,
-      ] : []),
+      ...(knowledgeMode
+        ? [
+            TableKit.configure({
+              table: {
+                resizable: true,
+                HTMLAttributes: { class: "todex-table" },
+              },
+            }),
+            Details.configure({
+              persist: true,
+              HTMLAttributes: { class: "todex-details" },
+            }),
+            DetailsSummary,
+            DetailsContent,
+            ToggleSummaryEnter,
+            Image,
+            Callout,
+            DocDatabaseNode,
+          ]
+        : []),
       Placeholder.configure({
         includeChildren: true,
         placeholder: ({ node }) => {
           if (node.type.name === "detailsSummary") return "Toggle";
-          return knowledgeMode ? "Type / for blocks, @ to mention…" : DESCRIPTION_PLACEHOLDER;
+          return knowledgeMode
+            ? "Type / for blocks, @ to mention…"
+            : DESCRIPTION_PLACEHOLDER;
         },
       }),
     ],
@@ -278,7 +314,7 @@ export function TaskDescriptionEditor({
       attributes: {
         class: cn(
           "outline-none",
-          (appearance === "plain" || knowledgeMode) ? "min-h-40" : "min-h-20",
+          appearance === "plain" || knowledgeMode ? "min-h-40" : "min-h-20",
           contentClassName,
         ),
       },
@@ -300,25 +336,48 @@ export function TaskDescriptionEditor({
   const slashCommands = useMemo(() => {
     if (!knowledgeMode) return SLASH_COMMANDS;
     const commands = [...SLASH_COMMANDS, ...DOCUMENT_SLASH_COMMANDS];
-    if (knowledgeHostDocId) commands.push({
-      title: "Database table",
-      shortcut: "Properties",
-      aliases: ["database", "database table", "data table", "notion", "properties"],
-      command: (currentEditor, range) => {
-        void todexClient.docDatabases.create({
-          hostDocId: knowledgeHostDocId, name: "Untitled database",
-        }).then((database) => {
-          if (!currentEditor.isDestroyed) {
-            currentEditor.chain().focus().deleteRange(range).insertContent({
-              type: "databaseView",
-              attrs: { databaseId: database.id, viewId: database.view.id },
-            }).run();
-          }
-        }).catch((error: unknown) => {
-          toast.error(error instanceof Error ? error.message : "Could not create database");
-        });
-      },
-    });
+    if (knowledgeHostDocId)
+      commands.push({
+        title: "Database table",
+        shortcut: "Properties",
+        aliases: [
+          "database",
+          "database table",
+          "data table",
+          "notion",
+          "properties",
+        ],
+        command: (currentEditor, range) => {
+          void todexClient.docDatabases
+            .create({
+              hostDocId: knowledgeHostDocId,
+              name: "Untitled database",
+            })
+            .then((database) => {
+              if (!currentEditor.isDestroyed) {
+                currentEditor
+                  .chain()
+                  .focus()
+                  .deleteRange(range)
+                  .insertContent({
+                    type: "databaseView",
+                    attrs: {
+                      databaseId: database.id,
+                      viewId: database.view.id,
+                    },
+                  })
+                  .run();
+              }
+            })
+            .catch((error: unknown) => {
+              toast.error(
+                error instanceof Error
+                  ? error.message
+                  : "Could not create database",
+              );
+            });
+        },
+      });
     return commands;
   }, [knowledgeMode, knowledgeHostDocId]);
   const visibleSlashItems = useMemo(() => {
@@ -497,7 +556,7 @@ export function TaskDescriptionEditor({
       <div
         className={cn(
           "text-sm text-muted-foreground",
-          (appearance === "plain" || knowledgeMode)
+          appearance === "plain" || knowledgeMode
             ? "min-h-40 px-0 py-2"
             : "min-h-24 rounded-md border border-input bg-background px-3 py-2",
         )}
@@ -511,8 +570,10 @@ export function TaskDescriptionEditor({
     <div
       ref={rootRef}
       className={cn(
-        knowledgeMode ? "knowledge-doc-editor relative text-base leading-7" : "relative text-sm",
-        (appearance === "plain" || knowledgeMode)
+        knowledgeMode
+          ? "knowledge-doc-editor relative text-base leading-7"
+          : "relative text-sm",
+        appearance === "plain" || knowledgeMode
           ? "bg-transparent px-0 py-1"
           : "rounded-md border border-input bg-background px-3 py-2",
         "[&_.tiptap_p]:my-1",
@@ -705,21 +766,38 @@ function getMentionMenuState(
 function DocumentTableToolbar({ editor }: { editor: Editor }) {
   const actions = [
     { label: "Add row", run: () => editor.chain().focus().addRowAfter().run() },
-    { label: "Add column", run: () => editor.chain().focus().addColumnAfter().run() },
-    { label: "Delete row", run: () => editor.chain().focus().deleteRow().run() },
-    { label: "Delete column", run: () => editor.chain().focus().deleteColumn().run() },
-    { label: "Delete table", run: () => editor.chain().focus().deleteTable().run() },
+    {
+      label: "Add column",
+      run: () => editor.chain().focus().addColumnAfter().run(),
+    },
+    {
+      label: "Delete row",
+      run: () => editor.chain().focus().deleteRow().run(),
+    },
+    {
+      label: "Delete column",
+      run: () => editor.chain().focus().deleteColumn().run(),
+    },
+    {
+      label: "Delete table",
+      run: () => editor.chain().focus().deleteTable().run(),
+    },
   ];
   return (
     <BubbleMenu
       editor={editor}
-      shouldShow={({ editor: current }) => current.isEditable && current.isActive("table")}
+      shouldShow={({ editor: current }) =>
+        current.isEditable && current.isActive("table")
+      }
       // Anchor above the whole table so the toolbar never covers the rows being edited.
       getReferencedVirtualElement={() => {
         const { node } = editor.view.domAtPos(editor.state.selection.from);
         const element = node instanceof Element ? node : node.parentElement;
-        const table = element?.closest(".tableWrapper") ?? element?.closest("table");
-        return table ? { getBoundingClientRect: () => table.getBoundingClientRect() } : null;
+        const table =
+          element?.closest(".tableWrapper") ?? element?.closest("table");
+        return table
+          ? { getBoundingClientRect: () => table.getBoundingClientRect() }
+          : null;
       }}
       options={{ placement: "top-start", offset: 6 }}
     >
@@ -735,7 +813,8 @@ function DocumentTableToolbar({ editor }: { editor: Editor }) {
             type="button"
             className={cn(
               "rounded px-2 py-1 text-xs text-popover-foreground hover:bg-surface",
-              index === 4 && "border-l border-border pl-3 text-muted-foreground",
+              index === 4 &&
+                "border-l border-border pl-3 text-muted-foreground",
             )}
             onClick={run}
             aria-label={label}

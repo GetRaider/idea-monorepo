@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link2, Pencil, X } from "lucide-react";
-import { toast } from "sonner";
 import type { DocResearch } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
 export function DocResearchProperty({
@@ -111,7 +111,10 @@ function ResearchForm({
   }
 
   return (
-    <form className="flex min-w-0 items-center gap-2 px-2 py-1" onSubmit={submit}>
+    <form
+      className="flex min-w-0 items-center gap-2 px-2 py-1"
+      onSubmit={submit}
+    >
       <input
         autoFocus
         value={name}

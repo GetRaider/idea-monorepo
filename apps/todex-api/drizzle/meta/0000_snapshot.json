@@ -8564,14 +8564,14 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": true
         },
         "counters_enabled": {
           "name": "counters_enabled",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": true
         },
         "ai_enabled": {
           "name": "ai_enabled",

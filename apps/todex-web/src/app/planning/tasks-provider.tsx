@@ -18,7 +18,6 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { TaskStatus } from "@repo/api/todex";
 import type {
   MoveTaskBody,
@@ -31,6 +30,7 @@ import type {
   UpdateTaskBody,
 } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { TASKS_ROOT_VIEW_ID, tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
@@ -676,8 +676,25 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         createTask.mutate({ summary, parentTaskId, ...draft }),
       updateTask: (taskId, body, options) =>
         updateTask.mutateAsync({ taskId, body, optimistic: options?.quiet }),
-      updateTaskStatus: (taskId, status) =>
-        updateTask.mutate({ taskId, body: { status }, optimistic: true }),
+      updateTaskStatus: (taskId, status) => {
+        const previousStatus = cachedTask(queryClient, taskId)?.status;
+        updateTask.mutate(
+          { taskId, body: { status }, optimistic: true },
+          {
+            onSuccess: (updated) => {
+              if (status !== TaskStatus.CANCELLED || !previousStatus) return;
+              toast.success("Task cancelled", {
+                undo: () =>
+                  updateTask.mutate({
+                    taskId,
+                    body: { status: previousStatus, version: updated.version },
+                    optimistic: true,
+                  }),
+              });
+            },
+          },
+        );
+      },
       moveTask: (taskId, body) => moveTask.mutate({ taskId, body }),
       removeTask: (taskId, scope) => removeTask.mutate({ taskId, scope }),
       removeTasks,
@@ -711,7 +728,8 @@ export function spaceTasksQueryOptions(spaceId: string | null) {
 export function scheduleTasksQueryOptions(range: ScheduleRange | null) {
   return {
     queryKey: ["tasks", "schedule", range?.scheduleFrom, range?.scheduleTo],
-    queryFn: () => todexClient.tasks.list(range!).then((result) => result.tasks),
+    queryFn: () =>
+      todexClient.tasks.list(range!).then((result) => result.tasks),
   };
 }
 

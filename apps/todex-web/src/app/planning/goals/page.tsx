@@ -6,8 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DocType, GoalStatus } from "@repo/api/todex";
 import type { DocSummary } from "@repo/api/todex";
 import { Spinner } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { NewButton } from "@components/new-button";
 import { todexClient } from "@lib/todex-client";
 import { docsSectionClassName } from "../../knowledge/doc-collection";

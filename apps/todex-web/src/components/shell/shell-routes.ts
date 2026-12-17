@@ -34,6 +34,19 @@ export function spaceCrumb(space: Space): Crumb {
   };
 }
 
+/** One key per page: a Space board and its open task share a key. */
+export function routeKey(pathname: string) {
+  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
+  return spaceId ? `/planning/space/${spaceId}` : pathname;
+}
+
+/** Page kinds for the first-visit skeleton: Calendar, Goals, Planning… */
+export function pageKind(pathname: string) {
+  return (
+    ROUTE_LABELS.find(([prefix]) => isUnder(pathname, prefix))?.[1] ?? pathname
+  );
+}
+
 export function isUnder(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }

@@ -6,7 +6,6 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import type {
   Counter,
   CounterSection,
@@ -16,6 +15,7 @@ import type {
   UpdateCounterBody,
 } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
 import { placeCounter, type CounterMove } from "./counter-helpers";

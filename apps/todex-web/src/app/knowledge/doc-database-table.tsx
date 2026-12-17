@@ -4,10 +4,10 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus, Table2 } from "lucide-react";
-import { toast } from "sonner";
 import { applyDocDatabaseView } from "@repo/api/todex";
 import type { DocDatabase, DocDatabaseProperty } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { FileTextIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 

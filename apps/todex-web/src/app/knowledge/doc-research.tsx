@@ -3,9 +3,9 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link2, Pencil, X } from "lucide-react";
-import { toast } from "sonner";
 import type { DocResearch } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
 export function DocResearchProperty({

@@ -24,8 +24,8 @@ import {
   cn,
 } from "@repo/ui";
 import { positionForDrop, type Space, type SpaceFolder } from "@repo/api/todex";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { ChevronIcon } from "./icons";
 import { todexClient } from "@lib/todex-client";
 

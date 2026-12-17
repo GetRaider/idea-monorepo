@@ -2,8 +2,8 @@
 
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Checkbox, SpinnerRing } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
 import {

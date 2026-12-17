@@ -6,8 +6,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatEstimation, parseEstimation, TaskStatus } from "@repo/api/todex";
 import type { ExecutionCurrent, Task } from "@repo/api/todex";
 import { buttonVariants, Checkbox, SpinnerRing, cn } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { ChevronIcon, ExternalLinkIcon, LinkIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";

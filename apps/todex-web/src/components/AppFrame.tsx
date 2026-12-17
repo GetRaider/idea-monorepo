@@ -11,7 +11,7 @@ import { AuthGuard } from "./AuthGuard";
 import { CreateMenuProvider } from "./create-menu";
 import { NavProgress } from "./nav-progress";
 import { PlatformSearchProvider } from "./platform-search";
-import { AppSidebar, ShellProvider, TopBar } from "./shell";
+import { AppSidebar, RouteTransition, ShellProvider, TopBar } from "./shell";
 
 export function AppFrame({ children }: { children: ReactNode }) {
   const pathname = usePathname();
@@ -41,16 +41,14 @@ export function AppFrame({ children }: { children: ReactNode }) {
               <TasksProvider>
                 <SpaceDialogsProvider>
                   <ShellProvider>
-                  <div className="relative flex h-screen overflow-hidden bg-[#09090a]">
-                    <NavProgress />
-                    <AppSidebar />
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-                      <TopBar />
-                      <div className="flex min-h-0 min-w-0 flex-1">
-                        {children}
+                    <div className="relative flex h-screen overflow-hidden bg-[#09090a]">
+                      <NavProgress />
+                      <AppSidebar />
+                      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+                        <TopBar />
+                        <RouteTransition>{children}</RouteTransition>
                       </div>
                     </div>
-                  </div>
                   </ShellProvider>
                 </SpaceDialogsProvider>
               </TasksProvider>

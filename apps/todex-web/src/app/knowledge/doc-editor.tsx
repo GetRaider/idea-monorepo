@@ -12,7 +12,7 @@ import type {
   ProseDoc,
 } from "@repo/api/todex";
 import { Button, ConfirmDialog, Spinner } from "@repo/ui";
-import { toast } from "sonner";
+import { toast } from "@lib/toast";
 import { applyDocsQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
 import { usePageCrumbs } from "@/components/shell";

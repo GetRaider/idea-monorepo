@@ -1,9 +1,9 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import type { DocDatabaseCellValue } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { DocDatabaseCellEditor } from "./doc-database-cell";
 import { PropertyIcon } from "./doc-database-controls";

@@ -20,8 +20,8 @@ import {
   SpinnerRing,
   cn,
 } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
 

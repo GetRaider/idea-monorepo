@@ -46,8 +46,8 @@ import {
 } from "@repo/ui";
 import { DocType, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import {
   ChevronIcon,
   CounterIcon,

@@ -29,8 +29,8 @@ import {
   SpinnerRing,
   cn,
 } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { CloseIcon, PlusIcon } from "@components/icons";
 import { usePageCrumbs } from "@/components/shell";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";

@@ -1,7 +1,7 @@
 # Redesign 2 — App shell: Tech Spec
 
 PRD: [redesign-2-shell.prd.md](../prd/redesign-2-shell.prd.md) | Research: [redesign-2.research.md](../research/redesign-2.research.md) | UX Design: `todex-v9.html`. It is a single-file prototype with no `data-screen` markers. This spec refers to its CSS and JS blocks by name: `aside`, `#top .btab`, `.tabm`, `.view .ohead`, `.toast.tst`, `.skel`, `showSkel`. | System Design: none, because the change is frontend shell only.
-Status: in-progress
+Status: done
 
 ## Approach
 
@@ -343,7 +343,7 @@ Reused as they are:
   - the first visit to Calendar shows the skeleton and the second does not;
   - re-rendering keeps the scroll position.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ## PRD deviations
 

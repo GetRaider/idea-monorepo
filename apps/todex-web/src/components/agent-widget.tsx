@@ -10,7 +10,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import {
   Button,
@@ -23,6 +22,7 @@ import {
 } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 
+import { toast } from "@lib/toast";
 import { env } from "@lib/env";
 import { todexClient } from "@lib/todex-client";
 

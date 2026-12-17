@@ -32,8 +32,8 @@ import {
   cn,
 } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
 

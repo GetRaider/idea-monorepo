@@ -5,6 +5,7 @@ export {
   pageCanvasClassName,
   pageTitleClassName,
 } from "./page-header";
+export { RouteTransition } from "./route-transition";
 export { SectionTabs } from "./section-tabs";
 export { ShellProvider, usePageCrumbs, useShell } from "./shell-provider";
 export { spaceCrumb } from "./shell-routes";

@@ -12,6 +12,7 @@ import { NewButton } from "@components/new-button";
 import { todexClient } from "@lib/todex-client";
 import { docsSectionClassName } from "../../knowledge/doc-collection";
 import { DocsBreadcrumb } from "../../knowledge/docs-header";
+import { OpenMenu } from "@/components/shell";
 
 export default function GoalsPage() {
   const router = useRouter();
@@ -85,21 +86,29 @@ function GoalRows({
     <ul className="flex flex-col">
       {goals.map((goal) => (
         <li key={goal.id}>
-          <Link
-            href={`/planning/goals/${goal.id}`}
-            className="flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-surface"
+          <OpenMenu
+            target={{
+              href: `/planning/goals/${goal.id}`,
+              label: goal.title,
+              spaceColor: null,
+            }}
           >
-            <span className="min-w-0 flex-1 truncate">{goal.title}</span>
-            <span className="w-16 shrink-0 text-muted-foreground">
-              {GOAL_STATUS_LABEL[goal.goalStatus ?? GoalStatus.ACTIVE]}
-            </span>
-            <span className="w-24 shrink-0 text-muted-foreground">
-              {goal.goalDeadline ?? "—"}
-            </span>
-            <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">
-              {goal.progressPercent ?? 0}%
-            </span>
-          </Link>
+            <Link
+              href={`/planning/goals/${goal.id}`}
+              className="flex items-center gap-3 rounded-md px-2 py-2 text-sm hover:bg-surface"
+            >
+              <span className="min-w-0 flex-1 truncate">{goal.title}</span>
+              <span className="w-16 shrink-0 text-muted-foreground">
+                {GOAL_STATUS_LABEL[goal.goalStatus ?? GoalStatus.ACTIVE]}
+              </span>
+              <span className="w-24 shrink-0 text-muted-foreground">
+                {goal.goalDeadline ?? "—"}
+              </span>
+              <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">
+                {goal.progressPercent ?? 0}%
+              </span>
+            </Link>
+          </OpenMenu>
         </li>
       ))}
     </ul>

@@ -14,6 +14,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
 import { useTasks } from "@/app/planning/tasks-provider";
 
+import { recordRecent, type RecentItem } from "./recents";
 import { defaultCrumbs, tabLabel, type Crumb } from "./shell-routes";
 import type { ShellTab, TabTarget } from "./shell-tabs";
 import { useShellTabs } from "./use-shell-tabs";
@@ -48,18 +49,12 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     [pageCrumbs, pathname, boards],
   );
   const search = searchParams.toString();
-  const {
-    tabs,
-    activeTabId,
-    freshTabId,
-    openInNewTab,
-    selectTab,
-    closeTab,
-  } = useShellTabs({
-    href: search ? `${pathname}?${search}` : pathname,
-    label: tabLabel(crumbs),
-    spaceColor: crumbs[0]?.spaceColor ?? null,
-  });
+  const { tabs, activeTabId, freshTabId, openInNewTab, selectTab, closeTab } =
+    useShellTabs({
+      href: search ? `${pathname}?${search}` : pathname,
+      label: tabLabel(crumbs),
+      spaceColor: crumbs[0]?.spaceColor ?? null,
+    });
 
   const toggleSidebar = useCallback(
     () => writeStoredCollapsed(!sidebarCollapsed),
@@ -114,7 +109,9 @@ export function ShellProvider({ children }: { children: ReactNode }) {
     ],
   );
 
-  return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
+  return (
+    <ShellContext.Provider value={value}>{children}</ShellContext.Provider>
+  );
 }
 
 export function useShell() {
@@ -123,18 +120,35 @@ export function useShell() {
   return context;
 }
 
-/** Publishes the current page's breadcrumbs; `null` falls back to the route defaults. */
-export function usePageCrumbs(crumbs: Crumb[] | null) {
+/**
+ * Publishes the current page's breadcrumbs; `null` falls back to the route defaults.
+ * With `recent`, the page is also recorded for the "+" menu's Recent list.
+ */
+export function usePageCrumbs(
+  crumbs: Crumb[] | null,
+  recent?: Pick<RecentItem, "kind" | "id">,
+) {
   const {
     actions: { setPageCrumbs },
   } = useShell();
   const crumbsKey = crumbs ? JSON.stringify(crumbs) : null;
+  const recentKind = recent?.kind;
+  const recentId = recent?.id;
 
   useEffect(() => {
     if (!crumbsKey) return;
-    setPageCrumbs(JSON.parse(crumbsKey) as Crumb[]);
+    const parsed = JSON.parse(crumbsKey) as Crumb[];
+    setPageCrumbs(parsed);
+    if (recentKind && recentId) {
+      recordRecent({
+        kind: recentKind,
+        id: recentId,
+        label: parsed.at(-1)?.label ?? "Untitled",
+        href: `${window.location.pathname}${window.location.search}`,
+      });
+    }
     return () => setPageCrumbs(null);
-  }, [crumbsKey, setPageCrumbs]);
+  }, [crumbsKey, recentKind, recentId, setPageCrumbs]);
 }
 
 function readStoredCollapsed() {

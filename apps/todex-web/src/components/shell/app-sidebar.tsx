@@ -16,8 +16,6 @@ import {
 import type { Space, SpaceFolder } from "@repo/api/todex";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
-import { useCalendarEnabled } from "@/app/settings/use-calendar-enabled";
-import { useCountersEnabled } from "@/app/settings/use-counters-enabled";
 import { useSpaceDialogs } from "@/app/planning/space-dialogs";
 import {
   scheduleTasksQueryOptions,
@@ -27,17 +25,7 @@ import {
 import { localDayScheduleQuery } from "@/app/planning/task-helpers";
 import { useExecution } from "@/app/execution/execution-provider";
 
-import {
-  CalendarDaysIcon,
-  CounterIcon,
-  FolderIcon,
-  GoalIcon,
-  InboxIcon,
-  KnowledgeIcon,
-  OrbitIcon,
-  OverviewIcon,
-  PlusIcon,
-} from "../icons";
+import { FolderIcon, InboxIcon, PlusIcon } from "../icons";
 import { SpaceSwatch } from "../space-swatch";
 import { SpacesSidebarList } from "../spaces-sidebar";
 import { AccountMenu } from "./account-menu";
@@ -50,23 +38,19 @@ import {
   SidebarLink,
 } from "./app-sidebar.ui";
 import { useShell } from "./shell-provider";
+import { OpenMenu } from "./open-menu";
+import { useVisiblePages } from "./shell-pages";
 import { isUnder } from "./shell-routes";
 import { buildSidebarCounts, type SidebarCounts } from "./sidebar-counts";
 import { WorkspaceSwitcher } from "./workspace-switcher";
 
 export function AppSidebar() {
   const pathname = usePathname() ?? "";
-  const { enabled: calendarEnabled } = useCalendarEnabled();
-  const { enabled: countersEnabled } = useCountersEnabled();
+  const pages = useVisiblePages();
   const {
     state: { sidebarCollapsed },
   } = useShell();
   const counts = useSidebarCounts();
-  const pages = PAGES.filter(
-    (page) =>
-      (page.module !== "calendar" || calendarEnabled) &&
-      (page.module !== "counters" || countersEnabled),
-  );
 
   return (
     <aside
@@ -77,18 +61,29 @@ export function AppSidebar() {
       <WorkspaceSwitcher />
       <nav aria-label="Pages" className="flex flex-col gap-px">
         {pages.map((page) => (
-          <SidebarLink
+          <OpenMenu
             key={page.href}
-            href={page.href}
-            icon={<page.icon size={16} />}
-            label={page.label}
-            active={page.matches.some((prefix) => isUnder(pathname, prefix))}
-            badge={
-              page.href === "/execution" && counts.execution ? (
-                <SidebarBadge count={counts.execution} description="in queue" />
-              ) : null
-            }
-          />
+            target={{ href: page.href, label: page.label, spaceColor: null }}
+          >
+            <div>
+              <SidebarLink
+                href={page.href}
+                icon={<page.icon size={16} />}
+                label={page.label}
+                active={page.matches.some((prefix) =>
+                  isUnder(pathname, prefix),
+                )}
+                badge={
+                  page.href === "/execution" && counts.execution ? (
+                    <SidebarBadge
+                      count={counts.execution}
+                      description="in queue"
+                    />
+                  ) : null
+                }
+              />
+            </div>
+          </OpenMenu>
         ))}
       </nav>
       <SidebarDivider />
@@ -106,7 +101,9 @@ function useSidebarCounts(): SidebarCounts {
     state: { session, queue },
   } = useExecution();
   const inboxId = boards.find((board) => board.isInbox)?.id ?? null;
-  const todayQuery = useQuery(scheduleTasksQueryOptions(localDayScheduleQuery(0)));
+  const todayQuery = useQuery(
+    scheduleTasksQueryOptions(localDayScheduleQuery(0)),
+  );
   const inboxQuery = useQuery({
     ...spaceTasksQueryOptions(inboxId),
     enabled: inboxId !== null,
@@ -295,53 +292,4 @@ function FolderMenu({ folder }: { folder: SpaceFolder }) {
       </ContextMenuItem>
     </ContextMenuContent>
   );
-}
-
-const PAGES: SidebarPage[] = [
-  {
-    href: "/overview",
-    label: "Overview",
-    icon: OverviewIcon,
-    matches: ["/overview"],
-  },
-  {
-    href: "/execution",
-    label: "Execution",
-    icon: OrbitIcon,
-    matches: ["/execution"],
-  },
-  {
-    href: "/knowledge",
-    label: "Knowledge",
-    icon: KnowledgeIcon,
-    matches: ["/knowledge"],
-  },
-  {
-    href: "/planning/calendar",
-    label: "Calendar",
-    icon: CalendarDaysIcon,
-    matches: ["/planning/calendar", "/calendar"],
-    module: "calendar",
-  },
-  {
-    href: "/planning/goals",
-    label: "Goals",
-    icon: GoalIcon,
-    matches: ["/planning/goals"],
-  },
-  {
-    href: "/planning/counters",
-    label: "Counters",
-    icon: CounterIcon,
-    matches: ["/planning/counters"],
-    module: "counters",
-  },
-];
-
-interface SidebarPage {
-  href: string;
-  label: string;
-  icon: typeof OverviewIcon;
-  matches: string[];
-  module?: "calendar" | "counters";
 }

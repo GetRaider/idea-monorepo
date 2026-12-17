@@ -311,7 +311,7 @@ Reused as they are:
   - clicking "+", typing `cal` and pressing Enter opens Calendar in a new active tab;
   - right-clicking a doc, goal, counter or sidebar page shows both items.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 7: Page header rhythm
 

@@ -58,6 +58,7 @@ export function GoalEditor({ goalId }: { goalId: string }) {
     goal
       ? [{ label: "Goals", href: "/planning/goals" }, { label: goal.title }]
       : null,
+    { kind: "goal", id: goalId },
   );
 
   useEffect(() => {

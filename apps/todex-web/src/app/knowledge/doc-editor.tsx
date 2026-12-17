@@ -57,6 +57,7 @@ export function DocEditor({ docId }: { docId: string }) {
   const database = useDocDatabase(databaseId);
   usePageCrumbs(
     doc ? crumbsForDoc(doc, folders, docs, database.data ?? null) : null,
+    { kind: "doc", id: docId },
   );
 
   // Grow the title with its content so long titles wrap instead of scrolling.

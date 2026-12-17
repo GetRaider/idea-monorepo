@@ -1,4 +1,5 @@
 export { AppSidebar } from "./app-sidebar";
+export { OpenMenu, OpenMenuItems } from "./open-menu";
 export { SectionTabs } from "./section-tabs";
 export { ShellProvider, usePageCrumbs, useShell } from "./shell-provider";
 export { spaceCrumb } from "./shell-routes";

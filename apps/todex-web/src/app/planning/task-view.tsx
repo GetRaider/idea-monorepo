@@ -143,7 +143,10 @@ export function TaskView() {
       removeTask,
     },
   } = useTasks();
-  usePageCrumbs(taskCrumbs(selectedTask, boards));
+  usePageCrumbs(
+    taskCrumbs(selectedTask, boards),
+    selectedTask ? { kind: "task", id: selectedTask.id } : undefined,
+  );
   const queryClient = useQueryClient();
   const { execute, enqueue } = useExecutionCommands();
   const isLargeScreen = useMinWidthLg();

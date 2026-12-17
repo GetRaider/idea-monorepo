@@ -30,7 +30,9 @@ describe("defaultCrumbs", () => {
   it("names Space tabs after the Space and others after the last crumb", () => {
     const spaceCrumbs = defaultCrumbs("/planning/space/work", [work]);
     expect(tabLabel(spaceCrumbs)).toBe("Work");
-    expect(tabLabel([...spaceCrumbs, { label: "Fix login" }])).toBe("Fix login");
+    expect(tabLabel([...spaceCrumbs, { label: "Fix login" }])).toBe(
+      "Fix login",
+    );
     expect(tabLabel(defaultCrumbs("/overview", []))).toBe("Overview");
   });
 

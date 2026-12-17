@@ -8,7 +8,9 @@ export function defaultCrumbs(pathname: string, spaces: Space[]): Crumb[] {
     pathname.match(/^\/knowledge\/space\/([^/]+)/)?.[1] ??
     null;
   if (spaceId) {
-    const section = pathname.startsWith("/knowledge") ? "Knowledge" : "Planning";
+    const section = pathname.startsWith("/knowledge")
+      ? "Knowledge"
+      : "Planning";
     const space = spaces.find((candidate) => candidate.id === spaceId);
     if (!space) return [{ label: section }];
     return [spaceCrumb(space), { label: section }];

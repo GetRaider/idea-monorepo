@@ -45,7 +45,9 @@ export function TopBar() {
 }
 
 function TopBarDivider() {
-  return <i aria-hidden className="mx-1.5 h-[22px] w-px shrink-0 bg-[#2a2a2f]" />;
+  return (
+    <i aria-hidden className="mx-1.5 h-[22px] w-px shrink-0 bg-[#2a2a2f]" />
+  );
 }
 
 function Breadcrumbs({

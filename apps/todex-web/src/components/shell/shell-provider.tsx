@@ -10,9 +10,13 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 
-import type { Crumb } from "./shell-routes";
+import { useTasks } from "@/app/planning/tasks-provider";
+
+import { defaultCrumbs, tabLabel, type Crumb } from "./shell-routes";
+import type { ShellTab, TabTarget } from "./shell-tabs";
+import { useShellTabs } from "./use-shell-tabs";
 
 const SIDEBAR_COLLAPSED_KEY = "todex:sidebar-collapsed";
 const NARROW_QUERY = "(max-width: 1099px)";
@@ -34,6 +38,28 @@ export function ShellProvider({ children }: { children: ReactNode }) {
   );
   const sidebarCollapsed = storedCollapsed ?? narrowViewport;
   const [pageCrumbs, setPageCrumbs] = useState<Crumb[] | null>(null);
+  const pathname = usePathname() ?? "";
+  const searchParams = useSearchParams();
+  const {
+    state: { boards },
+  } = useTasks();
+  const crumbs = useMemo(
+    () => pageCrumbs ?? defaultCrumbs(pathname, boards),
+    [pageCrumbs, pathname, boards],
+  );
+  const search = searchParams.toString();
+  const {
+    tabs,
+    activeTabId,
+    freshTabId,
+    openInNewTab,
+    selectTab,
+    closeTab,
+  } = useShellTabs({
+    href: search ? `${pathname}?${search}` : pathname,
+    label: tabLabel(crumbs),
+    spaceColor: crumbs[0]?.spaceColor ?? null,
+  });
 
   const toggleSidebar = useCallback(
     () => writeStoredCollapsed(!sidebarCollapsed),
@@ -60,10 +86,32 @@ export function ShellProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(
     () => ({
-      state: { sidebarCollapsed, pageCrumbs },
-      actions: { toggleSidebar, setPageCrumbs },
+      state: {
+        sidebarCollapsed,
+        crumbs,
+        tabs,
+        activeTabId,
+        freshTabId,
+      },
+      actions: {
+        toggleSidebar,
+        setPageCrumbs,
+        openInNewTab,
+        selectTab,
+        closeTab,
+      },
     }),
-    [sidebarCollapsed, pageCrumbs, toggleSidebar],
+    [
+      sidebarCollapsed,
+      crumbs,
+      tabs,
+      activeTabId,
+      freshTabId,
+      toggleSidebar,
+      openInNewTab,
+      selectTab,
+      closeTab,
+    ],
   );
 
   return <ShellContext.Provider value={value}>{children}</ShellContext.Provider>;
@@ -125,9 +173,18 @@ function subscribeNarrowViewport(listener: () => void) {
 }
 
 interface ShellContextValue {
-  state: { sidebarCollapsed: boolean; pageCrumbs: Crumb[] | null };
+  state: {
+    sidebarCollapsed: boolean;
+    crumbs: Crumb[];
+    tabs: ShellTab[];
+    activeTabId: string | null;
+    freshTabId: string | null;
+  };
   actions: {
     toggleSidebar: () => void;
     setPageCrumbs: (crumbs: Crumb[] | null) => void;
+    openInNewTab: (target: TabTarget, options: { activate: boolean }) => void;
+    selectTab: (id: string) => void;
+    closeTab: (id: string) => void;
   };
 }

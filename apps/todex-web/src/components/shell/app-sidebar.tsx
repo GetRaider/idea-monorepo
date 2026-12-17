@@ -238,8 +238,26 @@ function SpaceRowWithMenu({
 
 function SpaceMenu({ space }: { space: Space }) {
   const actions = useSpaceDialogs();
+  const {
+    actions: { openInNewTab },
+  } = useShell();
   return (
     <ContextMenuContent>
+      <ContextMenuItem
+        onSelect={() =>
+          openInNewTab(
+            {
+              href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+              label: space.name,
+              spaceColor: space.color,
+            },
+            { activate: false },
+          )
+        }
+      >
+        Open in a new tab
+      </ContextMenuItem>
+      <ContextMenuSeparator />
       <ContextMenuItem onSelect={() => actions.openRenameBoard(space)}>
         Rename
       </ContextMenuItem>

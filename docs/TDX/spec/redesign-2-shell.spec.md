@@ -293,7 +293,7 @@ Reused as they are:
   - closing down to one tab removes the strip and its trailing divider;
   - switching tabs takes under 100ms and does not refetch fresh data.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 6: "+" new-tab menu and Open menus everywhere
 

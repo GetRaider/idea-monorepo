@@ -17,6 +17,13 @@ export function defaultCrumbs(pathname: string, spaces: Space[]): Crumb[] {
   return route ? [{ label: route[1] }] : [];
 }
 
+/** Space pages are named after the Space; everything else after its last crumb. */
+export function tabLabel(crumbs: Crumb[]): string {
+  const [first, last] = [crumbs[0], crumbs.at(-1)];
+  if (crumbs.length === 2 && first?.spaceColor) return first.label;
+  return last?.label ?? "Todex";
+}
+
 export function spaceCrumb(space: Space): Crumb {
   return {
     label: space.name,

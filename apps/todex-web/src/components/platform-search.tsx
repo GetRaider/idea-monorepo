@@ -90,7 +90,7 @@ export function usePlatformSearch() {
   return value;
 }
 
-export function SearchButton() {
+export function SearchButton({ compact = false }: { compact?: boolean }) {
   const { openSearch } = usePlatformSearch();
 
   return (
@@ -98,10 +98,18 @@ export function SearchButton() {
       type="button"
       aria-label="Search"
       onClick={openSearch}
-      className="mr-1.5 flex h-7 shrink-0 items-center gap-2 rounded-[7px] border border-[#26262b] bg-[linear-gradient(#1f1f23,#17171a)] pl-[9px] pr-1.5 text-[12.5px] text-[#8d8d93] shadow-[inset_0_1px_0_rgba(255,255,255,0.043)] transition-colors hover:border-[#34343a] hover:text-[#dedee2] min-[1321px]:w-[260px]"
+      className={cn(
+        "mr-1.5 flex h-7 shrink-0 items-center gap-2 rounded-[7px] border border-[#26262b] bg-[linear-gradient(#1f1f23,#17171a)] pl-[9px] pr-1.5 text-[12.5px] text-[#8d8d93] shadow-[inset_0_1px_0_rgba(255,255,255,0.043)] transition-colors hover:border-[#34343a] hover:text-[#dedee2]",
+        !compact && "min-[1321px]:w-[260px]",
+      )}
     >
       <SearchIcon size={13} />
-      <span className="hidden min-w-0 flex-1 truncate text-left text-[#7a7a80] min-[1321px]:block">
+      <span
+        className={cn(
+          "hidden min-w-0 flex-1 truncate text-left text-[#7a7a80]",
+          !compact && "min-[1321px]:block",
+        )}
+      >
         Search tasks, docs, goals…
       </span>
       <kbd className="rounded border border-white/10 bg-white/[0.03] px-[5px] py-px font-sans text-[10.5px] leading-[14px] text-[#8a8a90]">

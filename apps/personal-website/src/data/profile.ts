@@ -20,7 +20,7 @@ export const profile = {
   workPreference: "remote worldwide or relocation to the US",
   about: {
     summary:
-      "7 years of experience shipping data-intensive, real-time platforms at the intersection of product, data and engineering. I turn ambiguous problems into solutions that scale, and leave users' workflows and the team's delivery faster than I found them.",
+      "Product-minded builder with 7 years of experience shipping data-intensive and real-time platforms at the intersection of product, data, and engineering. Focused on turning ambiguous product and technical problems into scalable solutions, with a track record of improving user workflows, engineering execution, and delivery speed.",
     motivation: [
       "I'm a hands-on product builder: I take an idea from the first sketch to production myself.",
       "However, what I enjoy most is the work around the build: talking to users and customers, digging into research, aligning people whose interests pull in different directions, and deciding what is worth building at all. I spend more time on research and positioning and less on implementation, because a well-understood problem is much faster to build than a guessed one.",
@@ -45,11 +45,12 @@ export const profile = {
       "MCP",
     ],
     aiProofSlug: "todex",
-    industries: [
-      "Fintech and FX at Mento",
-      "real-time oil and gas operations at Corva AI",
-      "digital identity at Spherity",
-      "AI-native productivity with Todex",
+    domains: [
+      "AI systems",
+      "Real-time systems",
+      "Identity infrastructure",
+      "Fintech platforms",
+      "Enterprise tooling",
     ],
   },
   metrics: [

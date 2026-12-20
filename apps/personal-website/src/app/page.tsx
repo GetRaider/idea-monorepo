@@ -106,8 +106,8 @@ export default function HomePage() {
                 </dd>
               </div>
               <div>
-                <dt className={aboutLabel}>Industries</dt>
-                <dd className="mt-1.5">{about.industries.join(", ")}.</dd>
+                <dt className={aboutLabel}>Domains</dt>
+                <dd className="mt-1.5">{about.domains.join(", ")}.</dd>
               </div>
             </dl>
           </Reveal>

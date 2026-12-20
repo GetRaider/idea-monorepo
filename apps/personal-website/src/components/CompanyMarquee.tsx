@@ -4,7 +4,7 @@ import { monoLabel } from "./ui";
 
 /**
  * Company names from experience.ts, text only. The first list is the real one for screen readers;
- * the five copies that fill the loop are aria-hidden (first half = real + 2 copies, second half = 3 copies). Hover or keyboard focus inside pauses it, and
+ * the five copies that fill the loop are aria-hidden (first half = real + 2 copies, second half = 3 copies). Hover or keyboard focus pauses it (a mouse click does not), and
  * reduced motion turns it into a static wrapped list.
  */
 export function CompanyMarquee() {
@@ -22,7 +22,7 @@ export function CompanyMarquee() {
           className="group relative w-full overflow-hidden rounded-lg [mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent)] motion-reduce:[mask-image:none]"
         >
           {/* Two equal halves (3 runs each) so translateX(-50%) loops seamlessly on wide screens. */}
-          <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused] motion-reduce:w-full motion-reduce:animate-none">
+          <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused] group-focus-visible:[animation-play-state:paused] motion-reduce:w-full motion-reduce:animate-none">
             <ul className="flex motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:gap-y-3">
               {companies.map((company) => (
                 <li key={company} className={item}>

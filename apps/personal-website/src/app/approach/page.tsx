@@ -30,10 +30,6 @@ export default function ApproachPage() {
                 <div className="min-w-0 flex-1">
                   <h2 className="text-xl font-semibold tracking-tight text-accent sm:text-2xl">{step.title}</h2>
                   <p className="mt-2 text-[15px] leading-relaxed text-cream/90">{step.body}</p>
-                  <div className="mt-5 border-t border-white/[0.08] pt-4">
-                    <p className={monoLabel}>Example · {step.example.source}</p>
-                    <p className="mt-2 text-sm leading-relaxed text-mist">{step.example.text}</p>
-                  </div>
                 </div>
               </div>
             </Reveal>

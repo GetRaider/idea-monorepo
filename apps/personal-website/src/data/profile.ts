@@ -14,7 +14,7 @@ export const profile = {
   name: "Andrew Polovets",
   title: "Product Builder",
   oneLiner:
-    "My focus is where product thinking meets engineering execution: finding the problem worth solving, shipping the solution with my own hands or with the team, and measuring that it delivered.",
+    "Turning ambiguous problems into scalable solutions, combining hands-on engineering with deep product research and vision.",
   status: "Open to product roles",
   location: "Kraków, Poland",
   workPreference: "remote worldwide or relocation to the US",

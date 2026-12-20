@@ -66,6 +66,17 @@
 }
 
 @layer utilities {
+  /* Warm ember gradient for small headings that must stand out from body text. */
+  .text-accent {
+    color: var(--ember);
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    -webkit-background-clip: text;
+    background-repeat: repeat-y;
+    background-size: 100% 1lh;
+    background-image: linear-gradient(180deg, #ffe4c6 0%, #ffc48e 40%, #f2a25a 75%, #d9823e 100%);
+  }
+
   /* Warm-silver headings, light at the top of each line, darker toward the baseline. */
   .text-silver {
     color: var(--cream);

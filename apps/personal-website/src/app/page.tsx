@@ -5,11 +5,21 @@ import { ContactLinks } from "@/components/ContactLinks";
 import { OrbitField } from "@/components/OrbitField";
 import { FeaturedProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
-import { ArrowLink, Eyebrow, SectionHeader, card, monoLabel, primaryButton, textLink } from "@/components/ui";
+import {
+  ArrowLink,
+  Eyebrow,
+  SectionHeader,
+  card,
+  ghostButton,
+  monoLabel,
+  primaryButton,
+  textLink,
+} from "@/components/ui";
 import { productsByTier } from "@/data/products";
 import { profile, resolveMetrics } from "@/data/profile";
 
-const aboutLabel = "text-xl font-medium tracking-tight text-silver sm:text-2xl";
+const aboutLabel =
+  "text-xl font-semibold tracking-tight text-accent sm:text-2xl";
 
 export default function HomePage() {
   const metrics = resolveMetrics();
@@ -22,18 +32,27 @@ export default function HomePage() {
         <OrbitField className="-z-20 [mask-image:linear-gradient(to_bottom,#000_60%,transparent)]" />
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_45%_at_50%_40%,rgba(11,17,25,0.45),transparent_65%)]" />
         <div className="mx-auto max-w-4xl text-center">
-          <Eyebrow>
+          <Eyebrow className="max-w-full rounded-2xl text-center sm:rounded-full">
             {profile.status} · {profile.location}
           </Eyebrow>
           <h1 className="mt-7 text-[clamp(2.75rem,7vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.05em] text-silver">
             {profile.name}
           </h1>
-          <p className="mt-4 text-xl font-medium tracking-tight text-ember sm:text-2xl">{profile.title}</p>
-          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-cream/85 sm:text-lg">{profile.oneLiner}</p>
+          <p className="mt-4 text-xl font-medium tracking-tight text-ember sm:text-2xl">
+            {profile.title}
+          </p>
+          <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-cream/85 sm:text-lg">
+            {profile.oneLiner}
+          </p>
           <div className="mt-9 flex flex-col items-center gap-5">
-            <Link href="/experience" className={primaryButton}>
-              View experience
-            </Link>
+            <div className="flex flex-wrap justify-center gap-3">
+              <Link href="/experience" className={primaryButton}>
+                View experience
+              </Link>
+              <Link href="/approach" className={ghostButton}>
+                How I work
+              </Link>
+            </div>
             <ContactLinks className="justify-center" />
           </div>
         </div>
@@ -44,30 +63,45 @@ export default function HomePage() {
       <section aria-labelledby="about-title" className="px-5 py-16 sm:py-24">
         <div className="mx-auto grid max-w-page gap-10 lg:grid-cols-[1fr_1.2fr]">
           <Reveal>
-            <SectionHeader id="about-title" eyebrow="About" title="From problem to production." align="left" />
+            <SectionHeader
+              id="about-title"
+              eyebrow="About"
+              title="From problem to production."
+              align="left"
+            />
           </Reveal>
-          <Reveal delay={100} className="space-y-5 text-[15px] leading-relaxed text-cream/90">
+          <Reveal
+            delay={100}
+            className="space-y-5 text-[15px] leading-relaxed text-cream/90"
+          >
             <dl className="space-y-6">
               <div>
                 <dt className={aboutLabel}>Summary</dt>
                 <dd className="mt-1.5">{about.summary}</dd>
               </div>
               <div>
+                <dt className={aboutLabel}>Motivation</dt>
+                <dd className="mt-1.5">{about.motivation}</dd>
+              </div>
+              <div>
                 <dt className={aboutLabel}>Stack</dt>
-                <dd className="mt-1.5">{about.stack.join(", ")}</dd>
+                <dd className="mt-1.5">{about.stack.join(", ")}.</dd>
               </div>
               <div>
                 <dt className={aboutLabel}>AI</dt>
                 <dd className="mt-1.5">
                   {about.ai.join(", ")}.{" "}
-                  <Link href={`/products/${about.aiProofSlug}`} className={textLink}>
+                  <Link
+                    href={`/products/${about.aiProofSlug}`}
+                    className={textLink}
+                  >
                     See it in Todex
                   </Link>
                 </dd>
               </div>
               <div>
                 <dt className={aboutLabel}>Domains</dt>
-                <dd className="mt-1.5">{about.domains.join(", ")}</dd>
+                <dd className="mt-1.5">{about.domains.join(", ")}.</dd>
               </div>
             </dl>
           </Reveal>
@@ -82,11 +116,22 @@ export default function HomePage() {
             </h2>
             <ul className="grid gap-4 md:grid-cols-3">
               {metrics.map((metric, index) => (
-                <Reveal as="li" key={`${metric.experienceId}-${metric.highlightIndex}`} delay={index * 90} className={`${card} flex h-full flex-col p-6`}>
-                  <p className="text-5xl font-medium tracking-tight text-silver">{metric.value}</p>
-                  <p className="mt-3 text-sm leading-relaxed text-cream/85">{metric.label}</p>
+                <Reveal
+                  as="li"
+                  key={`${metric.experienceId}-${metric.highlightIndex}`}
+                  delay={index * 90}
+                  className={`${card} flex h-full flex-col p-6`}
+                >
+                  <p className="text-5xl font-medium tracking-tight text-silver">
+                    {metric.value}
+                  </p>
+                  <p className="mt-3 text-sm leading-relaxed text-cream/85">
+                    {metric.label}
+                  </p>
                   {/* Pinned bottom-left so the company sits on the same line in every card. */}
-                  <p className={`${monoLabel} mt-auto pt-6`}>{metric.company}</p>
+                  <p className={`${monoLabel} mt-auto pt-6`}>
+                    {metric.company}
+                  </p>
                 </Reveal>
               ))}
             </ul>
@@ -98,7 +143,10 @@ export default function HomePage() {
       ) : null}
 
       {featured ? (
-        <section aria-labelledby="products-title" className="px-5 py-16 sm:py-24">
+        <section
+          aria-labelledby="products-title"
+          className="px-5 py-16 sm:py-24"
+        >
           <div className="mx-auto max-w-page">
             <Reveal className="flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end">
               <SectionHeader

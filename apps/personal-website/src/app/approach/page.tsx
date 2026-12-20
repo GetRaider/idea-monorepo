@@ -3,8 +3,9 @@ import Link from "next/link";
 
 import { ContactLinks } from "@/components/ContactLinks";
 import { Reveal } from "@/components/Reveal";
-import { SectionHeader, card, monoLabel, textLink } from "@/components/ui";
+import { ExternalIcon, SectionHeader, card, monoLabel, textLink } from "@/components/ui";
 import { approach } from "@/data/approach";
+import { getProduct } from "@/data/products";
 import { profile } from "@/data/profile";
 
 export const metadata: Metadata = {
@@ -63,6 +64,16 @@ export default function ApproachPage() {
                   </li>
                 ))}
               </ul>
+              <ul className="mt-auto flex flex-wrap gap-x-5 gap-y-2 pt-5">
+                {getProduct(framework.productSlug)?.links.map((link) => (
+                  <li key={link.href}>
+                    <a href={link.href} target="_blank" rel="noopener noreferrer" className={`${textLink} inline-flex items-center gap-1.5 text-sm`}>
+                      {link.label} <ExternalIcon className="size-3.5" />
+                      <span className="sr-only">(opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
             </Reveal>
           ))}
         </div>
@@ -71,7 +82,7 @@ export default function ApproachPage() {
           <h2 className="text-3xl font-medium tracking-tight text-silver sm:text-4xl">{approach.heading.title}</h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-cream/90 sm:text-lg">{approach.heading.body}</p>
           <p className="mt-4 text-base text-cream/90 sm:text-lg">
-            Open to <span className="text-ember">{profile.lookingFor.replace(/\.$/, "")}</span>, {profile.location.toLowerCase()}.
+            Open to <span className="text-ember">{profile.lookingFor.replace(/\.$/, "")}</span>, {profile.workPreference}.
           </p>
           <ContactLinks className="mt-6" />
         </Reveal>

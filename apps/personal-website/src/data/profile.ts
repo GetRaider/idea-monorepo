@@ -14,14 +14,18 @@ export const profile = {
   name: "Andrew Polovets",
   title: "Product Builder",
   oneLiner:
-    "My best work sits between product thinking and engineering execution: finding the problem worth solving, then shipping the solution myself.",
+    "My focus is where product thinking meets engineering execution: finding the problem worth solving, shipping the solution with my own hands or with the team, and measuring that it delivered.",
   status: "Open to product roles",
-  location: "Remote, worldwide",
+  location: "Kraków, Poland",
+  workPreference: "remote worldwide or relocation to the US",
   about: {
     summary:
       "7 years of experience shipping data-intensive, real-time platforms at the intersection of product, data and engineering. I turn ambiguous problems into solutions that scale, and leave users' workflows and the team's delivery faster than I found them.",
-    motivation:
-      "I'm a hands-on product builder: I take an idea from the first sketch to production myself. However, what I enjoy most is the work around the build: talking to users and customers, digging into research, aligning people whose interests pull in different directions, and deciding what is worth building at all. I spend more time on research and positioning and less on implementation, because a well-understood problem is much faster to build than a guessed one. That is why I'm moving toward product roles: still hands-on, with ownership of the product decisions too. I'm driven by the idea that communication is the key.",
+    motivation: [
+      "I'm a hands-on product builder: I take an idea from the first sketch to production myself.",
+      "However, what I enjoy most is the work around the build: talking to users and customers, digging into research, aligning people whose interests pull in different directions, and deciding what is worth building at all. I spend more time on research and positioning and less on implementation, because a well-understood problem is much faster to build than a guessed one.",
+      "That is why I'm moving toward product roles: still hands-on, with ownership of the product decisions too. I'm driven by the idea that communication is the key.",
+    ],
     stack: [
       "TypeScript",
       "JavaScript",
@@ -31,6 +35,7 @@ export const profile = {
       "React",
       "PostgreSQL",
       "MongoDB",
+      "Docker",
     ],
     /** Proven by Todex only: shown next to a "See Todex" link, never in Mento or Corva highlights. */
     ai: [
@@ -40,12 +45,11 @@ export const profile = {
       "MCP",
     ],
     aiProofSlug: "todex",
-    domains: [
-      "Real-time drilling analytics (oil and gas)",
-      "AI-native productivity tools",
-      "Digital identity and verifiable credentials",
-      "Fintech and FX",
-      "Enterprise B2B SaaS",
+    industries: [
+      "Fintech and FX at Mento",
+      "real-time oil and gas operations at Corva AI",
+      "digital identity at Spherity",
+      "AI-native productivity with Todex",
     ],
   },
   metrics: [
@@ -53,19 +57,19 @@ export const profile = {
       experienceId: "mento",
       highlightIndex: 1,
       value: "60%",
-      label: "lower external API costs ($1,200 → $480/month) and 41% faster responses after unifying 8 on/off-chain data sources into one cached Analytics API",
+      label: "Lower external API costs ($1,200 → $480/month) and 41% faster responses after unifying 8 on/off-chain data sources into one cached Analytics API.",
     },
     {
       experienceId: "mento",
       highlightIndex: 3,
       value: "50%",
-      label: "fewer post-release hotfixes (6 → 3/month) and a 40% shorter delivery cycle after leading the move to a monorepo with standardized CI/CD",
+      label: "Fewer post-release hotfixes (6 → 3/month) and a 40% shorter delivery cycle after leading the move to a monorepo with standardized CI/CD.",
     },
     {
       experienceId: "corva",
       highlightIndex: 3,
       value: "55–65%",
-      label: "fewer production incidents (~8–10 → ~3–4/month) after establishing pre-release gates with automated regression and smoke tests across 15 teams",
+      label: "Fewer production incidents (~8–10 → ~3–4/month) after establishing pre-release gates with automated regression and smoke tests across 15 teams.",
     },
   ] satisfies MetricRef[],
   roles,

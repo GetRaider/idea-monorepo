@@ -1,4 +1,5 @@
-export type ProductTier = "featured" | "secondary" | "compact";
+/** "workflow": repositories and frameworks behind the products, listed in their own section. */
+export type ProductTier = "featured" | "secondary" | "compact" | "workflow";
 
 export type ProductLink = { label: string; href: string };
 
@@ -204,6 +205,44 @@ export const products: Product[] = [
     why: "Chats with different AI providers end up scattered across apps and tabs. Airove puts ChatGPT and Claude in one desktop app, with Spaces and folders to keep them organized.",
     links: [],
     stack: ["Electron", "React", "TypeScript", "Tailwind", "SQLite"],
+  },
+  {
+    slug: "idea-monorepo",
+    name: "idea-monorepo",
+    tagline: "The monorepo behind my products, run on the Agentic Development Framework",
+    status: "Public repository",
+    tier: "workflow",
+    why: "Every product on this page lives in one pnpm and Turborepo monorepo with shared packages for UI, API models and tooling. Research, PRDs, designs and specs sit next to the code, so people and agents work from the same context.",
+    links: [
+      { label: "GitHub repository", href: "https://github.com/GetRaider/idea-monorepo" },
+      { label: "framework.md", href: "https://github.com/GetRaider/idea-monorepo/blob/main/docs/framework.md" },
+    ],
+    stack: ["TypeScript", "pnpm", "Turborepo", "Next.js", "NestJS", "Electron", "Expo"],
+    details: [
+      {
+        title: "Agentic Development Framework",
+        body: "12 steps from triage to release, each with an owner, a skill, an output file and a gate. Rules, skills and hooks have one source of truth and are generated for Claude Code, Cursor and Zed.",
+      },
+    ],
+  },
+  {
+    slug: "multi-automation-tests",
+    name: "multi-automation-tests",
+    tagline: "Multi-app test automation framework for UI and API tests",
+    status: "Public repository",
+    tier: "workflow",
+    why: "One Playwright and TypeScript framework that tests several apps, UI and API, with smoke and regression workflows that product repositories call from their own CI. Testing is part of how I build, so it follows the same agentic workflow.",
+    links: [
+      { label: "GitHub repository", href: "https://github.com/GetRaider/multi-automation-tests" },
+      { label: "framework.md", href: "https://github.com/GetRaider/multi-automation-tests/blob/main/docs/framework.md" },
+    ],
+    stack: ["TypeScript", "Playwright", "GitHub Actions", "pnpm"],
+    details: [
+      {
+        title: "Agentic Testing Framework",
+        body: "8 steps from a test plan to a merged spec. A test is done when it passes 5 times in a row and has been seen to fail when its expectation is broken on purpose.",
+      },
+    ],
   },
 ];
 

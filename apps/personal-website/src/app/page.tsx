@@ -35,7 +35,7 @@ export default function HomePage() {
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_45%_at_50%_40%,rgba(11,17,25,0.45),transparent_65%)]" />
         <div className="mx-auto max-w-4xl text-center">
           <Eyebrow className="max-w-full rounded-2xl text-center sm:rounded-full">
-            {profile.status} · {profile.location}
+            {profile.status} · Based in {profile.location}
           </Eyebrow>
           <h1 className="mt-7 text-[clamp(2.75rem,7vw,5.5rem)] font-medium leading-[0.98] tracking-[-0.05em] text-silver">
             {profile.name}
@@ -83,7 +83,11 @@ export default function HomePage() {
               </div>
               <div>
                 <dt className={aboutLabel}>Motivation</dt>
-                <dd className="mt-1.5">{about.motivation}</dd>
+                <dd className="mt-1.5 space-y-3">
+                  {about.motivation.map((paragraph) => (
+                    <p key={paragraph}>{paragraph}</p>
+                  ))}
+                </dd>
               </div>
               <div>
                 <dt className={aboutLabel}>Stack</dt>
@@ -102,8 +106,8 @@ export default function HomePage() {
                 </dd>
               </div>
               <div>
-                <dt className={aboutLabel}>Domains</dt>
-                <dd className="mt-1.5">{about.domains.join(", ")}.</dd>
+                <dt className={aboutLabel}>Industries</dt>
+                <dd className="mt-1.5">{about.industries.join(", ")}.</dd>
               </div>
             </dl>
           </Reveal>
@@ -155,7 +159,7 @@ export default function HomePage() {
                 id="products-title"
                 eyebrow="Products"
                 title="What I'm building."
-                lead="Each one started as a problem of my own. I build it for myself first, then for people who have the same problem."
+                lead="Each one started as a problem of my own — I'm patient zero. I build it for myself first, then for people who have the same problem."
                 align="left"
               />
               <ArrowLink href="/products">All products</ArrowLink>

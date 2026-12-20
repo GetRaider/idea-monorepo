@@ -18,7 +18,7 @@ export const approach = {
       },
     },
     {
-      title: "Align people before writing code",
+      title: "Align people before implementing a solution",
       body: "Most rework starts as a disagreement nobody wrote down. I put the decision, the trade-offs and the acceptance criteria in writing before the build starts.",
       example: {
         source: "Corva AI",
@@ -57,6 +57,7 @@ export const approach = {
     frameworks: [
       {
         name: "Agentic Development Framework",
+        productSlug: "idea-monorepo",
         summary: "How I take work from an idea to released code with any chat AI and any coding agent.",
         status: "v0.5, in use across my product monorepo",
         points: [
@@ -68,7 +69,8 @@ export const approach = {
       },
       {
         name: "Agentic Testing Framework",
-        summary: "The same approach applied to test automation: Playwright and TypeScript UI and API tests for several apps, from a test plan to a merged spec.",
+        productSlug: "multi-automation-tests",
+        summary: "A multi-app test automation framework for UI and API tests with Playwright and TypeScript. New tests go from a test plan to a merged spec with the same agentic workflow.",
         status: "v0, adapted from the development framework",
         points: [
           "8 steps: triage, test plan with cases, implementation, agent verification, agent review, human verification, human review and a run in its suite.",
@@ -87,6 +89,8 @@ export const approach = {
 
 export type Framework = {
   name: string;
+  /** Product entry whose links (repository, framework doc) the card shows. */
+  productSlug: string;
   summary: string;
   status: string;
   points: string[];

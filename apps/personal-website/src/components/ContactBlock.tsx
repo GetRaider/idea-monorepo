@@ -13,7 +13,9 @@ export function ContactBlock({ headingId }: { headingId: string }) {
           <h2 id={headingId} className="mt-3 text-2xl font-medium tracking-tight text-cream sm:text-3xl">
             {profile.lookingFor}
           </h2>
-          <p className="mt-2 text-sm text-mist">{profile.location}</p>
+          <p className="mt-2 text-sm text-mist">
+            Based in {profile.location}, open to {profile.workPreference}.
+          </p>
         </div>
         <ContactLinks className="lg:shrink-0 lg:flex-nowrap lg:justify-end" />
       </div>

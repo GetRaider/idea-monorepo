@@ -8,18 +8,20 @@ export type MetricRef = {
   label: string;
 };
 
+const roles = ["Product Engineer", "Product Manager", "Product Lead"];
+
 export const profile = {
   name: "Andrew Polovets",
   title: "Product Builder",
   oneLiner:
-    "Product builder with 7 years of experience shipping data-intensive, real-time platforms at the intersection of product, data and engineering. I turn ambiguous problems into solutions that scale, and leave users' workflows and the team's delivery faster than I found them.",
+    "My best work sits between product thinking and engineering execution: finding the problem worth solving, then shipping the solution myself.",
   status: "Open to product roles",
   location: "Remote, worldwide",
   about: {
     summary:
-      "At Mento I work on the core transaction flows of a multi-currency platform: I find where users drop off and ship the fixes, and with the CPO I co-led its first airdrop campaign and pushed through a full redesign. At Corva AI I built AI tools on top of real-time drilling data and set the RFC and delivery standards that engineering and product adopted. At Spherity I worked across the frontend and backend of a digital identity platform and made it faster and easier to debug.",
+      "7 years of experience shipping data-intensive, real-time platforms at the intersection of product, data and engineering. I turn ambiguous problems into solutions that scale, and leave users' workflows and the team's delivery faster than I found them.",
     motivation:
-      "I'm a hands-on product builder: I take an idea from the first sketch to production myself. What I enjoy most is the work around the build: talking to users and customers, digging into research, aligning people whose interests pull in different directions, and deciding what is worth building at all.",
+      "I'm a hands-on product builder: I take an idea from the first sketch to production myself. However, what I enjoy most is the work around the build: talking to users and customers, digging into research, aligning people whose interests pull in different directions, and deciding what is worth building at all. I spend more time on research and positioning and less on implementation, because a well-understood problem is much faster to build than a guessed one. That is why I'm moving toward product roles: still hands-on, with ownership of the product decisions too. I'm driven by the idea that communication is the key.",
     stack: [
       "TypeScript",
       "JavaScript",
@@ -66,7 +68,8 @@ export const profile = {
       label: "fewer production incidents (~8–10 → ~3–4/month) after establishing pre-release gates with automated regression and smoke tests across 15 teams",
     },
   ] satisfies MetricRef[],
-  lookingFor: "Product Engineer, Product Manager or Product Lead roles.",
+  roles,
+  lookingFor: `${new Intl.ListFormat("en", { type: "disjunction" }).format(roles)} roles.`,
   contact: {
     /** Set NEXT_PUBLIC_PERSONAL_WEBSITE_CONTACT_EMAIL; the email row is hidden while it is empty. */
     email: process.env.NEXT_PUBLIC_PERSONAL_WEBSITE_CONTACT_EMAIL ?? "",

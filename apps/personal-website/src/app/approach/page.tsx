@@ -49,6 +49,24 @@ export default function ApproachPage() {
           </p>
         </Reveal>
 
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          {approach.ai.frameworks.map((framework, index) => (
+            <Reveal key={framework.name} delay={index * 60} className={`${card} flex flex-col p-6 sm:p-8`}>
+              <p className={monoLabel}>{framework.status}</p>
+              <h3 className="mt-3 text-lg font-semibold tracking-tight text-cream sm:text-xl">{framework.name}</h3>
+              <p className="mt-2 text-[15px] leading-relaxed text-cream/90">{framework.summary}</p>
+              <ul className="mt-5 space-y-3 border-t border-white/[0.08] pt-4">
+                {framework.points.map((point) => (
+                  <li key={point} className="flex gap-3 text-sm leading-relaxed text-mist">
+                    <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-ember" />
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            </Reveal>
+          ))}
+        </div>
+
         <Reveal className="mt-14">
           <h2 className="text-3xl font-medium tracking-tight text-silver sm:text-4xl">{approach.heading.title}</h2>
           <p className="mt-4 max-w-2xl text-base leading-relaxed text-cream/90 sm:text-lg">{approach.heading.body}</p>

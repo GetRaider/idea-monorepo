@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { CompanyMarquee } from "@/components/CompanyMarquee";
 import { ContactLinks } from "@/components/ContactLinks";
+import { OpenToRolesToast } from "@/components/OpenToRolesToast";
 import { OrbitField } from "@/components/OrbitField";
 import { FeaturedProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
@@ -28,6 +29,7 @@ export default function HomePage() {
 
   return (
     <>
+      <OpenToRolesToast />
       <section className="relative isolate overflow-hidden px-5 pb-10 pt-20 sm:pb-16 sm:pt-28">
         <OrbitField className="-z-20 [mask-image:linear-gradient(to_bottom,#000_60%,transparent)]" />
         <div className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(ellipse_60%_45%_at_50%_40%,rgba(11,17,25,0.45),transparent_65%)]" />

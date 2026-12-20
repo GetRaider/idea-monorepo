@@ -29,7 +29,7 @@ export const approach = {
       title: "Ship the smallest slice that proves it",
       body: "One thin path through the interface, the API and the data, shipped and checked, then widened. Non-goals get written down as carefully as goals.",
       example: {
-        source: "Take & Do",
+        source: "Todex",
         text: "Non-goals were set at the start: not an enterprise calendar and not a general-purpose wiki. That kept the first version focused on linking tasks, events and docs.",
       },
     },
@@ -52,11 +52,42 @@ export const approach = {
   ] satisfies ApproachStep[],
   ai: {
     title: "Building with AI agents",
-    body: "I build my own products with AI coding agents and run them like a team that needs clear inputs: research, a PRD and a spec before any code, short reusable rules and skills instead of long prompts, one narrow task per run, and review whose depth matches the risk of the change.",
+    body: "I build my own products with AI coding agents and run them like a team that needs clear inputs: research, a PRD and a spec before building any solution, short reusable rules and skills instead of long prompts, one narrow task per run, and review whose depth matches the risk of the change.",
     proofSlug: "todex",
+    frameworks: [
+      {
+        name: "Agentic Development Framework",
+        summary: "How I take work from an idea to released code with any chat AI and any coding agent.",
+        status: "v0.5, in use across my product monorepo",
+        points: [
+          "12 steps from triage to release: research, PRD, system design, UX design, tech spec, implementation, verification, review. Each step has an owner, a skill, an output file and a gate.",
+          "Files are the interface between tools: any chat AI can research and any coding agent can implement, as long as the handoff is a document in the agreed format.",
+          "I decide at the gates, agents do the rest: one slice per session with fresh context, and done means verified, not \"the code looks complete\".",
+          "One source of truth for rules, skills and hooks, generated for Claude Code, Cursor and Zed, plus ADRs so agents don't \"fix\" decisions that were made on purpose.",
+        ],
+      },
+      {
+        name: "Agentic Testing Framework",
+        summary: "The same approach applied to test automation: Playwright and TypeScript UI and API tests for several apps, from a test plan to a merged spec.",
+        status: "v0, adapted from the development framework",
+        points: [
+          "8 steps: triage, test plan with cases, implementation, agent verification, agent review, human verification, human review and a run in its suite.",
+          "A green run is not proof: a test is done when it passes 5 times in a row and has been seen to fail when its expectation is broken on purpose.",
+          "Agents run test cases by hand in the real app, write a report for every run and can send results to a test management system.",
+          "Smoke and regression workflows that product repositories call from their own CI.",
+        ],
+      },
+    ] satisfies Framework[],
   },
   heading: {
     title: "Where I'm heading",
     body: "Roles where I own an outcome end to end: close to the users, to the people who make the decisions and to the business that pays for it.",
   },
+};
+
+export type Framework = {
+  name: string;
+  summary: string;
+  status: string;
+  points: string[];
 };

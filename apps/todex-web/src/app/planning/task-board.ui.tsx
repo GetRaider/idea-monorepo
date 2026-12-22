@@ -149,6 +149,7 @@ export function TextMenu({
   ariaLabel,
   options,
   onSelect,
+  onCloseAutoFocus,
   className,
 }: {
   label?: string;
@@ -156,6 +157,7 @@ export function TextMenu({
   ariaLabel: string;
   options: ReadonlyArray<{ value: string; label: string }>;
   onSelect: (value: string) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   className?: string;
 }) {
   return (
@@ -177,6 +179,7 @@ export function TextMenu({
       <DropdownMenuContent
         align="start"
         onClick={(event) => event.stopPropagation()}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         {options.map((option) => (
           <DropdownMenuItem
@@ -428,11 +431,13 @@ export function PriorityGlyph({ priority }: { priority: Task["priority"] }) {
 export function PriorityMenu({
   priority,
   onSelect,
+  onCloseAutoFocus,
   trigger = <PriorityGlyph priority={priority} />,
   className = "px-0.5",
 }: {
   priority: Task["priority"];
   onSelect: (priority: Task["priority"]) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   trigger?: ReactNode;
   className?: string;
 }) {
@@ -443,6 +448,7 @@ export function PriorityMenu({
       trigger={trigger}
       options={PRIORITY_MENU_OPTIONS}
       onSelect={(value) => onSelect(value as Task["priority"])}
+      onCloseAutoFocus={onCloseAutoFocus}
     />
   );
 }

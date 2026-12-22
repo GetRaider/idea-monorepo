@@ -410,7 +410,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       invalidateTasks();
       toast.success(`Task "${task.summary}" created`);
     },
-    onError: () => toast.error("Could not create task"),
+    onError: (_error, input) =>
+      toast.error(`Could not create "${input.summary}"`),
   });
 
   const updateTask = useMutation({
@@ -669,7 +670,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         await removeBoard.mutateAsync(spaceId);
       },
       createTask: (summary, parentTaskId, draft) =>
-        createTask.mutate({ summary, parentTaskId, ...draft }),
+        createTask.mutateAsync({ summary, parentTaskId, ...draft }).then(
+          () => true,
+          () => false,
+        ),
       updateTask: (taskId, body, options) =>
         updateTask.mutateAsync({ taskId, body, optimistic: options?.quiet }),
       updateTaskStatus: (taskId, status) => {
@@ -897,11 +901,12 @@ interface TasksContextValue {
     ) => Promise<Space>;
     updateBoard: (spaceId: string, body: UpdateSpaceBody) => Promise<Space>;
     removeBoard: (spaceId: string) => Promise<void>;
+    /** Resolves to false when the request failed; the error is already shown. */
     createTask: (
       summary: string,
       parentTaskId: string | null,
       draft: TaskCreateDraft,
-    ) => void;
+    ) => Promise<boolean>;
     updateTask: (
       taskId: string,
       body: TaskPatch,

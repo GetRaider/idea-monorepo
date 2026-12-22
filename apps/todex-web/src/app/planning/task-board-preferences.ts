@@ -1,18 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { TaskStatus } from "@repo/api/todex";
+import type { Task } from "@repo/api/todex";
 
 import {
   DEFAULT_TASK_FILTERS,
   isTaskFilters,
   type TaskFilters,
 } from "./task-filters";
-import { DEFAULT_LIST_SORT, type ListSortState } from "./task-helpers";
+import {
+  DEFAULT_LIST_SORT,
+  isClosedStatus,
+  type ListSortState,
+} from "./task-helpers";
 
 export const BOARD_VIEW_MODE_STORAGE_KEY = "todex:board-view-mode:v1";
 export const BOARD_LIST_SORT_STORAGE_KEY = "todex:board-list-sort:v1";
 export const BOARD_FILTERS_STORAGE_KEY = "todex:board-filters:v1";
 export const BOARD_LIST_GROUP_STORAGE_KEY = "todex:board-list-group:v1";
+export const BOARD_COLLAPSED_COLUMNS_STORAGE_KEY =
+  "todex:board-collapsed-columns:v1";
 export const SCHEDULE_COLLAPSED_BOARDS_STORAGE_KEY =
   "todex:schedule-collapsed-boards:v1";
 export const SCHEDULE_HIDDEN_COUNTERS_STORAGE_KEY =
@@ -22,6 +30,10 @@ export const SCHEDULE_COUNTERS_COLLAPSED_STORAGE_KEY =
 
 export const DEFAULT_BOARD_VIEW_MODE: BoardViewMode = "kanban";
 export const DEFAULT_TASK_GROUP_BY: TaskGroupBy = "status";
+export const DEFAULT_COLLAPSED_COLUMNS: Task["status"][] = [
+  TaskStatus.DONE,
+  TaskStatus.CANCELLED,
+];
 
 export function readJsonObject(storageKey: string): Record<string, unknown> {
   try {
@@ -82,6 +94,15 @@ export function readBoardViewMode(contextKey: string): BoardViewMode {
 export function readTaskGroupBy(contextKey: string): TaskGroupBy {
   const stored = readJsonObject(BOARD_LIST_GROUP_STORAGE_KEY)[contextKey];
   return isTaskGroupBy(stored) ? stored : DEFAULT_TASK_GROUP_BY;
+}
+
+/** Only Done and Cancelled collapse. */
+export function readCollapsedColumns(contextKey: string): Task["status"][] {
+  const stored = readJsonObject(BOARD_COLLAPSED_COLUMNS_STORAGE_KEY)[
+    contextKey
+  ];
+  if (!Array.isArray(stored)) return DEFAULT_COLLAPSED_COLUMNS;
+  return stored.filter(isClosedStatus);
 }
 
 export function readTaskFilters(contextKey: string): TaskFilters {
@@ -220,6 +241,9 @@ export function useSpacePreferences(contextKey: string | null) {
     useState<ListSortState>(DEFAULT_LIST_SORT);
   const [filters, setFiltersState] =
     useState<TaskFilters>(DEFAULT_TASK_FILTERS);
+  const [collapsedColumns, setCollapsedColumns] = useState<Task["status"][]>(
+    DEFAULT_COLLAPSED_COLUMNS,
+  );
 
   useEffect(() => {
     if (!contextKey) return;
@@ -227,6 +251,7 @@ export function useSpacePreferences(contextKey: string | null) {
     setGroupByState(readTaskGroupBy(contextKey));
     setListSortState(readBoardListSort(contextKey));
     setFiltersState(readTaskFilters(contextKey));
+    setCollapsedColumns(readCollapsedColumns(contextKey));
   }, [contextKey]);
 
   const setViewMode = useCallback(
@@ -261,15 +286,28 @@ export function useSpacePreferences(contextKey: string | null) {
     [contextKey],
   );
 
+  const toggleColumnCollapsed = useCallback(
+    (status: Task["status"]) => {
+      const next = collapsedColumns.includes(status)
+        ? collapsedColumns.filter((item) => item !== status)
+        : [...collapsedColumns, status];
+      setCollapsedColumns(next);
+      writeContextValue(BOARD_COLLAPSED_COLUMNS_STORAGE_KEY, contextKey, next);
+    },
+    [collapsedColumns, contextKey],
+  );
+
   return {
     viewMode,
     groupBy,
     listSort,
     filters,
+    collapsedColumns,
     setViewMode,
     setGroupBy,
     setListSort,
     setFilters,
+    toggleColumnCollapsed,
   };
 }
 

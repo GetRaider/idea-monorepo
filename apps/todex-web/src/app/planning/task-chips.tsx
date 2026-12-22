@@ -58,15 +58,18 @@ export function TaskDateChips({ task }: { task: Task }) {
 export function TaskPriorityChip({
   priority,
   onSelect,
+  onCloseAutoFocus,
 }: {
   priority: Task["priority"];
   onSelect: (priority: Task["priority"]) => void;
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   return (
     <InlineControl>
       <PriorityMenu
         priority={priority}
         onSelect={onSelect}
+        onCloseAutoFocus={onCloseAutoFocus}
         className="inline-flex h-[22px] items-center gap-1.5 rounded-[7px] border border-white/[0.08] bg-white/[0.04] px-2 py-0 font-medium text-[#d6d6da] hover:border-[#3a3a40] hover:bg-white/[0.04]"
         trigger={
           <>
@@ -85,9 +88,13 @@ export function TaskPriorityChip({
 export function TaskEstimateChip({
   estimation,
   onSelect,
+  onCloseAutoFocus,
+  appearance = "inline",
 }: {
   estimation: number;
   onSelect: (estimation: number) => void;
+  onCloseAutoFocus?: (event: Event) => void;
+  appearance?: "inline" | "outline";
 }) {
   const saved = formatEstimation(estimation);
   const [draft, setDraft] = useState<string | null>(null);
@@ -101,10 +108,11 @@ export function TaskEstimateChip({
   return (
     <InlineControl>
       <EstimatePicker
-        appearance="inline"
+        appearance={appearance}
         value={draft ?? saved}
         onChange={setDraft}
         onCommit={commit}
+        onCloseAutoFocus={onCloseAutoFocus}
       />
     </InlineControl>
   );

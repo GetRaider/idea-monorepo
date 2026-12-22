@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
+  BOARD_COLLAPSED_COLUMNS_STORAGE_KEY,
   BOARD_FILTERS_STORAGE_KEY,
   BOARD_LIST_GROUP_STORAGE_KEY,
   BOARD_LIST_SORT_STORAGE_KEY,
@@ -11,6 +12,7 @@ import {
   readBoardListSort,
   readBoardViewMode,
   readCollapsedBoardIds,
+  readCollapsedColumns,
   readHiddenScheduleCounterIds,
   readScheduleCountersCollapsed,
   readTaskFilters,
@@ -74,6 +76,16 @@ describe("task board preferences", () => {
       field: "due",
       direction: "desc",
     });
+  });
+
+  it("collapses closed columns by default", () => {
+    expect(readCollapsedColumns("board-1")).toEqual(["done", "cancelled"]);
+    writeJsonObject(BOARD_COLLAPSED_COLUMNS_STORAGE_KEY, {
+      "board-1": [],
+      "board-2": ["done", "todo", 1],
+    });
+    expect(readCollapsedColumns("board-1")).toEqual([]);
+    expect(readCollapsedColumns("board-2")).toEqual(["done"]);
   });
 
   it("ignores invalid stored filters", () => {

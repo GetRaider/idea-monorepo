@@ -24,6 +24,12 @@ import {
   toolbarButtonClassName,
 } from "../calendar/calendar-toolbar-button";
 import { useBoardPreferences } from "./board-preferences-provider";
+import {
+  MenuDateField,
+  MenuOption,
+  MenuSeparator,
+  MenuTitle,
+} from "./menu-option";
 import type { TaskGroupBy } from "./task-board-preferences";
 import { PRIORITY_DOT } from "./task-chips";
 import {
@@ -92,21 +98,16 @@ function ScheduleFilterMenu() {
         />
       ))}
       <MenuSeparator />
-      <label className="flex h-9 items-center gap-2 px-2 text-sm text-muted-foreground">
-        Date
-        <input
-          type="date"
-          className="ml-auto h-7 rounded-md border border-border bg-transparent px-2 text-sm text-foreground outline-none [color-scheme:dark] focus-visible:ring-2 focus-visible:ring-white/30"
-          value={schedule.kind === "date" ? schedule.date : ""}
-          onChange={(event) => {
-            const date = event.target.value;
-            setFilters({
-              ...filters,
-              schedule: date ? { kind: "date", date } : { kind: "any" },
-            });
-          }}
-        />
-      </label>
+      <MenuDateField
+        label="Date"
+        value={schedule.kind === "date" ? schedule.date : ""}
+        onChange={(date) =>
+          setFilters({
+            ...filters,
+            schedule: date ? { kind: "date", date } : { kind: "any" },
+          })
+        }
+      />
     </ToolbarMenu>
   );
 }
@@ -302,30 +303,10 @@ function ToolbarMenu({
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" aria-label={title} className="w-60 p-1">
-        <p className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">
-          {title}
-        </p>
+        <MenuTitle>{title}</MenuTitle>
         {children}
       </PopoverContent>
     </Popover>
-  );
-}
-
-function MenuOption({ label, selected, onSelect }: MenuOptionProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      className="flex h-8 w-full items-center rounded-md px-2 text-left text-sm outline-none hover:bg-accent focus-visible:bg-accent"
-      onClick={onSelect}
-    >
-      {label}
-      {selected ? (
-        <span aria-hidden className="ml-auto text-[#8fe0a8]">
-          ✓
-        </span>
-      ) : null}
-    </button>
   );
 }
 
@@ -336,10 +317,6 @@ function FilterOption({ checked, onToggle, children }: FilterOptionProps) {
       {children}
     </label>
   );
-}
-
-function MenuSeparator() {
-  return <div className="-mx-1 my-1 h-px bg-border" />;
 }
 
 function scheduleFilterLabel(schedule: TaskScheduleFilter): string {
@@ -416,12 +393,6 @@ interface ToolbarMenuProps {
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
   children: ReactNode;
-}
-
-interface MenuOptionProps {
-  label: string;
-  selected: boolean;
-  onSelect: () => void;
 }
 
 interface FilterOptionProps {

@@ -23,6 +23,8 @@ const ESTIMATE_TRIGGER: Record<EstimateAppearance, string> = {
     "inline-flex h-8 items-center bg-transparent text-sm hover:text-foreground",
   inline:
     "inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-[7px] text-xs tabular-nums text-muted-foreground hover:bg-[#1b1b1e] hover:text-foreground hover:ring-1 hover:ring-[#3a3a40]",
+  outline:
+    "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-white/[0.04] px-2 text-xs tabular-nums text-[#e6e6e9] hover:border-[#45454c] hover:text-white",
 };
 
 export function DatePicker({
@@ -99,6 +101,7 @@ export function EstimatePicker({
   value,
   onChange,
   onCommit,
+  onCloseAutoFocus,
   appearance = "chip",
 }: EstimatePickerProps) {
   const [open, setOpen] = useState(false);
@@ -124,13 +127,14 @@ export function EstimatePicker({
         <button
           type="button"
           aria-label={
-            appearance === "inline"
+            appearance === "inline" || appearance === "outline"
               ? `Estimate: ${value.trim() || "none"}`
               : undefined
           }
           className={cn(
             ESTIMATE_TRIGGER[appearance],
             appearance !== "inline" &&
+              appearance !== "outline" &&
               (value.trim() ? "text-foreground" : "text-muted-foreground"),
           )}
         >
@@ -138,7 +142,11 @@ export function EstimatePicker({
           {value.trim() || "Estimation"}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-56 p-3" align="start">
+      <PopoverContent
+        className="w-56 p-3"
+        align="start"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <div className="grid grid-cols-3 gap-1">
           {ESTIMATE_PRESETS.map((preset) => (
             <Button
@@ -244,7 +252,8 @@ interface EstimatePickerProps {
   value: string;
   onChange: (value: string) => void;
   onCommit?: (value: string) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   appearance?: EstimateAppearance;
 }
 
-type EstimateAppearance = "chip" | "plain" | "inline";
+type EstimateAppearance = "chip" | "plain" | "inline" | "outline";

@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -34,7 +35,7 @@ import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
-import { BoardIcon, ChevronIcon, RowsIcon } from "@components/icons";
+import { BoardIcon, ChevronIcon, PlayIcon, RowsIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -62,7 +63,6 @@ import {
 } from "./task-board-preferences";
 import { ScheduleBoards } from "./schedule-boards";
 import { BoardAxes, StageNameProvider, useBoardAxes } from "./board-axes";
-import { TaskComposer, type TaskComposerValues } from "./task-composer";
 import { EpicRows } from "./epic-row";
 import { TaskKanban } from "./task-kanban";
 import {
@@ -70,6 +70,7 @@ import {
   filterTaskGroups,
   hasActiveTaskFilters,
 } from "./task-filters";
+import { TaskQuickAdd } from "./task-quick-add";
 import { TaskRow } from "./task-row";
 import { TaskToolbar } from "./task-toolbar";
 import {
@@ -78,8 +79,6 @@ import {
   statusAfterDoneToggle,
   columnsWithEpics,
   filterStatusGroups,
-  isoToDateInput,
-  localDayScheduleQuery,
   openTaskCountBySection,
   scheduleBoards,
   sortGroupsByListSort,
@@ -119,8 +118,6 @@ export function TaskList() {
   const updateEpic = useUpdateEpic();
   const [showEpics, setShowEpics] = useState(true);
   const [showTasks, setShowTasks] = useState(true);
-  const [isComposerOpen, setIsComposerOpen] = useState(false);
-  const [composerBoardId, setComposerBoardId] = useState<string | null>(null);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [areaFilter, setAreaFilter] = useState<string | null>(null);
   const boardDetail = useBoardAxes(
@@ -247,18 +244,12 @@ export function TaskList() {
         ? "Today"
         : "Tomorrow"
       : (selectedBoard?.name ?? "Select a space");
-  const scheduleDayInput =
-    view.kind === "schedule"
-      ? isoToDateInput(
-          localDayScheduleQuery(view.schedule === "today" ? 0 : 1).scheduleFrom,
-        )
-      : "";
-
   const reorderEnabled =
     (view.kind === "board" || view.kind === "schedule") &&
     !search.trim() &&
     !listSort.enabled &&
     !filtersActive;
+  const showEmptyHint = !filtersActive && !search.trim();
   const activeTask = tasks.find((task) => task.id === activeTaskId) ?? null;
   const draggingEpicId = activeTaskId?.startsWith("epic:")
     ? activeTaskId.slice("epic:".length)
@@ -327,44 +318,27 @@ export function TaskList() {
     setAreaFilter(null);
   }, [selectedBoard?.id]);
 
-  useEffect(() => {
-    if (!isComposerOpen && !composerBoardId) return;
+  function focusQuickAdd() {
     createInputRef.current?.focus();
-  }, [composerBoardId, createInputRef, isComposerOpen, viewMode]);
-
-  function openComposer() {
-    setIsComposerOpen(true);
   }
 
-  function closeComposer() {
-    setIsComposerOpen(false);
-    setComposerBoardId(null);
-  }
-
-  function submitComposer(values: TaskComposerValues, spaceId?: string) {
-    createTask(values.summary, null, {
-      status: values.status,
-      priority: values.priority,
-      estimation: values.estimation,
-      spaceId: spaceId ?? values.spaceId ?? undefined,
-      sectionId: selectedAreaId ?? undefined,
-      scheduleDate: values.scheduleDate,
-      dueDate: values.dueDate,
-    });
-    closeComposer();
-  }
-
-  function fastCreateFor(spaceId: string) {
-    return {
-      isOpen: composerBoardId === spaceId,
-      titleRef: composerBoardId === spaceId ? createInputRef : undefined,
-      defaultBoardId: spaceId,
-      defaultScheduleDate: scheduleDayInput,
-      onOpen: () => setComposerBoardId(spaceId),
-      onClose: () =>
-        setComposerBoardId((current) => (current === spaceId ? null : current)),
-      onCreate: (values: TaskComposerValues) => submitComposer(values, spaceId),
-    };
+  function renderQuickAdd(quickAddSpaceId?: string, isFirst = true) {
+    return (
+      <TaskQuickAdd
+        key={quickAddSpaceId}
+        target={STATUS_LABEL[TaskStatus.TODO]}
+        layout={viewMode === "kanban" ? "card" : "row"}
+        defaultWhen={view.kind === "schedule" ? view.schedule : undefined}
+        inputRef={isFirst ? createInputRef : undefined}
+        onCreate={({ summary, ...draft }) =>
+          createTask(summary, null, {
+            ...draft,
+            spaceId: quickAddSpaceId,
+            sectionId: selectedAreaId ?? undefined,
+          })
+        }
+      />
+    );
   }
 
   function createSubtask(parentTaskId: string) {
@@ -387,8 +361,12 @@ export function TaskList() {
           sections={scheduleSections}
           collapsedBoardIds={collapsedBoardIds}
           onToggleBoard={toggleBoardCollapsed}
-          renderBoard={(section) =>
-            viewMode === "kanban" ? (
+          renderBoard={(section) => {
+            const quickAdd = renderQuickAdd(
+              section.board.id,
+              section.board.id === scheduleSections[0]?.board.id,
+            );
+            return viewMode === "kanban" ? (
               <TaskKanban
                 groups={section.groups}
                 spaceNameById={spaceNameById}
@@ -396,7 +374,8 @@ export function TaskList() {
                 reorderEnabled={reorderEnabled}
                 spaceId={section.board.id}
                 layout="stack"
-                fastCreate={fastCreateFor(section.board.id)}
+                quickAdd={quickAdd}
+                showEmptyHint={showEmptyHint}
               />
             ) : (
               <div className="flex flex-col gap-3">
@@ -407,14 +386,15 @@ export function TaskList() {
                   spaceNameById={spaceNameById}
                   showBoardName={false}
                   spaceId={section.board.id}
-                  fastCreate={fastCreateFor(section.board.id)}
+                  quickAdd={quickAdd}
+                  showEmptyHint={showEmptyHint}
                   onToggleDone={toggleDone}
                   onCreateSubtask={createSubtask}
                   reorderEnabled={reorderEnabled}
                 />
               </div>
-            )
-          }
+            );
+          }}
         />
       );
     }
@@ -429,17 +409,8 @@ export function TaskList() {
           spaceNameById={spaceNameById}
           showBoardName={false}
           reorderEnabled={reorderEnabled}
-          fastCreate={
-            isBoard
-              ? {
-                  isOpen: isComposerOpen,
-                  titleRef: createInputRef,
-                  onOpen: openComposer,
-                  onClose: closeComposer,
-                  onCreate: submitComposer,
-                }
-              : undefined
-          }
+          quickAdd={isBoard ? renderQuickAdd(selectedBoard?.id) : undefined}
+          showEmptyHint={showEmptyHint}
         />
       );
     }
@@ -455,17 +426,8 @@ export function TaskList() {
           spaceNameById={spaceNameById}
           showBoardName={false}
           spaceId={selectedBoard?.id}
-          fastCreate={
-            isBoard
-              ? {
-                  isOpen: isComposerOpen,
-                  titleRef: createInputRef,
-                  onOpen: openComposer,
-                  onClose: closeComposer,
-                  onCreate: submitComposer,
-                }
-              : undefined
-          }
+          quickAdd={isBoard ? renderQuickAdd(selectedBoard?.id) : undefined}
+          showEmptyHint={showEmptyHint}
           onToggleDone={toggleDone}
           onCreateSubtask={createSubtask}
           reorderEnabled={reorderEnabled}
@@ -523,7 +485,7 @@ export function TaskList() {
             actions={
               <>
                 {viewControls}
-                <NewButton onClick={openComposer} disabled={!createBoardId}>
+                <NewButton onClick={focusQuickAdd} disabled={!createBoardId}>
                   New task
                 </NewButton>
               </>
@@ -555,7 +517,9 @@ export function TaskList() {
                       />
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end">
-                      <DropdownMenuItem onSelect={openComposer}>
+                      <DropdownMenuItem
+                        onSelect={() => setTimeout(focusQuickAdd)}
+                      >
                         Task
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -578,9 +542,9 @@ export function TaskList() {
                       const nextSpaceId = scheduleSections[0]?.board.id;
                       if (!nextSpaceId) return;
                       if (collapsedBoardIds.has(nextSpaceId)) {
-                        toggleBoardCollapsed(nextSpaceId);
+                        flushSync(() => toggleBoardCollapsed(nextSpaceId));
                       }
-                      setComposerBoardId(nextSpaceId);
+                      focusQuickAdd();
                     }}
                     disabled={!createBoardId}
                   />
@@ -674,7 +638,8 @@ function ListSections({
   spaceNameById,
   showBoardName,
   spaceId,
-  fastCreate,
+  quickAdd,
+  showEmptyHint,
   onToggleDone,
   onCreateSubtask,
   reorderEnabled,
@@ -691,7 +656,8 @@ function ListSections({
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   spaceId?: string;
-  fastCreate?: ListFastCreate;
+  quickAdd?: ReactNode;
+  showEmptyHint: boolean;
   onToggleDone: (task: NestedTask) => void;
   onCreateSubtask: (parentTaskId: string) => void;
   reorderEnabled: boolean;
@@ -747,9 +713,8 @@ function ListSections({
           spaceNameById={spaceNameById}
           showBoardName={showBoardName}
           spaceId={spaceId}
-          fastCreate={
-            section.status === TaskStatus.TODO ? fastCreate : undefined
-          }
+          quickAdd={section.status === TaskStatus.TODO ? quickAdd : undefined}
+          showEmptyHint={showEmptyHint}
           onToggleDone={onToggleDone}
           onCreateSubtask={onCreateSubtask}
           reorderEnabled={reorderEnabled && section.combined !== "closed"}
@@ -771,7 +736,8 @@ function ListSection({
   spaceNameById,
   showBoardName,
   spaceId,
-  fastCreate,
+  quickAdd,
+  showEmptyHint,
   onToggleDone,
   onCreateSubtask,
   reorderEnabled,
@@ -787,13 +753,23 @@ function ListSection({
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   spaceId?: string;
-  fastCreate?: ListFastCreate;
+  quickAdd?: ReactNode;
+  showEmptyHint: boolean;
   onToggleDone: (task: NestedTask) => void;
   onCreateSubtask: (parentTaskId: string) => void;
   reorderEnabled: boolean;
   combined?: CombinedSection;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const emptyHint =
+    showEmptyHint && status === TaskStatus.IN_PROGRESS ? (
+      <p className="flex min-h-12 items-center gap-2.5 px-2 text-[13px] text-[#6f6f76]">
+        <PlayIcon size={14} className="shrink-0 text-[#ffd60a]/60" />
+        Nothing in progress. Start a task in Execution or change its status.
+      </p>
+    ) : (
+      <p className="px-8 py-2 text-sm text-muted-foreground">No tasks</p>
+    );
   const sectionHeader = (
     <>
       <ChevronIcon
@@ -831,20 +807,7 @@ function ListSection({
             {trigger}
           </BoardDropZone>
         )}
-        {fastCreate ? (
-          <div className="mb-2 px-1">
-            <TaskComposer
-              titleRef={fastCreate.titleRef}
-              defaultBoardId={fastCreate.defaultBoardId}
-              defaultScheduleDate={fastCreate.defaultScheduleDate}
-              open={fastCreate.isOpen}
-              onOpenChange={(next) =>
-                next ? fastCreate.onOpen() : fastCreate.onClose()
-              }
-              onCreate={fastCreate.onCreate}
-            />
-          </div>
-        ) : null}
+        {quickAdd}
         <CollapsibleContent>
           {spaceId && spaceName && epics.length > 0 ? (
             <EpicRows
@@ -864,9 +827,7 @@ function ListSection({
                 combined={combined}
                 compact
               >
-                <p className="px-8 py-2 text-sm text-muted-foreground">
-                  No tasks
-                </p>
+                {emptyHint}
               </BoardDropZone>
             ) : (
               <div>
@@ -917,9 +878,7 @@ function ListSection({
               combined={combined}
               compact
             >
-              <p className="px-8 py-2 text-sm text-muted-foreground">
-                No tasks
-              </p>
+              {emptyHint}
             </BoardDropZone>
           ) : (
             <TaskTree
@@ -1100,14 +1059,4 @@ interface ListSectionConfig {
   status: Task["status"];
   statuses: Task["status"][];
   combined?: CombinedSection;
-}
-
-interface ListFastCreate {
-  isOpen: boolean;
-  titleRef: ComponentProps<"input">["ref"];
-  defaultBoardId?: string;
-  defaultScheduleDate?: string;
-  onOpen: () => void;
-  onClose: () => void;
-  onCreate: (values: TaskComposerValues) => void;
 }

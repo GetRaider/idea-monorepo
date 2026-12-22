@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, use, type ReactNode } from "react";
+import type { Task } from "@repo/api/todex";
 
 import { useTasks } from "./tasks-provider";
 import {
@@ -51,8 +52,10 @@ interface BoardPreferences {
   groupBy: TaskGroupBy;
   listSort: ListSortState;
   filters: TaskFilters;
+  collapsedColumns: Task["status"][];
   setViewMode: (next: BoardViewMode) => void;
   setGroupBy: (next: TaskGroupBy) => void;
   setListSort: (next: ListSortState) => void;
   setFilters: (next: TaskFilters) => void;
+  toggleColumnCollapsed: (status: Task["status"]) => void;
 }

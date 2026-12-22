@@ -281,7 +281,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - a failed create puts the title back.
 - Tests: `task-board-preferences.test.ts`: `collapses closed columns by default`; `task-quick-add.test.ts`: `maps today to a schedule slot`, `maps a date to a due date`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 6: Bulk bar and keyboard
 

@@ -38,6 +38,8 @@ import {
   type TaskRecurrence,
 } from "@repo/api/todex";
 
+import { formatMinuteOfDay, minuteOfDay } from "@lib/time-format";
+
 import { DatePicker } from "../planning/task-pickers";
 import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
 import {
@@ -50,10 +52,17 @@ import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
 import { BesideCardContext, useBesideCard } from "./beside-card";
 import { fitCard } from "./calendar-card-fit";
 import { formatDurationLabel } from "./calendar-datetime";
+import { TimeField } from "./time-field";
 
 /** Borderless control that shows a surface only on hover/focus. */
 export const GHOST_FIELD =
   "h-8 min-w-0 rounded-md bg-transparent px-1.5 text-sm text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
+
+/** As wide as its text where the browser supports it, else enough for "12:30 pm". */
+const TIME_FIELD = cn(
+  GHOST_FIELD,
+  "w-[4.2rem] px-1 text-center tabular-nums supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:[field-sizing:content]",
+);
 
 /** Every right-hand calendar panel: a floating card in the event panel's colours. */
 export const PANEL_ASIDE =
@@ -369,18 +378,22 @@ export function DateTimeValue({
       )}
       {allDay || part === "date" ? null : (
         <span className="inline-flex items-center gap-0.5">
-          <TimeInput
+          <TimeField
             label="Start time"
-            iso={start}
+            minutes={minuteOfDay(new Date(start))}
             disabled={disabled}
-            onChange={(time) => moveStart(date, time)}
+            className={TIME_FIELD}
+            onChange={(minute) =>
+              moveStart(date, formatMinuteOfDay(minute, "24h"))
+            }
           />
           <span className="text-muted-foreground">–</span>
-          <TimeInput
+          <TimeField
             label="End time"
-            iso={end}
+            minutes={minuteOfDay(new Date(end))}
             disabled={disabled}
-            onChange={moveEnd}
+            className={TIME_FIELD}
+            onChange={(minute) => moveEnd(formatMinuteOfDay(minute, "24h"))}
           />
           {showDuration ? (
             <span className="whitespace-nowrap pl-1 text-sm text-muted-foreground">
@@ -421,32 +434,6 @@ export function DatePickerValue({
       onChange={(next) => {
         if (next) onChange(next);
       }}
-    />
-  );
-}
-
-function TimeInput({
-  label,
-  iso,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  iso: string;
-  disabled?: boolean;
-  onChange: (time: string) => void;
-}) {
-  return (
-    <input
-      type="time"
-      aria-label={label}
-      disabled={disabled}
-      value={isoToLocalTimeInput(iso)}
-      className={cn(
-        GHOST_FIELD,
-        "w-[3.4rem] px-1 text-center tabular-nums [&::-webkit-calendar-picker-indicator]:hidden",
-      )}
-      onChange={(event) => onChange(event.target.value)}
     />
   );
 }

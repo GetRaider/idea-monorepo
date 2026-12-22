@@ -1,6 +1,6 @@
 import type { EventContentArg } from "@fullcalendar/core";
 import { cn } from "@repo/ui";
-import { TaskStatus } from "@repo/api/todex";
+import { TaskStatus, type TimeFormat } from "@repo/api/todex";
 
 import { ChevronIcon, LockIcon } from "@components/icons";
 
@@ -10,7 +10,7 @@ import type { CalendarBlock, CalendarMode } from "./calendar-blocks";
 import { formatDurationLabel } from "./calendar-datetime";
 import { overlapStamp } from "./calendar-overlap";
 
-export function CalendarChip({ arg }: { arg: EventContentArg }) {
+export function CalendarChip({ arg, timeFormat }: CalendarChipProps) {
   const block = arg.event.extendedProps as ChipBlock;
   const { start, end, allDay, title } = arg.event;
   if (block.kind === "summary") {
@@ -41,7 +41,7 @@ export function CalendarChip({ arg }: { arg: EventContentArg }) {
           {block.task?.key ? (
             <span className="todex-cal-extra">{block.task.key} · </span>
           ) : null}
-          {formatSliceRange(start, end)}
+          {formatSliceRange(start, end, timeFormat)}
           <span className="todex-cal-extra">
             {chipDetails(block, start, end)}
           </span>
@@ -141,6 +141,11 @@ function chipDetails(block: CalendarBlock, start: Date, end: Date) {
 }
 
 type ChipBlock = CalendarBlock & { hint?: string | null };
+
+interface CalendarChipProps {
+  arg: EventContentArg;
+  timeFormat: TimeFormat;
+}
 
 interface DayHeaderProps {
   date: Date;

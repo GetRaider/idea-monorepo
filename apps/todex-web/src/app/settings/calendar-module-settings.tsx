@@ -6,6 +6,7 @@ import { Checkbox, SpinnerRing } from "@repo/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
+import { TimeFormatControl } from "./time-format-control";
 import {
   USER_PREFERENCES_KEY,
   useUserPreferences,
@@ -47,6 +48,15 @@ export function CalendarModuleSettings() {
           <SpinnerRing className="size-4 border-2" aria-hidden />
         ) : null}
       </label>
+      <div className="mt-4 flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm">Time format</p>
+          <p className="text-xs text-muted-foreground">
+            How times appear in Calendar, Overview and Execution.
+          </p>
+        </div>
+        <TimeFormatControl />
+      </div>
     </section>
   );
 }

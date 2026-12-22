@@ -5,9 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat, Search } from "lucide-react";
 import { Checkbox, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
 
+import { formatTimeOfDay } from "@lib/time-format";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
-import type { CalendarTaskLink } from "@repo/api/todex";
+import { useTimeFormat } from "@lib/use-time-format";
+import type { CalendarTaskLink, TimeFormat } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import {
@@ -32,6 +34,7 @@ export function TaskEventsPicker({
   disabled?: boolean;
 }) {
   const queryClient = useQueryClient();
+  const timeFormat = useTimeFormat();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const needle = useDebouncedValue(query, 200);
@@ -89,7 +92,9 @@ export function TaskEventsPicker({
           disabled={disabled}
           className="flex h-8 min-w-0 items-center rounded-md px-1.5 text-sm hover:bg-accent disabled:opacity-60 disabled:hover:bg-transparent"
         >
-          <span className="truncate">{triggerLabel(task.id, linked)}</span>
+          <span className="truncate">
+            {triggerLabel(task.id, linked, timeFormat)}
+          </span>
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="flex w-96 flex-col gap-1 p-1.5">
@@ -141,6 +146,7 @@ function EventOption({
   pending: boolean;
   onToggle: (link: boolean) => void;
 }) {
+  const timeFormat = useTimeFormat();
   return (
     <label className="flex min-w-0 cursor-pointer items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-accent">
       <span className="min-w-0 flex-1 truncate">{option.title}</span>
@@ -152,7 +158,7 @@ function EventOption({
         />
       ) : null}
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-        {formatWhen(option)}
+        {formatWhen(option, timeFormat)}
       </span>
       <Checkbox
         checked={option.linked}
@@ -165,8 +171,18 @@ function EventOption({
 }
 
 /** "In: Review · Tue 10:00", plus how many other events also list the task. */
-function triggerLabel(taskId: string, linked: CalendarTaskLink[]) {
-  const label = taskEventLabel(taskId, linked, new Date(), deviceTimeZone());
+function triggerLabel(
+  taskId: string,
+  linked: CalendarTaskLink[],
+  timeFormat: TimeFormat,
+) {
+  const label = taskEventLabel(
+    taskId,
+    linked,
+    new Date(),
+    deviceTimeZone(),
+    timeFormat,
+  );
   if (!label) return "None";
   const more = linked.length > 1 ? ` +${linked.length - 1}` : "";
   return `In: ${label}${more}`;
@@ -178,15 +194,15 @@ function emptyLabel(needle: string) {
     : `No events in the next ${CANDIDATE_DAYS} days`;
 }
 
-function formatWhen(option: EventLinkOption) {
+function formatWhen(option: EventLinkOption, timeFormat: TimeFormat) {
   if (option.recurring) return "Repeats";
-  return new Intl.DateTimeFormat(undefined, {
+  const start = new Date(option.start);
+  const day = start.toLocaleDateString(undefined, {
     weekday: "short",
     day: "numeric",
     month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(option.start));
+  });
+  return `${day}, ${formatTimeOfDay(start, timeFormat)}`;
 }
 
 function startOfToday() {

@@ -23,7 +23,9 @@ import {
   type SeriesTemplate,
   type TaskRecurrence,
   DEFAULT_SLEEP_MIN_MINUTES,
+  DEFAULT_TIME_FORMAT,
   SLEEP_MODES,
+  TIME_FORMATS,
 } from "@repo/api/todex";
 import { sql } from "drizzle-orm";
 import {
@@ -211,6 +213,9 @@ export const userPreferences = pgTable("user_preferences", {
    * their own zone only because a single Counter or event may live in another one.
    */
   timeZone: text("time_zone").notNull().default("UTC"),
+  timeFormat: text("time_format", { enum: TIME_FORMATS })
+    .notNull()
+    .default(DEFAULT_TIME_FORMAT),
 });
 
 export const spaceFolders = pgTable(

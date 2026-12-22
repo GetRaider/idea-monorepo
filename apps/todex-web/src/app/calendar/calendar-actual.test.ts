@@ -58,7 +58,7 @@ describe("session display", () => {
       new Date("2026-10-08T12:00:00.000Z"),
     );
     expect(pieces).toHaveLength(2);
-    expect(formatSliceRange(pieces[0]!.start, pieces[0]!.end)).toContain("–");
+    expect(formatSliceRange(pieces[0]!.start, pieces[0]!.end, "24h")).toContain("–");
   });
 
   it("derives the chip duration from the printed minutes", () => {

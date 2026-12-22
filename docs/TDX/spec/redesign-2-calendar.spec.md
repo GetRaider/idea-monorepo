@@ -97,6 +97,8 @@ timeFormat: z.enum(TIME_FORMATS); // default "24h"
 formatTimeOfDay(date: Date, timeFormat: TimeFormat): string; // "14:30" | "2:30 pm", "2 pm" on the hour
 formatMinuteOfDay(minutes: number, timeFormat: TimeFormat): string; // wraps past midnight
 parseTimeOfDay(text: string): number | null; // accepts "14:30", "2:30 pm", "2pm"
+
+// apps/todex-web/src/lib/use-time-format.ts, apart from the pure functions so their tests need no env
 useTimeFormat(): TimeFormat; // "24h" while preferences load
 ```
 
@@ -252,7 +254,7 @@ Existing contracts reused as they are:
   - `apps/todex-api/drizzle` contains no new migration file.
 - Tests: `time-format.test.ts`: `formats midnight and noon`, `wraps past midnight`, `parses both formats`, `rejects invalid text`; a default and an update case in `preferences.service.test.ts`.
 - Verify: `pnpm --filter todex-api test && pnpm --filter todex-web test && pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ### Slice 5: Filters by Space and task scope
 

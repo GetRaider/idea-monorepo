@@ -11,6 +11,7 @@ import {
   SlidersIcon,
 } from "@components/icons";
 
+import { TimeFormatControl } from "../settings/time-format-control";
 import {
   PlannableHoursForm,
   usePlannableHoursLabel,
@@ -45,7 +46,7 @@ export function CalendarOptionsMenu() {
           <PlannableHoursForm onClose={() => setView("closed")} />
         </PopoverContent>
       ) : (
-        <PopoverContent align="end" className="w-60 p-1">
+        <PopoverContent align="end" className="w-64 p-1">
           <OptionsList onHours={() => setView("hours")} />
         </PopoverContent>
       )}
@@ -60,7 +61,7 @@ function OptionsList({ onHours }: OptionsListProps) {
       <button type="button" className={optionClassName} onClick={onHours}>
         <ClockIcon size={14} />
         Plannable hours
-        <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+        <span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">
           {hours}
         </span>
       </button>
@@ -72,6 +73,11 @@ function OptionsList({ onHours }: OptionsListProps) {
         <SettingsIcon size={14} />
         Calendar settings
       </Link>
+      <div className="-mx-1 my-1 h-px bg-border" />
+      <p className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">
+        Time format
+      </p>
+      <TimeFormatControl className="mx-1 mb-1 flex" />
     </>
   );
 }

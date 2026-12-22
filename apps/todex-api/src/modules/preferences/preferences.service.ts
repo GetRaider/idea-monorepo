@@ -1,5 +1,8 @@
 import { Inject, Injectable } from "@nestjs/common";
-import { DEFAULT_SLEEP_MIN_MINUTES } from "@repo/api/todex";
+import {
+  DEFAULT_SLEEP_MIN_MINUTES,
+  DEFAULT_TIME_FORMAT,
+} from "@repo/api/todex";
 import type {
   UpdateUserPreferencesBody,
   UserPreferences,
@@ -66,6 +69,7 @@ const DEFAULTS: UserPreferences = {
   sleepMode: "derived",
   sleepMinMinutes: DEFAULT_SLEEP_MIN_MINUTES,
   timeZone: "UTC",
+  timeFormat: DEFAULT_TIME_FORMAT,
 };
 
 function toPreferences(row: UserPreferences): UserPreferences {
@@ -76,5 +80,6 @@ function toPreferences(row: UserPreferences): UserPreferences {
     sleepMode: row.sleepMode,
     sleepMinMinutes: row.sleepMinMinutes,
     timeZone: row.timeZone,
+    timeFormat: row.timeFormat,
   };
 }

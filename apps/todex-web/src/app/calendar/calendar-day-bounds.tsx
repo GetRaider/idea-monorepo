@@ -6,7 +6,9 @@ import { RefreshCw } from "lucide-react";
 import { Button, Input } from "@repo/ui";
 import { formatWallDate } from "@repo/api/todex";
 
+import { formatMinuteOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
+import { useTimeFormat } from "@lib/use-time-format";
 
 import { AnchorSelect, useAnchorSeries } from "./calendar-day-anchors";
 import { deviceTimeZone } from "./calendar-datetime";
@@ -16,7 +18,6 @@ import { toolbarButtonClassName } from "./calendar-toolbar-button";
 import { useUserPreferences } from "../settings/use-calendar-enabled";
 import {
   DISTRIBUTION_QUERY_KEY,
-  formatClock,
   parseClock,
   sleepWarning,
 } from "./time-distribution-helpers";
@@ -27,6 +28,7 @@ export function PlannableHoursForm({ onClose }: PlannableHoursFormProps) {
     actions: { previewRescale },
   } = useCalendar();
   const queryClient = useQueryClient();
+  const timeFormat = useTimeFormat();
   const timeZone = deviceTimeZone();
   const today = formatWallDate(new Date(), timeZone);
   const day = usePlannableDay(today);
@@ -68,8 +70,11 @@ export function PlannableHoursForm({ onClose }: PlannableHoursFormProps) {
   const [editedStart, setEditedStart] = useState<string | null>(null);
   const [editedEnd, setEditedEnd] = useState<string | null>(null);
   const start =
-    editedStart ?? (day.data ? formatClock(day.data.startMinute) : "");
-  const end = editedEnd ?? (day.data ? formatClock(day.data.endMinute) : "");
+    editedStart ??
+    (day.data ? formatMinuteOfDay(day.data.startMinute, timeFormat) : "");
+  const end =
+    editedEnd ??
+    (day.data ? formatMinuteOfDay(day.data.endMinute, timeFormat) : "");
   const startMinute = parseClock(start);
   const endMinute = startMinute === null ? null : parseClock(end, startMinute);
   const valid = startMinute !== null && endMinute !== null;
@@ -124,14 +129,14 @@ export function PlannableHoursForm({ onClose }: PlannableHoursFormProps) {
             label="From"
             ariaLabel="Today's start"
             value={start}
-            placeholder="08:30"
+            placeholder={formatMinuteOfDay(510, timeFormat)}
             onChange={setEditedStart}
           />
           <ClockField
             label="Until"
             ariaLabel="Today's end"
             value={end}
-            placeholder="00:00"
+            placeholder={formatMinuteOfDay(0, timeFormat)}
             onChange={setEditedEnd}
           />
         </div>
@@ -159,7 +164,8 @@ export function PlannableHoursForm({ onClose }: PlannableHoursFormProps) {
         </div>
         {valid ? null : (
           <p className="text-xs text-destructive">
-            Use HH:MM. Until may be after midnight, up to 06:00.
+            Use a time like {formatMinuteOfDay(510, timeFormat)}. Until may be
+            after midnight, up to {formatMinuteOfDay(360, timeFormat)}.
           </p>
         )}
         {sleep ? (
@@ -237,9 +243,10 @@ export function UndoRescaleButton() {
 
 /** "08:30–00:00" for today, for the options menu. */
 export function usePlannableHoursLabel() {
+  const timeFormat = useTimeFormat();
   const day = usePlannableDay(formatWallDate(new Date(), deviceTimeZone()));
   if (!day.data) return null;
-  return `${formatClock(day.data.startMinute)}–${formatClock(day.data.endMinute)}`;
+  return `${formatMinuteOfDay(day.data.startMinute, timeFormat)}–${formatMinuteOfDay(day.data.endMinute, timeFormat)}`;
 }
 
 /** The hours outside the plannable ones, for the grid to shade; today may have its own. */
@@ -290,7 +297,6 @@ function ClockField({
         aria-label={ariaLabel}
         value={value}
         placeholder={placeholder}
-        inputMode="numeric"
         className="h-9 text-base tabular-nums text-foreground"
         onChange={(input) => onChange(input.target.value)}
       />

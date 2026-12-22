@@ -173,6 +173,7 @@ describe("taskEventLabel", () => {
         ],
         now,
         "UTC",
+        "24h",
       ),
     ).toBe("Review · Tue 10:00");
   });
@@ -184,12 +185,13 @@ describe("taskEventLabel", () => {
         [{ ...base, title: "Job Search", start: "2026-12-01T10:00:00.000Z", recurring: true }],
         now,
         "UTC",
+        "24h",
       ),
     ).toBe("Job Search · Repeats");
   });
 
   it("is null for a task on no event", () => {
-    expect(taskEventLabel("t", [], now, "UTC")).toBeNull();
+    expect(taskEventLabel("t", [], now, "UTC", "24h")).toBeNull();
   });
 });
 

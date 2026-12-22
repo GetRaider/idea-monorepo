@@ -8,22 +8,25 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { TaskStatus, type Task } from "@repo/api/todex";
+import { TaskStatus, type Task, type TimeFormat } from "@repo/api/todex";
 import { Checkbox, Skeleton, buttonVariants, cn } from "@repo/ui";
 
 import { toast } from "@lib/toast";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { staleContentClassName } from "@lib/stale-content";
+import { formatDayAndTime, formatTimeOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
+import { useTimeFormat } from "@lib/use-time-format";
 
+import { formatSliceRange } from "../calendar/calendar-actual";
 import { eventBlocks, type CalendarBlock } from "../calendar/calendar-blocks";
 import { deviceTimeZone } from "../calendar/calendar-datetime";
 import { useExecution } from "../execution/execution-provider";
 import { formatClock, formatDuration } from "../execution/execution-time";
 import { isTreeDoc } from "../knowledge/tree-doc";
 import {
-  isoToLocalTimeInput,
+  isMidnightSchedule,
   localDayScheduleQuery,
   statusAfterDoneToggle,
 } from "../planning/task-helpers";
@@ -121,6 +124,7 @@ function TodaySection() {
 }
 
 function ContinueWorkSection() {
+  const timeFormat = useTimeFormat();
   const {
     state: { session, focused, isPending, isError },
     meta: { shownSeconds },
@@ -183,7 +187,7 @@ function ContinueWorkSection() {
                     {sessionSummary(recent.tasks)}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {formatWhen(recent.startedAt)}
+                    {formatDayAndTime(new Date(recent.startedAt), timeFormat)}
                   </p>
                 </div>
                 <p className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -355,6 +359,7 @@ function NeedsOrganizingSection() {
 }
 
 function RecentDocsSection() {
+  const timeFormat = useTimeFormat();
   const docsQuery = useQuery({
     queryKey: ["docs"],
     queryFn: () => todexClient.docs.list(),
@@ -392,7 +397,7 @@ function RecentDocsSection() {
                   </span>
                   <span className="min-w-0 flex-1 truncate">{doc.title}</span>
                   <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                    {formatWhen(doc.updatedAt)}
+                    {formatDayAndTime(new Date(doc.updatedAt), timeFormat)}
                   </span>
                 </Link>
               </li>
@@ -525,14 +530,18 @@ function TaskRows({
   onToggleDone: (task: Task) => void;
   spaceNameById?: Map<string, string>;
 }) {
+  const timeFormat = useTimeFormat();
   if (tasks.length === 0) return null;
   return (
     <ul>
       {tasks.map((task) => {
-        const time = isoToLocalTimeInput(
+        const startAt =
           task.scheduleSlots.find((slot) => slot.retiredAt == null)?.startAt ??
-            null,
-        );
+          null;
+        const time =
+          startAt && !isMidnightSchedule(startAt)
+            ? formatTimeOfDay(new Date(startAt), timeFormat)
+            : null;
         const done = task.status === TaskStatus.DONE;
         const spaceName = spaceNameById?.get(task.spaceId);
         return (
@@ -574,6 +583,7 @@ function TaskRows({
 }
 
 function EventRows({ events }: { events: CalendarBlock[] }) {
+  const timeFormat = useTimeFormat();
   if (events.length === 0) return null;
   return (
     <ul>
@@ -586,7 +596,7 @@ function EventRows({ events }: { events: CalendarBlock[] }) {
             {event.title}
           </Link>
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-            {formatBlockWhen(event)}
+            {formatBlockWhen(event, timeFormat)}
           </span>
         </li>
       ))}
@@ -695,17 +705,9 @@ function eventHref(event: CalendarBlock): string {
   return `/calendar/events/${event.eventId}?occurrence=${encodeURIComponent(event.originalStart)}`;
 }
 
-function formatBlockWhen(event: CalendarBlock): string {
+function formatBlockWhen(event: CalendarBlock, timeFormat: TimeFormat): string {
   if (event.allDay) return "All day";
-  return `${formatTime(event.start)}–${formatTime(event.end)}`;
-}
-
-function formatTime(date: Date): string {
-  return date.toLocaleTimeString(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
+  return formatSliceRange(event.start, event.end, timeFormat);
 }
 
 function formatDayLabel(day: Date, tomorrow: Date): string {
@@ -714,15 +716,6 @@ function formatDayLabel(day: Date, tomorrow: Date): string {
     weekday: "short",
     month: "short",
     day: "numeric",
-  });
-}
-
-function formatWhen(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
   });
 }
 

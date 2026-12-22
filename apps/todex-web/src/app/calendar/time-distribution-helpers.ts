@@ -9,6 +9,8 @@ import {
   type TimeAllocation,
 } from "@repo/api/todex";
 
+import { parseTimeOfDay } from "../../lib/time-format";
+
 /** Monday first, as the page shows the week; values are `weekday` indexes (0 = Sunday). */
 /** React Query key for the workspace Time Distribution. */
 export const DISTRIBUTION_QUERY_KEY = ["calendar-distribution"];
@@ -40,21 +42,13 @@ export function parseDuration(text: string): number | null {
   return minutes <= MINUTES_PER_DAY ? minutes : null;
 }
 
-/** Minutes from midnight → "HH:MM"; times past midnight wrap (1530 → "01:30"). */
-export function formatClock(minutes: number) {
-  const wrapped = minutes % MINUTES_PER_DAY;
-  const hours = String(Math.floor(wrapped / 60)).padStart(2, "0");
-  return `${hours}:${String(wrapped % 60).padStart(2, "0")}`;
-}
-
 /**
- * "HH:MM" → minutes from midnight. With `after` (a day start), a time at or
+ * "14:30" or "2:30 pm" → minutes from midnight. With `after` (a day start), a time at or
  * before it means the next morning, up to the latest allowed day end.
  */
 export function parseClock(text: string, after?: number): number | null {
-  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(text.trim());
-  if (!match) return null;
-  const minutes = Number(match[1]) * 60 + Number(match[2]);
+  const minutes = parseTimeOfDay(text);
+  if (minutes === null) return null;
   if (after === undefined || minutes > after) return minutes;
   const nextMorning = minutes + MINUTES_PER_DAY;
   return nextMorning <= LATEST_DAY_END_MINUTE ? nextMorning : null;

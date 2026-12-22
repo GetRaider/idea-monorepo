@@ -15,6 +15,18 @@ describe("PreferencesService", () => {
       sleepMode: "derived",
       sleepMinMinutes: 480,
       timeZone: "UTC",
+      timeFormat: "24h",
+    });
+  });
+
+  it("stores the time format", async () => {
+    const service = new PreferencesService(fakeDatabase() as never);
+
+    await expect(
+      service.update("user-1", { timeFormat: "12h" }),
+    ).resolves.toMatchObject({ timeFormat: "12h", timeZone: "UTC" });
+    await expect(service.get("user-1")).resolves.toMatchObject({
+      timeFormat: "12h",
     });
   });
 
@@ -90,6 +102,7 @@ function fakeDatabase() {
                   sleepMode: "derived",
                   sleepMinMinutes: 480,
                   timeZone: "UTC",
+                  timeFormat: "24h",
                   ...values,
                 };
             return [row];

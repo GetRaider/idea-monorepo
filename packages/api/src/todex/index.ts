@@ -354,12 +354,15 @@ export {
   UpdateUserPreferencesBodySchema,
   UserPreferencesSchema,
   SLEEP_MODES,
+  TIME_FORMATS,
   DEFAULT_SLEEP_MIN_MINUTES,
+  DEFAULT_TIME_FORMAT,
 } from "./user-preferences.ts";
 export type {
   UpdateUserPreferencesBody,
   UserPreferences,
   SleepMode,
+  TimeFormat,
 } from "./user-preferences.ts";
 export {
   WorkspaceMemberProfileSchema,

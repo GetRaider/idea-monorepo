@@ -24,7 +24,9 @@ import { cn } from "@repo/ui";
 
 import { toast } from "@lib/toast";
 import { staleContentClassName } from "@lib/stale-content";
+import { formatMinuteOfDay, formatTimeOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
+import { useTimeFormat } from "@lib/use-time-format";
 
 import {
   blockHint,
@@ -82,6 +84,7 @@ import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
 import "./calendar.css";
 
 export function CalendarGrid() {
+  const timeFormat = useTimeFormat();
   const calendarRef = useRef<FullCalendar>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
@@ -694,12 +697,9 @@ export function CalendarGrid() {
               slotDuration="00:30:00"
               snapDuration="00:15:00"
               slotLabelInterval="01:00:00"
-              slotLabelFormat={{
-                hour: "2-digit",
-                minute: "2-digit",
-                hour12: false,
-                meridiem: "short",
-              }}
+              slotLabelContent={(arg) =>
+                formatMinuteOfDay(arg.time.milliseconds / 60_000, timeFormat)
+              }
               scrollTime={scrollTime()}
               allDaySlot
               allDayContent={() => (
@@ -760,7 +760,7 @@ export function CalendarGrid() {
               nowIndicatorContent={(arg) =>
                 arg.isAxis ? (
                   <span className="todex-now-pill">
-                    {formatClock(arg.date, false)}
+                    {formatTimeOfDay(arg.date, timeFormat)}
                   </span>
                 ) : (
                   <>
@@ -769,7 +769,9 @@ export function CalendarGrid() {
                   </>
                 )
               }
-              eventContent={(arg) => <CalendarChip arg={arg} />}
+              eventContent={(arg) => (
+                <CalendarChip arg={arg} timeFormat={timeFormat} />
+              )}
               datesSet={(arg) => {
                 rememberRange(arg, setRange);
                 const axis = rootRef.current?.querySelector(
@@ -1265,14 +1267,6 @@ function rememberRange(
   setRange: (range: { from: string; to: string }) => void,
 ) {
   setRange({ from: arg.start.toISOString(), to: arg.end.toISOString() });
-}
-
-function formatClock(date: Date, hour12: boolean) {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12,
-  }).format(date);
 }
 
 function shortZoneName() {

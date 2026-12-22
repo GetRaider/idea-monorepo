@@ -26,7 +26,9 @@ import {
 
 import { toast } from "@lib/toast";
 import { ChevronIcon } from "@components/icons";
+import { formatMinuteOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
+import { useTimeFormat } from "@lib/use-time-format";
 
 import { DocsBreadcrumb } from "../knowledge/docs-header";
 
@@ -46,7 +48,6 @@ import {
   WEEKDAY_LABELS,
   WEEK_ORDER,
   distributionTotals,
-  formatClock,
   formatDuration,
   parseClock,
   parseDuration,
@@ -559,6 +560,7 @@ function BoundsRow({
   onChange: (weekday: number, minutes: number) => void;
   hint?: (bounds: DayBounds) => string | null;
 }) {
+  const timeFormat = useTimeFormat();
   return (
     <div className={cn(GRID_COLUMNS, "py-0.5")}>
       <span className="text-muted-foreground">{label}</span>
@@ -570,9 +572,10 @@ function BoundsRow({
           <TextCell
             key={weekday}
             label={`${label} on ${WEEKDAY_LABELS[weekday]}`}
-            value={formatClock(read(bounds))}
+            value={formatMinuteOfDay(read(bounds), timeFormat)}
             suffix={hint?.(bounds) ?? null}
-            invalidMessage="Enter a time as HH:MM; the day must end after it starts"
+            inputMode="text"
+            invalidMessage="Enter a time like 14:30 or 2:30 pm; the day must end after it starts"
             parse={(text) => parse(text, bounds)}
             onCommit={(minutes) => onChange(weekday, minutes)}
           />
@@ -614,6 +617,7 @@ function TextCell({
   placeholder,
   suffix = null,
   compact = false,
+  inputMode = "numeric",
   invalidMessage,
   parse,
   onCommit,
@@ -624,6 +628,7 @@ function TextCell({
   placeholder?: string;
   suffix?: string | null;
   compact?: boolean;
+  inputMode?: "numeric" | "text";
   parse: (text: string) => number | null;
   onCommit: (minutes: number) => void;
 }) {
@@ -650,7 +655,7 @@ function TextCell({
     <span className="relative flex items-center">
       <input
         aria-label={label}
-        inputMode="numeric"
+        inputMode={inputMode}
         value={text}
         placeholder={placeholder}
         className={cn(

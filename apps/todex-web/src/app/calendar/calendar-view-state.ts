@@ -23,6 +23,7 @@ export const DEFAULT_VIEW_STATE: CalendarViewState = {
   customDayCount: DEFAULT_DAY_COUNT,
   hourHeight: DEFAULT_HOUR_HEIGHT,
   allDayCollapsed: false,
+  miniMonthOpen: false,
   filters: DEFAULT_FILTERS,
 };
 
@@ -33,6 +34,7 @@ const STORAGE_KEYS = {
   customDayCount: "todex.calendar.customDayCount",
   hourHeight: "todex.calendar.hourHeight",
   allDayCollapsed: "todex.calendar.allDayCollapsed",
+  miniMonthOpen: "todex.calendar.miniMonthOpen",
   filters: "todex.calendar.filters",
 } as const satisfies Record<keyof CalendarViewState, string>;
 
@@ -107,6 +109,14 @@ export function zoomedHourHeight(
   );
 }
 
+/** Space order in the calendar's lists. */
+export function inboxFirst<S extends { isInbox: boolean }>(spaces: S[]): S[] {
+  return [
+    ...spaces.filter((space) => space.isInbox),
+    ...spaces.filter((space) => !space.isInbox),
+  ];
+}
+
 /** The hidden Spaces that still exist; a deleted one stays in storage but means nothing. */
 export function hiddenSpaces<S extends { id: string }>(
   filters: CalendarFilters,
@@ -148,6 +158,7 @@ export function readViewState(
       HOUR_HEIGHTS.find((height) => height === storedHourHeight) ??
       DEFAULT_HOUR_HEIGHT,
     allDayCollapsed: read(STORAGE_KEYS.allDayCollapsed) === "true",
+    miniMonthOpen: read(STORAGE_KEYS.miniMonthOpen) === "true",
     filters: readFilters(read(STORAGE_KEYS.filters)),
   };
   if (customDayCount !== null && isCustomDayCount(customDayCount)) {
@@ -180,6 +191,7 @@ export function viewStateEntries(
     [STORAGE_KEYS.customDayCount, String(state.customDayCount)],
     [STORAGE_KEYS.hourHeight, String(state.hourHeight)],
     [STORAGE_KEYS.allDayCollapsed, String(state.allDayCollapsed)],
+    [STORAGE_KEYS.miniMonthOpen, String(state.miniMonthOpen)],
     [STORAGE_KEYS.filters, JSON.stringify(state.filters)],
   ];
 }
@@ -247,6 +259,7 @@ export interface CalendarViewState {
   customDayCount: number;
   hourHeight: HourHeight;
   allDayCollapsed: boolean;
+  miniMonthOpen: boolean;
   filters: CalendarFilters;
 }
 

@@ -131,6 +131,16 @@ describe("calendar view state", () => {
     ).toContainEqual(["todex.calendar.allDayCollapsed", "true"]);
   });
 
+  it("keeps the mini month collapsed until it is opened", () => {
+    expect(stored({}).miniMonthOpen).toBe(false);
+    expect(
+      stored({ "todex.calendar.miniMonthOpen": "true" }).miniMonthOpen,
+    ).toBe(true);
+    expect(
+      viewStateEntries({ ...DEFAULT_VIEW_STATE, miniMonthOpen: true }),
+    ).toContainEqual(["todex.calendar.miniMonthOpen", "true"]);
+  });
+
   it("steps the zoom and stops at both ends", () => {
     expect(zoomedHourHeight(52, 1)).toBe(64);
     expect(zoomedHourHeight(52, -1)).toBe(44);

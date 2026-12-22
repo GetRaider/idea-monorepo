@@ -1,4 +1,7 @@
-import type { Task } from "@repo/api/todex";
+import type { CalendarTaskLink, Task } from "@repo/api/todex";
+
+import { unlinkedTasks } from "./calendar-blocks";
+import { inboxFirst } from "./calendar-view-state";
 
 /** Only the fields that changed, as `updateTask` takes them. */
 export function taskPatch(draft: TaskDraft, saved: TaskDraft): TaskPatch {
@@ -20,10 +23,35 @@ export function taskPatch(draft: TaskDraft, saved: TaskDraft): TaskPatch {
   return patch;
 }
 
-/** An open task with no time in the calendar yet. */
-export function isUnscheduledTask(
-  task: Pick<Task, "scheduleSlots" | "status">,
+/** Open tasks with no time and no event yet, without the Spaces the filter hides. */
+export function unscheduledTasks(
+  tasks: Task[],
+  links: CalendarTaskLink[],
+  hiddenSpaceIds: string[],
 ) {
+  return unlinkedTasks(tasks, links).filter(
+    (task) => isUnscheduledTask(task) && !hiddenSpaceIds.includes(task.spaceId),
+  );
+}
+
+/** One group per Space that has tasks, Inbox first, with the summed estimates. */
+export function groupTasksBySpace<S extends { id: string; isInbox: boolean }>(
+  tasks: Task[],
+  spaces: S[],
+): SpaceTaskGroup<S>[] {
+  return inboxFirst(spaces).flatMap((space) => {
+    const spaceTasks = tasks.filter((task) => task.spaceId === space.id);
+    if (spaceTasks.length === 0) return [];
+    const minutes = spaceTasks.reduce(
+      (total, task) => total + (task.estimation ?? 0),
+      0,
+    );
+    return [{ space, tasks: spaceTasks, minutes }];
+  });
+}
+
+/** An open task with no time in the calendar yet. */
+function isUnscheduledTask(task: Pick<Task, "scheduleSlots" | "status">) {
   return (
     task.status !== "done" &&
     task.status !== "cancelled" &&
@@ -49,4 +77,10 @@ export interface TaskPatch {
   priority?: Task["priority"];
   spaceId?: string;
   estimation?: number;
+}
+
+export interface SpaceTaskGroup<S> {
+  space: S;
+  tasks: Task[];
+  minutes: number;
 }

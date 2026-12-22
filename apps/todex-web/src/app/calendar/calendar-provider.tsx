@@ -598,6 +598,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         customDayCount: viewState.customDayCount,
         hourHeight: viewState.hourHeight,
         allDayCollapsed: viewState.allDayCollapsed,
+        miniMonthOpen: viewState.miniMonthOpen,
         preferencesReady,
         focusRequest,
         scheduleOpen,
@@ -632,6 +633,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           changeViewState({ ...viewState, hourHeight }),
         setAllDayCollapsed: (allDayCollapsed) =>
           changeViewState({ ...viewState, allDayCollapsed }),
+        setMiniMonthOpen: (miniMonthOpen) =>
+          changeViewState({ ...viewState, miniMonthOpen }),
         focusDay: (day) => {
           setFocusRequest({ date: day.toISOString(), id: Date.now() });
         },
@@ -894,6 +897,7 @@ interface CalendarContextValue {
     customDayCount: number;
     hourHeight: HourHeight;
     allDayCollapsed: boolean;
+    miniMonthOpen: boolean;
     preferencesReady: boolean;
     focusRequest: CalendarFocusRequest | null;
     scheduleOpen: boolean;
@@ -921,6 +925,7 @@ interface CalendarContextValue {
     setDayCount: (count: number) => void;
     setHourHeight: (hourHeight: HourHeight) => void;
     setAllDayCollapsed: (collapsed: boolean) => void;
+    setMiniMonthOpen: (open: boolean) => void;
     focusDay: (day: Date) => void;
     setScheduleOpen: (open: boolean) => void;
     setTimeOpen: (open: boolean) => void;

@@ -1,10 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Button, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 import { addDaysToDate, formatWallDate } from "@repo/api/todex";
 
+import { ChevronIcon } from "@components/icons";
+import { SegmentedControl } from "@components/segmented-control";
+import { SpaceSwatch } from "@components/space-swatch";
 import { todexClient } from "@lib/todex-client";
 
 import { deviceTimeZone } from "./calendar-datetime";
@@ -12,13 +16,19 @@ import {
   formatSignedDuration,
   planClass,
   planHint,
+  actualPercent,
   summarizeOverview,
   weekRange,
   type OverviewRow,
 } from "./calendar-day-panel-helpers";
 import { useCalendar } from "./calendar-provider";
+import {
+  SideCard,
+  SideCardHeader,
+  SideCardHint,
+  sideIconButtonClassName,
+} from "./calendar-side-card";
 import { formatDuration } from "./time-distribution-helpers";
-import { PANEL_ASIDE, PanelHeader, SegmentedTabs } from "./calendar-panel-ui";
 
 /** Allocated / planned / actual / left per Space for one day or one week. */
 export function CalendarDayPanel() {
@@ -42,98 +52,95 @@ export function CalendarDayPanel() {
   const step = span === "day" ? 1 : 7;
 
   return (
-    <aside className={PANEL_ASIDE}>
-      <PanelHeader
-        title={
-          <SegmentedTabs
-            value={span}
-            options={[
-              { value: "day", label: "Day" },
-              { value: "week", label: "Week" },
-            ]}
-            onChange={setSpan}
-          />
-        }
-        closeLabel="Close time panel"
+    <SideCard label="Time" className="min-h-0 flex-1 overflow-hidden">
+      <SideCardHeader
+        closeLabel="Close Time"
         onClose={() => setTimeOpen(false)}
-      />
-      <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm">
-        <Button
-          type="button"
-          size="sm"
-          variant="ghost"
-          aria-label={span === "day" ? "Previous day" : "Previous week"}
-          onClick={() => setDate(addDaysToDate(date, -step))}
-        >
-          ‹
-        </Button>
+      >
+        <SegmentedControl
+          label="Time span"
+          value={span}
+          options={SPAN_OPTIONS}
+          onChange={setSpan}
+        />
+      </SideCardHeader>
+      <div className="flex shrink-0 items-center justify-between border-b border-[#1f1f22] px-3 py-2.5">
         <button
           type="button"
-          className="font-medium"
+          aria-label={`Previous ${span}`}
+          className={sideIconButtonClassName}
+          onClick={() => setDate(addDaysToDate(date, -step))}
+        >
+          <ChevronIcon size={14} className="rotate-180" />
+        </button>
+        <button
+          type="button"
+          className="rounded text-[13.5px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-white/30"
           title="Back to today"
           onClick={() => setDate(today)}
         >
           {rangeLabel(range, span)}
         </button>
-        <Button
+        <button
           type="button"
-          size="sm"
-          variant="ghost"
-          aria-label={span === "day" ? "Next day" : "Next week"}
+          aria-label={`Next ${span}`}
+          className={sideIconButtonClassName}
           onClick={() => setDate(addDaysToDate(date, step))}
         >
-          ›
-        </Button>
+          <ChevronIcon size={14} />
+        </button>
       </div>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-3 pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
         {overview.isError ? (
-          <p className="text-xs text-destructive">
+          <p className="px-1.5 py-3 text-xs text-destructive">
             Could not load the time overview.
           </p>
         ) : null}
         {summary && summary.rows.length === 0 ? (
-          <p className="text-xs text-muted-foreground">
-            No allocated, planned or tracked time for this {span}.
+          <p className="px-2 py-6 text-center text-[13px] text-[#8d8d93]">
+            Nothing allocated, planned or tracked
           </p>
         ) : null}
         {summary?.rows.map((row) => (
           <SpaceTime key={row.spaceId} row={row} />
         ))}
         {summary && summary.rows.length > 0 ? (
-          <div className="mt-1 border-t border-border pt-2">
-            <SpaceTime
-              row={{
-                spaceId: "total",
-                name: "Total",
-                color: "transparent",
-                ...summary.totals,
-                plan: "even",
-              }}
-            />
-          </div>
+          <SpaceTime row={{ ...summary.totals, name: "Total", plan: "even" }} />
         ) : null}
         {summary && span === "week" ? (
-          <p className="text-xs text-muted-foreground">
+          <p className="px-1.5 pt-1 text-xs tabular-nums text-[#8d8d93]">
             Unallocated: {formatSignedDuration(summary.unallocated)} of 168:00
           </p>
         ) : null}
       </div>
-    </aside>
+      <SideCardHint>
+        <span>Allocated comes from Time distribution.</span>
+        <Link
+          href="/calendar/distribution"
+          className="shrink-0 rounded text-[12.5px] text-[#8d8d93] outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/30"
+        >
+          Edit
+        </Link>
+      </SideCardHint>
+    </SideCard>
   );
 }
 
-function SpaceTime({ row }: { row: OverviewRow }) {
+/** A Space's row, or the total when it has no colour. */
+function SpaceTime({ row }: { row: SpaceTimeRow }) {
   return (
-    <section className="flex flex-col gap-1" aria-label={`${row.name} time`}>
-      <div className="flex items-center gap-1.5 text-sm font-medium">
-        <span
-          aria-hidden
-          className="size-2 shrink-0 rounded-full"
-          style={{ backgroundColor: row.color }}
-        />
+    <section
+      aria-label={`${row.name} time`}
+      className={cn(
+        "flex flex-col gap-2 border-t px-1.5 py-3 first:border-t-0",
+        row.color ? "border-[#1a1a1d]" : "border-[#2e2e33]",
+      )}
+    >
+      <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+        {row.color ? <SpaceSwatch color={row.color} /> : null}
         <span className="truncate">{row.name}</span>
-      </div>
-      <dl className="grid grid-cols-4 gap-1 text-xs">
+      </h3>
+      <dl className="grid grid-cols-4 gap-1.5">
         <Stat label="Allocated" value={formatDuration(row.allocated)} />
         <Stat
           label="Planned"
@@ -145,9 +152,21 @@ function SpaceTime({ row }: { row: OverviewRow }) {
         <Stat
           label="Left"
           value={formatSignedDuration(row.left)}
-          className={row.left < 0 ? "text-destructive" : undefined}
+          className={row.left < 0 ? "text-[#f0a0a0]" : undefined}
         />
       </dl>
+      <div
+        aria-hidden
+        className="h-[3px] overflow-hidden rounded-sm bg-[#26262b]"
+      >
+        <div
+          className="h-full w-[var(--todex-progress)] bg-[var(--todex-swatch)]"
+          style={{
+            ["--todex-progress" as string]: `${actualPercent(row)}%`,
+            ["--todex-swatch" as string]: row.color ?? "#d8d8dc",
+          }}
+        />
+      </div>
     </section>
   );
 }
@@ -165,8 +184,13 @@ function Stat({
 }) {
   return (
     <div className="flex flex-col">
-      <dt className="text-[10px] text-muted-foreground">{label}</dt>
-      <dd className={cn("tabular-nums", className)} title={hint}>
+      <dt className="mb-0.5 text-[10.5px] font-medium text-[#76767d]">
+        {label}
+      </dt>
+      <dd
+        className={cn("text-[13px] font-semibold tabular-nums", className)}
+        title={hint}
+      >
         {value}
       </dd>
     </div>
@@ -185,3 +209,12 @@ function rangeLabel(range: { from: string; to: string }, span: "day" | "week") {
     ? format(range.from)
     : `${format(range.from)} – ${format(range.to)}`;
 }
+
+const SPAN_OPTIONS = [
+  { value: "day" as const, label: "Day" },
+  { value: "week" as const, label: "Week" },
+];
+
+type SpaceTimeRow = Omit<OverviewRow, "spaceId" | "color"> & {
+  color?: string;
+};

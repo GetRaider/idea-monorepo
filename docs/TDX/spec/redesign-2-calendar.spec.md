@@ -294,7 +294,7 @@ Existing contracts reused as they are:
   - at 1024px with the column open the toolbar does not wrap or cut off a control.
 - Tests: grouping and count helpers: `groups unscheduled tasks by space`, `skips tasks linked to an event`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 7: One popover to create and edit events
 

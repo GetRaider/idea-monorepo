@@ -16,10 +16,11 @@ import { PageHeader } from "@components/shell";
 
 import { UndoRescaleButton } from "./calendar-day-bounds";
 import { CalendarFilterMenu } from "./calendar-filter-menu";
+import { MonthGrid, MonthStepper } from "./calendar-mini-month";
+import { monthStart, monthTitle, rangeTitle } from "./calendar-month";
 import { CalendarOptionsMenu } from "./calendar-options-menu";
 import { useCalendar } from "./calendar-provider";
 import { useElementWidth } from "./calendar-resize";
-import { isUnscheduledTask } from "./calendar-task-helpers";
 import {
   toolbarButtonClassName,
   toolbarIconButtonClassName,
@@ -31,6 +32,7 @@ import {
   MAX_BOTH_DAY_COUNT,
   WEEK_DAY_COUNT,
 } from "./calendar-view-state";
+import { useUnscheduledTasks } from "./use-unscheduled-tasks";
 
 export function CalendarToolbar({
   rangeFrom,
@@ -42,11 +44,11 @@ export function CalendarToolbar({
   onZoom,
 }: CalendarToolbarProps) {
   const {
-    state: { tasks, scheduleOpen, timeOpen, mode },
+    state: { scheduleOpen, timeOpen, mode },
     actions: { setScheduleOpen, setTimeOpen, setMode },
   } = useCalendar();
   const toolbar = useElementWidth<HTMLDivElement>();
-  const unscheduledCount = tasks.filter(isUnscheduledTask).length;
+  const unscheduledCount = useUnscheduledTasks().length;
 
   return (
     <PageHeader
@@ -150,10 +152,14 @@ function RangePicker({ rangeFrom, rangeTo }: RangePickerProps) {
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 p-2">
-        <MiniMonth
+        <div className="mb-1 flex items-center pl-1.5">
+          <span className="text-[13px] font-semibold">{monthTitle(month)}</span>
+          <MonthStepper month={month} onMonth={setMonth} />
+        </div>
+        <MonthGrid
           month={month}
-          selected={anchor}
-          onMonth={setMonth}
+          rangeFrom={rangeFrom}
+          rangeTo={rangeTo}
           onSelect={(day) => {
             focusDay(day);
             setOpen(false);
@@ -325,152 +331,6 @@ function PanelToggle({
     </button>
   );
 }
-
-function MiniMonth({
-  month,
-  selected,
-  onMonth,
-  onSelect,
-}: {
-  month: Date;
-  selected: Date;
-  onMonth: (month: Date) => void;
-  onSelect: (day: Date) => void;
-}) {
-  const rows = monthGrid(month);
-  return (
-    <div>
-      <div className="mb-1 flex items-center justify-between px-1">
-        <button
-          type="button"
-          className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent"
-          aria-label="Previous month"
-          onClick={() =>
-            onMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
-          }
-        >
-          <ChevronIcon size={14} className="rotate-180" />
-        </button>
-        <span className="text-xs font-medium">
-          {month.toLocaleDateString(undefined, {
-            month: "long",
-            year: "numeric",
-          })}
-        </span>
-        <button
-          type="button"
-          className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-accent"
-          aria-label="Next month"
-          onClick={() =>
-            onMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
-          }
-        >
-          <ChevronIcon size={14} />
-        </button>
-      </div>
-      <div className="grid grid-cols-7">
-        {WEEK_LETTERS.map((letter, index) => (
-          <div
-            key={`${letter}-${index}`}
-            className="flex h-6 items-center justify-center text-[10px] text-muted-foreground"
-          >
-            {letter}
-          </div>
-        ))}
-        {rows.flatMap((week) =>
-          week.map(({ date, inMonth }) => {
-            const active = sameDay(date, selected);
-            return (
-              <button
-                key={date.toISOString()}
-                type="button"
-                className={cn(
-                  "flex h-7 items-center justify-center rounded-md text-[11px] tabular-nums",
-                  inMonth ? "text-foreground" : "text-muted-foreground/40",
-                  active && "bg-foreground text-background",
-                  !active && inMonth && "hover:bg-accent",
-                )}
-                onClick={() => onSelect(startOfDay(date))}
-              >
-                {date.getDate()}
-              </button>
-            );
-          }),
-        )}
-      </div>
-    </div>
-  );
-}
-
-/** "Tuesday, 22 December", "22 – 24 December" or "30 Dec – 2 Jan 2027"; the year only when it is not this one. */
-function rangeTitle(from: string, to: string) {
-  const start = new Date(from);
-  const end = new Date(to);
-  end.setDate(end.getDate() - 1);
-  const year =
-    end.getFullYear() === new Date().getFullYear()
-      ? ""
-      : ` ${end.getFullYear()}`;
-  if (sameDay(start, end)) {
-    const weekday = start.toLocaleDateString("en-GB", { weekday: "long" });
-    return `${weekday}, ${dayAndMonth(start, "long")}${year}`;
-  }
-  if (start.getMonth() === end.getMonth()) {
-    return `${start.getDate()} – ${dayAndMonth(end, "long")}${year}`;
-  }
-  return `${dayAndMonth(start, "short")} – ${dayAndMonth(end, "short")}${year}`;
-}
-
-function dayAndMonth(date: Date, month: "short" | "long") {
-  return date.toLocaleDateString("en-GB", { day: "numeric", month });
-}
-
-function monthStart(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), 1);
-}
-
-function startOfDay(date: Date) {
-  const next = new Date(date);
-  next.setHours(0, 0, 0, 0);
-  return next;
-}
-
-function sameDay(left: Date, right: Date) {
-  return (
-    left.getFullYear() === right.getFullYear() &&
-    left.getMonth() === right.getMonth() &&
-    left.getDate() === right.getDate()
-  );
-}
-
-function mondayBefore(date: Date) {
-  const next = new Date(date);
-  const day = next.getDay();
-  const offset = day === 0 ? -6 : 1 - day;
-  next.setDate(next.getDate() + offset);
-  next.setHours(0, 0, 0, 0);
-  return next;
-}
-
-function monthGrid(visibleMonth: Date) {
-  const month = visibleMonth.getMonth();
-  const cursor = mondayBefore(new Date(visibleMonth.getFullYear(), month, 1));
-  const rows: { date: Date; inMonth: boolean }[][] = [];
-  for (let rowIndex = 0; rowIndex < 6; rowIndex += 1) {
-    const week: { date: Date; inMonth: boolean }[] = [];
-    for (let dayIndex = 0; dayIndex < 7; dayIndex += 1) {
-      week.push({
-        date: new Date(cursor),
-        inMonth: cursor.getMonth() === month,
-      });
-      cursor.setDate(cursor.getDate() + 1);
-    }
-    rows.push(week);
-  }
-  return rows;
-}
-
-const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
 
 const MODE_OPTIONS = [
   { value: "planned" as const, label: "Planned" },

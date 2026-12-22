@@ -3,50 +3,49 @@
 import { useEffect, useState } from "react";
 import { Draggable } from "@fullcalendar/interaction";
 import { Search } from "lucide-react";
-import {
-  Button,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@repo/ui";
-import type { CalendarEventTemplate } from "@repo/api/todex";
+import { Button, cn } from "@repo/ui";
+import type { CalendarEventTemplate, Space, Task } from "@repo/api/todex";
 
 import { PlusIcon } from "@components/icons";
+import { SpaceSwatch } from "@components/space-swatch";
 
+import { PriorityGlyph } from "../planning/task-board.ui";
+import { NEUTRAL_BLOCK_COLOR } from "./calendar-blocks";
+import { dayAndMonth } from "./calendar-month";
 import { useCalendar } from "./calendar-provider";
-import { PANEL_ASIDE, PanelHeader, SegmentedTabs } from "./calendar-panel-ui";
-import { isUnscheduledTask } from "./calendar-task-helpers";
-import {
-  formatEstimate,
-  TaskLine,
-  useDebouncedValue,
-} from "./calendar-task-scope";
+import { SideCard, SideCardHeader, SideCardHint } from "./calendar-side-card";
+import { groupTasksBySpace } from "./calendar-task-helpers";
+import { formatEstimate, useDebouncedValue } from "./calendar-task-scope";
+import { useUnscheduledTasks } from "./use-unscheduled-tasks";
 
 export function CalendarSchedulePanel() {
   const {
-    state: { templates, tasks, boards },
-    actions: { createTemplate, updateTemplate, removeTemplate, setScheduleOpen },
+    state: { templates, boards },
+    actions: {
+      createTemplate,
+      updateTemplate,
+      removeTemplate,
+      setScheduleOpen,
+    },
   } = useCalendar();
-  const [tab, setTab] = useState<ScheduleTab>("events");
+  const [tab, setTab] = useState<ScheduleTab>("tasks");
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState("");
   const [minutes, setMinutes] = useState("30");
   const [composing, setComposing] = useState(false);
-  const [spaceId, setSpaceId] = useState("");
   const needle = useDebouncedValue(query, 200).trim().toLowerCase();
-  const activeSpaceId =
-    spaceId || boards.find((board) => board.name === "Inbox")?.id || boards[0]?.id || "";
+  const unscheduled = useUnscheduledTasks();
   const matchedTemplates = needle
-    ? templates.filter((template) => template.title.toLowerCase().includes(needle))
+    ? templates.filter((template) =>
+        template.title.toLowerCase().includes(needle),
+      )
     : templates;
-  const matchedTasks = tasks.filter((task) => {
-    if (task.spaceId !== activeSpaceId) return false;
-    if (!isUnscheduledTask(task)) return false;
-    if (!needle) return true;
-    return `${task.taskKey} ${task.summary}`.toLowerCase().includes(needle);
-  });
+  const matchedTasks = needle
+    ? unscheduled.filter((task) =>
+        `${task.taskKey} ${task.summary}`.toLowerCase().includes(needle),
+      )
+    : unscheduled;
+  const searchLabel = tab === "blocks" ? "Search blocks" : "Search tasks";
 
   useEffect(() => {
     const root = document.querySelector("[data-calendar-schedule]");
@@ -76,62 +75,64 @@ export function CalendarSchedulePanel() {
       },
     });
     return () => draggable.destroy();
-  }, [tab, templates, tasks, needle]);
+  }, []);
 
   return (
-    <aside className={PANEL_ASIDE}>
-      <PanelHeader
-        title={
-          <SegmentedTabs
-            value={tab}
-            options={[
-              { value: "events", label: "Events" },
-              { value: "tasks", label: "Tasks" },
-            ]}
-            onChange={setTab}
-          />
-        }
-        closeLabel="Close backlog"
+    <SideCard label="To schedule" className="min-h-0 flex-1 overflow-hidden">
+      <SideCardHeader
+        closeLabel="Close To schedule"
         onClose={() => setScheduleOpen(false)}
-      />
-      <div className="flex flex-col gap-2 px-3 pt-3">
-        {tab === "tasks" ? (
-          <SpaceSelect
-            boards={boards}
-            value={activeSpaceId}
-            onChange={setSpaceId}
+      >
+        <h2 className="text-[13.5px] font-semibold">To schedule</h2>
+      </SideCardHeader>
+      <div
+        role="tablist"
+        aria-label="To schedule"
+        className="mx-3.5 flex shrink-0 gap-[18px] border-b border-[#1f1f22]"
+      >
+        <ScheduleTabButton
+          label="Tasks"
+          count={unscheduled.length}
+          selected={tab === "tasks"}
+          onSelect={() => setTab("tasks")}
+        />
+        <ScheduleTabButton
+          label="Blocks"
+          count={templates.length}
+          selected={tab === "blocks"}
+          onSelect={() => setTab("blocks")}
+        />
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5 px-2 pt-2">
+        <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[9px] border border-[#222226] bg-[#0b0b0d] px-2.5 focus-within:border-[#3c3c42]">
+          <Search size={14} className="shrink-0 text-[#76767d]" aria-hidden />
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={searchLabel}
+            aria-label={searchLabel}
+            className="min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-[#76767d]"
           />
+        </label>
+        {tab === "blocks" ? (
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="h-8 w-8 shrink-0 text-muted-foreground"
+            aria-label="Add reusable block"
+            title="Add reusable block"
+            onClick={() => setComposing(true)}
+          >
+            <PlusIcon size={14} />
+          </Button>
         ) : null}
-        <div className="flex items-center gap-1.5">
-          <label className="flex h-8 min-w-0 flex-1 items-center gap-2 rounded-lg bg-accent/60 px-2.5">
-            <Search size={14} className="shrink-0 text-muted-foreground" aria-hidden />
-            <input
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder={tab === "events" ? "Search events" : "Search tasks"}
-              aria-label={tab === "events" ? "Search events" : "Search tasks"}
-              className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            />
-          </label>
-          {tab === "events" ? (
-            <Button
-              type="button"
-              size="icon"
-              variant="ghost"
-              className="h-8 w-8 shrink-0 text-muted-foreground"
-              aria-label="Add backlog template"
-              onClick={() => setComposing(true)}
-            >
-              <PlusIcon size={14} />
-            </Button>
-          ) : null}
-        </div>
       </div>
       <div
         data-calendar-schedule
-        className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-3 py-3"
+        className="min-h-0 flex-1 overflow-y-auto px-2 pb-2 pt-2"
       >
-        {tab === "events" && composing ? (
+        {tab === "blocks" && composing ? (
           <form
             className="mb-2 flex flex-col gap-2"
             onSubmit={(event) => {
@@ -149,11 +150,12 @@ export function CalendarSchedulePanel() {
             }}
           >
             <input
-                value={title}
-                onChange={(event) => setTitle(event.target.value)}
-                placeholder="Reusable event"
-                className="min-w-0 flex-1 rounded-md border border-border bg-transparent px-2 py-1.5 text-sm"
-              />
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              placeholder="Reusable block"
+              aria-label="Block title"
+              className="min-w-0 flex-1 rounded-md border border-border bg-transparent px-2 py-1.5 text-sm"
+            />
             <div className="flex gap-2">
               <input
                 value={minutes}
@@ -167,80 +169,120 @@ export function CalendarSchedulePanel() {
             </div>
           </form>
         ) : null}
-        {tab === "events"
+        {tab === "blocks"
           ? matchedTemplates.map((template) => (
-              <BacklogRow
+              <BlockRow
                 key={template.id}
                 template={template}
-                color={
-                  boards.find((board) => board.id === template.spaceId)?.color ??
-                  "#7c7c86"
-                }
+                space={boards.find((board) => board.id === template.spaceId)}
                 onSave={(body) => updateTemplate(template.id, body)}
                 onDelete={() => removeTemplate(template.id)}
               />
             ))
-          : matchedTasks.map((task) => (
-              <div
-                key={task.id}
-                data-task-id={task.id}
-                data-title={task.summary}
-                data-duration={task.estimation ?? 30}
-                className="flex cursor-grab items-center rounded-lg border border-transparent px-2 py-1.5 hover:border-border hover:bg-accent/50 active:cursor-grabbing"
-              >
-                <TaskLine task={task} showEstimate />
-              </div>
+          : groupTasksBySpace(matchedTasks, boards).map((group) => (
+              <section key={group.space.id} aria-label={group.space.name}>
+                <h3 className="flex items-center gap-2 px-1 pb-1.5 pt-2 text-xs text-[#8d8d93]">
+                  <SpaceSwatch color={group.space.color} />
+                  <span className="min-w-0 flex-1 truncate">
+                    {group.space.name}
+                  </span>
+                  {group.minutes > 0 ? (
+                    <span className="shrink-0 tabular-nums">
+                      {formatEstimate(group.minutes)}
+                    </span>
+                  ) : null}
+                </h3>
+                {group.tasks.map((task) => (
+                  <TaskRow key={task.id} task={task} />
+                ))}
+              </section>
             ))}
-        {tab === "events" && matchedTemplates.length === 0 ? (
-          <p className="px-1 text-xs text-muted-foreground">No events in the backlog.</p>
+        {tab === "blocks" && matchedTemplates.length === 0 ? (
+          <EmptyList>
+            {needle ? "No matching blocks" : "No reusable blocks yet"}
+          </EmptyList>
         ) : null}
         {tab === "tasks" && matchedTasks.length === 0 ? (
-          <p className="px-1 text-xs text-muted-foreground">No unscheduled tasks.</p>
+          <EmptyList>
+            {needle ? "No matching tasks" : "Everything has a time"}
+          </EmptyList>
         ) : null}
       </div>
-    </aside>
+      <SideCardHint>
+        {tab === "tasks"
+          ? "Tasks without a time. Drag one onto the calendar."
+          : "Reusable blocks with no repeat. Drag one in whenever you need it."}
+      </SideCardHint>
+    </SideCard>
   );
 }
 
-function SpaceSelect({
-  boards,
-  value,
-  onChange,
-}: {
-  boards: { id: string; name: string; color?: string | null }[];
-  value: string;
-  onChange: (spaceId: string) => void;
-}) {
+function ScheduleTabButton({
+  label,
+  count,
+  selected,
+  onSelect,
+}: ScheduleTabButtonProps) {
   return (
-    <Select value={value || undefined} onValueChange={onChange}>
-      <SelectTrigger aria-label="Space" className="h-8 rounded-lg text-sm">
-        <SelectValue placeholder="Space" />
-      </SelectTrigger>
-      <SelectContent>
-        {boards.map((board) => (
-          <SelectItem key={board.id} value={board.id}>
-            <span className="flex items-center gap-2">
-              <span
-                className="h-2.5 w-2.5 rounded-full bg-[var(--todex-swatch)]"
-                style={{ ["--todex-swatch" as string]: board.color ?? "#7c7c86" }}
-              />
-              {board.name}
-            </span>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+    <button
+      type="button"
+      role="tab"
+      aria-selected={selected}
+      className={cn(
+        "-mb-px flex items-center gap-1.5 border-b py-[9px] text-[12.5px] font-medium outline-none focus-visible:ring-2 focus-visible:ring-white/30",
+        selected
+          ? "border-[#f2f2f3] text-foreground"
+          : "border-transparent text-[#8d8d93] hover:text-foreground",
+      )}
+      onClick={onSelect}
+    >
+      {label}
+      <span className="text-[11.5px] tabular-nums text-[#76767d]">{count}</span>
+    </button>
   );
 }
 
-function BacklogRow({
+function TaskRow({ task }: { task: Task }) {
+  return (
+    <div
+      data-task-id={task.id}
+      data-title={task.summary}
+      data-duration={task.estimation ?? 30}
+      title={`${task.taskKey} ${task.summary}`}
+      className={cn(rowClassName, "cursor-grab active:cursor-grabbing")}
+    >
+      <span className="line-clamp-2 text-[13px] font-medium">
+        {task.summary}
+      </span>
+      <span className="flex items-center gap-2 text-[11.5px] tabular-nums text-[#8d8d93]">
+        <PriorityGlyph priority={task.priority} />
+        {task.estimation ? (
+          <span>{formatEstimate(task.estimation)}</span>
+        ) : null}
+        {task.dueDate ? (
+          <span>Due {dayAndMonth(new Date(task.dueDate), "short")}</span>
+        ) : null}
+      </span>
+    </div>
+  );
+}
+
+function EmptyList({ children }: { children: string }) {
+  return (
+    <p className="px-2 py-6 text-center text-[13px] text-[#8d8d93]">
+      {children}
+    </p>
+  );
+}
+
+function BlockRow({
   template,
-  color,
+  space,
   onSave,
   onDelete,
 }: {
   template: CalendarEventTemplate;
-  color: string;
+  space: Space | undefined;
   onSave: (body: {
     title: string;
     durationMinutes: number;
@@ -259,7 +301,7 @@ function BacklogRow({
       data-space-id={template.spaceId ?? ""}
       data-description={template.description}
       data-task-scope={template.taskScope.join(",")}
-      className="rounded-lg border border-transparent px-2 py-1.5 text-sm hover:border-border hover:bg-accent/50"
+      className={rowClassName}
     >
       {editing ? (
         <form
@@ -273,12 +315,12 @@ function BacklogRow({
             );
           }}
         >
-            <input
-              value={title}
-              aria-label="Template title"
-              onChange={(event) => setTitle(event.target.value)}
-              className="min-w-0 flex-1 rounded-md border border-border bg-transparent px-2 py-1 text-sm"
-            />
+          <input
+            value={title}
+            aria-label="Template title"
+            onChange={(event) => setTitle(event.target.value)}
+            className="min-w-0 flex-1 rounded-md border border-border bg-transparent px-2 py-1 text-sm"
+          />
           <div className="flex gap-2">
             <input
               value={minutes}
@@ -300,33 +342,48 @@ function BacklogRow({
           </div>
         </form>
       ) : (
-        <div className="group flex cursor-grab items-center gap-2 active:cursor-grabbing">
-          <span
-            className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--todex-swatch)]"
-            style={{ ["--todex-swatch" as string]: color }}
-          />
-          <span className="min-w-0 flex-1 truncate">{template.title}</span>
-          <span className="shrink-0 rounded bg-accent px-1.5 text-[11px] tabular-nums text-muted-foreground group-hover:hidden">
-            {formatEstimate(template.durationMinutes)}
+        <div className="group flex cursor-grab flex-col gap-1.5 active:cursor-grabbing">
+          <span className="flex items-center gap-2 text-[13px] font-medium">
+            <SpaceSwatch color={space?.color ?? NEUTRAL_BLOCK_COLOR} />
+            <span className="min-w-0 flex-1 truncate">{template.title}</span>
           </span>
-          <button
-            type="button"
-            className="text-xs text-muted-foreground opacity-0 group-hover:opacity-100"
-            onClick={() => setEditing(true)}
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            className="text-xs text-muted-foreground opacity-0 group-hover:opacity-100"
-            onClick={() => void onDelete()}
-          >
-            Delete
-          </button>
+          <span className="flex items-center gap-2 text-[11.5px] text-[#8d8d93]">
+            <span className="min-w-0 flex-1 truncate tabular-nums">
+              {formatEstimate(template.durationMinutes)} ·{" "}
+              {space?.name ?? "No Space"}
+            </span>
+            <button
+              type="button"
+              className={rowActionClassName}
+              onClick={() => setEditing(true)}
+            >
+              Edit
+            </button>
+            <button
+              type="button"
+              className={rowActionClassName}
+              onClick={() => void onDelete()}
+            >
+              Delete
+            </button>
+          </span>
         </div>
       )}
     </div>
   );
 }
 
-type ScheduleTab = "events" | "tasks";
+const rowClassName =
+  "mb-1.5 flex flex-col gap-1.5 rounded-[9px] border border-[#222226] bg-[#141416] px-2.5 py-[9px] hover:border-[#37373b]";
+
+const rowActionClassName =
+  "shrink-0 rounded opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white/30 group-hover:opacity-100";
+
+type ScheduleTab = "tasks" | "blocks";
+
+interface ScheduleTabButtonProps {
+  label: string;
+  count: number;
+  selected: boolean;
+  onSelect: () => void;
+}

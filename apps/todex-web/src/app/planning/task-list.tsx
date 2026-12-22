@@ -24,11 +24,6 @@ import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  SpinnerRing,
   cn,
 } from "@repo/ui";
 import { TaskStatus } from "@repo/api/todex";
@@ -90,7 +85,6 @@ import {
 } from "./task-helpers";
 import { SpaceHeader } from "./space-header";
 import { useTasks } from "./tasks-provider";
-import { useCreateGoal } from "./goals/use-create-goal";
 import { useUpdateEpic } from "./use-update-epic";
 import { useTaskShortcuts } from "./use-task-shortcuts";
 import { ViewSettingsMenu } from "./view-settings-menu";
@@ -156,7 +150,6 @@ export function TaskList() {
   );
   const visibleGroups = useMemo(() => {
     if (view.kind !== "board") return groups;
-    if (selectedBoard?.isInbox) return groups;
     if (!selectedAreaId) {
       return {
         [TaskStatus.TODO]: [],
@@ -166,7 +159,7 @@ export function TaskList() {
       };
     }
     return filterStatusGroups(groups, selectedAreaId);
-  }, [groups, selectedAreaId, selectedBoard?.isInbox, view.kind]);
+  }, [groups, selectedAreaId, view.kind]);
   const filtersActive = hasActiveTaskFilters(filters);
   const sortedGroups = useMemo(
     () =>
@@ -191,7 +184,6 @@ export function TaskList() {
     },
     onError: () => toast.error("Could not create the epic"),
   });
-  const createGoal = useCreateGoal();
   const epicsQuery = useQuery({
     queryKey: ["epics", spaceId],
     queryFn: () => todexClient.epics.list(spaceId ?? ""),
@@ -243,11 +235,9 @@ export function TaskList() {
     }));
   }, [boards, filters, groups, listSort, view.kind]);
   const title =
-    view.kind === "schedule"
-      ? view.schedule === "today"
-        ? "Today"
-        : "Tomorrow"
-      : (selectedBoard?.name ?? "Select a space");
+    view.kind === "schedule" && view.schedule === "tomorrow"
+      ? "Tomorrow"
+      : "Today";
   const reorderEnabled =
     (view.kind === "board" || view.kind === "schedule") &&
     !search.trim() &&
@@ -308,8 +298,7 @@ export function TaskList() {
   const showEmptySchedule =
     view.kind === "schedule" && scheduleSections.length === 0 && !search.trim();
   const isBoard = view.kind === "board";
-  const space =
-    isBoard && selectedBoard && !selectedBoard.isInbox ? selectedBoard : null;
+  const space = isBoard ? selectedBoard : null;
   const hasVisibleTasks = epicColumns
     ? STATUS_ORDER.some(
         (status) =>
@@ -445,7 +434,6 @@ export function TaskList() {
     [tasks],
   );
   const creatingEpic = createEpic.isPending;
-  const creatingGoal = createGoal.isPending;
   const viewControls = (
     <>
       <ViewModeSwitch viewMode={viewMode} onViewModeChange={setViewMode} />
@@ -514,51 +502,17 @@ export function TaskList() {
               actions={
                 <>
                   {viewControls}
-                  {view.kind === "board" ? (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <NewButton
-                          disabled={!createBoardId}
-                          loading={creatingEpic || creatingGoal}
-                        />
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          onSelect={() => setTimeout(focusQuickAdd)}
-                        >
-                          Task
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={!spaceId || creatingEpic}
-                          onSelect={() => createEpic.mutate()}
-                        >
-                          <PendingLabel pending={creatingEpic}>
-                            Epic
-                          </PendingLabel>
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          disabled={!spaceId || creatingGoal}
-                          onSelect={() => createGoal.mutate(spaceId)}
-                        >
-                          <PendingLabel pending={creatingGoal}>
-                            Goal
-                          </PendingLabel>
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  ) : (
-                    <NewButton
-                      onClick={() => {
-                        const nextSpaceId = scheduleSections[0]?.board.id;
-                        if (!nextSpaceId) return;
-                        if (collapsedBoardIds.has(nextSpaceId)) {
-                          flushSync(() => toggleBoardCollapsed(nextSpaceId));
-                        }
-                        focusQuickAdd();
-                      }}
-                      disabled={!createBoardId}
-                    />
-                  )}
+                  <NewButton
+                    onClick={() => {
+                      const nextSpaceId = scheduleSections[0]?.board.id;
+                      if (!nextSpaceId) return;
+                      if (collapsedBoardIds.has(nextSpaceId)) {
+                        flushSync(() => toggleBoardCollapsed(nextSpaceId));
+                      }
+                      focusQuickAdd();
+                    }}
+                    disabled={!createBoardId}
+                  />
                 </>
               }
             >
@@ -1022,23 +976,6 @@ class BoardPointerSensor extends PointerSensor {
       },
     },
   ];
-}
-
-function PendingLabel({
-  pending,
-  children,
-}: {
-  pending: boolean;
-  children: string;
-}) {
-  return (
-    <span className="inline-grid [&>*]:col-start-1 [&>*]:row-start-1">
-      <span className={pending ? "invisible" : undefined}>{children}</span>
-      {pending ? (
-        <SpinnerRing className="size-4 self-center justify-self-center border-2" />
-      ) : null}
-    </span>
-  );
 }
 
 const STATUS_SECTIONS: ListSectionConfig[] = STATUS_ORDER.map((status) => ({

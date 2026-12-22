@@ -9,6 +9,7 @@ import { ListSkeleton } from "@components/list-skeleton";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
+import { InboxList } from "../../inbox-list";
 import { SpaceCounters } from "../../space-counters";
 import { SpaceGoals } from "../../space-goals";
 import { SpaceKnowledge } from "../../space-knowledge";
@@ -47,7 +48,9 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
         gate.contentClassName,
       )}
     >
-      {parsed.kind !== "tab" ? (
+      {selectedBoard.isInbox ? (
+        <InboxList space={selectedBoard} />
+      ) : parsed.kind !== "tab" ? (
         <TaskList />
       ) : parsed.tab === "knowledge" ? (
         <SpaceKnowledge space={selectedBoard} />

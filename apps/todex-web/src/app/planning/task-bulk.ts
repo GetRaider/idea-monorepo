@@ -110,7 +110,7 @@ export function bulkChangeMessage(
   );
   const verb = change.kind === "space" ? "move" : "change";
   return {
-    changed: `${countTasks(targets.length - failed.length)} ${changeLabel(change)}`,
+    changed: `${changedSubject(targets, failed.length)} ${changeLabel(change)}`,
     failure: failed.length > 0 ? `Could not ${verb} ${taskKeys(failed)}` : null,
     allFailed: failed.length === targets.length,
   };
@@ -179,6 +179,13 @@ function changeLabel(change: BulkChange): string {
     return `set to ${PRIORITY_LABEL[change.priority]}`;
   }
   return `moved to ${change.spaceName}`;
+}
+
+function changedSubject(targets: readonly Task[], failedCount: number) {
+  const [only] = targets;
+  return only && targets.length === 1
+    ? only.taskKey
+    : countTasks(targets.length - failedCount);
 }
 
 function countTasks(count: number): string {

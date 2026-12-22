@@ -15,7 +15,10 @@ import {
   filterStatusGroups,
   resolveCombinedOpenDrop,
   sameBoardDropIndex,
+  groupRootsByStatus,
   isInboxTask,
+  nestTasks,
+  openInboxTasks,
   openSpaceTaskCount,
   plannedMinutesToday,
   isOverdueTask,
@@ -81,6 +84,22 @@ describe("date input local-day conversion", () => {
 
 describe("quick access", () => {
   const now = new Date(2026, 8, 10, 15, 0, 0);
+
+  it("lists only open inbox tasks", () => {
+    const groups = groupRootsByStatus(
+      nestTasks([
+        task({ id: "todo", status: TaskStatus.TODO }),
+        task({ id: "child", parentTaskId: "todo" }),
+        task({ id: "started", status: TaskStatus.IN_PROGRESS }),
+        task({ id: "done", status: TaskStatus.DONE }),
+        task({ id: "cancelled", status: TaskStatus.CANCELLED }),
+      ]),
+    );
+    expect(openInboxTasks(groups).map((item) => item.id)).toEqual([
+      "todo",
+      "started",
+    ]);
+  });
 
   it("treats an untriaged todo as inbox and unscheduled", () => {
     const untriaged = task({ id: "inbox" });

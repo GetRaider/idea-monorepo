@@ -320,7 +320,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - a link to a closed Inbox task still opens it.
 - Tests: `task-helpers.test.ts`: `lists only open inbox tasks`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 8: ⌘K palette
 

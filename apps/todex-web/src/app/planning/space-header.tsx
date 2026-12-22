@@ -1,11 +1,11 @@
 "use client";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { formatEstimation, type Space } from "@repo/api/todex";
 
-import { BoardIcon, ClockIcon, FolderIcon } from "@components/icons";
+import { ClockIcon, FolderIcon } from "@components/icons";
 import {
   SPACE_TAB_LABELS,
   SectionTabs,
@@ -16,6 +16,7 @@ import { todexClient } from "@lib/todex-client";
 
 import { DISTRIBUTION_QUERY_KEY } from "../calendar/time-distribution-helpers";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
+import { SpaceTile } from "./space-tile";
 import { openSpaceTaskCount, plannedMinutesToday } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
 import { useSpaceCounters } from "./use-space-counters";
@@ -42,7 +43,7 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
   return (
     <header className="mb-6 flex shrink-0 flex-col gap-4">
       <div className="-my-[5px] flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <SpaceTile color={space.color} />
+        <SpaceTile color={space.color} size={30} />
         <h1 className={pageTitleClassName}>{space.name}</h1>
         <div className="ml-2.5 flex flex-wrap items-center gap-1.5">
           {folder ? (
@@ -107,18 +108,6 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
       </div>
       {children}
     </header>
-  );
-}
-
-function SpaceTile({ color }: { color: string }) {
-  return (
-    <span
-      aria-hidden
-      className="flex size-[30px] shrink-0 items-center justify-center rounded-md border border-[color-mix(in_srgb,var(--space-color)_20%,transparent)] bg-[color-mix(in_srgb,var(--space-color)_14%,transparent)] text-[color:var(--space-color)]"
-      style={{ "--space-color": color } as CSSProperties}
-    >
-      <BoardIcon size={18} />
-    </span>
   );
 }
 

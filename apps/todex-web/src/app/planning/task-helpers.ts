@@ -554,6 +554,14 @@ export function isInboxTask(task: Task): boolean {
   );
 }
 
+export function openInboxTasks(
+  groups: Record<Task["status"], NestedTask[]>,
+): NestedTask[] {
+  return STATUS_ORDER.filter((status) => !isClosedStatus(status)).flatMap(
+    (status) => groups[status],
+  );
+}
+
 export function openSpaceTaskCount(tasks: Task[], spaceId: string): number {
   return tasks.filter(
     (task) =>

@@ -16,17 +16,17 @@ const inter = localFont({
   variable: "--font-sans",
 });
 
-const description = `${profile.title}. ${profile.oneLiner}`;
+const description = `${profile.oneLiner} Open to ${profile.lookingFor}`;
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: { default: `${profile.name}, Product Engineer`, template: `%s · ${profile.name}` },
+  title: { default: `${profile.name}, ${profile.title}`, template: `%s · ${profile.name}` },
   description,
   alternates: { canonical: "/" },
   openGraph: {
     type: "website",
     siteName: profile.name,
-    title: `${profile.name}, Product Engineer`,
+    title: `${profile.name}, ${profile.title}`,
     description,
     url: "/",
   },
@@ -45,7 +45,7 @@ const personJsonLd = {
   description: profile.oneLiner,
   url: SITE_URL,
   sameAs: [profile.contact.linkedin, profile.contact.github],
-  knowsAbout: [...profile.about.stack, ...profile.about.ai],
+  knowsAbout: [...new Set(Object.values(profile.about.stack).flat()), ...profile.about.ai],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

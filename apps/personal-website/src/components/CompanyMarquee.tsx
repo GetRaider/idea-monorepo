@@ -4,7 +4,7 @@ import { monoLabel } from "./ui";
 
 /**
  * Company names from experience.ts, text only. The first list is the real one for screen readers;
- * the five copies that fill the loop are aria-hidden (first half = real + 2 copies, second half = 3 copies). Hover or keyboard focus inside pauses it, and
+ * the five copies that fill the loop are aria-hidden (first half = real + 2 copies, second half = 3 copies). Hover or keyboard focus pauses it (a mouse click does not), and
  * reduced motion turns it into a static wrapped list.
  */
 export function CompanyMarquee() {
@@ -15,14 +15,14 @@ export function CompanyMarquee() {
     <section aria-labelledby="worked-at" className="px-5 py-14 sm:py-20">
       <div className="mx-auto flex max-w-page flex-col items-center gap-6">
         <h2 id="worked-at" className={monoLabel}>
-          Worked at
+          Experience at
         </h2>
         <div
           tabIndex={0}
           className="group relative w-full overflow-hidden rounded-lg [mask-image:linear-gradient(to_right,transparent,#000_12%,#000_88%,transparent)] motion-reduce:[mask-image:none]"
         >
           {/* Two equal halves (3 runs each) so translateX(-50%) loops seamlessly on wide screens. */}
-          <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused] group-focus-within:[animation-play-state:paused] motion-reduce:w-full motion-reduce:animate-none">
+          <div className="flex w-max animate-marquee group-hover:[animation-play-state:paused] group-focus-visible:[animation-play-state:paused] motion-reduce:w-full motion-reduce:animate-none">
             <ul className="flex motion-reduce:w-full motion-reduce:flex-wrap motion-reduce:justify-center motion-reduce:gap-y-3">
               {companies.map((company) => (
                 <li key={company} className={item}>

@@ -16,6 +16,12 @@ const config: Config = {
         cream: "var(--cream)",
         mist: "var(--mist)",
       },
+      transitionDuration: {
+        DEFAULT: "300ms",
+      },
+      transitionTimingFunction: {
+        DEFAULT: "cubic-bezier(0.22, 1, 0.36, 1)",
+      },
       keyframes: {
         marquee: {
           "0%": { transform: "translateX(0)" },

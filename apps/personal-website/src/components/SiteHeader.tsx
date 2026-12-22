@@ -10,6 +10,7 @@ const NAV_ITEMS = [
   { href: "/", label: "Home" },
   { href: "/experience", label: "Experience" },
   { href: "/products", label: "Products" },
+  { href: "/approach", label: "Approach" },
 ] as const;
 
 function isCurrent(pathname: string, href: string) {

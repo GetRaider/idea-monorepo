@@ -66,6 +66,17 @@
 }
 
 @layer utilities {
+  /* Warm ember gradient for small headings that must stand out from body text. */
+  .text-accent {
+    color: var(--ember);
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    -webkit-background-clip: text;
+    background-repeat: repeat-y;
+    background-size: 100% 1lh;
+    background-image: linear-gradient(180deg, #ffe4c6 0%, #ffc48e 40%, #f2a25a 75%, #d9823e 100%);
+  }
+
   /* Warm-silver headings, light at the top of each line, darker toward the baseline. */
   .text-silver {
     color: var(--cream);
@@ -77,6 +88,66 @@
     padding-bottom: 0.3em;
     margin-bottom: -0.3em;
     background-image: linear-gradient(180deg, #a59c92 0%, #a59c92 9%, #fffaf3 13%, #efe7dc 38%, #cfc5b8 66%, #a59c92 100%);
+  }
+}
+
+/* ProblemToProduction illustration. */
+@keyframes ptp-twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.9; }
+}
+
+/* One dot per journey: travels for 86% of the cycle, then a short pause before the next problem. */
+@keyframes ptp-drop {
+  0% { top: 0; opacity: 0; }
+  3% { opacity: 1; }
+  84% { opacity: 1; }
+  86% { top: 100%; opacity: 0; }
+  100% { top: 100%; opacity: 0; }
+}
+
+/* A step lights up as the dot passes it. */
+@keyframes ptp-node {
+  0% { transform: scale(2.2); box-shadow: 0 0 12px 3px rgba(255, 187, 124, 0.8); }
+  12%, 100% { transform: scale(1); box-shadow: none; }
+}
+
+/* Production glows when the problem arrives. */
+@keyframes ptp-arrive {
+  0% { box-shadow: 0 0 28px 4px rgba(242, 162, 90, 0.55); border-color: #ffbb7c; }
+  20%, 100% { box-shadow: none; }
+}
+
+.ptp-twinkle {
+  animation: ptp-twinkle 3.2s ease-in-out infinite;
+}
+
+.ptp-spine {
+  background: linear-gradient(180deg, rgba(242, 162, 90, 0.55), #f2a25a 40%, #ffbb7c);
+  box-shadow: 0 0 12px rgba(242, 162, 90, 0.45);
+}
+
+.ptp-drop {
+  animation: ptp-drop 7s linear infinite;
+}
+
+.ptp-node {
+  animation: ptp-node 7s ease-out infinite;
+}
+
+.ptp-arrive {
+  animation: ptp-arrive 7s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ptp-particle,
+  .ptp-drop {
+    display: none;
+  }
+
+  .ptp-node,
+  .ptp-arrive {
+    animation: none;
   }
 }
 

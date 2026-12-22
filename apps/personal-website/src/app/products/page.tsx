@@ -15,6 +15,7 @@ export default function ProductsPage() {
   const featured = productsByTier("featured");
   const secondary = productsByTier("secondary");
   const compact = productsByTier("compact");
+  const workflow = productsByTier("workflow");
 
   return (
     <div className="px-5 pb-10 pt-16 sm:pt-24">
@@ -50,6 +51,26 @@ export default function ProductsPage() {
               ))}
             </ul>
           </Reveal>
+        ) : null}
+        {workflow.length > 0 ? (
+          <section aria-labelledby="workflow-title" className="mt-16">
+            <Reveal>
+              <h2 id="workflow-title" className="text-2xl font-medium tracking-tight text-silver sm:text-3xl">
+                How I build them.
+              </h2>
+              <p className="mt-3 max-w-2xl text-base leading-relaxed text-cream/85">
+                The repositories behind every product above, and the agentic frameworks for development and testing that
+                run in them.
+              </p>
+            </Reveal>
+            <div className="mt-8 space-y-4">
+              {workflow.map((product, index) => (
+                <Reveal key={product.slug} delay={index * 60}>
+                  <SecondaryProductCard product={product} />
+                </Reveal>
+              ))}
+            </div>
+          </section>
         ) : null}
       </div>
     </div>

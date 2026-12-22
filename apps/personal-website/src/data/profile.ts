@@ -8,25 +8,33 @@ export type MetricRef = {
   label: string;
 };
 
+const roles = ["Product Engineer", "Product Manager"];
+
 export const profile = {
   name: "Andrew Polovets",
-  title: "Product Engineer (Full-Stack)",
+  title: "Product Builder",
+  /** Shown next to the title so it's clear I build both frontend and backend. */
+  discipline: "Full-Stack Engineer",
   oneLiner:
-    "I find where a product loses users, time or money, then design and ship the fix, from the interface down to the backend.",
-  status: "Open to opportunities",
-  location: "Remote, worldwide",
+    "Turning ambiguous problems into scalable solutions, combining hands-on engineering with deep product research and vision.",
+  status: "Open to product roles",
+  location: "Kraków, Poland",
+  workPreference: "remote worldwide or relocation to the US",
   about: {
     summary:
-      "7 years in software, most of them building data-heavy, real-time products: drilling analytics at Corva AI, currency infrastructure at Mento, digital identity at Spherity. I work best close to the decision, talking a problem through with product, design and the business, then choosing the simplest engineering that solves it.",
-    stack: [
-      "TypeScript",
-      "JavaScript",
-      "Node.js",
-      "NestJS",
-      "Next.js",
-      "React",
-      "PostgreSQL",
+      "Product-minded builder with 7 years of experience shipping data-intensive and real-time platforms at the intersection of product, data, and engineering. Focused on turning ambiguous product and technical problems into scalable solutions, with a track record of improving user workflows, engineering execution, and delivery speed.",
+    motivation: [
+      "I'm a hands-on product builder who enjoys turning ideas into real products — from understanding the problem to designing and building the solution.",
+      "What motivates me most, though, is everything that shapes what gets built: talking to users, exploring problems, researching opportunities, challenging assumptions, bringing different perspectives together, and deciding what is worth solving.",
+      "I enjoy combining product thinking with engineering: understanding the why, shaping the what, and having the technical ability to build the how.",
+      "Ultimately, I want to create products that solve meaningful problems — working closely with people, taking ownership of product decisions, and staying connected to the building process.",
     ],
+    /** Grouped so it reads as full-stack at a glance: frontend, backend and data. */
+    stack: {
+      Frontend: ["React", "Next.js", "TypeScript"],
+      Backend: ["Node.js", "NestJS", "TypeScript"],
+      "Data & Infra": ["PostgreSQL", "MongoDB", "Docker", "AWS", "GCP"],
+    } satisfies Record<string, string[]>,
     /** Proven by Todex only: shown next to a "See Todex" link, never in Mento or Corva highlights. */
     ai: [
       "Agents and tool calling",
@@ -36,34 +44,40 @@ export const profile = {
     ],
     aiProofSlug: "todex",
     domains: [
-      "Real-time data",
-      "AI products",
-      "Digital identity",
-      "Fintech",
-      "Enterprise tools",
+      "AI systems",
+      "Real-time systems",
+      "Identity infrastructure",
+      "Fintech platforms",
+      "Enterprise tooling",
     ],
   },
   metrics: [
     {
       experienceId: "mento",
-      highlightIndex: 1,
-      value: "60%",
-      label: "lower external API costs ($1,200 → $480/month) and 41% faster responses after unifying 8 on/off-chain data sources into one cached Analytics API",
+      highlightIndex: 2,
+      value: "75%",
+      label: "DAU growth and 250% more P2P transactions after co-leading Mento's first airdrop campaign with the CPO, launched to MiniPay's 4M+ users.",
     },
     {
       experienceId: "mento",
-      highlightIndex: 3,
-      value: "50%",
-      label: "fewer post-release hotfixes (6 → 3/month) and a 40% shorter delivery cycle after leading the move to a monorepo with standardized CI/CD",
+      highlightIndex: 0,
+      value: "31%",
+      label: "More completed transactions (8,000 → 10,500/month) after finding where users dropped off and shipping the UX fixes.",
     },
     {
       experienceId: "corva",
-      highlightIndex: 3,
-      value: "55–65%",
-      label: "fewer production incidents (~8–10 → ~3–4/month) after establishing pre-release gates with automated regression and smoke tests across 15 teams",
+      highlightIndex: 0,
+      value: "87%",
+      label: "Growth in AI workflow adoption (15 → 28 enterprise customers) after designing and shipping AI anomaly detection for drilling data.",
     },
   ] satisfies MetricRef[],
-  lookingFor: "A Product Engineer role where I own the outcome.",
+  roles,
+  lookingFor: `${new Intl.ListFormat("en", { type: "conjunction" }).format(roles)} roles.`,
+  /** Closing block of every page (footer). */
+  heading: {
+    title: "Where I'm heading",
+    body: "Roles where I own an outcome end to end: close to the users, to the people who make the decisions and to the business that pays for it.",
+  },
   contact: {
     /** Set NEXT_PUBLIC_PERSONAL_WEBSITE_CONTACT_EMAIL; the email row is hidden while it is empty. */
     email: process.env.NEXT_PUBLIC_PERSONAL_WEBSITE_CONTACT_EMAIL ?? "",

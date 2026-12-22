@@ -1,6 +1,6 @@
 # Redesign 2 — App shell: PRD
 
-Code: `TDX` | Status: approved | Research: [redesign-2.research.md](../research/redesign-2.research.md) | Spec: [redesign-2-shell.spec.md](../spec/redesign-2-shell.spec.md) | Product brief: none | Design: `todex-v9.html` (sidebar, top bar, tabs, page headers)
+Code: `TDX` | Status: approved | Research: [redesign-2.research.md](../research/redesign-2.research.md) | Spec: [redesign-2-shell.spec.md](../spec/redesign-2-shell.spec.md) | Product brief: none | Design: [`todex-v9.html`](../design/redesign-2.design.html) (sidebar, top bar, tabs, page headers)
 
 ## Problem & context
 

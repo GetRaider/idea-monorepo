@@ -1,6 +1,6 @@
 # Redesign 2 — App shell: Tech Spec
 
-PRD: [redesign-2-shell.prd.md](../prd/redesign-2-shell.prd.md) | Research: [redesign-2.research.md](../research/redesign-2.research.md) | UX Design: `todex-v9.html`. It is a single-file prototype with no `data-screen` markers. This spec refers to its CSS and JS blocks by name: `aside`, `#top .btab`, `.tabm`, `.view .ohead`, `.toast.tst`, `.skel`, `showSkel`. | System Design: none, because the change is frontend shell only.
+PRD: [redesign-2-shell.prd.md](../prd/redesign-2-shell.prd.md) | Research: [redesign-2.research.md](../research/redesign-2.research.md) | UX Design: [`todex-v9.html`](../design/redesign-2.design.html). It is a single-file prototype with no `data-screen` markers. This spec refers to its CSS and JS blocks by name: `aside`, `#top .btab`, `.tabm`, `.view .ohead`, `.toast.tst`, `.skel`, `showSkel`. | System Design: none, because the change is frontend shell only.
 Status: done
 
 ## Approach

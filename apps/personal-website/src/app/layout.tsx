@@ -45,7 +45,7 @@ const personJsonLd = {
   description: profile.oneLiner,
   url: SITE_URL,
   sameAs: [profile.contact.linkedin, profile.contact.github],
-  knowsAbout: [...profile.about.stack, ...profile.about.ai],
+  knowsAbout: [...new Set(Object.values(profile.about.stack).flat()), ...profile.about.ai],
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

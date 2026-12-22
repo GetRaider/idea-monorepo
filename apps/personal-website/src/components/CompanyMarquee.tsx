@@ -15,7 +15,7 @@ export function CompanyMarquee() {
     <section aria-labelledby="worked-at" className="px-5 py-14 sm:py-20">
       <div className="mx-auto flex max-w-page flex-col items-center gap-6">
         <h2 id="worked-at" className={monoLabel}>
-          Worked at
+          Experience at
         </h2>
         <div
           tabIndex={0}

@@ -1,33 +1,42 @@
 /** Content for /approach. */
 
 export const approach = {
-  lead: "The same five steps, whether I'm working inside a company or on my own products. I build with my own hands and with the team around me.",
+  lead: "Five principles that guide how I approach product development, whether I'm working within a company or building my own products. I stay close to both the people shaping the product and the work of bringing it to life.",
   steps: [
     {
-      title: "Start from the problem, not the feature",
-      body: "I look for where users drop off or where time and money leak, and I talk to the people who feel it before deciding what to build.",
+      title: "Start with the problem, not the feature",
+      body: "I look for unmet user needs, friction in existing experiences, and opportunities to create value. I talk to the people experiencing these problems, explore the context, and challenge assumptions before deciding what to build.",
     },
     {
-      title: "Align people before implementing a solution",
-      body: "Most rework starts as a disagreement nobody wrote down. I put the decision, the trade-offs and the acceptance criteria in writing before the build starts.",
+      title: "Align before building",
+      body: "Good solutions start with a shared understanding of the problem and the desired outcome. I bring people together, make trade-offs explicit, and document key decisions, requirements, and acceptance criteria before implementation begins.",
     },
     {
-      title: "Ship the smallest slice that proves it",
-      body: "One thin path through the interface, the API and the data, shipped and checked, then widened. Non-goals get written down as carefully as goals.",
+      title: "Ship the smallest meaningful slice",
+      body: "I prefer small, end-to-end increments over building everything at once. Start with one complete path through the interface, API, and data — ship it, validate it, and expand based on what we learn. Clear non-goals help keep the scope focused.",
     },
     {
-      title: "Build it myself, then make it repeatable",
-      body: "I build the first version hands-on, then turn it into a standard, a shared package or a framework the whole team can use.",
+      title: "Stay hands-on, build through others",
+      body: "I enjoy designing and building solutions myself, but I also value creating the conditions for a team to build effectively. Depending on the problem, I can contribute directly to implementation or focus on product decisions, technical direction, and coordination. What works should become repeatable through shared standards, tools, and frameworks.",
     },
     {
-      title: "Measure and close the loop",
-      body: "A release is a bet. I check the number it was meant to move and take what I learn back to users, the team and the business.",
+      title: "Measure, learn, and iterate",
+      body: "A release is a bet. I define what success should look like, measure the actual outcome, and compare it with the original expectation. Then I take those learnings back to users, the team, and the next set of product decisions.",
     },
   ] satisfies ApproachStep[],
   ai: {
     title: "Building with AI agents",
     body: "I build my own products with AI coding agents and run them like a team that needs clear inputs: research, a PRD and a spec before building any solution, short reusable rules and skills instead of long prompts, one narrow task per run, and review whose depth matches the risk of the change.",
     proofSlug: "todex",
+    setup: {
+      intro: "Claude is the engine behind all of it. Every other tool plugs into it through MCP servers.",
+      items: [
+        { tool: "Claude", role: "Research, PRDs and specs in chat." },
+        { tool: "Claude Code", role: "My coding agent." },
+        { tool: "ZED IDE + ACP", role: "The editor where I run Claude Code through the Agent Client Protocol." },
+        { tool: "MCP servers", role: "Connect Claude to my tools: Notion for planning and notes until Todex is fully released, then Todex itself." },
+      ],
+    },
     frameworks: [
       {
         name: "Agentic Development Framework",
@@ -54,10 +63,6 @@ export const approach = {
         ],
       },
     ] satisfies Framework[],
-  },
-  heading: {
-    title: "Where I'm heading",
-    body: "Roles where I own an outcome end to end: close to the users, to the people who make the decisions and to the business that pays for it.",
   },
 };
 

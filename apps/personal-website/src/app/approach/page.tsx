@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { ContactLinks } from "@/components/ContactLinks";
 import { Reveal } from "@/components/Reveal";
 import { ExternalIcon, SectionHeader, card, monoLabel, textLink } from "@/components/ui";
 import { approach } from "@/data/approach";
@@ -44,6 +43,18 @@ export default function ApproachPage() {
               See it in Todex
             </Link>
           </p>
+          <div className="mt-6 border-t border-white/[0.08] pt-5">
+            <p className={monoLabel}>My setup</p>
+            <p className="mt-2 text-[15px] leading-relaxed text-cream/90">{approach.ai.setup.intro}</p>
+            <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-[10rem_1fr]">
+              {approach.ai.setup.items.map((item) => (
+                <div key={item.tool} className="contents">
+                  <dt className="text-sm font-medium text-ember">{item.tool}</dt>
+                  <dd className="text-sm leading-relaxed text-mist">{item.role}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </Reveal>
 
         <div className="mt-4 grid gap-4 lg:grid-cols-2">
@@ -73,15 +84,6 @@ export default function ApproachPage() {
             </Reveal>
           ))}
         </div>
-
-        <Reveal className="mt-14">
-          <h2 className="text-3xl font-medium tracking-tight text-silver sm:text-4xl">{approach.heading.title}</h2>
-          <p className="mt-4 max-w-2xl text-base leading-relaxed text-cream/90 sm:text-lg">{approach.heading.body}</p>
-          <p className="mt-4 text-base text-cream/90 sm:text-lg">
-            Open to <span className="text-ember">{profile.lookingFor.replace(/\.$/, "")}</span>, {profile.workPreference}.
-          </p>
-          <ContactLinks className="mt-6" />
-        </Reveal>
       </div>
     </div>
   );

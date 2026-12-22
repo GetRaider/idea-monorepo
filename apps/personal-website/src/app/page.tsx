@@ -4,6 +4,7 @@ import { CompanyMarquee } from "@/components/CompanyMarquee";
 import { ContactLinks } from "@/components/ContactLinks";
 import { OpenToRolesToast } from "@/components/OpenToRolesToast";
 import { OrbitField } from "@/components/OrbitField";
+import { ProblemToProduction } from "@/components/ProblemToProduction";
 import { FeaturedProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
 import {
@@ -41,7 +42,7 @@ export default function HomePage() {
             {profile.name}
           </h1>
           <p className="mt-4 text-xl font-medium tracking-tight text-ember sm:text-2xl">
-            {profile.title}
+            {profile.title} <span className="text-mist">·</span> {profile.discipline}
           </p>
           <p className="mx-auto mt-5 max-w-2xl text-base leading-relaxed text-cream/85 sm:text-lg">
             {profile.oneLiner}
@@ -63,8 +64,8 @@ export default function HomePage() {
       <CompanyMarquee />
 
       <section aria-labelledby="about-title" className="px-5 py-16 sm:py-24">
-        <div className="mx-auto grid max-w-page gap-10 lg:grid-cols-[1fr_1.2fr]">
-          <Reveal>
+        <div className="mx-auto grid max-w-page gap-x-14 gap-y-6 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
+          <Reveal className="mb-4 lg:mb-0">
             <SectionHeader
               id="about-title"
               eyebrow="About"
@@ -72,15 +73,19 @@ export default function HomePage() {
               align="left"
             />
           </Reveal>
-          <Reveal
-            delay={100}
-            className="space-y-5 text-[15px] leading-relaxed text-cream/90"
-          >
-            <dl className="space-y-6">
+          <Reveal delay={100} className="text-[15px] leading-relaxed text-cream/90">
+            <dl>
               <div>
                 <dt className={aboutLabel}>Summary</dt>
                 <dd className="mt-1.5">{about.summary}</dd>
               </div>
+            </dl>
+          </Reveal>
+          <Reveal delay={150} className="hidden lg:block">
+            <ProblemToProduction />
+          </Reveal>
+          <Reveal delay={100} className="text-[15px] leading-relaxed text-cream/90">
+            <dl className="space-y-6">
               <div>
                 <dt className={aboutLabel}>Motivation</dt>
                 <dd className="mt-1.5 space-y-3">
@@ -91,7 +96,14 @@ export default function HomePage() {
               </div>
               <div>
                 <dt className={aboutLabel}>Stack</dt>
-                <dd className="mt-1.5">{about.stack.join(", ")}.</dd>
+                <dd className="mt-1.5 space-y-1">
+                  {Object.entries(about.stack).map(([area, tools]) => (
+                    <p key={area}>
+                      <span className="font-medium text-cream">{area}:</span>{" "}
+                      {tools.join(", ")}.
+                    </p>
+                  ))}
+                </dd>
               </div>
               <div>
                 <dt className={aboutLabel}>AI</dt>
@@ -142,7 +154,7 @@ export default function HomePage() {
               ))}
             </ul>
             <div className="mt-6 text-center">
-              <ArrowLink href="/experience">Full experience</ArrowLink>
+              <ArrowLink href="/experience">See more</ArrowLink>
             </div>
           </div>
         </section>
@@ -162,7 +174,7 @@ export default function HomePage() {
                 lead="Each one started as a problem of my own — I'm patient zero. I build it for myself first, then for people who have the same problem."
                 align="left"
               />
-              <ArrowLink href="/products">All products</ArrowLink>
+              <ArrowLink href="/products">See more</ArrowLink>
             </Reveal>
             <Reveal delay={100} className="mt-10">
               <FeaturedProductCard product={featured} />
@@ -171,7 +183,7 @@ export default function HomePage() {
         </section>
       ) : null}
 
-      {/* Section 6 (Looking for + contact) is the footer block, which closes every page. */}
+      {/* Section 6 (Where I'm heading + contact) is the footer block, which closes every page. */}
     </>
   );
 }

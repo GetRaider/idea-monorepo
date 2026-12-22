@@ -4,14 +4,21 @@ import {
   type Collision,
   type CollisionDetection,
 } from "@dnd-kit/core";
+import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
+
+import {
+  resolveCombinedOpenDrop,
+  sameBoardDropIndex,
+  type BoardDropNode,
+} from "./task-helpers";
 
 export function boardDropId(drop: BoardDropData & { taskId?: string }): string {
   const board = drop.spaceId ? `${drop.spaceId}:` : "";
   if (drop.kind === "row" && drop.taskId)
     return `drop-row:${board}${drop.taskId}`;
   const index = drop.index == null ? "end" : String(drop.index);
-  const section = drop.combinedOpen ? "open" : drop.status;
+  const section = drop.combined ?? drop.status;
   return `drop:${board}${drop.kind}:${section}:${index}`;
 }
 
@@ -25,6 +32,65 @@ export const boardCollisionDetection: CollisionDetection = (args) => {
   const pool = gaps.length > 0 ? gaps : hits;
   return [closestToPointer(args, pool)];
 };
+
+/** A combined list section keeps the status of a task it already holds. */
+export function dropStatus(
+  status: Task["status"],
+  drop: Pick<BoardDropData, "status" | "combined">,
+): Task["status"] {
+  if (drop.combined && COMBINED_STATUSES[drop.combined].includes(status)) {
+    return status;
+  }
+  return drop.status;
+}
+
+/**
+ * The move a drop inside one Space asks for, or null when nothing changes.
+ * Without reordering the shown order is not the saved one, so only the status
+ * is sent.
+ */
+export function resolveTaskDrop({
+  task,
+  drop,
+  columns,
+  reorderEnabled,
+}: {
+  task: Pick<Task, "id" | "spaceId" | "status">;
+  drop: BoardDropData;
+  columns: Record<Task["status"], BoardDropNode[]>;
+  reorderEnabled: boolean;
+}): { status: Task["status"]; index?: number } | null {
+  if (!reorderEnabled || drop.index == null) {
+    const status = dropStatus(task.status, drop);
+    return status === task.status ? null : { status };
+  }
+  const spaceNodes = (status: Task["status"]) =>
+    columns[status].filter((node) => node.spaceId === task.spaceId);
+  const move =
+    drop.combined === "open"
+      ? resolveCombinedOpenDrop(
+          spaceNodes(TaskStatus.TODO),
+          spaceNodes(TaskStatus.IN_PROGRESS),
+          task.id,
+          task.spaceId,
+          drop.index,
+        )
+      : {
+          status: drop.status,
+          index: sameBoardDropIndex(
+            spaceNodes(drop.status),
+            task.id,
+            task.spaceId,
+            drop.index,
+          ),
+        };
+  const currentIndex = spaceNodes(task.status).findIndex(
+    (node) => node.id === task.id,
+  );
+  return move.status === task.status && move.index === currentIndex
+    ? null
+    : move;
+}
 
 function closestToPointer(
   args: Parameters<CollisionDetection>[0],
@@ -56,12 +122,20 @@ function dropKind(
   return data?.type === "reorder" ? data.kind : undefined;
 }
 
+const COMBINED_STATUSES: Record<CombinedSection, Task["status"][]> = {
+  open: [TaskStatus.TODO, TaskStatus.IN_PROGRESS],
+  closed: [TaskStatus.DONE, TaskStatus.CANCELLED],
+};
+
+/** A list section that shows two statuses together. */
+export type CombinedSection = "open" | "closed";
+
 export interface BoardDropData {
   type: "reorder";
   status: Task["status"];
   index: number | null;
   spaceId?: string;
-  combinedOpen?: boolean;
+  combined?: CombinedSection;
   epicId?: string;
   kind: "gap" | "fill" | "empty" | "column" | "row" | "card" | "epic";
 }

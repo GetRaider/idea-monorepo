@@ -43,10 +43,12 @@ const StageNameContext = createContext(EMPTY_STAGE_NAMES);
 export function BoardAxes({
   spaceId,
   sectionId,
+  openTaskCounts,
   onAreaId,
 }: {
   spaceId: string;
   sectionId: string | null;
+  openTaskCounts: ReadonlyMap<string, number>;
   onAreaId: (sectionId: string | null) => void;
 }) {
   const queryClient = useQueryClient();
@@ -96,7 +98,7 @@ export function BoardAxes({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center gap-1",
+        "flex flex-wrap items-center gap-1.5",
         boardQuery.isPlaceholderData && staleContentClassName,
       )}
     >
@@ -116,6 +118,7 @@ export function BoardAxes({
           <SectionChip
             key={area.id}
             name={area.name}
+            openTaskCount={openTaskCounts.get(area.id) ?? 0}
             active={sectionId === area.id}
             canDelete={!area.isDefault}
             onSelect={() => onAreaId(area.id)}
@@ -126,6 +129,7 @@ export function BoardAxes({
       )}
       <NameForm
         label="Add section"
+        buttonText="+ Section"
         placeholder="Section name"
         pending={createSection.isPending}
         onSubmit={(name) => createSection.mutate(name)}
@@ -309,6 +313,7 @@ function useStageNames(spaceIds: string[]) {
 
 function SectionChip({
   name,
+  openTaskCount,
   active,
   canDelete,
   onSelect,
@@ -316,29 +321,33 @@ function SectionChip({
   onDelete,
 }: {
   name: string;
+  openTaskCount: number;
   active: boolean;
   canDelete: boolean;
   onSelect: () => void;
   onRename: () => void;
   onDelete: () => void;
 }) {
-  const chip = (
-    <span
-      className={cn(
-        "inline-flex items-center rounded-md",
-        active
-          ? "bg-surface text-foreground"
-          : "text-muted-foreground hover:bg-surface hover:text-foreground",
-      )}
-    >
-      <AxisChip active={active} onClick={onSelect}>
-        {name}
-      </AxisChip>
-    </span>
-  );
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild>{chip}</ContextMenuTrigger>
+      <ContextMenuTrigger asChild>
+        <button
+          type="button"
+          aria-pressed={active}
+          className={cn(
+            SECTION_CHIP,
+            active
+              ? "border-[#37373b] bg-[#1f1f23] text-foreground"
+              : "border-[#232327] text-muted-foreground hover:text-foreground",
+          )}
+          onClick={onSelect}
+        >
+          {name}
+          <span className="text-[11.5px] tabular-nums text-[#6f6f76]">
+            {openTaskCount}
+          </span>
+        </button>
+      </ContextMenuTrigger>
       <ContextMenuContent>
         <ContextMenuItem onSelect={onRename}>Rename</ContextMenuItem>
         {canDelete ? (
@@ -383,29 +392,9 @@ function StageRow({
   );
 }
 
-function AxisChip({
-  active,
-  onClick,
-  children,
-}: {
-  active: boolean;
-  onClick: () => void;
-  children: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      className="h-7 rounded-md px-2 text-sm"
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
 function NameForm({
   label,
+  buttonText,
   placeholder,
   pending,
   initialValue = "",
@@ -414,6 +403,8 @@ function NameForm({
   onClose,
 }: {
   label: string;
+  /** Replaces the plus icon. */
+  buttonText?: string;
   placeholder: string;
   pending: boolean;
   initialValue?: string;
@@ -444,10 +435,17 @@ function NameForm({
       <button
         type="button"
         aria-label={label}
-        className="flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-surface hover:text-foreground"
+        className={
+          buttonText
+            ? cn(
+                SECTION_CHIP,
+                "border-dashed border-[#232327] px-[7px] text-muted-foreground hover:text-foreground",
+              )
+            : "flex h-7 w-7 items-center justify-center rounded-md text-muted-foreground hover:bg-surface hover:text-foreground"
+        }
         onClick={() => setOpen(true)}
       >
-        <PlusIcon size={14} />
+        {buttonText ?? <PlusIcon size={14} />}
       </button>
     );
   }
@@ -488,5 +486,8 @@ function isFounderTemplate(stages: SpaceProgressStage[]) {
     stages.every((stage, index) => stage.name === template[index])
   );
 }
+
+const SECTION_CHIP =
+  "inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-[11px] text-[12.5px]";
 
 type StageMode = "none" | "founder" | "custom";

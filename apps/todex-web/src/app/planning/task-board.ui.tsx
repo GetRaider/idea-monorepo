@@ -15,7 +15,11 @@ import type { Task } from "@repo/api/todex";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
-import { boardDropId, type BoardDropData } from "./task-board-dnd";
+import {
+  boardDropId,
+  type BoardDropData,
+  type CombinedSection,
+} from "./task-board-dnd";
 import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
 
@@ -24,7 +28,7 @@ export function BoardDropZone({
   index,
   kind,
   spaceId,
-  combinedOpen,
+  combined,
   taskId,
   compact,
   className,
@@ -34,7 +38,7 @@ export function BoardDropZone({
   index: number | null;
   kind: BoardDropData["kind"];
   spaceId?: string;
-  combinedOpen?: boolean;
+  combined?: CombinedSection;
   taskId?: string;
   compact?: boolean;
   className?: string;
@@ -46,7 +50,7 @@ export function BoardDropZone({
     index,
     kind,
     spaceId,
-    combinedOpen,
+    combined,
   };
   const { setNodeRef, isOver } = useDroppable({
     id: boardDropId({ ...data, taskId }),
@@ -59,7 +63,7 @@ export function BoardDropZone({
     overData.status === status &&
     overData.index === index &&
     overData.spaceId === spaceId &&
-    Boolean(overData.combinedOpen) === Boolean(combinedOpen);
+    overData.combined === combined;
   const showIndicator =
     Boolean(active) &&
     kind !== "card" &&

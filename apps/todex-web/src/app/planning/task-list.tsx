@@ -41,7 +41,13 @@ import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@/lib/todex-client";
 
-import { boardCollisionDetection, type BoardDropData } from "./task-board-dnd";
+import {
+  boardCollisionDetection,
+  dropStatus,
+  resolveTaskDrop,
+  type BoardDropData,
+  type CombinedSection,
+} from "./task-board-dnd";
 import { BoardDropZone, StatusGlyph } from "./task-board.ui";
 import { useBoardPreferences } from "./board-preferences-provider";
 import {
@@ -51,15 +57,21 @@ import {
 import {
   useCollapsedScheduleBoards,
   useScheduleCounterPreferences,
-  type BoardListSubmode,
   type BoardViewMode,
+  type TaskGroupBy,
 } from "./task-board-preferences";
 import { ScheduleBoards } from "./schedule-boards";
 import { BoardAxes, StageNameProvider, useBoardAxes } from "./board-axes";
 import { TaskComposer, type TaskComposerValues } from "./task-composer";
 import { EpicRows } from "./epic-row";
 import { TaskKanban } from "./task-kanban";
+import {
+  DEFAULT_TASK_FILTERS,
+  filterTaskGroups,
+  hasActiveTaskFilters,
+} from "./task-filters";
 import { TaskRow } from "./task-row";
+import { TaskToolbar } from "./task-toolbar";
 import {
   STATUS_LABEL,
   STATUS_ORDER,
@@ -68,13 +80,12 @@ import {
   filterStatusGroups,
   isoToDateInput,
   localDayScheduleQuery,
-  resolveCombinedOpenDrop,
-  sameBoardDropIndex,
+  openTaskCountBySection,
   scheduleBoards,
   sortGroupsByListSort,
   sortNestedTasks,
   type EpicColumn,
-  type ListSortField,
+  type ListSortState,
   type NestedTask,
 } from "./task-helpers";
 import { SpaceHeader } from "./space-header";
@@ -120,14 +131,8 @@ export function TaskList() {
     spaceSections.find((area) => area.id === areaFilter)?.id ??
     spaceSections.find((area) => area.isDefault)?.id ??
     null;
-  const {
-    viewMode,
-    listSubmode,
-    listSort,
-    setViewMode,
-    setListSubmode,
-    setListSort,
-  } = useBoardPreferences();
+  const { viewMode, groupBy, listSort, filters, setViewMode, setFilters } =
+    useBoardPreferences();
   const sensors = useSensors(
     useSensor(BoardPointerSensor, { activationConstraint: { distance: 8 } }),
   );
@@ -161,9 +166,14 @@ export function TaskList() {
     }
     return filterStatusGroups(groups, selectedAreaId);
   }, [groups, selectedAreaId, selectedBoard?.isInbox, view.kind]);
+  const filtersActive = hasActiveTaskFilters(filters);
   const sortedGroups = useMemo(
-    () => sortGroupsByListSort(visibleGroups, listSort),
-    [listSort, visibleGroups],
+    () =>
+      sortGroupsByListSort(
+        filterTaskGroups(visibleGroups, filters, new Date()),
+        listSort,
+      ),
+    [filters, listSort, visibleGroups],
   );
   const router = useRouter();
   const queryClient = useQueryClient();
@@ -191,28 +201,46 @@ export function TaskList() {
     if (!spaceId) return null;
     const roots = STATUS_ORDER.flatMap((status) => sortedGroups[status] ?? []);
     const sectionEpics = (epicsQuery.data ?? []).filter(
-      (epic) => epic.sectionId === selectedAreaId,
+      (epic) =>
+        epic.sectionId === selectedAreaId &&
+        (!filtersActive || roots.some((task) => task.epicId === epic.id)),
     );
-    return columnsWithEpics(roots, sectionEpics, showEpics, showTasks);
+    return columnsWithEpics(
+      roots,
+      sectionEpics,
+      showEpics,
+      showTasks,
+      listSort,
+    );
   }, [
     epicsQuery.data,
+    filtersActive,
+    listSort,
     selectedAreaId,
     showEpics,
     showTasks,
     sortedGroups,
     spaceId,
   ]);
+  const columnTasks = epicColumns
+    ? {
+        [TaskStatus.TODO]: epicColumns[TaskStatus.TODO].tasks,
+        [TaskStatus.IN_PROGRESS]: epicColumns[TaskStatus.IN_PROGRESS].tasks,
+        [TaskStatus.DONE]: epicColumns[TaskStatus.DONE].tasks,
+        [TaskStatus.CANCELLED]: epicColumns[TaskStatus.CANCELLED].tasks,
+      }
+    : sortedGroups;
   const scheduleSections = useMemo(() => {
     if (view.kind !== "schedule") return [];
     const roots = STATUS_ORDER.flatMap((status) => groups[status] ?? []);
     return scheduleBoards(boards, roots).map((section) => ({
       ...section,
-      groups:
-        viewMode === "list"
-          ? sortGroupsByListSort(section.groups, listSort)
-          : section.groups,
+      groups: sortGroupsByListSort(
+        filterTaskGroups(section.groups, filters, new Date()),
+        listSort,
+      ),
     }));
-  }, [boards, groups, listSort, view.kind, viewMode]);
+  }, [boards, filters, groups, listSort, view.kind]);
   const title =
     view.kind === "schedule"
       ? view.schedule === "today"
@@ -229,7 +257,8 @@ export function TaskList() {
   const reorderEnabled =
     (view.kind === "board" || view.kind === "schedule") &&
     !search.trim() &&
-    (viewMode === "kanban" || !listSort.enabled);
+    !listSort.enabled &&
+    !filtersActive;
   const activeTask = tasks.find((task) => task.id === activeTaskId) ?? null;
   const draggingEpicId = activeTaskId?.startsWith("epic:")
     ? activeTaskId.slice("epic:".length)
@@ -249,8 +278,10 @@ export function TaskList() {
     if (activeId.startsWith("epic:")) {
       const epicId = activeId.slice("epic:".length);
       const epic = epicsQuery.data?.find((item) => item.id === epicId);
-      if (!epic || epic.status === drop.status) return;
-      updateEpic.mutate({ epicId, body: { status: drop.status } });
+      if (!epic) return;
+      const status = dropStatus(epic.status, drop);
+      if (epic.status === status) return;
+      updateEpic.mutate({ epicId, body: { status } });
       return;
     }
     const task = tasks.find((item) => item.id === activeId);
@@ -265,51 +296,18 @@ export function TaskList() {
     if (drop.spaceId && drop.spaceId !== task.spaceId) {
       updateTask(
         task.id,
-        { spaceId: drop.spaceId, status: drop.status },
+        { spaceId: drop.spaceId, status: dropStatus(task.status, drop) },
         { quiet: true },
       );
       return;
     }
-    const columnNodes = (status: Task["status"]) => {
-      const nodes = epicColumns
-        ? epicColumns[status].tasks
-        : (visibleGroups[status] ?? []);
-      if (!drop.spaceId) return nodes;
-      return nodes.filter((node) => node.spaceId === drop.spaceId);
-    };
-    if (!reorderEnabled || drop.index == null) {
-      if (task.status === drop.status) return;
-      moveTask(task.id, { status: drop.status });
-      return;
-    }
-    const resolved = drop.combinedOpen
-      ? resolveCombinedOpenDrop(
-          columnNodes(TaskStatus.TODO),
-          columnNodes(TaskStatus.IN_PROGRESS),
-          task.id,
-          task.spaceId,
-          drop.index,
-        )
-      : {
-          status: drop.status,
-          index: sameBoardDropIndex(
-            columnNodes(drop.status),
-            task.id,
-            task.spaceId,
-            drop.index,
-          ),
-        };
-    const currentIndex = (
-      epicColumns
-        ? epicColumns[task.status].tasks
-        : (visibleGroups[task.status] ?? [])
-    )
-      .filter((node) => node.spaceId === task.spaceId)
-      .findIndex((node) => node.id === task.id);
-    if (resolved.status === task.status && resolved.index === currentIndex) {
-      return;
-    }
-    moveTask(task.id, resolved);
+    const move = resolveTaskDrop({
+      task,
+      drop,
+      columns: columnTasks,
+      reorderEnabled,
+    });
+    if (move) moveTask(task.id, move);
   };
 
   const showEmptySchedule =
@@ -403,7 +401,7 @@ export function TaskList() {
             ) : (
               <div className="flex flex-col gap-3">
                 <ListSections
-                  submode={listSubmode}
+                  groupBy={groupBy}
                   groups={section.groups}
                   listSort={listSort}
                   spaceNameById={spaceNameById}
@@ -423,18 +421,7 @@ export function TaskList() {
     if (viewMode === "kanban") {
       return (
         <TaskKanban
-          groups={
-            epicColumns
-              ? {
-                  [TaskStatus.TODO]: epicColumns[TaskStatus.TODO].tasks,
-                  [TaskStatus.IN_PROGRESS]:
-                    epicColumns[TaskStatus.IN_PROGRESS].tasks,
-                  [TaskStatus.DONE]: epicColumns[TaskStatus.DONE].tasks,
-                  [TaskStatus.CANCELLED]:
-                    epicColumns[TaskStatus.CANCELLED].tasks,
-                }
-              : visibleGroups
-          }
+          groups={columnTasks}
           epicColumns={epicColumns}
           spaceName={selectedBoard?.name}
           spaceId={selectedBoard?.id}
@@ -459,7 +446,7 @@ export function TaskList() {
     return (
       <div className="flex flex-col gap-3">
         <ListSections
-          submode={listSubmode}
+          groupBy={groupBy}
           groups={sortedGroups}
           epicColumns={epicColumns}
           spaceName={selectedBoard?.name}
@@ -496,29 +483,27 @@ export function TaskList() {
   const viewControls = (
     <>
       <ViewModeSwitch viewMode={viewMode} onViewModeChange={setViewMode} />
-      <ViewSettingsMenu
-        spaceId={isBoard ? selectedBoard?.id : null}
-        listSubmode={listSubmode}
-        listSort={listSort}
-        onListSubmodeChange={setListSubmode}
-        onListSortChange={setListSort}
-        showEpics={spaceId ? showEpics : undefined}
-        showTasks={spaceId ? showTasks : undefined}
-        onShowEpicsChange={setShowEpics}
-        onShowTasksChange={setShowTasks}
-        scheduleCounters={
-          scheduledCounters.enabled
-            ? scheduledCounters.counters.map((counter) => ({
-                id: counter.id,
-                name: counter.name,
-                visible: !hiddenCounterIds.has(counter.id),
-              }))
-            : undefined
-        }
-        onToggleScheduleCounter={toggleCounterVisible}
-        onCreateEpic={space ? () => createEpic.mutate() : undefined}
-        creatingEpic={creatingEpic}
-      />
+      {isBoard || scheduledCounters.counters.length > 0 ? (
+        <ViewSettingsMenu
+          spaceId={isBoard ? selectedBoard?.id : null}
+          showEpics={spaceId ? showEpics : undefined}
+          showTasks={spaceId ? showTasks : undefined}
+          onShowEpicsChange={setShowEpics}
+          onShowTasksChange={setShowTasks}
+          scheduleCounters={
+            scheduledCounters.enabled
+              ? scheduledCounters.counters.map((counter) => ({
+                  id: counter.id,
+                  name: counter.name,
+                  visible: !hiddenCounterIds.has(counter.id),
+                }))
+              : undefined
+          }
+          onToggleScheduleCounter={toggleCounterVisible}
+          onCreateEpic={space ? () => createEpic.mutate() : undefined}
+          creatingEpic={creatingEpic}
+        />
+      ) : null}
     </>
   );
 
@@ -544,10 +529,15 @@ export function TaskList() {
               </>
             }
           >
-            <BoardAxes
-              spaceId={space.id}
-              sectionId={selectedAreaId}
-              onAreaId={setAreaFilter}
+            <TaskToolbar
+              sections={
+                <BoardAxes
+                  spaceId={space.id}
+                  sectionId={selectedAreaId}
+                  openTaskCounts={openTaskCountBySection(tasks)}
+                  onAreaId={setAreaFilter}
+                />
+              }
             />
           </SpaceHeader>
         ) : (
@@ -597,7 +587,9 @@ export function TaskList() {
                 )}
               </>
             }
-          />
+          >
+            <TaskToolbar showSchedule={isBoard} />
+          </PageHeader>
         )}
         {view.kind === "schedule" && boards.length === 0 ? (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
@@ -607,7 +599,18 @@ export function TaskList() {
             </Button>
           </div>
         ) : null}
-        {search.trim() && !hasVisibleTasks && !showEmptySchedule ? (
+        {filtersActive && !hasVisibleTasks && !showEmptySchedule ? (
+          <p className="mb-3 text-sm text-muted-foreground">
+            No tasks match these filters.{" "}
+            <button
+              type="button"
+              className="text-foreground underline underline-offset-2"
+              onClick={() => setFilters(DEFAULT_TASK_FILTERS)}
+            >
+              Clear filters
+            </button>
+          </p>
+        ) : search.trim() && !hasVisibleTasks && !showEmptySchedule ? (
           <p className="mb-3 text-sm text-muted-foreground">
             No tasks match “{search.trim()}”.
           </p>
@@ -662,7 +665,7 @@ export function TaskList() {
 }
 
 function ListSections({
-  submode,
+  groupBy,
   groups,
   epicColumns,
   spaceName,
@@ -676,7 +679,7 @@ function ListSections({
   onCreateSubtask,
   reorderEnabled,
 }: {
-  submode: BoardListSubmode;
+  groupBy: TaskGroupBy;
   groups: Record<Task["status"], NestedTask[]>;
   epicColumns?: Record<
     Task["status"],
@@ -684,11 +687,7 @@ function ListSections({
   > | null;
   spaceName?: string;
   allowEpicTasks?: boolean;
-  listSort: {
-    enabled: boolean;
-    field: ListSortField;
-    direction: "asc" | "desc";
-  };
+  listSort: ListSortState;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   spaceId?: string;
@@ -697,51 +696,20 @@ function ListSections({
   onCreateSubtask: (parentTaskId: string) => void;
   reorderEnabled: boolean;
 }) {
-  function tasksFor(statuses: Task["status"][]) {
-    return statuses.flatMap((status) =>
-      epicColumns ? epicColumns[status].tasks : (groups[status] ?? []),
-    );
-  }
-  function epicsFor(statuses: Task["status"][]) {
-    return statuses.flatMap((status) =>
+  const sections = (
+    groupBy === "openClosed" ? OPEN_CLOSED_SECTIONS : STATUS_SECTIONS
+  ).map(({ statuses, ...section }) => ({
+    ...section,
+    nodes: sortNestedTasks(
+      statuses.flatMap((status) =>
+        epicColumns ? epicColumns[status].tasks : groups[status],
+      ),
+      listSort,
+    ),
+    epics: statuses.flatMap((status) =>
       epicColumns ? epicColumns[status].epics : [],
-    );
-  }
-  const sections =
-    submode === "single"
-      ? [
-          {
-            key: "tasks",
-            label: "Tasks",
-            status: TaskStatus.TODO,
-            nodes: sortNestedTasks(
-              tasksFor([TaskStatus.TODO, TaskStatus.IN_PROGRESS]),
-              listSort,
-            ),
-            epics: epicsFor([TaskStatus.TODO, TaskStatus.IN_PROGRESS]),
-          },
-          {
-            key: "done",
-            label: "Done",
-            status: TaskStatus.DONE,
-            nodes: tasksFor([TaskStatus.DONE]),
-            epics: epicsFor([TaskStatus.DONE]),
-          },
-          {
-            key: "cancelled",
-            label: "Cancelled",
-            status: TaskStatus.CANCELLED,
-            nodes: tasksFor([TaskStatus.CANCELLED]),
-            epics: epicsFor([TaskStatus.CANCELLED]),
-          },
-        ]
-      : STATUS_ORDER.map((status) => ({
-          key: status,
-          label: STATUS_LABEL[status],
-          status,
-          nodes: tasksFor([status]),
-          epics: epicsFor([status]),
-        }));
+    ),
+  }));
 
   const {
     actions: { clearTaskSelection },
@@ -784,10 +752,8 @@ function ListSections({
           }
           onToggleDone={onToggleDone}
           onCreateSubtask={onCreateSubtask}
-          reorderEnabled={reorderEnabled}
-          combinedOpen={
-            submode === "single" && section.status === TaskStatus.TODO
-          }
+          reorderEnabled={reorderEnabled && section.combined !== "closed"}
+          combined={section.combined}
         />
       ))}
     </div>
@@ -809,7 +775,7 @@ function ListSection({
   onToggleDone,
   onCreateSubtask,
   reorderEnabled,
-  combinedOpen,
+  combined,
 }: {
   label: string;
   status: Task["status"];
@@ -825,7 +791,7 @@ function ListSection({
   onToggleDone: (task: NestedTask) => void;
   onCreateSubtask: (parentTaskId: string) => void;
   reorderEnabled: boolean;
-  combinedOpen: boolean;
+  combined?: CombinedSection;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const sectionHeader = (
@@ -837,7 +803,7 @@ function ListSection({
           open && "rotate-90",
         )}
       />
-      <StatusGlyph status={status} />
+      {combined ? null : <StatusGlyph status={status} />}
       <span>{label}</span>
       <span className="text-muted-foreground">
         {nodes.length + epics.length}
@@ -860,7 +826,7 @@ function ListSection({
             status={status}
             index={reorderEnabled ? nodes.length : null}
             spaceId={spaceId}
-            combinedOpen={combinedOpen}
+            combined={combined}
           >
             {trigger}
           </BoardDropZone>
@@ -895,7 +861,7 @@ function ListSection({
                 status={status}
                 index={0}
                 spaceId={spaceId}
-                combinedOpen={combinedOpen}
+                combined={combined}
                 compact
               >
                 <p className="px-8 py-2 text-sm text-muted-foreground">
@@ -911,7 +877,7 @@ function ListSection({
                       status={status}
                       index={index}
                       spaceId={spaceId}
-                      combinedOpen={combinedOpen}
+                      combined={combined}
                       compact
                     />
                     <BoardDropZone
@@ -919,7 +885,7 @@ function ListSection({
                       status={status}
                       index={index}
                       spaceId={spaceId}
-                      combinedOpen={combinedOpen}
+                      combined={combined}
                     >
                       <TaskTree
                         nodes={[node]}
@@ -937,7 +903,7 @@ function ListSection({
                   status={status}
                   index={nodes.length}
                   spaceId={spaceId}
-                  combinedOpen={combinedOpen}
+                  combined={combined}
                   compact
                 />
               </div>
@@ -948,7 +914,7 @@ function ListSection({
               status={status}
               index={null}
               spaceId={spaceId}
-              combinedOpen={combinedOpen}
+              combined={combined}
               compact
             >
               <p className="px-8 py-2 text-sm text-muted-foreground">
@@ -961,7 +927,7 @@ function ListSection({
               spaceNameById={spaceNameById}
               showBoardName={showBoardName}
               spaceId={spaceId}
-              statusDrop
+              drop={{ status, combined }}
               onToggleDone={onToggleDone}
               onCreateSubtask={onCreateSubtask}
             />
@@ -979,7 +945,7 @@ function TaskTree({
   spaceId,
   onToggleDone,
   onCreateSubtask,
-  statusDrop = false,
+  drop,
   depth = 0,
 }: {
   nodes: NestedTask[];
@@ -988,7 +954,7 @@ function TaskTree({
   spaceId?: string;
   onToggleDone: (task: NestedTask) => void;
   onCreateSubtask: (parentTaskId: string) => void;
-  statusDrop?: boolean;
+  drop?: Pick<BoardDropData, "status" | "combined">;
   depth?: number;
 }) {
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
@@ -1019,7 +985,7 @@ function TaskTree({
             onToggleExpanded={() => toggleExpanded(node.id)}
             onToggleDone={onToggleDone}
             onCreateSubtask={onCreateSubtask}
-            statusDrop={statusDrop && depth === 0}
+            drop={drop}
           />
           {node.children.length > 0 && expandedIds.has(node.id) ? (
             <TaskTree
@@ -1101,6 +1067,39 @@ function PendingLabel({
       ) : null}
     </span>
   );
+}
+
+const STATUS_SECTIONS: ListSectionConfig[] = STATUS_ORDER.map((status) => ({
+  key: status,
+  label: STATUS_LABEL[status],
+  status,
+  statuses: [status],
+}));
+
+const OPEN_CLOSED_SECTIONS: ListSectionConfig[] = [
+  {
+    key: "open",
+    label: "Tasks",
+    status: TaskStatus.TODO,
+    statuses: [TaskStatus.TODO, TaskStatus.IN_PROGRESS],
+    combined: "open",
+  },
+  {
+    key: "closed",
+    label: "Done & Cancelled",
+    status: TaskStatus.DONE,
+    statuses: [TaskStatus.DONE, TaskStatus.CANCELLED],
+    combined: "closed",
+  },
+];
+
+interface ListSectionConfig {
+  key: string;
+  label: string;
+  /** Status a task gets when it is dropped into the section. */
+  status: Task["status"];
+  statuses: Task["status"][];
+  combined?: CombinedSection;
 }
 
 interface ListFastCreate {

@@ -22,6 +22,13 @@ export const PRIORITY_LABEL: Record<Task["priority"], string> = {
   [TaskPriority.CRITICAL]: "Critical",
 };
 
+export const PRIORITY_ORDER: ReadonlyArray<Task["priority"]> = [
+  TaskPriority.CRITICAL,
+  TaskPriority.HIGH,
+  TaskPriority.MEDIUM,
+  TaskPriority.LOW,
+];
+
 export function isClosedStatus(status: Task["status"]): boolean {
   return status === TaskStatus.DONE || status === TaskStatus.CANCELLED;
 }
@@ -181,6 +188,7 @@ export function columnsWithEpics(
   epics: Epic[],
   showEpics: boolean,
   showTasks: boolean,
+  sort: ListSortState = DEFAULT_LIST_SORT,
 ): Record<Task["status"], StatusColumn> {
   const columns = emptyStatusColumns();
   if (!showEpics && !showTasks) return columns;
@@ -190,10 +198,12 @@ export function columnsWithEpics(
       columns[epic.status].epics.push({
         epic,
         tasks: showTasks
-          ? roots
-              .filter((task) => task.epicId === epic.id)
-              .slice()
-              .sort(compareTaskOrder)
+          ? sortNestedTasks(
+              roots
+                .filter((task) => task.epicId === epic.id)
+                .sort(compareTaskOrder),
+              sort,
+            )
           : [],
       });
     }
@@ -495,23 +505,34 @@ export function compareTasksForListSort(
   left: Task,
   right: Task,
   field: ListSortField,
+  direction: ListSortDirection = "asc",
 ): number {
+  const sign = direction === "asc" ? 1 : -1;
   if (field === "title") {
-    return left.summary.localeCompare(right.summary, undefined, {
-      sensitivity: "base",
-    });
+    return (
+      sign *
+      left.summary.localeCompare(right.summary, undefined, {
+        sensitivity: "base",
+      })
+    );
   }
-  if (field === "schedule") {
-    const leftStart = earliestActiveSlotStart(left);
-    const rightStart = earliestActiveSlotStart(right);
-    const leftTime = leftStart ? Date.parse(leftStart) : null;
-    const rightTime = rightStart ? Date.parse(rightStart) : null;
-    if (leftTime == null && rightTime == null) return 0;
-    if (leftTime == null) return 1;
-    if (rightTime == null) return -1;
-    return leftTime - rightTime;
-  }
-  return PRIORITY_RANK[left.priority] - PRIORITY_RANK[right.priority];
+  const leftValue = listSortValue(left, field);
+  const rightValue = listSortValue(right, field);
+  if (leftValue == null && rightValue == null) return 0;
+  if (leftValue == null) return 1;
+  if (rightValue == null) return -1;
+  return sign * (leftValue - rightValue);
+}
+
+/** Null sorts last in both directions. */
+function listSortValue(
+  task: Task,
+  field: Exclude<ListSortField, "title">,
+): number | null {
+  if (field === "estimate") return task.estimation;
+  if (field === "priority") return PRIORITY_ORDER.indexOf(task.priority);
+  const date = field === "due" ? task.dueDate : earliestActiveSlotStart(task);
+  return date ? Date.parse(date) : null;
 }
 
 export function sortNestedTasks(
@@ -519,10 +540,8 @@ export function sortNestedTasks(
   sort: ListSortState,
 ): NestedTask[] {
   if (!sort.enabled) return nodes;
-  const direction = sort.direction === "asc" ? 1 : -1;
-  return [...nodes].sort(
-    (left, right) =>
-      direction * compareTasksForListSort(left, right, sort.field),
+  return [...nodes].sort((left, right) =>
+    compareTasksForListSort(left, right, sort.field, sort.direction),
   );
 }
 
@@ -542,6 +561,15 @@ export function openSpaceTaskCount(tasks: Task[], spaceId: string): number {
       task.parentTaskId == null &&
       !isClosedStatus(task.status),
   ).length;
+}
+
+export function openTaskCountBySection(tasks: Task[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const task of tasks) {
+    if (task.parentTaskId != null || isClosedStatus(task.status)) continue;
+    counts.set(task.sectionId, (counts.get(task.sectionId) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /** Estimates of a Space's open tasks scheduled today. */
@@ -604,7 +632,7 @@ export function scheduleChip(
   return null;
 }
 
-function localDaysBetween(from: Date, to: Date): number {
+export function localDaysBetween(from: Date, to: Date): number {
   const start = new Date(from);
   const end = new Date(to);
   start.setHours(0, 0, 0, 0);
@@ -672,13 +700,6 @@ const TASK_DAY_MONTHS = [
   "Dec",
 ] as const;
 
-const PRIORITY_RANK: Record<Task["priority"], number> = {
-  [TaskPriority.LOW]: 0,
-  [TaskPriority.MEDIUM]: 1,
-  [TaskPriority.HIGH]: 2,
-  [TaskPriority.CRITICAL]: 3,
-};
-
 /**
  * The freshest copy of a task across cached lists. Inactive lists keep old
  * data after an invalidate, so the first match can carry a stale version.
@@ -724,7 +745,8 @@ export interface ScheduleBoardSection<TBoard extends { id: string }> {
   groups: Record<Task["status"], NestedTask[]>;
 }
 
-export type ListSortField = "title" | "schedule" | "priority";
+export type ListSortField =
+  "title" | "schedule" | "priority" | "due" | "estimate";
 export type ListSortDirection = "asc" | "desc";
 export interface ListSortState {
   enabled: boolean;

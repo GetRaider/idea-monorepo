@@ -5,9 +5,10 @@ import { createContext, use, type ReactNode } from "react";
 import { useTasks } from "./tasks-provider";
 import {
   useSpacePreferences,
-  type BoardListSubmode,
   type BoardViewMode,
+  type TaskGroupBy,
 } from "./task-board-preferences";
+import type { TaskFilters } from "./task-filters";
 import type { ListSortState } from "./task-helpers";
 
 const BoardPreferencesContext = createContext<BoardPreferences | null>(null);
@@ -47,9 +48,11 @@ export function useBoardPreferences() {
 
 interface BoardPreferences {
   viewMode: BoardViewMode;
-  listSubmode: BoardListSubmode;
+  groupBy: TaskGroupBy;
   listSort: ListSortState;
+  filters: TaskFilters;
   setViewMode: (next: BoardViewMode) => void;
-  setListSubmode: (next: BoardListSubmode) => void;
+  setGroupBy: (next: TaskGroupBy) => void;
   setListSort: (next: ListSortState) => void;
+  setFilters: (next: TaskFilters) => void;
 }

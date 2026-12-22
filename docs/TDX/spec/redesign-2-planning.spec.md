@@ -263,7 +263,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - removing the last pill hides the row, and a filter with no matches says so and offers Clear.
 - Tests: `task-filters.test.ts`: `filters by priority`, `filters by schedule`, `counts active filters`; `task-helpers.test.ts`: `sorts undated tasks last`; `task-board-preferences.test.ts`: `ignores invalid stored filters`; `task-board-dnd.test.ts`: `drops on a sorted board change only the status`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 5: Board columns and quick add
 

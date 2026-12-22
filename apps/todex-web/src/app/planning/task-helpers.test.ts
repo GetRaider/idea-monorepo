@@ -205,6 +205,32 @@ describe("list sort", () => {
     });
     expect(sorted.map((node) => node.id)).toEqual(["sooner", "later", "none"]);
   });
+
+  it("sorts undated tasks last", () => {
+    const nodes = [
+      task({ id: "undated" }),
+      task({ id: "later", dueDate: "2026-09-12T00:00:00.000Z" }),
+      task({ id: "sooner", dueDate: "2026-09-11T00:00:00.000Z" }),
+    ];
+    const sortedIds = (direction: "asc" | "desc") =>
+      sortNestedTasks(nodes, { enabled: true, field: "due", direction }).map(
+        (node) => node.id,
+      );
+    expect(sortedIds("asc")).toEqual(["sooner", "later", "undated"]);
+    expect(sortedIds("desc")).toEqual(["later", "sooner", "undated"]);
+  });
+
+  it("starts an ascending priority sort with critical", () => {
+    const sorted = sortNestedTasks(
+      [
+        task({ id: "low", priority: TaskPriority.LOW }),
+        task({ id: "critical", priority: TaskPriority.CRITICAL }),
+        task({ id: "high", priority: TaskPriority.HIGH }),
+      ],
+      { enabled: true, field: "priority", direction: "asc" },
+    );
+    expect(sorted.map((node) => node.id)).toEqual(["critical", "high", "low"]);
+  });
 });
 
 describe("scheduleBoards", () => {

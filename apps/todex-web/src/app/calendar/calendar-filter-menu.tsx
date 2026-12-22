@@ -19,6 +19,8 @@ import { SpaceSwatch } from "@components/space-swatch";
 
 import { useCalendar } from "./calendar-provider";
 import {
+  toolbarBadgeClassName,
+  toolbarButtonActiveClassName,
   toolbarButtonClassName,
   toolbarLabelClassName,
 } from "./calendar-toolbar-button";
@@ -46,16 +48,13 @@ export function CalendarFilterMenu() {
           title="Filter"
           className={cn(
             toolbarButtonClassName,
-            activeCount > 0 &&
-              "border-[#3a3a41] bg-[linear-gradient(180deg,#2a2a30,#202024)] text-white",
+            activeCount > 0 && toolbarButtonActiveClassName,
           )}
         >
           <SlidersIcon size={14} />
           <span className={toolbarLabelClassName}>Filter</span>
           {activeCount > 0 ? (
-            <span className="inline-grid h-4 min-w-4 place-items-center rounded-full bg-[#dadadd] px-1 text-[10.5px] font-semibold tabular-nums text-[#080808]">
-              {activeCount}
-            </span>
+            <span className={toolbarBadgeClassName}>{activeCount}</span>
           ) : null}
         </button>
       </PopoverTrigger>

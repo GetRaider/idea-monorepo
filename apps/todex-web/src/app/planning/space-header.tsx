@@ -105,7 +105,7 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
           {actions}
         </div>
       </div>
-      {children ? <div className="mt-2">{children}</div> : null}
+      {children}
     </header>
   );
 }

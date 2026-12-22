@@ -6,6 +6,7 @@ import { Checkbox, cn } from "@repo/ui";
 
 import { ChevronIcon } from "@components/icons";
 
+import type { BoardDropData } from "./task-board-dnd";
 import { BoardDropZone, DraggableTask, TaskTitleInput } from "./task-board.ui";
 import {
   TaskDateChips,
@@ -27,7 +28,7 @@ export function TaskRow({
   onToggleExpanded,
   onToggleDone,
   onCreateSubtask,
-  statusDrop,
+  drop,
   spaceId,
 }: TaskRowProps) {
   const {
@@ -155,11 +156,12 @@ export function TaskRow({
   );
   if (depth > 0) return row;
   const draggable = <DraggableTask taskId={node.id}>{row}</DraggableTask>;
-  if (!statusDrop) return draggable;
+  if (!drop) return draggable;
   return (
     <BoardDropZone
       kind="row"
-      status={node.status}
+      status={drop.status}
+      combined={drop.combined}
       index={null}
       taskId={node.id}
       spaceId={spaceId}
@@ -177,6 +179,7 @@ interface TaskRowProps {
   onToggleExpanded?: () => void;
   onToggleDone: (task: NestedTask) => void;
   onCreateSubtask: (parentTaskId: string) => void;
-  statusDrop?: boolean;
+  /** Lets a drop on this row change only the status. */
+  drop?: Pick<BoardDropData, "status" | "combined">;
   spaceId?: string;
 }

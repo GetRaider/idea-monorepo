@@ -35,14 +35,17 @@ export default function CounterPage() {
   );
   usePageCrumbs(
     data
-      ? [{ label: "Counters", href: "/planning/counters" }, { label: data.name }]
+      ? [
+          { label: "Counters", href: "/planning/counters" },
+          { label: data.name },
+        ]
       : null,
   );
   const gate = useSkeletonGate(isPending);
 
   if (gate.hold) return <div className="flex-1" />;
   if (gate.showSkeleton) return <CounterDetailSkeleton />;
-  if (isError) {
+  if (isError || !data) {
     return (
       <p className="px-6 py-3 text-sm text-muted-foreground">
         Could not load this counter.{" "}

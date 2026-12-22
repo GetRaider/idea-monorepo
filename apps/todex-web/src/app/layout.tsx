@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { Inter } from "next/font/google";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
-import { Toaster } from "@repo/ui";
+import { Spinner, Toaster } from "@repo/ui";
 
 import { QueryProvider } from "../providers/query-provider";
 import { AppFrame } from "../components/AppFrame";
@@ -23,7 +23,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     <html lang="en" className="dark">
       <body className={inter.className} suppressHydrationWarning>
         <QueryProvider>
-          <AppFrame>{children}</AppFrame>
+          <Suspense fallback={<Spinner delay={150} className="min-h-screen" />}>
+            <AppFrame>{children}</AppFrame>
+          </Suspense>
           <Toaster richColors closeButton position="bottom-right" />
         </QueryProvider>
       </body>

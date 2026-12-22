@@ -8,7 +8,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
-  type RefObject,
+  type MutableRefObject,
 } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -73,12 +73,12 @@ export function CreateMenuProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <CreateMenuContext value={() => setOpen(true)}>
+    <CreateMenuContext.Provider value={() => setOpen(true)}>
       {children}
       {open ? (
         <CreatePalette closeRef={closeRef} onClose={() => setOpen(false)} />
       ) : null}
-    </CreateMenuContext>
+    </CreateMenuContext.Provider>
   );
 }
 
@@ -119,7 +119,7 @@ function CreatePalette({
   closeRef,
   onClose,
 }: {
-  closeRef: RefObject<CloseHandle>;
+  closeRef: MutableRefObject<CloseHandle>;
   onClose: () => void;
 }) {
   const router = useRouter();

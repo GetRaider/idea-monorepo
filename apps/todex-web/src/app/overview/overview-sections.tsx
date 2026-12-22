@@ -18,6 +18,7 @@ import { todexClient } from "@lib/todex-client";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
 import { eventBlocks, type CalendarBlock } from "../calendar/calendar-blocks";
+import { deviceTimeZone } from "../calendar/calendar-datetime";
 import { useExecution } from "../execution/execution-provider";
 import { formatClock, formatDuration } from "../execution/execution-time";
 import { isTreeDoc } from "../knowledge/tree-doc";
@@ -75,7 +76,13 @@ function TodaySection() {
   const toggleDone = useToggleTaskDone();
   const tasks = overviewTasks(tasksQuery.data ?? []);
   const events = sortEvents(
-    eventBlocks(eventsQuery.data ?? [], boardsQuery.data ?? [], from, to),
+    eventBlocks(
+      eventsQuery.data ?? [],
+      boardsQuery.data ?? [],
+      from,
+      to,
+      deviceTimeZone(),
+    ),
   );
 
   return (
@@ -224,6 +231,7 @@ function UpcomingSection() {
       boardsQuery.data ?? [],
       bounds.from,
       bounds.to,
+      deviceTimeZone(),
     ),
   );
   const spaceNameById = new Map(

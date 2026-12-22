@@ -29,9 +29,9 @@ export function BoardPreferencesProvider({
   const preferences = useSpacePreferences(contextKey);
 
   return (
-    <BoardPreferencesContext value={preferences}>
+    <BoardPreferencesContext.Provider value={preferences}>
       {children}
-    </BoardPreferencesContext>
+    </BoardPreferencesContext.Provider>
   );
 }
 

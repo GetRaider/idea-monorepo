@@ -65,7 +65,8 @@ export default function CountersPage() {
   function renderList() {
     if (listGate.hold) return <div className="flex-1" />;
     if (listGate.showSkeleton) return <CountersSkeleton />;
-    if (isError || sectionsQuery.isError) {
+    const sections = sectionsQuery.data;
+    if (isError || sectionsQuery.isError || !data || !sections) {
       return (
         <p
           className={cn(
@@ -77,7 +78,6 @@ export default function CountersPage() {
         </p>
       );
     }
-    const sections = sectionsQuery.data;
     const days = data[0]?.week;
     // Empty sections are still worth showing on the active list.
     if (!days && (status === "archived" || sections.length === 0)) {

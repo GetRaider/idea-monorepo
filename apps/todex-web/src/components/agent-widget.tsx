@@ -6,7 +6,7 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
-  type RefObject,
+  type MutableRefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -100,7 +100,7 @@ function AgentPanel({
   onClose,
   children,
 }: {
-  closeRef: RefObject<CloseHandle>;
+  closeRef: MutableRefObject<CloseHandle>;
   onClose: () => void;
   children: ReactNode;
 }) {

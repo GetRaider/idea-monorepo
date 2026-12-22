@@ -144,7 +144,7 @@ export function DocsProvider({ children }: { children: ReactNode }) {
     },
   };
 
-  return <DocsContext value={value}>{children}</DocsContext>;
+  return <DocsContext.Provider value={value}>{children}</DocsContext.Provider>;
 }
 
 export function useDocs() {

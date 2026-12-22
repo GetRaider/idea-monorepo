@@ -4,6 +4,8 @@ import { useState } from "react";
 import { Button, Input } from "@repo/ui";
 import type { ExecutionCalendar } from "@repo/api/todex";
 
+import { useTimeFormat } from "@lib/use-time-format";
+
 import {
   formatSliceRange,
   sessionDisplayTitle,
@@ -44,6 +46,7 @@ function SessionEditor({
   const [pending, setPending] = useState(false);
   const now = new Date();
   const timeZone = deviceTimeZone();
+  const timeFormat = useTimeFormat();
   const pieces = session.slices.flatMap((slice) =>
     splitIntervalAtLocalMidnight(slice, timeZone, now),
   );
@@ -86,7 +89,7 @@ function SessionEditor({
         <ul className="flex flex-col gap-1 text-sm tabular-nums">
           {pieces.map((piece) => (
             <li key={`${piece.start.toISOString()}:${piece.end.toISOString()}`}>
-              {formatSliceRange(piece.start, piece.end)}
+              {formatSliceRange(piece.start, piece.end, timeFormat)}
             </li>
           ))}
         </ul>

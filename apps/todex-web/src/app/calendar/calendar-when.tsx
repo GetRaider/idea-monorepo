@@ -2,13 +2,15 @@
 
 import { Label } from "@repo/ui";
 
+import { formatMinuteOfDay, minuteOfDay } from "@lib/time-format";
+
 import { DatePicker } from "../planning/task-pickers";
 import {
   combineLocalDateAndTime,
   dateInputToLocalDayStartIso,
   isoToDateInput,
-  isoToLocalTimeInput,
 } from "../planning/task-helpers";
+import { TimeField } from "./time-field";
 
 export function CalendarWhenFields({
   allDay,
@@ -59,7 +61,15 @@ function WhenField({
   onChange: (iso: string) => void;
 }) {
   const date = isoToDateInput(iso);
-  const time = isoToLocalTimeInput(iso) || "09:00";
+  const minutes = minuteOfDay(new Date(iso));
+
+  function change(dateValue: string, minute: number) {
+    const resolved = combineLocalDateAndTime(
+      dateValue,
+      formatMinuteOfDay(minute, "24h"),
+    );
+    if (resolved) onChange(resolved);
+  }
 
   return (
     <div className="flex flex-col gap-1">
@@ -72,23 +82,18 @@ function WhenField({
           disabled={disabled}
           onChange={(next) => {
             if (!next) return;
-            const resolved = allDay
-              ? dateInputToLocalDayStartIso(next)
-              : combineLocalDateAndTime(next, time);
+            if (!allDay) return change(next, minutes);
+            const resolved = dateInputToLocalDayStartIso(next);
             if (resolved) onChange(resolved);
           }}
         />
         {allDay ? null : (
-          <input
-            type="time"
-            aria-label={`${label} time`}
-            value={time}
+          <TimeField
+            label={`${label} time`}
+            minutes={minutes}
             disabled={disabled || !date}
-            className="bg-transparent text-sm text-foreground disabled:opacity-40"
-            onChange={(event) => {
-              const resolved = combineLocalDateAndTime(date, event.target.value);
-              if (resolved) onChange(resolved);
-            }}
+            className="w-20 bg-transparent text-sm tabular-nums text-foreground disabled:opacity-40"
+            onChange={(minute) => change(date, minute)}
           />
         )}
       </div>

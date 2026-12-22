@@ -1,26 +1,18 @@
 "use client";
 
-import { Suspense, useEffect } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 
-export default function CalendarEventRedirectPage() {
-  return (
-    <Suspense>
-      <CalendarEventRedirect />
-    </Suspense>
-  );
-}
+const CalendarGrid = dynamic(
+  () => import("../../calendar-grid").then((module) => module.CalendarGrid),
+  { ssr: false },
+);
 
-function CalendarEventRedirect() {
-  const router = useRouter();
-  const params = useParams<{ eventId: string }>();
-  const searchParams = useSearchParams();
-
+export default function CalendarEventPage() {
+  const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    const search = searchParams.toString();
-    const suffix = search ? `?${search}` : "";
-    router.replace(`/planning/calendar/events/${params.eventId}${suffix}`);
-  }, [params.eventId, router, searchParams]);
-
-  return null;
+    setMounted(true);
+  }, []);
+  if (!mounted) return null;
+  return <CalendarGrid />;
 }

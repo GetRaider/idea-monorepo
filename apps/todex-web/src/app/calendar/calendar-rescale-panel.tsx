@@ -4,7 +4,9 @@ import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, cn } from "@repo/ui";
 
+import { formatMinuteOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
+import { useTimeFormat } from "@lib/use-time-format";
 
 import { formatSignedDuration } from "./calendar-day-panel-helpers";
 import { useCalendar } from "./calendar-provider";
@@ -15,7 +17,7 @@ import {
   rescaleWindowStart,
   spaceRowNote,
 } from "./calendar-rescale-helpers";
-import { formatClock, formatDuration } from "./time-distribution-helpers";
+import { formatDuration } from "./time-distribution-helpers";
 import { PANEL_ASIDE, PanelHeader } from "./calendar-panel-ui";
 
 /** What a rescale of the rest of the day would change; nothing is written. */
@@ -25,6 +27,7 @@ export function CalendarRescalePanel() {
     actions: { clearRescale, applyRescale, previewRescale },
   } = useCalendar();
   const queryClient = useQueryClient();
+  const timeFormat = useTimeFormat();
   const [applying, setApplying] = useState(false);
   if (!rescale) return null;
   const spaceName = (spaceId: string) =>
@@ -50,7 +53,7 @@ export function CalendarRescalePanel() {
   return (
     <aside className={PANEL_ASIDE} aria-label="Rescale preview">
       <PanelHeader
-        title={`Rescale ${formatClock(rescaleWindowStart(rescale, new Date()))}–${formatClock(rescale.window.end)}`}
+        title={`Rescale ${formatMinuteOfDay(rescaleWindowStart(rescale, new Date()), timeFormat)}–${formatMinuteOfDay(rescale.window.end, timeFormat)}`}
         closeLabel="Close rescale preview"
         onClose={clearRescale}
       />
@@ -85,7 +88,7 @@ export function CalendarRescalePanel() {
                 className="mt-2"
                 onClick={() => void extendDay(fitEnd)}
               >
-                End at {formatClock(fitEnd)} instead
+                End at {formatMinuteOfDay(fitEnd, timeFormat)} instead
               </Button>
             ) : null}
           </section>
@@ -102,7 +105,7 @@ export function CalendarRescalePanel() {
           ) : (
             <ul className="flex flex-col gap-1.5">
               {rescale.changes.map((change) => {
-                const line = describeChange(change, rescale);
+                const line = describeChange(change, rescale, timeFormat);
                 return (
                   <li key={change.key} className="text-sm">
                     <span className="font-medium">{line.title}</span>

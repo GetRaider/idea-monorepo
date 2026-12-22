@@ -13,12 +13,17 @@ import {
   blockHint,
   blocksForRange,
   bufferBlocks,
+  collapseAllDay,
+  dueTaskBlocks,
   eventBlocks,
+  scopeTaskLimit,
   taskIdsCoveredByEvents,
   unlinkedPreviews,
   unlinkedTasks,
+  visibleBlocks,
   type CalendarBlock,
 } from "./calendar-blocks";
+import { DEFAULT_FILTERS } from "./calendar-view-state";
 
 describe("unlinkedTasks", () => {
   it("drops tasks linked to an event in any week", () => {
@@ -105,6 +110,84 @@ describe("event task scope", () => {
   });
 });
 
+describe("all-day row", () => {
+  const rangeStart = new Date(2026, 9, 7);
+  const rangeEnd = new Date(2026, 9, 10);
+  const block = (overrides: Partial<CalendarBlock>) =>
+    ({ kind: "event", title: "Block", ...overrides }) as CalendarBlock;
+  const dueOn = (id: string, day: number, overrides: Partial<Task> = {}) =>
+    task({ id, dueDate: new Date(2026, 9, day).toISOString(), ...overrides });
+
+  it("adds due tasks to the all-day row", () => {
+    const blocks = dueTaskBlocks(
+      [dueOn("before", 6), dueOn("today", 7), dueOn("last", 9), dueOn("after", 10)],
+      [],
+      rangeStart,
+      rangeEnd,
+    );
+    expect(blocks.map((item) => item.taskId)).toEqual(["today", "last"]);
+    expect(blocks[0]).toMatchObject({
+      kind: "due",
+      allDay: true,
+      readOnly: true,
+      start: new Date(2026, 9, 7),
+      end: new Date(2026, 9, 8),
+    });
+  });
+
+  it("skips closed tasks", () => {
+    expect(
+      dueTaskBlocks(
+        [
+          dueOn("done", 7, { status: TaskStatus.DONE }),
+          dueOn("cancelled", 7, { status: TaskStatus.CANCELLED }),
+          task({ id: "no-date" }),
+        ],
+        [],
+        rangeStart,
+        rangeEnd,
+      ),
+    ).toEqual([]);
+  });
+
+  it("shows a task once when it already fills its due day", () => {
+    const due = dueOn("whole-day", 7);
+    const planned = [
+      block({
+        kind: "task",
+        taskId: "whole-day",
+        allDay: true,
+        start: new Date(2026, 9, 7),
+        end: new Date(2026, 9, 8),
+      }),
+    ];
+    expect(dueTaskBlocks([due], [], rangeStart, rangeEnd, planned)).toEqual([]);
+  });
+
+  it("summarises a collapsed day", () => {
+    const timed = block({
+      key: "timed",
+      start: new Date(2026, 9, 7, 10),
+      end: new Date(2026, 9, 7, 11),
+    });
+    const trip = block({
+      key: "trip",
+      allDay: true,
+      start: new Date(2026, 9, 7),
+      end: new Date(2026, 9, 9),
+    });
+    const due = dueTaskBlocks([dueOn("today", 7)], [], rangeStart, rangeEnd);
+    const collapsed = collapseAllDay([timed, trip, ...due], rangeStart, rangeEnd);
+    expect(
+      collapsed.map((item) => [item.kind, item.title, item.start.getDate()]),
+    ).toEqual([
+      [timed.kind, timed.title, 7],
+      ["summary", "2 items", 7],
+      ["summary", "1 item", 8],
+    ]);
+  });
+});
+
 describe("bufferBlocks", () => {
   it("adds read-only travel blocks before and after a buffered event", () => {
     const [gym] = eventBlocks(
@@ -136,6 +219,74 @@ describe("bufferBlocks", () => {
       ["buffer:gym:before", "buffer", "2026-12-03T16:30:00.000Z", "2026-12-03T17:00:00.000Z", true],
       ["buffer:gym:after", "buffer", "2026-12-03T18:00:00.000Z", "2026-12-03T18:15:00.000Z", true],
     ]);
+  });
+});
+
+describe("visibleBlocks", () => {
+  const blocks = (["event", "task", "due", "preview", "session"] as const).map(
+    (kind) =>
+      ({
+        key: kind,
+        kind,
+        lane: kind === "session" ? "actual" : "planned",
+        spaceId: "space-1",
+      }) as CalendarBlock,
+  );
+  const hidden = { ...DEFAULT_FILTERS, hiddenSpaceIds: ["space-1"] };
+
+  it("hides blocks of hidden spaces", () => {
+    const other = { ...blocks[0], key: "other", spaceId: "space-2" };
+    for (const mode of ["planned", "actual", "both"] as const) {
+      expect(visibleBlocks(blocks, DEFAULT_FILTERS, mode)).not.toEqual([]);
+      expect(visibleBlocks(blocks, hidden, mode)).toEqual([]);
+    }
+    expect(
+      visibleBlocks([...blocks, other as CalendarBlock], hidden, "both").map(
+        (block) => block.key,
+      ),
+    ).toEqual(["other"]);
+  });
+
+  it("keeps events without a space", () => {
+    const personal = { ...blocks[0], spaceId: null } as CalendarBlock;
+    expect(visibleBlocks([personal], hidden, "planned")).toEqual([personal]);
+  });
+
+  it("gives upcoming occurrences the space of their series", () => {
+    const previews = [
+      {
+        seriesId: "series-1",
+        occurrenceKey: "next",
+        title: "Read",
+        slots: [
+          {
+            startAt: "2026-12-02T08:00:00.000Z",
+            endAt: "2026-12-02T09:00:00.000Z",
+          },
+        ],
+      },
+    ];
+    const upcoming = blocksForRange(
+      [],
+      [task({ seriesId: "series-1", spaceId: "space-1", scheduleSlots: [] })],
+      [],
+      [],
+      new Date("2026-12-01T00:00:00.000Z"),
+      new Date("2026-12-07T00:00:00.000Z"),
+      new Date("2026-12-01T00:00:00.000Z"),
+      "UTC",
+      previews,
+    );
+    expect(upcoming.map((block) => block.kind)).toEqual(["preview"]);
+    expect(visibleBlocks(upcoming, hidden, "planned")).toEqual([]);
+  });
+});
+
+describe("scopeTaskLimit", () => {
+  it("lists tasks only in blocks tall enough for them", () => {
+    expect(scopeTaskLimit(69)).toBe(0);
+    expect(scopeTaskLimit(70)).toBe(1);
+    expect(scopeTaskLimit(98)).toBe(3);
   });
 });
 

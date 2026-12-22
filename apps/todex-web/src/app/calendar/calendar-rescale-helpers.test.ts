@@ -110,7 +110,7 @@ describe("rescaleOverlay", () => {
 describe("describeChange", () => {
   it("says what happens to each block in local clock times", () => {
     expect(
-      preview.changes.map((change) => describeChange(change, preview)),
+      preview.changes.map((change) => describeChange(change, preview, "24h")),
     ).toEqual([
       { title: "Software Growth", detail: "Moves 10:30–15:00 → 11:30–16:00" },
       { title: "Side Product", detail: "Shrinks 15:00–17:00 → 16:00–17:15" },
@@ -132,6 +132,7 @@ describe("describeChange", () => {
           to: { start: 900, end: 1080 },
         },
         preview,
+        "24h",
       ).detail,
     ).toBe("Grows 15:00–17:00 → 15:00–18:00");
   });

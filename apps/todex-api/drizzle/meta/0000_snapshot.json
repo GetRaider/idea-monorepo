@@ -8601,6 +8601,13 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'UTC'"
+        },
+        "time_format": {
+          "name": "time_format",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'24h'"
         }
       },
       "indexes": {},

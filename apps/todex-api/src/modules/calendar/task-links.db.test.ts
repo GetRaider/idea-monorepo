@@ -8,7 +8,7 @@ import { CreateTaskBodySchema } from "@repo/api/todex";
 
 import { migrateTestDatabase } from "../../../test/migrate-test-database";
 import { users } from "../../db/auth-schema";
-import { tasks } from "../../db/schema";
+import { seriesTemplateVersions, tasks } from "../../db/schema";
 import { ensureOwnerWorkspace } from "../../db/ensure-workspace";
 import { EpicsService } from "../epics/epics.service";
 import { SpaceFoldersService } from "../folders/space-folders.service";
@@ -302,6 +302,56 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     expect(live(await tasksService.get(workspaceId, created.id))).toEqual([
       "2031-10-02T14:00:00.000Z",
     ]);
+  });
+
+  it("takes one occurrence off the calendar and keeps the series scheduled", async () => {
+    const slot = {
+      startAt: "2031-12-01T10:00:00.000Z",
+      endAt: "2031-12-01T11:00:00.000Z",
+    };
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Daily review",
+        estimation: 60,
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+        scheduleSlots: [slot],
+      }),
+      userId,
+    );
+    const current = await tasksService.get(workspaceId, created.id);
+    const templates = () =>
+      database
+        .select({ template: seriesTemplateVersions.template })
+        .from(seriesTemplateVersions)
+        .where(eq(seriesTemplateVersions.seriesId, current.seriesId!));
+    const before = await templates();
+    const removed = await tasksService.update(workspaceId, created.id, {
+      version: current.version,
+      scheduleSlots: current.scheduleSlots.map((item) => ({
+        ...item,
+        retiredAt: "2031-11-30T10:00:00.000Z",
+      })),
+    });
+    expect(removed.scheduleSlots).toHaveLength(1);
+    expect(removed.scheduleSlots[0]!.retiredAt).not.toBeNull();
+    expect(await templates()).toEqual(before);
+
+    const restored = await tasksService.update(workspaceId, created.id, {
+      version: removed.version,
+      scheduleSlots: [...removed.scheduleSlots, slot],
+    });
+    expect(
+      restored.scheduleSlots
+        .filter((item) => !item.retiredAt)
+        .map((item) => item.startAt),
+    ).toEqual([slot.startAt]);
   });
 
   it("creates the next occurrence as soon as the current one is done", async () => {

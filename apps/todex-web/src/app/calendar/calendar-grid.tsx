@@ -8,34 +8,33 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import type {
-  DatesSetArg,
-  EventClickArg,
-  EventContentArg,
-  EventDropArg,
-} from "@fullcalendar/core";
+import type { DatesSetArg, EventDropArg } from "@fullcalendar/core";
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
 import { useQuery } from "@tanstack/react-query";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import type { CalendarEvent, CalendarRsvpStatus } from "@repo/api/todex";
+import type { CalendarRsvpStatus, Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { toast } from "@lib/toast";
-import { CalendarIcon, LockIcon, TasksIcon } from "@components/icons";
 import { staleContentClassName } from "@lib/stale-content";
+import {
+  formatMinuteOfDay,
+  formatTimeOfDay,
+  minuteOfDay,
+} from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
+import { useTimeFormat } from "@lib/use-time-format";
 
-import { formatChipRange } from "./calendar-actual";
 import {
   blockHint,
+  blockTaskScope,
   blocksForRange,
   bufferBlocks,
-  unlinkedPreviews,
+  collapseAllDay,
   unlinkedTasks,
-  visibleBlocks,
   type CalendarBlock,
 } from "./calendar-blocks";
 import {
@@ -45,41 +44,68 @@ import {
   previousBlock,
 } from "./calendar-clipboard";
 import { CalendarContextMenu } from "./calendar-context-menu";
+import { blockPath, newSlotAt } from "./calendar-context-menu-helpers";
 import { PopupExit } from "./calendar-panel-ui";
+import {
+  closesOnOutsideClick,
+  nextFreeSlot,
+  taskPopoverBlock,
+} from "./calendar-popover";
+import { usePlannableShading } from "./calendar-day-bounds";
 import { deviceTimeZone, fullCalendarEventBounds } from "./calendar-datetime";
 import {
   ensureTimegridOverlapLayoutObserver,
-  overlapStamp,
   scheduleRepaintTimegridOverlapLayout,
   stampHarnessEvent,
 } from "./calendar-overlap";
 import {
   CalendarDraft,
-  type DraftFields,
+  type DraftKind,
   type DraftSelection,
 } from "./calendar-draft";
 import {
   CalendarEventPreview,
   type EventPreview,
 } from "./calendar-event-preview";
+import {
+  AllDayToggle,
+  CalendarChip,
+  DayHeader,
+  chipClassNames,
+  scopeTaskIdAt,
+} from "./calendar-grid.ui";
 import { useCalendar } from "./calendar-provider";
 import type { SeriesScope } from "./calendar-series-scope";
 import { CalendarTaskPreview } from "./calendar-task-card";
+import { scopeTasksForOccurrence, type ScopeRow } from "./calendar-task-events";
 import { CalendarToolbar } from "./calendar-toolbar";
+import {
+  CALENDAR_VIEWS,
+  DENSE_DAY_COUNT,
+  calendarViewName,
+  zoomedHourHeight,
+} from "./calendar-view-state";
 import { rescaleOverlay } from "./calendar-rescale-helpers";
+import { CalendarSideSlot } from "./calendar-side-column";
 import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
+import { useCalendarBlocks } from "./use-calendar-blocks";
+import { useCalendarLink } from "./use-calendar-link";
 import "./calendar.css";
 
 export function CalendarGrid() {
+  const timeFormat = useTimeFormat();
   const calendarRef = useRef<FullCalendar>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const gridRef = useRef<HTMLDivElement>(null);
   const draftFormRef = useRef<HTMLFormElement>(null);
   const draftOriginRef = useRef<SelectionOrigin | null>(null);
   const keepDraftFields = useRef(false);
+  const draftKindRef = useRef<DraftKind>("event");
   const [draft, setDraft] = useState<DraftSelection | null>(null);
   const [draftSession, setDraftSession] = useState(0);
-  const [preview, setPreview] = useState<EventPreview | null>(null);
+  const [preview, setPreview] = useState<OpenPreview | null>(null);
+  // Unsaved changes in the open popover: only ✕ and Esc may discard them.
+  const [popoverDirty, setPopoverDirty] = useState(false);
   // ⇧-click or ⇧-drag picks several blocks; right-click and ⌘ shortcuts act on them.
   const [selected, setSelected] = useState<ReadonlySet<string>>(
     () => new Set(),
@@ -90,13 +116,18 @@ export function CalendarGrid() {
   const previewDismiss = useRef<(() => void) | null>(null);
   const menuDismiss = useRef<(() => void) | null>(null);
   const closeDraft = () => {
+    setPopoverDirty(false);
     if (draftDismiss.current) draftDismiss.current();
     else setDraft(null);
   };
   const closePreview = () => {
+    setPopoverDirty(false);
+    clearLink();
     if (previewDismiss.current) previewDismiss.current();
     else setPreview(null);
   };
+  const closePreviewRef = useRef(closePreview);
+  closePreviewRef.current = closePreview;
   const closeMenu = () => {
     if (menuDismiss.current) menuDismiss.current();
     else setMenu(null);
@@ -142,28 +173,29 @@ export function CalendarGrid() {
   const {
     state: {
       events,
-      locks,
       tasks,
       taskLinks,
-      sessions,
       boards,
       range,
-      visibility,
+      filters,
       focusRequest,
       mode,
       dayCount,
+      hourHeight,
+      allDayCollapsed,
       preferencesReady,
-      previews,
       rescale,
       showingPrevious,
     },
     actions: {
       setRange,
-      openEvent,
+      setHourHeight,
+      setAllDayCollapsed,
+      clearLink,
       openTask,
-      openComposer,
       openSession,
       createEvent,
+      updateEvent,
       editEvent,
       removeEvent,
       askScope,
@@ -177,39 +209,7 @@ export function CalendarGrid() {
     queryKey: DISTRIBUTION_QUERY_KEY,
     queryFn: todexClient.calendar.distribution.get,
   });
-  const baseBlocks = useMemo(
-    () =>
-      visibleBlocks(
-        blocksForRange(
-          events,
-          unlinkedTasks(tasks, taskLinks),
-          sessions,
-          boards,
-          new Date(range.from),
-          new Date(range.to),
-          new Date(),
-          timeZone,
-          unlinkedPreviews(previews, taskLinks),
-          locks,
-        ),
-        visibility,
-        mode,
-      ),
-    [
-      events,
-      tasks,
-      taskLinks,
-      sessions,
-      boards,
-      locks,
-      range.from,
-      range.to,
-      visibility,
-      mode,
-      timeZone,
-      previews,
-    ],
-  );
+  const baseBlocks = useCalendarBlocks();
   const overlay = useMemo(
     () =>
       rescale
@@ -220,14 +220,36 @@ export function CalendarGrid() {
         : null,
     [rescale, baseBlocks],
   );
-  const blocks = useMemo(
-    () => [
+  const blocks = useMemo(() => {
+    const shown = [
       ...baseBlocks,
       ...bufferBlocks(baseBlocks),
       ...(overlay ? overlay.ghosts : []),
-    ],
-    [baseBlocks, overlay],
-  );
+    ];
+    return allDayCollapsed
+      ? collapseAllDay(shown, new Date(range.from), new Date(range.to))
+      : shown;
+  }, [baseBlocks, overlay, allDayCollapsed, range.from, range.to]);
+  const scopeRows = useMemo(() => {
+    const rows = new Map<string, ScopeRow<Task>[]>();
+    if (!filters.taskScope) return rows;
+    for (const block of baseBlocks) {
+      if (block.kind !== "event" || block.allDay) continue;
+      const taskIds = blockTaskScope(block, events);
+      if (taskIds.length === 0) continue;
+      rows.set(
+        block.key,
+        scopeTasksForOccurrence(
+          taskIds,
+          tasks,
+          block.originalStart ?? block.start.toISOString(),
+          timeZone,
+        ),
+      );
+    }
+    return rows;
+  }, [filters.taskScope, baseBlocks, events, tasks, timeZone]);
+  const plannableShading = usePlannableShading(range);
 
   useEffect(() => {
     if (!focusRequest) return;
@@ -252,8 +274,7 @@ export function CalendarGrid() {
 
   useEffect(() => {
     if (!preferencesReady) return;
-    const view = CALENDAR_VIEW_BY_DAY_COUNT[dayCount];
-    if (!view) return;
+    const view = calendarViewName(dayCount);
     return afterCommit(() => {
       const api = calendarRef.current?.getApi();
       if (!api || api.view.type === view) return;
@@ -267,48 +288,145 @@ export function CalendarGrid() {
       const target = event.target;
       if (!(target instanceof Element)) return;
       // Menus of the card (Repeat, dropdowns, date picker) render in portals.
-      if (
+      // A dialog's backdrop closes only the dialog.
+      const inside = Boolean(
         target.closest(
           ".calendar-event-preview, .fc-event, [data-radix-popper-content-wrapper], [role='dialog']",
-        )
-      )
-        return;
-      closePreview();
+        ) ?? document.querySelector("[aria-modal='true']"),
+      );
+      if (closesOnOutsideClick({ dirty: popoverDirty, inside }))
+        closePreviewRef.current();
     }
     document.addEventListener("pointerdown", onPointerDown);
     return () => document.removeEventListener("pointerdown", onPointerDown);
-  }, [preview]);
+  }, [preview, popoverDirty]);
 
   useLayoutEffect(() => {
     scheduleRepaintTimegridOverlapLayout(rootRef.current, blocks, mode);
   }, [blocks, mode]);
 
-  const dayCountForGrid = dayCount;
+  // The time in the middle of the view stays there: the scroller keeps its centre ratio.
+  const zoomCenterRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const scroller = timeScroller(rootRef.current);
+    const center = zoomCenterRef.current;
+    zoomCenterRef.current = null;
+    if (scroller && center !== null) {
+      scroller.scrollTop =
+        center * scroller.scrollHeight - scroller.clientHeight / 2;
+    }
+    return afterCommit(() => calendarRef.current?.getApi().updateSize());
+  }, [hourHeight]);
 
-  function openFullEditor(fields: DraftFields) {
-    openComposer({
-      title: fields.title,
-      taskId: fields.taskId,
-      kind: fields.kind,
-      start: fields.start,
-      end: fields.end,
-      allDay: fields.allDay,
-    });
-    calendarRef.current?.getApi().unselect();
+  function zoom(direction: 1 | -1) {
+    const scroller = timeScroller(rootRef.current);
+    if (scroller) {
+      zoomCenterRef.current =
+        (scroller.scrollTop + scroller.clientHeight / 2) /
+        scroller.scrollHeight;
+    }
+    setHourHeight(zoomedHourHeight(hourHeight, direction));
+  }
+
+  /** Whether the open popover has unsaved changes; says so, since the action is dropped. */
+  function blockedByChanges() {
+    if (popoverDirty) toast("Save or discard your changes first");
+    return popoverDirty;
   }
 
   function openNewEvent() {
-    const { start, end } = quarterHourSlot(new Date());
-    calendarRef.current?.getApi().unselect();
-    openComposer({
-      title: "",
-      start: start.toISOString(),
-      end: end.toISOString(),
-      allDay: false,
-      kind: "event",
-      taskId: "",
-    });
+    const calendar = calendarRef.current?.getApi();
+    if (!calendar || blockedByChanges()) return;
+    const { activeStart, activeEnd } = calendar.view;
+    const from = new Date();
+    if (from < activeStart || from >= activeEnd) {
+      from.setFullYear(
+        activeStart.getFullYear(),
+        activeStart.getMonth(),
+        activeStart.getDate(),
+      );
+    }
+    // Every planned block counts, also those the filters hide.
+    const planned = blocksForRange(
+      events,
+      unlinkedTasks(tasks, taskLinks),
+      [],
+      boards,
+      activeStart,
+      activeEnd,
+      new Date(),
+      timeZone,
+    );
+    const slot = nextFreeSlot(planned, from, NEW_EVENT_MINUTES);
+    scrollToHourBefore(slot.start);
+    calendar.select({ ...slot, allDay: false });
   }
+
+  function scrollToHourBefore(date: Date) {
+    const minutes = Math.max(0, minuteOfDay(date) - 60);
+    calendarRef.current?.getApi().scrollToTime({ minutes });
+  }
+
+  function openNewAt(anchor: Date, kind: DraftKind) {
+    draftKindRef.current = kind;
+    calendarRef.current
+      ?.getApi()
+      .select({ ...newSlotAt(anchor), allDay: false });
+    draftKindRef.current = "event";
+  }
+
+  function blockElement(block: CalendarBlock) {
+    return (
+      gridRef.current?.querySelector(
+        `[data-todex-event-id="${CSS.escape(block.key)}"]`,
+      ) ?? null
+    );
+  }
+
+  function openPreview(
+    block: CalendarBlock,
+    element: Element | null,
+    options?: { addTasks?: boolean },
+  ) {
+    const frame = gridRef.current;
+    if (!frame) return;
+    const rect = element?.getBoundingClientRect();
+    const anchor = rect
+      ? menuAnchor(
+          frame,
+          { x: rect.right, top: rect.top, bottom: rect.bottom },
+          DRAFT_MENU_WIDTH,
+          380,
+        )
+      : {
+          left: Math.max(0, (frame.clientWidth - DRAFT_MENU_WIDTH) / 2),
+          top: frame.clientHeight / 6,
+          maxHeight: 380,
+        };
+    setPreview({ block, ...options, ...anchor });
+  }
+
+  useCalendarLink({
+    calendarRef,
+    blocked: blockedByChanges,
+    onOpen: (block) => {
+      calendarRef.current?.getApi().unselect();
+      const unscheduled = block.kind === "task" && !block.slotId;
+      if (!block.allDay && !unscheduled) scrollToHourBefore(block.start);
+      // The grid draws the loaded events first, so the card can sit next to its block.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => {
+          openPreview(block, blockElement(block));
+          setPreview((current) =>
+            current ? { ...current, linked: true } : current,
+          );
+        }),
+      );
+    },
+    onLeave: () => {
+      if (preview?.linked && !popoverDirty) closePreview();
+    },
+  });
 
   const menuBlocks = menu
     ? blocks.filter((block) => menu.keys.includes(block.key))
@@ -406,10 +524,7 @@ export function CalendarGrid() {
 
   function copyLink(block: CalendarBlock | undefined) {
     if (!block) return;
-    const path =
-      block.kind === "task" && block.taskId
-        ? `${CALENDAR_PATH}?task=${encodeURIComponent(block.taskId)}`
-        : eventPath(block);
+    const path = blockPath(block);
     if (!path) return;
     void navigator.clipboard
       .writeText(`${window.location.origin}${path}`)
@@ -509,6 +624,10 @@ export function CalendarGrid() {
       )
     )
       return;
+    if (popoverDirty) {
+      event.preventDefault();
+      return;
+    }
     const key = target
       .closest(".fc-event")
       ?.getAttribute("data-todex-event-id");
@@ -525,10 +644,11 @@ export function CalendarGrid() {
     const rect = frame.getBoundingClientRect();
     closePreview();
     setMenu({
+      id: Date.now(),
       keys,
       anchor: block ? null : anchor,
-      left: clamp(event.clientX - rect.left, MENU_GAP, rect.width - 216),
-      top: clamp(event.clientY - rect.top, MENU_GAP, rect.height - 330),
+      left: event.clientX - rect.left,
+      top: event.clientY - rect.top,
     });
   }
 
@@ -547,7 +667,7 @@ export function CalendarGrid() {
     const command = event.metaKey || event.ctrlKey;
     if (!command && event.shiftKey && event.key.toLowerCase() === "n") {
       event.preventDefault();
-      selectPrevious();
+      if (!blockedByChanges()) selectPrevious();
       return;
     }
     if (command && event.key === "Backspace") {
@@ -589,6 +709,7 @@ export function CalendarGrid() {
           : point && dateAtPoint(point.x, point.y);
       if (!anchor) return;
       event.preventDefault();
+      if (blockedByChanges()) return;
       calendarRef.current?.getApi().unselect();
       void pasteAt(anchor);
     }
@@ -605,9 +726,12 @@ export function CalendarGrid() {
       className="todex-calendar flex min-h-0 min-w-0 flex-1 flex-col"
       data-draft-kind={draft?.kind}
       data-calendar-mode={mode}
+      data-dense={dayCount >= DENSE_DAY_COUNT || undefined}
+      data-all-day-collapsed={allDayCollapsed || undefined}
       style={{
-        ["--todex-day-count" as string]: String(dayCountForGrid),
-        ...nowLineSpan(range.from, dayCountForGrid),
+        ["--todex-day-count" as string]: String(dayCount),
+        ["--todex-hour-height" as string]: `${hourHeight}px`,
+        ...nowLineSpan(range.from, dayCount),
       }}
     >
       <CalendarToolbar
@@ -617,560 +741,470 @@ export function CalendarGrid() {
         onNext={() => calendarRef.current?.getApi().next()}
         onToday={() => calendarRef.current?.getApi().gotoDate(new Date())}
         onNew={openNewEvent}
+        onZoom={zoom}
       />
-      <div
-        ref={gridRef}
-        className={cn(
-          "relative min-h-0 flex-1 px-2 pb-2",
-          showingPrevious && staleContentClassName,
-        )}
-        onPointerMove={(event) => {
-          lastPointRef.current = { x: event.clientX, y: event.clientY };
-        }}
-        onContextMenu={openContextMenu}
-      >
-        <FullCalendar
-          ref={calendarRef}
-          plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
-          initialView={
-            CALENDAR_VIEW_BY_DAY_COUNT[dayCount] ?? "timeGridRollingWeek"
-          }
-          headerToolbar={false}
-          height="100%"
-          nowIndicator
-          selectable
-          selectMirror={false}
-          selectMinDistance={0}
-          unselectCancel=".calendar-draft,.calendar-event-preview,[data-radix-popper-content-wrapper]"
-          droppable
-          editable
-          eventResizableFromStart
-          eventDurationEditable
-          slotEventOverlap={false}
-          firstDay={1}
-          slotDuration="00:30:00"
-          snapDuration="00:15:00"
-          slotLabelInterval="01:00:00"
-          slotLabelFormat={{
-            hour: "2-digit",
-            minute: "2-digit",
-            hour12: false,
-            meridiem: "short",
-          }}
-          scrollTime={scrollTime()}
-          allDaySlot
-          allDayText="All day"
-          views={CALENDAR_VIEWS}
-          events={blocks.map((block) => ({
-            id: block.key,
-            title: block.title,
-            ...fullCalendarEventBounds(
-              block.start,
-              block.end,
-              block.allDay,
-              timeZone,
-            ),
-            allDay: block.allDay,
-            backgroundColor: "transparent",
-            borderColor: "transparent",
-            textColor: "var(--foreground)",
-            editable: !block.readOnly,
-            classNames: [
-              ...chipClassNames(block),
-              selected.has(block.key) || preview?.block.key === block.key
-                ? "todex-cal-selected"
-                : "",
-              clipboard?.mode === "cut" &&
-              clipboard.blocks.some((item) => item.key === block.key)
-                ? "todex-cal-cut"
-                : "",
-              overlay?.changedKeys.has(block.key)
-                ? "todex-cal-rescale-from"
-                : "",
-            ].filter(Boolean),
-            extendedProps: {
-              ...block,
-              hint: blockHint(
-                block,
-                boards,
-                distribution.data?.spaces ?? [],
-                timeZone,
-              ),
-            },
-          }))}
-          dayHeaderContent={(arg) => (
-            <DayHeader date={arg.date} isToday={arg.isToday} mode={mode} />
+      <div className="flex min-h-0 flex-1 gap-4 px-4 pb-4 xl:px-8">
+        <div
+          ref={gridRef}
+          className={cn(
+            "relative flex min-w-0 flex-1",
+            showingPrevious && staleContentClassName,
           )}
-          nowIndicatorContent={(arg) =>
-            arg.isAxis ? (
-              <span className="todex-now-pill">
-                {formatClock(arg.date, false)}
-              </span>
-            ) : null
-          }
-          eventContent={(arg) => <CalendarChip arg={arg} />}
-          datesSet={(arg) => {
-            rememberRange(arg, setRange);
-            const axis = rootRef.current?.querySelector(
-              ".fc-col-header .fc-timegrid-axis",
-            );
-            if (axis) axis.textContent = shortZoneName();
+          onPointerMove={(event) => {
+            lastPointRef.current = { x: event.clientX, y: event.clientY };
           }}
-          select={(selection) => {
-            const frame = gridRef.current;
-            if (!frame) return;
-            // ⇧ + drag over the grid selects the events it covers.
-            if (selection.jsEvent?.shiftKey && !selection.allDay) {
-              const covered = blocksInSelection(
-                blocks.filter(selectable),
-                selection.start,
-                selection.end,
-              );
-              closePreview();
-              setSelected((current) => {
-                const next = new Set(current);
-                for (const block of covered) next.add(block.key);
-                return next;
-              });
-              calendarRef.current?.getApi().unselect();
-              return;
-            }
-            const keep = keepDraftFields.current;
-            keepDraftFields.current = false;
-            if (!keep) {
-              setDraftSession((session) => session + 1);
-              closePreview();
-            }
-            const point = selection.jsEvent;
-            const openDraft = () => {
-              const origin = selectionOrigin(frame, point);
-              draftOriginRef.current = origin;
-              const anchor = menuAnchor(
-                frame,
-                origin,
-                DRAFT_MENU_WIDTH,
-                DRAFT_MENU_HEIGHT,
-              );
-              setDraft((current) => ({
-                start: selection.start,
-                end: selection.end,
-                allDay: selection.allDay,
-                kind: keep && current ? current.kind : "event",
-                left: anchor.left,
-                top: anchor.top,
-                maxHeight: anchor.maxHeight,
-              }));
-            };
-            if (point) openDraft();
-            else requestAnimationFrame(openDraft);
-          }}
-          unselect={() => {
-            if (keepDraftFields.current) return;
-            closeDraft();
-          }}
-          eventClick={(arg) => {
-            const block = arg.event.extendedProps as CalendarBlock;
-            calendarRef.current?.getApi().unselect();
-            if (arg.jsEvent.shiftKey) {
-              if (!selectable(block)) return;
-              closePreview();
-              setSelected((current) => toggled(current, block.key));
-              return;
-            }
-            if (selected.size > 0) setSelected(new Set());
-            if (block.kind === "session" && block.sessionId) {
-              closePreview();
-              openSession(block.sessionId);
-              return;
-            }
-            const frame = gridRef.current;
-            if (!frame) return;
-            if (block.kind === "task" ? !block.taskId : !block.eventId) {
-              closePreview();
-              openBlock(arg, openEvent, openTask);
-              return;
-            }
-            const rect = arg.el.getBoundingClientRect();
-            const anchor = menuAnchor(
-              frame,
-              { x: rect.right, top: rect.top, bottom: rect.bottom },
-              DRAFT_MENU_WIDTH,
-              380,
-            );
-            setPreview({
-              block,
-              left: anchor.left,
-              top: anchor.top,
-              maxHeight: anchor.maxHeight,
-            });
-          }}
-          eventsSet={() => {
-            scheduleRepaintTimegridOverlapLayout(
-              rootRef.current,
-              blocksRef.current,
-              modeRef.current,
-            );
-          }}
-          eventDidMount={(arg) => {
-            stampHarnessEvent(arg.el, arg.event.id);
-            // Outline styles (declined, rescale) need the colour on the event box itself.
-            const color = (arg.event.extendedProps as { color?: string }).color;
-            if (color) arg.el.style.setProperty("--todex-block-color", color);
-            scheduleRepaintTimegridOverlapLayout(
-              rootRef.current,
-              blocksRef.current,
-              modeRef.current,
-            );
-          }}
-          eventDrop={(arg) => {
-            void moveBlock(arg, editEvent, updateTask);
-          }}
-          eventResize={(arg) => {
-            void resizeBlock(arg, editEvent, updateTask);
-          }}
-          eventReceive={(arg) => {
-            const taskId = arg.event.extendedProps.taskId as string | undefined;
-            const templateId = arg.event.extendedProps.templateId as
-              string | undefined;
-            const title = arg.event.title;
-            const start = arg.event.start;
-            const end = arg.event.end;
-            arg.event.remove();
-            if (!start || !end) return;
-            if (taskId) {
-              void updateTask(taskId, {
-                startAt: start.toISOString(),
-                endAt: end.toISOString(),
-              });
-              return;
-            }
-            if (!templateId) return;
-            const duration = end.getTime() - start.getTime();
-            if (!arg.event.allDay && duration < 15 * 60 * 1000) return;
-            void createEvent({
-              title,
-              start: start.toISOString(),
-              end: end.toISOString(),
-              allDay: arg.event.allDay,
-              timeZone,
-              spaceId:
-                (arg.event.extendedProps.spaceId as
-                  string | null | undefined) ?? null,
-              description:
-                (arg.event.extendedProps.description as string | undefined) ??
-                "",
-              taskScope:
-                (arg.event.extendedProps.taskScope as string[] | undefined) ??
-                [],
-            });
-          }}
-        />
-        {menu ? (
-          <PopupExit dismissRef={menuDismiss} onExited={() => setMenu(null)}>
-            <CalendarContextMenu
-              menu={menu}
-              count={menu.keys.length}
-              canRsvp={menuBlocks.some((block) => block.kind === "event")}
-              rsvp={sharedRsvp(menuBlocks)}
-              canCut={menuBlocks.some((block) => !block.readOnly)}
-              canPaste={Boolean(clipboard && menu.anchor)}
-              onRsvp={(status) => {
-                closeMenu();
-                void rsvpBlocks(menuBlocks, status);
-              }}
-              onDuplicate={() => {
-                closeMenu();
-                duplicateBlocks(menuBlocks.filter(selectable));
-              }}
-              onCopyLink={() => {
-                closeMenu();
-                copyLink(menuBlocks[0]);
-              }}
-              onDelete={() => {
-                closeMenu();
-                deleteBlocks(menuBlocks, false);
-              }}
-              onCopy={() => {
-                copyBlocks(menuBlocks, "copy");
-                closeMenu();
-              }}
-              onCut={() => {
-                copyBlocks(menuBlocks, "cut");
-                closeMenu();
-              }}
-              onPaste={() => {
-                if (menu.anchor) void pasteAt(menu.anchor);
-                closeMenu();
-              }}
-              onClose={() => closeMenu()}
-            />
-          </PopupExit>
-        ) : null}
-        {draft ? (
-          <PopupExit
-            key={draftSession}
-            dismissRef={draftDismiss}
-            onExited={() => setDraft(null)}
-          >
-            <CalendarDraft
-              ref={draftFormRef}
-              key={draftSession}
-              draft={draft}
-              boards={boards}
-              onKind={(kind) =>
-                setDraft((current) =>
-                  current ? { ...current, kind } : current,
-                )
-              }
-              onRange={(start, end) => {
-                keepDraftFields.current = true;
-                calendarRef.current?.getApi().select(start, end);
-                keepDraftFields.current = false;
-              }}
-              onCancel={() => calendarRef.current?.getApi().unselect()}
-              onMore={(fields) => openFullEditor(fields)}
-              onCreate={async (body) => {
-                if (body.kind === "task") {
-                  await createTask({
-                    spaceId: body.spaceId,
-                    title: body.title,
-                    startAt: body.startAt,
-                    endAt: body.endAt,
-                    recurrence: body.recurrence,
-                  });
-                } else {
-                  await createEvent({
-                    title: body.title,
-                    start: body.start,
-                    end: body.end,
-                    allDay: body.allDay,
-                    spaceId: body.spaceId,
-                    recurrence: body.recurrence,
-                    ...(body.autoscaleMode
-                      ? { autoscaleMode: body.autoscaleMode }
-                      : {}),
-                    timeZone,
-                  });
+          onContextMenu={openContextMenu}
+        >
+          <div className="min-w-0 flex-1 rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] p-[5px]">
+            <div className="h-full overflow-hidden rounded-xl border border-[#222226] bg-[#141416]">
+              <FullCalendar
+                ref={calendarRef}
+                plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
+                initialView={calendarViewName(dayCount)}
+                initialDate={range.from}
+                headerToolbar={false}
+                height="100%"
+                nowIndicator
+                selectable={!popoverDirty}
+                unselectAuto={!popoverDirty}
+                selectMirror={false}
+                selectMinDistance={0}
+                unselectCancel=".calendar-draft,.calendar-event-preview,[data-radix-popper-content-wrapper],[role='dialog']"
+                droppable
+                editable
+                eventResizableFromStart
+                eventDurationEditable
+                slotEventOverlap={false}
+                firstDay={1}
+                slotDuration="00:30:00"
+                snapDuration="00:15:00"
+                slotLabelInterval="01:00:00"
+                slotLabelContent={(arg) =>
+                  formatMinuteOfDay(arg.time.milliseconds / 60_000, timeFormat)
                 }
-                calendarRef.current?.getApi().unselect();
-              }}
-            />
-          </PopupExit>
-        ) : null}
-        {preview?.block.kind === "task" && preview.block.taskId ? (
-          <PopupExit
-            key={preview.block.key}
-            dismissRef={previewDismiss}
-            onExited={() => setPreview(null)}
-          >
-            <CalendarTaskPreview
-              key={preview.block.key}
-              position={preview}
-              block={preview.block}
-              task={
-                tasks.find((task) => task.id === preview.block.taskId) ?? null
-              }
-              boards={boards}
-              onClose={() => closePreview()}
-              onMore={() => {
-                if (preview.block.taskId) openTask(preview.block.taskId);
-                closePreview();
-              }}
-              onSave={async (patch) => {
-                const block = preview.block;
-                if (!block.taskId) return;
-                await updateTask(block.taskId, {
-                  slotId: block.slotId,
-                  ...patch,
-                });
-                closePreview();
-              }}
-            />
-          </PopupExit>
-        ) : null}
-        {preview && preview.block.kind !== "task" ? (
-          <PopupExit
-            key={preview.block.key}
-            dismissRef={previewDismiss}
-            onExited={() => setPreview(null)}
-          >
-            <CalendarEventPreview
-              key={preview.block.key}
-              preview={preview}
-              series={
-                events.find(
-                  (event) =>
-                    event.id ===
-                    (preview.block.seriesEventId ?? preview.block.eventId),
-                ) ?? null
-              }
-              boards={boards}
-              taskScope={previewTaskScope(preview.block, events)}
-              tasks={tasks}
-              onOpenTask={(taskId) => {
-                closePreview();
-                openTask(taskId);
-              }}
-              canDeleteOne={Boolean(previewOccurrence(preview.block, events))}
-              onDelete={(scope) => {
-                const block = preview.block;
-                const seriesId = block.seriesEventId ?? block.eventId;
-                const occurrence = previewOccurrence(block, events);
-                closePreview();
-                if (!seriesId) return;
-                void (scope === "instance" && occurrence
-                  ? removeEvent(seriesId, "instance", occurrence)
-                  : removeEvent(seriesId, block.series ? "series" : undefined));
-              }}
-              onClose={() => closePreview()}
-              onMore={() => {
-                const block = preview.block;
-                if (block.eventId)
-                  openEvent(block.eventId, block.originalStart);
-                closePreview();
-              }}
-              onSave={async (body) => {
-                const block = preview.block;
-                if (!block.eventId) return;
-                const saved = await editEvent(
-                  block.eventId,
-                  block.originalStart,
-                  body,
-                );
-                if (saved) closePreview();
-              }}
-              onRsvp={(status) => {
-                const block = preview.block;
-                if (!block.eventId) return;
-                const before = block.rsvpStatus;
-                const show = (rsvpStatus: CalendarRsvpStatus | null) =>
-                  setPreview((current) =>
-                    current
-                      ? { ...current, block: { ...current.block, rsvpStatus } }
-                      : current,
+                scrollTime={scrollTime()}
+                allDaySlot
+                allDayContent={() => (
+                  <AllDayToggle
+                    collapsed={allDayCollapsed}
+                    onToggle={() => setAllDayCollapsed(!allDayCollapsed)}
+                  />
+                )}
+                businessHours={plannableShading ?? false}
+                eventOrder="start,order,-duration,allDay,title"
+                views={CALENDAR_VIEWS}
+                events={blocks.map((block) => ({
+                  id: block.key,
+                  title: block.title,
+                  ...fullCalendarEventBounds(
+                    block.start,
+                    block.end,
+                    block.allDay,
+                    timeZone,
+                  ),
+                  allDay: block.allDay,
+                  backgroundColor: "transparent",
+                  borderColor: "transparent",
+                  textColor: "var(--foreground)",
+                  editable: !block.readOnly,
+                  classNames: [
+                    ...chipClassNames(block),
+                    selected.has(block.key) || preview?.block.key === block.key
+                      ? "todex-cal-selected"
+                      : "",
+                    clipboard?.mode === "cut" &&
+                    clipboard.blocks.some((item) => item.key === block.key)
+                      ? "todex-cal-cut"
+                      : "",
+                    overlay?.changedKeys.has(block.key)
+                      ? "todex-cal-rescale-from"
+                      : "",
+                  ].filter(Boolean),
+                  extendedProps: {
+                    ...block,
+                    scopeRows: scopeRows.get(block.key),
+                    order: block.kind === "due" ? 1 : 0,
+                    hint: blockHint(
+                      block,
+                      boards,
+                      distribution.data?.spaces ?? [],
+                      timeZone,
+                    ),
+                  },
+                }))}
+                dayHeaderContent={(arg) => (
+                  <DayHeader
+                    date={arg.date}
+                    isToday={arg.isToday}
+                    isPast={arg.isPast}
+                    mode={mode}
+                  />
+                )}
+                nowIndicatorContent={(arg) =>
+                  arg.isAxis ? (
+                    <span className="todex-now-pill">
+                      {formatTimeOfDay(arg.date, timeFormat)}
+                    </span>
+                  ) : (
+                    <>
+                      <span aria-hidden className="todex-past-shade" />
+                      <span aria-hidden className="todex-now-dot" />
+                    </>
+                  )
+                }
+                eventContent={(arg) => (
+                  <CalendarChip
+                    arg={arg}
+                    timeFormat={timeFormat}
+                    hourHeight={hourHeight}
+                  />
+                )}
+                datesSet={(arg) => {
+                  rememberRange(arg, setRange);
+                  const axis = rootRef.current?.querySelector(
+                    ".fc-col-header .fc-timegrid-axis",
                   );
-                show(status);
-                void rsvpBlocks([block], status).then((done) => {
-                  if (!done) show(before);
-                });
-              }}
-            />
-          </PopupExit>
-        ) : null}
+                  if (axis) axis.textContent = shortZoneName();
+                }}
+                select={(selection) => {
+                  const frame = gridRef.current;
+                  if (!frame) return;
+                  // ⇧ + drag over the grid selects the events it covers.
+                  if (selection.jsEvent?.shiftKey && !selection.allDay) {
+                    const covered = blocksInSelection(
+                      blocks.filter(selectable),
+                      selection.start,
+                      selection.end,
+                    );
+                    closePreview();
+                    setSelected((current) => {
+                      const next = new Set(current);
+                      for (const block of covered) next.add(block.key);
+                      return next;
+                    });
+                    calendarRef.current?.getApi().unselect();
+                    return;
+                  }
+                  const keep = keepDraftFields.current;
+                  keepDraftFields.current = false;
+                  if (!keep) {
+                    setDraftSession((session) => session + 1);
+                    closePreview();
+                  }
+                  const point = selection.jsEvent;
+                  const kind = draftKindRef.current;
+                  const openDraft = () => {
+                    // Moved to a date that is not shown: the card stays put.
+                    if (keep && !frame.querySelector(".fc-highlight")) {
+                      const { start, end, allDay } = selection;
+                      setDraft((current) =>
+                        current ? { ...current, start, end, allDay } : current,
+                      );
+                      return;
+                    }
+                    const origin = selectionOrigin(frame, point);
+                    draftOriginRef.current = origin;
+                    const anchor = menuAnchor(
+                      frame,
+                      origin,
+                      DRAFT_MENU_WIDTH,
+                      DRAFT_MENU_HEIGHT,
+                    );
+                    setDraft((current) => ({
+                      start: selection.start,
+                      end: selection.end,
+                      allDay: selection.allDay,
+                      kind: keep && current ? current.kind : kind,
+                      left: anchor.left,
+                      top: anchor.top,
+                      maxHeight: anchor.maxHeight,
+                    }));
+                  };
+                  if (point) openDraft();
+                  else requestAnimationFrame(openDraft);
+                }}
+                unselect={() => {
+                  // Dragging a block also unselects, which must not lose a draft.
+                  if (keepDraftFields.current || popoverDirty) return;
+                  closeDraft();
+                }}
+                eventClick={(arg) => {
+                  const block = arg.event.extendedProps as CalendarBlock;
+                  if (block.kind === "summary") {
+                    setAllDayCollapsed(false);
+                    return;
+                  }
+                  if (block.key === preview?.block.key && popoverDirty) return;
+                  if (blockedByChanges()) return;
+                  calendarRef.current?.getApi().unselect();
+                  if (arg.jsEvent.shiftKey) {
+                    if (!selectable(block)) return;
+                    closePreview();
+                    setSelected((current) => toggled(current, block.key));
+                    return;
+                  }
+                  if (selected.size > 0) setSelected(new Set());
+                  const scopeTaskId = scopeTaskIdAt(arg.jsEvent.target);
+                  if (scopeTaskId) {
+                    closePreview();
+                    openTask(scopeTaskId);
+                    return;
+                  }
+                  if (block.kind === "session" && block.sessionId) {
+                    closePreview();
+                    openSession(block.sessionId);
+                    return;
+                  }
+                  if (block.kind === "task" ? !block.taskId : !block.eventId) {
+                    const dueTask =
+                      block.kind === "due" &&
+                      tasks.find((task) => task.id === block.taskId);
+                    if (!dueTask) {
+                      closePreview();
+                      return;
+                    }
+                    clearLink();
+                    openPreview(
+                      taskPopoverBlock({
+                        task: dueTask,
+                        boards,
+                        visible: {
+                          from: new Date(range.from),
+                          to: new Date(range.to),
+                        },
+                        now: new Date(),
+                      }),
+                      arg.el,
+                    );
+                    return;
+                  }
+                  clearLink();
+                  openPreview(block, arg.el);
+                }}
+                eventsSet={() => {
+                  scheduleRepaintTimegridOverlapLayout(
+                    rootRef.current,
+                    blocksRef.current,
+                    modeRef.current,
+                  );
+                }}
+                eventDidMount={(arg) => {
+                  stampHarnessEvent(arg.el, arg.event.id);
+                  // Outline styles (declined, rescale) need the colour on the event box itself.
+                  const color = (arg.event.extendedProps as { color?: string })
+                    .color;
+                  if (color)
+                    arg.el.style.setProperty("--todex-block-color", color);
+                  scheduleRepaintTimegridOverlapLayout(
+                    rootRef.current,
+                    blocksRef.current,
+                    modeRef.current,
+                  );
+                }}
+                eventDrop={(arg) => {
+                  void moveBlock(arg, editEvent, updateTask);
+                }}
+                eventResize={(arg) => {
+                  void resizeBlock(arg, editEvent, updateTask);
+                }}
+                eventReceive={(arg) => {
+                  const taskId = arg.event.extendedProps.taskId as
+                    string | undefined;
+                  const templateId = arg.event.extendedProps.templateId as
+                    string | undefined;
+                  const title = arg.event.title;
+                  const start = arg.event.start;
+                  const end = arg.event.end;
+                  arg.event.remove();
+                  if (!start || !end) return;
+                  if (taskId) {
+                    void updateTask(taskId, {
+                      startAt: start.toISOString(),
+                      endAt: end.toISOString(),
+                    });
+                    return;
+                  }
+                  if (!templateId) return;
+                  const duration = end.getTime() - start.getTime();
+                  if (!arg.event.allDay && duration < 15 * 60 * 1000) return;
+                  void createEvent({
+                    title,
+                    start: start.toISOString(),
+                    end: end.toISOString(),
+                    allDay: arg.event.allDay,
+                    timeZone,
+                    spaceId:
+                      (arg.event.extendedProps.spaceId as
+                        string | null | undefined) ?? null,
+                    description:
+                      (arg.event.extendedProps.description as
+                        string | undefined) ?? "",
+                    taskScope:
+                      (arg.event.extendedProps.taskScope as
+                        string[] | undefined) ?? [],
+                  });
+                }}
+              />
+            </div>
+          </div>
+          {menu ? (
+            <PopupExit
+              key={menu.id}
+              dismissRef={menuDismiss}
+              onExited={() => setMenu(null)}
+            >
+              <CalendarContextMenu
+                menu={menu}
+                blocks={menuBlocks}
+                canPaste={Boolean(clipboard && menu.anchor)}
+                onOpen={(block, options) => {
+                  setSelected(new Set());
+                  openPreview(block, blockElement(block), options);
+                }}
+                onNew={(kind) => {
+                  if (menu.anchor) openNewAt(menu.anchor, kind);
+                }}
+                onRsvp={(status) => void rsvpBlocks(menuBlocks, status)}
+                onDuplicate={() => duplicateBlocks(menuBlocks)}
+                onCopyLink={() => copyLink(menuBlocks[0])}
+                onDelete={() => deleteBlocks(menuBlocks, false)}
+                onCopy={() => copyBlocks(menuBlocks, "copy")}
+                onCut={() => copyBlocks(menuBlocks, "cut")}
+                onPaste={() => {
+                  if (menu.anchor) void pasteAt(menu.anchor);
+                }}
+                onClose={closeMenu}
+              />
+            </PopupExit>
+          ) : null}
+          {draft ? (
+            <PopupExit
+              key={draftSession}
+              dismissRef={draftDismiss}
+              onExited={() => setDraft(null)}
+            >
+              <CalendarDraft
+                ref={draftFormRef}
+                key={draftSession}
+                draft={draft}
+                onKind={(kind) =>
+                  setDraft((current) =>
+                    current ? { ...current, kind } : current,
+                  )
+                }
+                onRange={(slot) => {
+                  keepDraftFields.current = true;
+                  calendarRef.current?.getApi().select(slot);
+                  keepDraftFields.current = false;
+                }}
+                onCancel={() => {
+                  closeDraft();
+                  calendarRef.current?.getApi().unselect();
+                }}
+                onDirty={setPopoverDirty}
+                onCreate={async (created) => {
+                  await (created.kind === "task"
+                    ? createTask(created.body)
+                    : createEvent(created.body));
+                  closeDraft();
+                  calendarRef.current?.getApi().unselect();
+                }}
+              />
+            </PopupExit>
+          ) : null}
+          {preview?.block.kind === "task" && preview.block.taskId ? (
+            <PopupExit
+              key={preview.block.key}
+              dismissRef={previewDismiss}
+              onExited={() => setPreview(null)}
+            >
+              <CalendarTaskPreview
+                key={preview.block.key}
+                preview={preview}
+                blocked={blockedByChanges}
+                onClose={() => closePreview()}
+                onDirty={setPopoverDirty}
+              />
+            </PopupExit>
+          ) : null}
+          {preview && preview.block.kind !== "task" ? (
+            <PopupExit
+              key={preview.block.key}
+              dismissRef={previewDismiss}
+              onExited={() => setPreview(null)}
+            >
+              <CalendarEventPreview
+                key={preview.block.key}
+                preview={preview}
+                onDirty={setPopoverDirty}
+                onOpenTask={(taskId) => {
+                  if (blockedByChanges()) return;
+                  closePreview();
+                  openTask(taskId);
+                }}
+                canDeleteOne={Boolean(previewOccurrence(preview.block, events))}
+                onDelete={(scope) => {
+                  const block = preview.block;
+                  const seriesId = block.seriesEventId ?? block.eventId;
+                  const occurrence = previewOccurrence(block, events);
+                  closePreview();
+                  if (!seriesId) return;
+                  void (scope === "instance" && occurrence
+                    ? removeEvent(seriesId, "instance", occurrence)
+                    : removeEvent(
+                        seriesId,
+                        block.series ? "series" : undefined,
+                      ));
+                }}
+                onClose={() => closePreview()}
+                onSave={async ({ body, buffers }) => {
+                  const block = preview.block;
+                  if (!block.eventId) return;
+                  let seriesId = block.seriesEventId ?? block.eventId;
+                  if (body) {
+                    const saved = await editEvent(
+                      block.eventId,
+                      block.originalStart,
+                      body,
+                    );
+                    if (!saved) return;
+                    // "This and following" starts a new series.
+                    seriesId = saved.seriesEventId ?? saved.id;
+                  }
+                  if (buffers) {
+                    await updateEvent(seriesId, {
+                      ...buffers,
+                      scope: "series",
+                    });
+                  }
+                  closePreview();
+                }}
+                onRsvp={(status) => {
+                  const block = preview.block;
+                  if (!block.eventId) return;
+                  const before = block.rsvpStatus;
+                  const show = (rsvpStatus: CalendarRsvpStatus | null) =>
+                    setPreview((current) =>
+                      current
+                        ? {
+                            ...current,
+                            block: { ...current.block, rsvpStatus },
+                          }
+                        : current,
+                    );
+                  show(status);
+                  void rsvpBlocks([block], status).then((done) => {
+                    if (!done) show(before);
+                  });
+                }}
+              />
+            </PopupExit>
+          ) : null}
+        </div>
+        <CalendarSideSlot />
       </div>
     </div>
   );
-}
-
-function DayHeader({
-  date,
-  isToday,
-  mode,
-}: {
-  date: Date;
-  isToday: boolean;
-  mode: "planned" | "actual" | "both";
-}) {
-  const weekday = date.toLocaleDateString(undefined, { weekday: "short" });
-  return (
-    <span className="flex w-full flex-col items-stretch gap-1">
-      <span className="flex w-full justify-center">
-        <span
-          className={
-            isToday
-              ? "todex-day-pill inline-flex items-center gap-1 rounded-full px-2 py-0.5"
-              : "inline-flex items-center gap-1 text-muted-foreground"
-          }
-        >
-          <span className="font-medium">{weekday}</span>
-          <span>{date.getDate()}</span>
-        </span>
-      </span>
-      {mode === "both" ? (
-        <span className="relative grid w-full grid-cols-2 text-[10px] font-medium text-muted-foreground">
-          <span
-            aria-hidden
-            className="pointer-events-none absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border"
-          />
-          <span className="text-center">Planned</span>
-          <span className="text-center">Actual</span>
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-function CalendarChip({ arg }: { arg: EventContentArg }) {
-  const block = arg.event.extendedProps as CalendarBlock;
-  const start = arg.event.start;
-  const end = arg.event.end;
-  const time =
-    !arg.event.allDay && start && end ? formatChipRange(start, end) : null;
-  const Icon = chipIcon(block);
-  const short =
-    !arg.event.allDay &&
-    start &&
-    end &&
-    end.getTime() - start.getTime() <= 30 * 60_000;
-  return (
-    <div
-      className={`fc-event-main-frame todex-cal-event-inner${short ? " todex-cal-short" : ""}`}
-      title={
-        (arg.event.extendedProps as { hint?: string | null }).hint ?? undefined
-      }
-      style={{ ["--todex-block-color" as string]: block.color }}
-      {...overlapStamp(block)}
-    >
-      <span className="inline-flex h-3 w-3 shrink-0 items-center justify-center">
-        <Icon
-          size={10}
-          className="todex-cal-secondary"
-          aria-label={Icon === LockIcon ? "Locked for autoscale" : undefined}
-        />
-      </span>
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="todex-cal-title text-[10px] font-medium leading-3">
-          {arg.event.title}
-        </span>
-        {time ? (
-          <span className="todex-cal-time todex-cal-secondary text-[9px] tabular-nums leading-tight">
-            {time}
-          </span>
-        ) : null}
-      </span>
-    </div>
-  );
-}
-
-function chipIcon(block: CalendarBlock) {
-  if (block.kind !== "event") return TasksIcon;
-  return block.autoscale?.mode === "locked" ? LockIcon : CalendarIcon;
-}
-
-function openBlock(
-  arg: EventClickArg,
-  openEvent: (eventId: string, originalStart?: string | null) => void,
-  openTask: (taskId: string) => void,
-) {
-  const block = arg.event.extendedProps as {
-    kind?: string;
-    eventId?: string | null;
-    taskId?: string | null;
-    originalStart?: string | null;
-    seriesEventId?: string | null;
-  };
-  if (
-    block.kind === "preview" ||
-    block.kind === "rescale" ||
-    block.kind === "buffer"
-  )
-    return;
-  if (block.kind === "task" && block.taskId) {
-    openTask(block.taskId);
-    return;
-  }
-  const eventId = block.originalStart ? block.seriesEventId : block.eventId;
-  if (eventId) openEvent(eventId, block.originalStart);
 }
 
 async function moveBlock(
@@ -1282,14 +1316,6 @@ function rememberRange(
   setRange({ from: arg.start.toISOString(), to: arg.end.toISOString() });
 }
 
-function formatClock(date: Date, hour12: boolean) {
-  return new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12,
-  }).format(date);
-}
-
 function shortZoneName() {
   const part = new Intl.DateTimeFormat(undefined, {
     timeZoneName: "short",
@@ -1353,78 +1379,27 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function chipClassNames(block: CalendarBlock) {
-  return [
-    "todex-cal-chip",
-    block.kind === "task" || block.kind === "preview" ? "todex-cal-task" : "",
-    block.kind === "preview" ? "opacity-50" : "",
-    block.kind === "rescale" ? "todex-cal-rescale" : "",
-    block.kind === "buffer" ? "todex-cal-buffer" : "",
-    block.kind === "session" ? "todex-cal-session" : "",
-    block.rsvpStatus === "no" ? "todex-cal-rsvp-no" : "",
-    block.rsvpStatus === "maybe" ? "todex-cal-rsvp-maybe" : "",
-  ].filter(Boolean);
-}
-
-function quarterHourSlot(now: Date) {
-  const start = new Date(now);
-  start.setSeconds(0, 0);
-  start.setMinutes(start.getMinutes() - (start.getMinutes() % 15));
-  return { start, end: new Date(start.getTime() + 15 * 60 * 1000) };
-}
-
 function scrollTime(): string {
   const now = new Date();
   const hour = Math.max(0, now.getHours() - 2);
   return `${String(hour).padStart(2, "0")}:00:00`;
 }
 
-const CALENDAR_VIEW_BY_DAY_COUNT: Record<number, string> = {
-  1: "timeGridDay",
-  2: "timeGridTwoDay",
-  3: "timeGridThreeDay",
-  4: "timeGridFourDay",
-  5: "timeGridFiveDay",
-  6: "timeGridSixDay",
-  7: "timeGridRollingWeek",
-};
-
-const CALENDAR_VIEWS = {
-  timeGridTwoDay: {
-    type: "timeGrid",
-    duration: { days: 2 },
-    dateAlignment: "day",
-  },
-  timeGridThreeDay: {
-    type: "timeGrid",
-    duration: { days: 3 },
-    dateAlignment: "day",
-  },
-  timeGridFourDay: {
-    type: "timeGrid",
-    duration: { days: 4 },
-    dateAlignment: "day",
-  },
-  timeGridFiveDay: {
-    type: "timeGrid",
-    duration: { days: 5 },
-    dateAlignment: "day",
-  },
-  timeGridSixDay: {
-    type: "timeGrid",
-    duration: { days: 6 },
-    dateAlignment: "day",
-  },
-  timeGridRollingWeek: {
-    type: "timeGrid",
-    duration: { days: 7 },
-    dateAlignment: "day",
-  },
-} as const;
+/** The scrolling box around the hours; the all-day row and headers are outside it. */
+function timeScroller(root: HTMLElement | null) {
+  const body = root?.querySelector(".fc-timegrid-body");
+  return body?.closest<HTMLElement>(".fc-scroller") ?? null;
+}
 
 const MENU_GAP = 8;
-const DRAFT_MENU_WIDTH = 352;
+const DRAFT_MENU_WIDTH = 360;
 const DRAFT_MENU_HEIGHT = 280;
+const NEW_EVENT_MINUTES = 30;
+
+interface OpenPreview extends EventPreview {
+  /** Opened from the address, so leaving that address closes it. */
+  linked?: boolean;
+}
 
 interface SelectionOrigin {
   x: number;
@@ -1479,6 +1454,8 @@ interface BlockClipboard {
 }
 
 interface ContextMenuState {
+  /** A new menu while the last one still fades out must not close with it. */
+  id: number;
   left: number;
   top: number;
   keys: string[];
@@ -1490,7 +1467,6 @@ function notifiesGuests(event: MouseEvent) {
   return (event.metaKey || event.ctrlKey) && !event.shiftKey;
 }
 
-/** The Going? answer all event blocks share (no answer counts as yes); null when mixed. */
 /** How many day columns lie before and after today, for the thin now line on other days. */
 function nowLineSpan(rangeFrom: string, dayCount: number) {
   const first = new Date(rangeFrom);
@@ -1503,32 +1479,4 @@ function nowLineSpan(rangeFrom: string, dayCount: number) {
     ["--todex-days-before" as string]: String(index),
     ["--todex-days-after" as string]: String(dayCount - index - 1),
   };
-}
-
-function sharedRsvp(items: CalendarBlock[]) {
-  const answers = new Set(
-    items
-      .filter((block) => block.kind === "event")
-      .map((block) => block.rsvpStatus ?? "yes"),
-  );
-  return answers.size === 1 ? ([...answers][0] ?? null) : null;
-}
-
-function eventPath(block: CalendarBlock) {
-  const eventId = block.originalStart ? block.seriesEventId : block.eventId;
-  if (!eventId) return null;
-  const search = block.originalStart
-    ? `?occurrence=${encodeURIComponent(block.originalStart)}`
-    : "";
-  return `${CALENDAR_PATH}/events/${eventId}${search}`;
-}
-
-const CALENDAR_PATH = "/planning/calendar";
-
-/** An occurrence's own scope when it was edited on its own, else its series'. */
-function previewTaskScope(block: CalendarBlock, events: CalendarEvent[]) {
-  const own = events.find((event) => event.id === block.eventId);
-  if (own) return own.taskScope;
-  const series = events.find((event) => event.id === block.seriesEventId);
-  return series?.taskScope ?? [];
 }

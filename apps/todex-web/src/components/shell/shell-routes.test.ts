@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Space } from "@repo/api/todex";
 
-import { defaultCrumbs, tabLabel } from "./shell-routes";
+import { defaultCrumbs, routeKey, tabLabel } from "./shell-routes";
 
 const work = { id: "work", name: "Work", color: "#A1B6A1" } as Space;
 
@@ -11,7 +11,7 @@ describe("defaultCrumbs", () => {
     expect(defaultCrumbs("/execution/history", [])).toEqual([
       { label: "Execution" },
     ]);
-    expect(defaultCrumbs("/planning/calendar/distribution", [])).toEqual([
+    expect(defaultCrumbs("/calendar/distribution", [])).toEqual([
       { label: "Calendar" },
     ]);
     expect(defaultCrumbs("/planning/goals", [])).toEqual([{ label: "Goals" }]);
@@ -38,5 +38,12 @@ describe("defaultCrumbs", () => {
 
   it("returns nothing for unknown routes", () => {
     expect(defaultCrumbs("/oauth/consent", [])).toEqual([]);
+  });
+});
+
+describe("routeKey", () => {
+  it("keeps Calendar and its open event on one page", () => {
+    expect(routeKey("/calendar/events/event-1")).toBe(routeKey("/calendar"));
+    expect(routeKey("/calendar/distribution")).not.toBe(routeKey("/calendar"));
   });
 });

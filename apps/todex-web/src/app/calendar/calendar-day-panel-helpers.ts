@@ -66,7 +66,10 @@ export function plannedByWeekday(overview: TimeOverview, spaceId: string) {
   for (const day of overview.days) {
     const row = day.spaces.find((item) => item.spaceId === spaceId);
     if (row?.planned) {
-      byWeekday.set(day.weekday, (byWeekday.get(day.weekday) ?? 0) + row.planned);
+      byWeekday.set(
+        day.weekday,
+        (byWeekday.get(day.weekday) ?? 0) + row.planned,
+      );
     }
   }
   return byWeekday;
@@ -83,6 +86,12 @@ export function formatSignedDuration(minutes: number) {
   return minutes < 0 ? `−${formatDuration(-minutes)}` : formatDuration(minutes);
 }
 
+/** Tracked time as a share of the allocation, up to 100; tracked time with none allocated is full. */
+export function actualPercent(row: Pick<OverviewRow, "allocated" | "actual">) {
+  if (row.allocated === 0) return row.actual > 0 ? 100 : 0;
+  return Math.min(100, (row.actual / row.allocated) * 100);
+}
+
 export function planClass(plan: OverviewRow["plan"]) {
   if (plan === "over") return "text-amber-500";
   if (plan === "under") return "text-sky-500";
@@ -95,7 +104,10 @@ export function planHint(plan: OverviewRow["plan"]) {
   return undefined;
 }
 
-export function planStatus(planned: number, allocated: number): OverviewRow["plan"] {
+export function planStatus(
+  planned: number,
+  allocated: number,
+): OverviewRow["plan"] {
   if (planned > allocated) return "over";
   if (planned < allocated) return "under";
   return "even";

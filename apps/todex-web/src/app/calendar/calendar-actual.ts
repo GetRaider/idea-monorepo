@@ -3,7 +3,10 @@ import {
   formatWallDate,
   wallTimeToUtc,
   type ExecutionInterval,
+  type TimeFormat,
 } from "@repo/api/todex";
+
+import { formatTimeOfDay, minuteOfDay } from "../../lib/time-format";
 
 export function sessionDisplayTitle(input: {
   title: string | null;
@@ -70,39 +73,17 @@ export function splitIntervalAtLocalMidnight(
   return slices;
 }
 
-export function formatChipRange(start: Date, end: Date) {
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${time.format(start)}–${time.format(end)} • ${formatChipDuration(chipSpanMinutes(start, end))}`;
-}
-
 export function chipSpanMinutes(start: Date, end: Date) {
   const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
   const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
   const days = Math.round((endDay - startDay) / 86_400_000);
-  return Math.max(0, days * 24 * 60 + clockMinutes(end) - clockMinutes(start));
+  return Math.max(0, days * 24 * 60 + minuteOfDay(end) - minuteOfDay(start));
 }
 
-export function formatSliceRange(start: Date, end: Date) {
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${time.format(start)}–${time.format(end)}`;
-}
-
-function clockMinutes(date: Date) {
-  return date.getHours() * 60 + date.getMinutes();
-}
-
-function formatChipDuration(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${rest}m`;
-  if (rest === 0) return `${hours}h`;
-  return `${hours}h ${rest}m`;
+export function formatSliceRange(
+  start: Date,
+  end: Date,
+  timeFormat: TimeFormat,
+) {
+  return `${formatTimeOfDay(start, timeFormat)}–${formatTimeOfDay(end, timeFormat)}`;
 }

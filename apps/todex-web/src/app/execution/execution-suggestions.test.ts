@@ -134,6 +134,7 @@ function suggestion(
   return {
     id: "task",
     taskKey: "T-1",
+    status: "todo",
     summary: "Write",
     priority: "medium",
     estimation: 60,

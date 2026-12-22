@@ -18,6 +18,7 @@ import {
   splitIntervalAtLocalMidnight,
 } from "./calendar-actual";
 import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
+import type { CalendarFilters } from "./calendar-view-state";
 import { formatDuration } from "./time-distribution-helpers";
 
 export const NEUTRAL_BLOCK_COLOR = "#7c7c86";
@@ -29,7 +30,10 @@ export const NEUTRAL_BLOCK_COLOR = "#7c7c86";
 export function blockHint(
   block: CalendarBlock,
   spaces: { id: string; name: string }[],
-  distribution: { spaceId: string; allocations: { weekday: number; minutes: number }[] }[],
+  distribution: {
+    spaceId: string;
+    allocations: { weekday: number; minutes: number }[];
+  }[],
   timeZone: string,
 ): string | null {
   if (block.kind !== "event" || !block.autoscale) return null;
@@ -37,8 +41,12 @@ export function blockHint(
   const space = spaces.find((item) => item.id === block.spaceId);
   if (!block.spaceId) return `No Space · ${mode}`;
   const name = space?.name ?? "Unknown Space";
-  const minutes = Math.round((block.end.getTime() - block.start.getTime()) / 60_000);
-  const weekday = new Date(`${formatWallDate(block.start, timeZone)}T00:00:00.000Z`).getUTCDay();
+  const minutes = Math.round(
+    (block.end.getTime() - block.start.getTime()) / 60_000,
+  );
+  const weekday = new Date(
+    `${formatWallDate(block.start, timeZone)}T00:00:00.000Z`,
+  ).getUTCDay();
   const allocated =
     distribution
       .find((item) => item.spaceId === block.spaceId)
@@ -65,7 +73,7 @@ export function blocksForRange(
   return [
     ...eventBlocks(events, spaces, rangeStart, rangeEnd, timeZone, locks),
     ...taskBlocks(tasks, events, spaces, rangeStart, rangeEnd),
-    ...previewBlocks(previews, rangeStart, rangeEnd),
+    ...previewBlocks(previews, tasks, rangeStart, rangeEnd),
     ...sessionBlocks(sessions, rangeStart, rangeEnd, now, timeZone),
   ];
 }
@@ -83,7 +91,8 @@ export function eventBlocks(
   for (const event of events) {
     if (event.seriesEventId || event.cancelled) continue;
     if (event.recurrence) {
-      const duration = new Date(event.end).getTime() - new Date(event.start).getTime();
+      const duration =
+        new Date(event.end).getTime() - new Date(event.start).getTime();
       const starts = expandRecurrenceStarts({
         start: new Date(event.start),
         rule: event.recurrence,
@@ -168,15 +177,158 @@ export function eventBlocks(
 
 export function visibleBlocks(
   blocks: CalendarBlock[],
-  visibility: CalendarVisibility,
+  filters: CalendarFilters,
   mode: CalendarMode,
 ): CalendarBlock[] {
   return blocks.filter((block) => {
     if (mode === "planned" && block.lane === "actual") return false;
     if (mode === "actual" && block.lane === "planned") return false;
-    if (block.kind === "session" || block.kind === "rescale") return true;
-    if (block.kind === "task" || block.kind === "preview") return visibility.tasks;
-    return visibility.events;
+    if (block.kind === "rescale") return true;
+    if (block.spaceId && filters.hiddenSpaceIds.includes(block.spaceId)) {
+      return false;
+    }
+    if (block.kind === "session") return true;
+    if (
+      block.kind === "task" ||
+      block.kind === "preview" ||
+      block.kind === "due"
+    ) {
+      return filters.tasks;
+    }
+    return filters.events;
+  });
+}
+
+/**
+ * Open tasks on the all-day row of the day they are due. Tasks on an event count
+ * too. A task that already fills that day is left out, so it shows once.
+ */
+export function dueTaskBlocks(
+  tasks: Task[],
+  spaces: Space[],
+  rangeStart: Date,
+  rangeEnd: Date,
+  planned: CalendarBlock[] = [],
+): CalendarBlock[] {
+  return tasks.flatMap((task) => {
+    if (
+      !task.dueDate ||
+      task.status === "done" ||
+      task.status === "cancelled"
+    ) {
+      return [];
+    }
+    const start = localDayStart(new Date(task.dueDate));
+    const end = nextLocalDay(start);
+    if (start >= rangeEnd || end <= rangeStart) return [];
+    const shown = planned.some(
+      (block) =>
+        block.taskId === task.id &&
+        block.allDay &&
+        block.start < end &&
+        block.end > start,
+    );
+    if (shown) return [];
+    return [
+      plannedBlock({
+        key: `due:${task.id}`,
+        kind: "due",
+        eventId: null,
+        taskId: task.id,
+        slotId: null,
+        title: task.summary,
+        start,
+        end,
+        allDay: true,
+        color: spaceColor(task.spaceId, spaces),
+        rsvpStatus: null,
+        originalStart: null,
+        readOnly: true,
+        series: false,
+        seriesEventId: null,
+        spaceId: task.spaceId,
+        task: { key: task.taskKey, status: task.status },
+      }),
+    ];
+  });
+}
+
+/** Swaps the all-day blocks for one "N items" block per day that has any. */
+export function collapseAllDay(
+  blocks: CalendarBlock[],
+  rangeStart: Date,
+  rangeEnd: Date,
+): CalendarBlock[] {
+  const allDay = blocks.filter((block) => block.allDay);
+  const collapsed = blocks.filter((block) => !block.allDay);
+  let start = localDayStart(rangeStart);
+  while (start < rangeEnd) {
+    const end = nextLocalDay(start);
+    const count = allDay.filter(
+      (block) => block.start < end && block.end > start,
+    ).length;
+    if (count > 0) {
+      collapsed.push(
+        plannedBlock({
+          key: `summary:${start.toISOString()}`,
+          kind: "summary",
+          eventId: null,
+          taskId: null,
+          slotId: null,
+          title: count === 1 ? "1 item" : `${count} items`,
+          start,
+          end,
+          allDay: true,
+          color: NEUTRAL_BLOCK_COLOR,
+          rsvpStatus: null,
+          originalStart: null,
+          readOnly: true,
+          series: false,
+          seriesEventId: null,
+          spaceId: null,
+        }),
+      );
+    }
+    start = end;
+  }
+  return collapsed;
+}
+
+function localDayStart(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function nextLocalDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
+}
+
+/** One slot of a task as a block; a null slot id stands for a time it does not have yet. */
+export function taskSlotBlock(
+  task: Task,
+  slot: { id: string | null; startAt: string; endAt: string },
+  spaces: Space[],
+): CalendarBlock {
+  const start = new Date(slot.startAt);
+  const end = new Date(slot.endAt);
+  return plannedBlock({
+    key: `task:${task.id}:${slot.id ?? "unscheduled"}`,
+    kind: "task",
+    eventId: null,
+    taskId: task.id,
+    slotId: slot.id,
+    title: task.summary,
+    description: task.description,
+    start,
+    end,
+    allDay: end.getTime() - start.getTime() >= 24 * 60 * 60_000,
+    color: spaceColor(task.spaceId, spaces),
+    rsvpStatus: null,
+    originalStart: null,
+    readOnly: false,
+    series: task.seriesId !== null,
+    seriesEventId: null,
+    spaceId: task.spaceId,
+    task: { key: task.taskKey, status: task.status },
   });
 }
 
@@ -209,27 +361,7 @@ function taskBlocks(
       const start = new Date(slot.startAt);
       const end = new Date(slot.endAt);
       if (start >= rangeEnd || end <= rangeStart) continue;
-      blocks.push(
-        plannedBlock({
-          key: `task:${task.id}:${slot.id}`,
-          kind: "task",
-          eventId: null,
-          taskId: task.id,
-          slotId: slot.id,
-          title,
-          description: task.description,
-          start,
-          end,
-          allDay: end.getTime() - start.getTime() >= 24 * 60 * 60_000,
-          color: spaceColor(task.spaceId, spaces),
-          rsvpStatus: null,
-          originalStart: null,
-          readOnly: false,
-          series: false,
-          seriesEventId: null,
-          spaceId: task.spaceId,
-        }),
-      );
+      blocks.push({ ...taskSlotBlock(task, slot, spaces), title });
     }
   }
   return blocks;
@@ -237,10 +369,14 @@ function taskBlocks(
 
 function previewBlocks(
   previews: TaskCalendarPreview[],
+  tasks: Task[],
   rangeStart: Date,
   rangeEnd: Date,
 ): CalendarBlock[] {
   const blocks: CalendarBlock[] = [];
+  const spaceBySeries = new Map(
+    tasks.map((task) => [task.seriesId, task.spaceId]),
+  );
   for (const preview of previews) {
     preview.slots.forEach((slot, index) => {
       const start = new Date(slot.startAt);
@@ -263,7 +399,7 @@ function previewBlocks(
           readOnly: true,
           series: true,
           seriesEventId: null,
-          spaceId: null,
+          spaceId: spaceBySeries.get(preview.seriesId) ?? null,
         }),
       );
     });
@@ -306,6 +442,7 @@ function sessionBlocks(
           seriesEventId: null,
           spaceId: session.spaceId,
           autoscale: null,
+          live: slice.endedAt == null && pieceIndex === pieces.length - 1,
         });
       });
     });
@@ -314,7 +451,10 @@ function sessionBlocks(
 }
 
 function plannedBlock(
-  block: Omit<CalendarBlock, "lane" | "sessionId" | "description" | "autoscale"> & {
+  block: Omit<
+    CalendarBlock,
+    "lane" | "sessionId" | "description" | "autoscale"
+  > & {
     description?: string;
     autoscale?: ResolvedAutoscaleMode | null;
   },
@@ -368,8 +508,28 @@ export function taskIdsCoveredByEvents(events: CalendarEvent[]) {
 
 function spaceColor(spaceId: string | null, spaces: Space[]) {
   if (!spaceId) return NEUTRAL_BLOCK_COLOR;
-  return spaces.find((space) => space.id === spaceId)?.color ?? NEUTRAL_BLOCK_COLOR;
+  return (
+    spaces.find((space) => space.id === spaceId)?.color ?? NEUTRAL_BLOCK_COLOR
+  );
 }
+
+/** An occurrence's own scope when it was edited on its own, else its series'. */
+export function blockTaskScope(block: CalendarBlock, events: CalendarEvent[]) {
+  const own = events.find((event) => event.id === block.eventId);
+  if (own) return own.taskScope;
+  const series = events.find((event) => event.id === block.seriesEventId);
+  return series?.taskScope ?? [];
+}
+
+/** How many scope tasks fit in an event block under its title and time. */
+export function scopeTaskLimit(blockHeight: number) {
+  if (blockHeight < SCOPE_MIN_BLOCK_HEIGHT) return 0;
+  return Math.max(1, Math.floor((blockHeight - SCOPE_TOP) / SCOPE_ROW_HEIGHT));
+}
+
+const SCOPE_MIN_BLOCK_HEIGHT = 70;
+const SCOPE_TOP = 44;
+const SCOPE_ROW_HEIGHT = 18;
 
 /** Read-only striped blocks for the travel time before and after buffered events. */
 export function bufferBlocks(blocks: CalendarBlock[]): CalendarBlock[] {
@@ -391,10 +551,22 @@ export function bufferBlocks(blocks: CalendarBlock[]): CalendarBlock[] {
     const { before, after } = block.buffer;
     return [
       ...(before > 0
-        ? [edge("before", new Date(block.start.getTime() - before * minute), block.start)]
+        ? [
+            edge(
+              "before",
+              new Date(block.start.getTime() - before * minute),
+              block.start,
+            ),
+          ]
         : []),
       ...(after > 0
-        ? [edge("after", block.end, new Date(block.end.getTime() + after * minute))]
+        ? [
+            edge(
+              "after",
+              block.end,
+              new Date(block.end.getTime() + after * minute),
+            ),
+          ]
         : []),
     ];
   });
@@ -408,8 +580,19 @@ function bufferOf(event: CalendarEvent) {
 
 export interface CalendarBlock {
   key: string;
-  /** "rescale" = where a rescale preview would put an event. */
-  kind: "event" | "task" | "session" | "preview" | "rescale" | "buffer";
+  /**
+   * "rescale" = where a rescale preview would put an event. "due" = a task on
+   * its due date. "summary" = the item count of a day in the collapsed row.
+   */
+  kind:
+    | "event"
+    | "task"
+    | "session"
+    | "preview"
+    | "rescale"
+    | "buffer"
+    | "due"
+    | "summary";
   lane: "planned" | "actual";
   eventId: string | null;
   taskId: string | null;
@@ -431,11 +614,10 @@ export interface CalendarBlock {
   autoscale: ResolvedAutoscaleMode | null;
   /** Travel minutes around an event, drawn as striped edges. */
   buffer?: { before: number; after: number };
-}
-
-export interface CalendarVisibility {
-  events: boolean;
-  tasks: boolean;
+  /** Set for task and due blocks. */
+  task?: { key: string; status: Task["status"] };
+  /** A session slice that is still running. */
+  live?: boolean;
 }
 
 export type CalendarMode = "planned" | "actual" | "both";

@@ -10,13 +10,13 @@ export function useExecutionCommands() {
   const router = useRouter();
   const queryClient = useQueryClient();
 
-  async function execute(taskId: string) {
+  async function execute(taskIds: string[]) {
     try {
-      await todexClient.execution.execute({ taskIds: [taskId] });
+      await todexClient.execution.execute({ taskIds });
       await queryClient.invalidateQueries({ queryKey: ["execution"] });
       router.push("/execution");
     } catch (error) {
-      toast.error(readError(error, "Could not execute the task"));
+      toast.error(readError(error, "Could not start the session"));
     }
   }
 

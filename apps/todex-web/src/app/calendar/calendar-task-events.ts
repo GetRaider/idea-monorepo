@@ -1,9 +1,13 @@
 import {
   formatWallDate,
+  formatWallParts,
   type CalendarEvent,
   type CalendarTaskLink,
   type Task,
+  type TimeFormat,
 } from "@repo/api/todex";
+
+import { formatMinuteOfDay } from "../../lib/time-format";
 
 /**
  * Rows for a task's event picker: its linked events first (any date), then events
@@ -125,6 +129,7 @@ export function taskEventLabel(
   links: CalendarTaskLink[],
   now: Date,
   timeZone: string,
+  timeFormat: TimeFormat,
 ): string | null {
   const own = links.filter((link) => link.taskId === taskId);
   const repeating = own.find((link) => link.recurring);
@@ -136,14 +141,14 @@ export function taskEventLabel(
     sorted.find((link) => Date.parse(link.start) >= now.getTime()) ??
     sorted[sorted.length - 1];
   if (!next) return null;
-  const when = new Intl.DateTimeFormat("en-GB", {
+  const start = new Date(next.start);
+  const weekday = start.toLocaleDateString("en-GB", {
     weekday: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
     timeZone,
-  }).format(new Date(next.start));
-  return `${next.title} · ${when.replace(",", "")}`;
+  });
+  const { hour, minute } = formatWallParts(start, timeZone);
+  const time = formatMinuteOfDay(hour * 60 + minute, timeFormat);
+  return `${next.title} · ${weekday} ${time}`;
 }
 
 /**

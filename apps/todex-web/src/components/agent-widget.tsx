@@ -6,10 +6,11 @@ import {
   useState,
   type FormEvent,
   type ReactNode,
-  type RefObject,
+  type MutableRefObject,
 } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { TimeFormat } from "@repo/api/todex";
 
 import {
   Button,
@@ -22,9 +23,11 @@ import {
 } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 
+import { formatDayAndTime } from "@lib/time-format";
 import { toast } from "@lib/toast";
 import { env } from "@lib/env";
 import { todexClient } from "@lib/todex-client";
+import { useTimeFormat } from "@lib/use-time-format";
 
 import { useAiEnabled } from "../app/settings/use-calendar-enabled";
 
@@ -100,7 +103,7 @@ function AgentPanel({
   onClose,
   children,
 }: {
-  closeRef: RefObject<CloseHandle>;
+  closeRef: MutableRefObject<CloseHandle>;
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -147,6 +150,7 @@ function AgentConversationList({
   onNew: () => void;
 }) {
   const queryClient = useQueryClient();
+  const timeFormat = useTimeFormat();
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const conversations = useQuery({
     queryKey: ["agent", "conversations"],
@@ -197,7 +201,7 @@ function AgentConversationList({
                     )}
                   </span>
                   <span className="block text-xs text-muted-foreground">
-                    {formatWhen(conversation.updatedAt)}
+                    {formatWhen(conversation.updatedAt, timeFormat)}
                   </span>
                 </button>
                 {confirmId === conversation.id ? (
@@ -663,15 +667,10 @@ function conversationTitle(preview: string | null | undefined) {
   return text.length > 72 ? `${text.slice(0, 72)}…` : text;
 }
 
-function formatWhen(iso: string) {
+function formatWhen(iso: string, timeFormat: TimeFormat) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
-  return date.toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
+  return formatDayAndTime(date, timeFormat);
 }
 
 function toolNames(toolCalls: unknown) {

@@ -1,142 +1,218 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   CalendarCheck,
   CalendarDays,
+  CalendarX2,
+  CheckSquare,
   CircleDot,
   Clock,
+  ExternalLink,
   Flag,
-  Hash,
   Layers,
   Timer,
+  Trash2,
 } from "lucide-react";
 import { Button } from "@repo/ui";
 import { TaskPriority, type Task } from "@repo/api/todex";
 
+import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { toast } from "@lib/toast";
+
+import { DeleteTaskDialog } from "../planning/delete-task-dialog";
 import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
 import { STATUS_LABEL, STATUS_ORDER } from "../planning/task-helpers";
 import type { CalendarBlock } from "./calendar-blocks";
+import type { EventPreview } from "./calendar-event-preview";
 import {
+  CardKind,
   DateTimeValue,
   InlineSelect,
   LabelRow,
+  PanelIconButton,
   QuickCard,
   SpaceSelect,
   TitleField,
 } from "./calendar-panel-ui";
+import { useCalendar } from "./calendar-provider";
+import { sanitizeTaskDescription } from "./calendar-task-description";
 import { TaskEventsPicker } from "./calendar-task-events-picker";
 import { formatEstimate } from "./calendar-task-scope";
-import {
-  taskPatch,
-  type TaskDraft,
-  type TaskPatch,
-} from "./calendar-task-helpers";
+import { taskPatch, type TaskDraft } from "./calendar-task-helpers";
 
-/** Quick editor next to a clicked task block: the event card's frame with task fields. */
+/** Editor next to a clicked task; same frame as the event card. */
 export function CalendarTaskPreview({
-  position,
-  block,
-  task,
-  boards,
+  preview,
+  blocked,
   onClose,
-  onMore,
-  onSave,
-}: {
-  position: { left: number; top: number; maxHeight: number };
-  block: CalendarBlock;
-  task: Task | null;
-  boards: { id: string; name: string; color?: string | null }[];
-  onClose: () => void;
-  onMore: () => void;
-  onSave: (patch: TaskPatch) => Promise<void>;
-}) {
-  const [draft, setDraft] = useState<TaskDraft>(() => ({
-    title: task?.summary ?? block.title,
-    start: block.start.toISOString(),
-    end: block.end.toISOString(),
-    status: task?.status ?? "todo",
-    priority: task?.priority ?? TaskPriority.MEDIUM,
-    spaceId: task?.spaceId ?? null,
-    estimation: task?.estimation ?? null,
-  }));
+  onDirty,
+}: CalendarTaskPreviewProps) {
+  const {
+    state: { tasks, boards },
+    actions: { updateTask, removeTask, removeTaskSlot },
+  } = useCalendar();
+  const router = useRouter();
+  const { block } = preview;
+  const task = tasks.find((item) => item.id === block.taskId) ?? null;
+  // Read once: a refetch must not change what counts as edited.
+  const [initial] = useState(() => taskDraft(block, task));
+  const [draft, setDraft] = useState(initial);
+  const [expanded, setExpanded] = useState(false);
   const [pending, setPending] = useState(false);
-  const patch = taskPatch(draft, {
-    title: task?.summary ?? block.title,
-    start: block.start.toISOString(),
-    end: block.end.toISOString(),
-    status: task?.status ?? draft.status,
-    priority: task?.priority ?? draft.priority,
-    spaceId: task?.spaceId ?? null,
-    estimation: task?.estimation ?? null,
-  });
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const patch = taskPatch(draft, initial);
+  const dirty = Object.keys(patch).length > 0;
   const canSave =
     Boolean(task) &&
-    Object.keys(patch).length > 0 &&
+    dirty &&
     draft.title.trim().length > 0 &&
     Date.parse(draft.start) < Date.parse(draft.end);
 
+  useEffect(() => {
+    onDirty(dirty);
+    return () => onDirty(false);
+  }, [dirty, onDirty]);
+
+  function change(fields: Partial<TaskDraft>) {
+    setDraft((current) => ({ ...current, ...fields }));
+  }
+
+  function save() {
+    if (!task || !canSave || pending) return;
+    setPending(true);
+    void updateTask(task.id, { slotId: block.slotId, ...patch })
+      .then(onClose)
+      .catch(() => undefined)
+      .finally(() => setPending(false));
+  }
+
+  function removeFromCalendar() {
+    if (!task || !block.slotId) return;
+    const slot = { startAt: initial.start, endAt: initial.end };
+    onClose();
+    void removeTaskSlot(task.id, block.slotId)
+      .then(() =>
+        toast(`${task.taskKey} removed from the calendar`, {
+          description: "It stays in Planning.",
+          undo: () => void updateTask(task.id, slot).catch(() => undefined),
+        }),
+      )
+      .catch(() => undefined);
+  }
+
+  function openInSpace() {
+    if (!task || blocked()) return;
+    router.push(
+      tasksUrlHelper.routing.buildBoardUrl(task.spaceId, task.taskKey),
+    );
+  }
+
   return (
-    <QuickCard
-      className="calendar-event-preview"
-      position={position}
-      title={
-        <TitleField
-          value={draft.title}
-          placeholder="Task title"
-          onChange={(title) => setDraft((current) => ({ ...current, title }))}
-        />
-      }
-      onClose={onClose}
-      onMore={onMore}
-      onSubmit={() => {
-        if (!canSave || pending) return;
-        setPending(true);
-        void onSave(patch).finally(() => setPending(false));
-      }}
-      footer={
-        <>
-          {task ? (
-            <span className="mr-auto px-1 text-xs tabular-nums text-muted-foreground">
-              {task.taskKey}
-            </span>
-          ) : null}
-          <Button
-            type="submit"
-            size="sm"
-            variant="solid"
-            loading={pending}
-            disabled={!canSave}
-          >
-            Save
-          </Button>
-        </>
-      }
-    >
-      <TaskFieldRows
-        draft={draft}
-        task={task}
-        boards={boards}
-        onChange={(change) =>
-          setDraft((current) => ({ ...current, ...change }))
+    <>
+      <QuickCard
+        className="calendar-event-preview"
+        label="Task"
+        position={preview}
+        expanded={expanded}
+        header={
+          <CardKind icon={CheckSquare}>
+            {["Task", task?.taskKey, block.slotId ? null : "Not scheduled"]
+              .filter(Boolean)
+              .join(" · ")}
+          </CardKind>
         }
-      />
-    </QuickCard>
+        actions={
+          <>
+            {task && block.slotId ? (
+              <PanelIconButton
+                label="Remove from calendar"
+                onClick={removeFromCalendar}
+              >
+                <CalendarX2 size={15} />
+              </PanelIconButton>
+            ) : null}
+            {task && expanded ? (
+              <PanelIconButton
+                label="Delete task"
+                tone="danger"
+                onClick={() => setDeleteOpen(true)}
+              >
+                <Trash2 size={15} />
+              </PanelIconButton>
+            ) : null}
+          </>
+        }
+        title={
+          <TitleField
+            value={draft.title}
+            placeholder="Task title"
+            onChange={(title) => change({ title })}
+          />
+        }
+        onClose={onClose}
+        onMore={() => setExpanded(!expanded)}
+        onSubmit={save}
+        footer={
+          <>
+            {task ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="mr-auto"
+                onClick={openInSpace}
+              >
+                <ExternalLink size={14} aria-hidden />
+                Open task
+              </Button>
+            ) : null}
+            <Button
+              type="submit"
+              size="sm"
+              variant="solid"
+              loading={pending}
+              disabled={!canSave}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        <TaskFieldRows
+          draft={draft}
+          task={task}
+          boards={boards}
+          onChange={change}
+        />
+        {task && expanded ? <TaskDescription html={task.description} /> : null}
+      </QuickCard>
+      {task && deleteOpen ? (
+        <DeleteTaskDialog
+          description={`Delete "${task.summary}"?`}
+          repeats={Boolean(task.seriesId)}
+          onClose={() => setDeleteOpen(false)}
+          onDelete={(scope) =>
+            removeTask(task.id, scope)
+              .then(onClose)
+              .catch(() => undefined)
+          }
+        />
+      ) : null}
+    </>
   );
 }
 
-/** Date, Time, Status, Priority, Space and Estimate rows shared by the card and the panel. */
-export function TaskFieldRows({
+function TaskFieldRows({
   draft,
   task,
   boards,
-  showKey,
   onChange,
 }: {
   draft: TaskDraft;
   task: Task | null;
   boards: { id: string; name: string; color?: string | null }[];
-  showKey?: boolean;
   onChange: (change: Partial<TaskDraft>) => void;
 }) {
   return (
@@ -212,15 +288,36 @@ export function TaskFieldRows({
           <TaskEventsPicker task={task} />
         </LabelRow>
       ) : null}
-      {showKey && task ? (
-        <LabelRow icon={Hash} label="Key">
-          <span className="flex h-8 items-center px-1.5 text-sm tabular-nums text-muted-foreground">
-            {task.taskKey}
-          </span>
-        </LabelRow>
-      ) : null}
     </>
   );
+}
+
+function TaskDescription({ html }: { html: string }) {
+  return (
+    <div className="flex flex-col gap-1 pt-2">
+      <span className="text-sm text-muted-foreground">Description</span>
+      {html.trim() ? (
+        <div
+          className="text-sm leading-relaxed [&_p]:my-1"
+          dangerouslySetInnerHTML={{ __html: sanitizeTaskDescription(html) }}
+        />
+      ) : (
+        <p className="text-sm text-muted-foreground">No description</p>
+      )}
+    </div>
+  );
+}
+
+function taskDraft(block: CalendarBlock, task: Task | null): TaskDraft {
+  return {
+    title: task?.summary ?? block.title,
+    start: block.start.toISOString(),
+    end: block.end.toISOString(),
+    status: task?.status ?? "todo",
+    priority: task?.priority ?? TaskPriority.MEDIUM,
+    spaceId: task?.spaceId ?? null,
+    estimation: task?.estimation ?? null,
+  };
 }
 
 const NO_ESTIMATE = "none";
@@ -248,3 +345,13 @@ const PRIORITY_OPTIONS = [
   { value: TaskPriority.HIGH, label: "High" },
   { value: TaskPriority.CRITICAL, label: "Critical" },
 ];
+
+interface CalendarTaskPreviewProps {
+  /** Its block has no slot id when the task is not scheduled. */
+  preview: EventPreview;
+  /** True, with a notice, when unsaved changes keep the popover open. */
+  blocked: () => boolean;
+  onClose: () => void;
+  /** Whether closing now would lose a change. */
+  onDirty: (dirty: boolean) => void;
+}

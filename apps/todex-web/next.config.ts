@@ -34,6 +34,16 @@ const nextConfig: NextConfig = {
         destination: "/knowledge/:path*",
         permanent: false,
       },
+      {
+        source: "/planning/calendar",
+        destination: "/calendar",
+        permanent: false,
+      },
+      {
+        source: "/planning/calendar/:path*",
+        destination: "/calendar/:path*",
+        permanent: false,
+      },
     ];
   },
 };

@@ -4,6 +4,9 @@ import { useState } from "react";
 import type { ExecutionSession } from "@repo/api/todex";
 import { ConfirmDialog } from "@repo/ui";
 
+import { formatDayAndTime } from "@lib/time-format";
+import { useTimeFormat } from "@lib/use-time-format";
+
 import { formatDuration } from "./execution-time";
 
 export function ExecutionSessionList({
@@ -60,6 +63,7 @@ function SessionRow({
   onUpdate?: (sessionId: string, startedAt: string, endedAt: string) => void;
   onDelete: () => void;
 }) {
+  const timeFormat = useTimeFormat();
   const [editing, setEditing] = useState(false);
   const [startedAt, setStartedAt] = useState(() =>
     toLocalInput(session.startedAt),
@@ -80,7 +84,9 @@ function SessionRow({
         </p>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">
-        <span suppressHydrationWarning>{formatWhen(session.startedAt)}</span>
+        <span suppressHydrationWarning>
+          {formatDayAndTime(new Date(session.startedAt), timeFormat)}
+        </span>
         {session.tasks.length > 0
           ? ` · ${session.tasks.map((task) => task.taskKey).join(", ")}`
           : ""}
@@ -163,15 +169,6 @@ function TimeField({
 function sessionLabel(session: ExecutionSession) {
   if (session.tasks.length === 0) return "No task";
   return session.tasks.map((task) => task.summary).join(", ");
-}
-
-function formatWhen(iso: string) {
-  return new Date(iso).toLocaleString(undefined, {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
 }
 
 function toLocalInput(iso: string) {

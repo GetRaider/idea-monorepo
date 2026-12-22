@@ -1,8 +1,13 @@
 import { LATEST_DAY_END_MINUTE } from "@repo/api/todex";
-import type { RescaleChange, RescalePreview } from "@repo/api/todex";
+import type {
+  RescaleChange,
+  RescalePreview,
+  TimeFormat,
+} from "@repo/api/todex";
 
+import { formatMinuteOfDay } from "../../lib/time-format";
 import { NEUTRAL_BLOCK_COLOR, type CalendarBlock } from "./calendar-blocks";
-import { formatClock, formatDuration } from "./time-distribution-helpers";
+import { formatDuration } from "./time-distribution-helpers";
 
 const MINUTE = 60_000;
 
@@ -52,7 +57,13 @@ export function rescaleOverlay(
 }
 
 /** One line per change, e.g. "Moves 10:30–15:00 → 11:30–16:00". */
-export function describeChange(change: RescaleChange, preview: RescalePreview) {
+export function describeChange(
+  change: RescaleChange,
+  preview: RescalePreview,
+  timeFormat: TimeFormat,
+) {
+  const formatRange = (range: { start: number; end: number }) =>
+    `${formatMinuteOfDay(range.start, timeFormat)}–${formatMinuteOfDay(range.end, timeFormat)}`;
   const title =
     preview.blocks.find((block) => block.key === change.key)?.title ?? "Event";
   const from = formatRange(change.from);
@@ -76,10 +87,6 @@ function changeVerb(
   const before = change.from.end - change.from.start;
   const after = change.to.end - change.to.start;
   return after < before ? "Shrinks" : "Grows";
-}
-
-function formatRange(range: { start: number; end: number }) {
-  return `${formatClock(range.start)}–${formatClock(range.end)}`;
 }
 
 /** Why Apply can't run for this preview, or null when it can. */

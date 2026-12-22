@@ -30,6 +30,7 @@ export function TaskScopeSection({
   onOpen,
   eventWindow,
   occurrenceStart,
+  adding,
   className,
 }: {
   taskIds: string[];
@@ -42,6 +43,8 @@ export function TaskScopeSection({
   eventWindow?: { start: string; end: string };
   /** The occurrence shown, so a repeating task lists that day's task. */
   occurrenceStart?: string | null;
+  /** Starts with the task list open. */
+  adding?: boolean;
   className?: string;
 }) {
   const [dragging, setDragging] = useState<string | null>(null);
@@ -88,6 +91,7 @@ export function TaskScopeSection({
             tasks={tasks}
             spaceId={spaceId}
             value={taskIds}
+            startOpen={adding}
             onChange={onChange}
           />
         )}
@@ -187,11 +191,13 @@ function TaskScopeAdd({
   tasks,
   spaceId,
   value,
+  startOpen = false,
   onChange,
 }: {
   tasks: Task[];
   spaceId: string | null;
   value: string[];
+  startOpen?: boolean;
   onChange: (taskIds: string[]) => void;
 }) {
   const [query, setQuery] = useState("");
@@ -207,6 +213,10 @@ function TaskScopeAdd({
 
   const [open, setOpen] = useState(false);
   const beside = useBesideCard<HTMLButtonElement>();
+  // After mount: the list is placed beside the card, which has to be measured first.
+  useEffect(() => {
+    if (startOpen) setOpen(true);
+  }, [startOpen]);
 
   return (
     <Popover

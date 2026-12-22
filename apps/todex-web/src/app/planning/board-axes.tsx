@@ -267,7 +267,11 @@ export function StageNameProvider({
   children: ReactNode;
 }) {
   const names = useStageNames(spaceIds);
-  return <StageNameContext value={names}>{children}</StageNameContext>;
+  return (
+    <StageNameContext.Provider value={names}>
+      {children}
+    </StageNameContext.Provider>
+  );
 }
 
 export function useStageName(progressStageId: string | null): string | null {

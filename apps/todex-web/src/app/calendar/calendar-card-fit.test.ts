@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { besideCard, fitCard } from "./calendar-card-fit";
+import { besideCard, fitCard, fitCardLeft } from "./calendar-card-fit";
 
 describe("fitCard", () => {
   it("keeps a card that already fits", () => {
@@ -25,6 +25,17 @@ describe("fitCard", () => {
   });
 });
 
+describe("fitCardLeft", () => {
+  it("moves an expanded card left so it stays on screen", () => {
+    expect(fitCardLeft(300, 360, 700)).toBe(300);
+    expect(fitCardLeft(300, 500, 700)).toBe(192);
+  });
+
+  it("never starts left of the grid", () => {
+    expect(fitCardLeft(40, 500, 480)).toBe(0);
+  });
+});
+
 describe("besideCard", () => {
   const card = { left: 400, right: 768 };
   const trigger = { left: 560, right: 700 };
@@ -38,7 +49,13 @@ describe("besideCard", () => {
   });
 
   it("opens to the left when the card sits near the right edge", () => {
-    expect(besideCard({ left: 1100, right: 1468 }, { left: 1250, right: 1400 }, 1600)).toEqual({
+    expect(
+      besideCard(
+        { left: 1100, right: 1468 },
+        { left: 1250, right: 1400 },
+        1600,
+      ),
+    ).toEqual({
       side: "left",
       align: "start",
       sideOffset: 158,

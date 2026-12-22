@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import dynamic from "next/dynamic";
+import { useEffect, useState } from "react";
 
-import { useCalendarEnabled } from "../settings/use-calendar-enabled";
+const CalendarGrid = dynamic(
+  () => import("./calendar-grid").then((module) => module.CalendarGrid),
+  { ssr: false },
+);
 
-export default function CalendarRedirectPage() {
-  const router = useRouter();
-  const { enabled, isPending } = useCalendarEnabled();
-
+export default function CalendarPage() {
+  const [mounted, setMounted] = useState(false);
   useEffect(() => {
-    if (isPending) return;
-    router.replace(enabled ? "/planning/calendar" : "/overview");
-  }, [enabled, isPending, router]);
-
-  return null;
+    setMounted(true);
+  }, []);
+  if (!mounted) return null;
+  return <CalendarGrid />;
 }

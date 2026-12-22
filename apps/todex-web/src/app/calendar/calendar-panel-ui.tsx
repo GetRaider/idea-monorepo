@@ -15,6 +15,7 @@ import {
   ChevronDown,
   ChevronRight,
   Maximize2,
+  Minimize2,
   Trash2,
   X,
   type LucideIcon,
@@ -38,6 +39,8 @@ import {
   type TaskRecurrence,
 } from "@repo/api/todex";
 
+import { formatMinuteOfDay, minuteOfDay } from "@lib/time-format";
+
 import { DatePicker } from "../planning/task-pickers";
 import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
 import {
@@ -48,19 +51,23 @@ import {
 
 import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
 import { BesideCardContext, useBesideCard } from "./beside-card";
-import { fitCard } from "./calendar-card-fit";
+import { fitCard, fitCardLeft } from "./calendar-card-fit";
 import { formatDurationLabel } from "./calendar-datetime";
+import { TimeField } from "./time-field";
 
 /** Borderless control that shows a surface only on hover/focus. */
 export const GHOST_FIELD =
   "h-8 min-w-0 rounded-md bg-transparent px-1.5 text-sm text-foreground outline-none transition-colors hover:bg-accent focus-visible:bg-accent focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-default disabled:opacity-60 disabled:hover:bg-transparent";
 
+/** As wide as its text where the browser supports it, else enough for "12:30 pm". */
+const TIME_FIELD = cn(
+  GHOST_FIELD,
+  "w-[4.2rem] px-1 text-center tabular-nums supports-[field-sizing:content]:w-auto supports-[field-sizing:content]:[field-sizing:content]",
+);
+
 /** Every right-hand calendar panel: a floating card in the event panel's colours. */
 export const PANEL_ASIDE =
   "m-2 flex w-[22rem] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl";
-
-/** Wider panel for event details, so labels and values sit on one line. */
-export const EVENT_PANEL_ASIDE = "w-[26rem]";
 
 const TRAVEL_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
 const AUTOSCALE_ORDER: AutoscaleMode[] = ["flexible", "fixed_length", "locked"];
@@ -369,18 +376,22 @@ export function DateTimeValue({
       )}
       {allDay || part === "date" ? null : (
         <span className="inline-flex items-center gap-0.5">
-          <TimeInput
+          <TimeField
             label="Start time"
-            iso={start}
+            minutes={minuteOfDay(new Date(start))}
             disabled={disabled}
-            onChange={(time) => moveStart(date, time)}
+            className={TIME_FIELD}
+            onChange={(minute) =>
+              moveStart(date, formatMinuteOfDay(minute, "24h"))
+            }
           />
           <span className="text-muted-foreground">–</span>
-          <TimeInput
+          <TimeField
             label="End time"
-            iso={end}
+            minutes={minuteOfDay(new Date(end))}
             disabled={disabled}
-            onChange={moveEnd}
+            className={TIME_FIELD}
+            onChange={(minute) => moveEnd(formatMinuteOfDay(minute, "24h"))}
           />
           {showDuration ? (
             <span className="whitespace-nowrap pl-1 text-sm text-muted-foreground">
@@ -421,32 +432,6 @@ export function DatePickerValue({
       onChange={(next) => {
         if (next) onChange(next);
       }}
-    />
-  );
-}
-
-function TimeInput({
-  label,
-  iso,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  iso: string;
-  disabled?: boolean;
-  onChange: (time: string) => void;
-}) {
-  return (
-    <input
-      type="time"
-      aria-label={label}
-      disabled={disabled}
-      value={isoToLocalTimeInput(iso)}
-      className={cn(
-        GHOST_FIELD,
-        "w-[3.4rem] px-1 text-center tabular-nums [&::-webkit-calendar-picker-indicator]:hidden",
-      )}
-      onChange={(event) => onChange(event.target.value)}
     />
   );
 }
@@ -778,8 +763,11 @@ export function PopupExit({
 export function QuickCard({
   ref,
   className,
+  label,
   position,
+  expanded = false,
   header,
+  actions,
   title,
   onClose,
   onMore,
@@ -789,8 +777,15 @@ export function QuickCard({
 }: {
   ref?: Ref<HTMLFormElement>;
   className: string;
+  /** Names the card for screen readers. */
+  label: string;
   position: { left: number; top: number; maxHeight: number };
-  header?: ReactNode;
+  /** Wider, with every field. */
+  expanded?: boolean;
+  /** Left of the buttons: the type switch or the type label. */
+  header: ReactNode;
+  /** Icon buttons before expand and close. */
+  actions?: ReactNode;
   title: ReactNode;
   onClose: () => void;
   onMore: () => void;
@@ -801,9 +796,23 @@ export function QuickCard({
   const formRef = useRef<HTMLFormElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const motion = use(PopupMotionContext);
-  const [fit, setFit] = useState<{ top: number; maxHeight: number } | null>(
-    null,
-  );
+  const [fit, setFit] = useState<{
+    left: number;
+    top: number;
+    maxHeight: number;
+  } | null>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+  // On the document, so Esc also works after a click moved focus off the card.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      if (document.querySelector("[aria-modal='true']")) return;
+      onCloseRef.current();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   // Grow to the content and move up to fit, rather than scroll inside.
   useLayoutEffect(() => {
     const form = formRef.current;
@@ -812,15 +821,21 @@ export function QuickCard({
     if (!form || !content || !(frame instanceof HTMLElement)) return;
     const measure = () => {
       const borders = form.offsetHeight - form.clientHeight;
-      setFit(
-        fitCard(position, content.offsetHeight + borders, frame.clientHeight),
-      );
+      setFit({
+        left: fitCardLeft(position.left, form.offsetWidth, frame.clientWidth),
+        ...fitCard(
+          position,
+          content.offsetHeight + borders,
+          frame.clientHeight,
+        ),
+      });
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(content);
+    observer.observe(frame);
     return () => observer.disconnect();
-  }, [position]);
+  }, [position, expanded]);
   const setRefs = (node: HTMLFormElement | null) => {
     formRef.current = node;
     motion?.ref(node);
@@ -831,42 +846,63 @@ export function QuickCard({
     <BesideCardContext.Provider value={formRef}>
       <form
         ref={setRefs}
+        aria-label={label}
         data-state={motion?.state}
         className={cn(
           className,
-          "absolute z-30 flex w-[23rem] max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-popover shadow-2xl",
+          expanded ? "w-[500px]" : "w-[360px]",
+          "absolute z-30 flex max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-popover shadow-2xl",
           motion && popupMotionClassName,
+          // A width still in transition would be measured too small.
+          "transition-none",
         )}
-        style={{ left: position.left, ...(fit ?? position) }}
+        style={fit ?? position}
         onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") onClose();
-        }}
         onSubmit={(event) => {
           event.preventDefault();
           onSubmit();
         }}
       >
         <div ref={contentRef} className="flex flex-col">
-          <div className="flex items-center gap-1 py-2 pl-4 pr-2">
-            <div className="min-w-0 flex-1">{title}</div>
-            {header}
-            <PanelIconButton label="Open details" onClick={onMore}>
-              <Maximize2 size={15} />
+          <div className="flex items-center gap-1 pl-3 pr-2 pt-2">
+            <div className="flex min-w-0 flex-1 items-center">{header}</div>
+            {actions}
+            <PanelIconButton
+              label={expanded ? "Fewer details" : "More details"}
+              onClick={onMore}
+            >
+              {expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}
             </PanelIconButton>
             <PanelIconButton label="Close" onClick={onClose}>
               <X size={16} />
             </PanelIconButton>
           </div>
-          <div className="flex flex-col gap-0.5 border-y border-border px-4 py-3">
+          <div className="px-4 pb-2 pt-1">{title}</div>
+          <div className="flex flex-col gap-0.5 border-t border-border px-4 py-3">
             {children}
           </div>
-          <div className="flex items-center justify-end gap-2 px-3 py-3">
+          <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t border-border bg-popover px-3 py-3">
             {footer}
           </div>
         </div>
       </form>
     </BesideCardContext.Provider>
+  );
+}
+
+/** "Event" or "Task" above the title of an existing block's card. */
+export function CardKind({
+  icon: Icon,
+  children,
+}: {
+  icon: LucideIcon;
+  children: ReactNode;
+}) {
+  return (
+    <span className="inline-flex items-center gap-1.5 px-1 text-xs text-muted-foreground">
+      <Icon size={13} aria-hidden />
+      {children}
+    </span>
   );
 }
 

@@ -6,6 +6,7 @@ import { Checkbox, SpinnerRing } from "@repo/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
+import { TimeFormatControl } from "./time-format-control";
 import {
   USER_PREFERENCES_KEY,
   useUserPreferences,
@@ -30,7 +31,7 @@ export function CalendarModuleSettings() {
   const preferencesLoading = preferences.isPending;
 
   return (
-    <section className="mt-6 max-w-lg rounded-xl border border-border p-4">
+    <section id="calendar" className="mt-6 max-w-lg rounded-xl border border-border p-4">
       <h2 className="text-sm font-medium">Calendar</h2>
       <p className="mt-1 text-sm text-muted-foreground">
         Shows Calendar in the sidebar and Planning.
@@ -47,6 +48,15 @@ export function CalendarModuleSettings() {
           <SpinnerRing className="size-4 border-2" aria-hidden />
         ) : null}
       </label>
+      <div className="mt-4 flex items-center justify-between gap-4">
+        <div>
+          <p className="text-sm">Time format</p>
+          <p className="text-xs text-muted-foreground">
+            How times appear in Calendar, Overview and Execution.
+          </p>
+        </div>
+        <TimeFormatControl />
+      </div>
     </section>
   );
 }

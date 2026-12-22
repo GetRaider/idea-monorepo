@@ -4,7 +4,6 @@ import type { SpaceDistribution } from "@repo/api/todex";
 import {
   syncDraftSpaces,
   distributionTotals,
-  formatClock,
   formatDuration,
   parseClock,
   parseDuration,
@@ -34,14 +33,9 @@ describe("durations", () => {
 });
 
 describe("clock times", () => {
-  it("formats minutes from midnight, marking times after midnight", () => {
-    expect(formatClock(510)).toBe("08:30");
-    expect(formatClock(1440)).toBe("00:00");
-    expect(formatClock(1530)).toBe("01:30");
-  });
-
   it("reads an end at or before the start as the next morning", () => {
     expect(parseClock("08:30")).toBe(510);
+    expect(parseClock("12 am", 510)).toBe(1440);
     expect(parseClock("00:00", 510)).toBe(1440);
     expect(parseClock("01:30", 510)).toBe(1530);
     expect(parseClock("23:00", 510)).toBe(1380);

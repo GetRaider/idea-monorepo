@@ -7,7 +7,7 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type RefObject,
+  type MutableRefObject,
 } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -66,7 +66,9 @@ export function PlatformSearchProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <PlatformSearchContext value={{ query, setQuery, openSearch, close }}>
+    <PlatformSearchContext.Provider
+      value={{ query, setQuery, openSearch, close }}
+    >
       {children}
       {open ? (
         <SearchPalette
@@ -76,7 +78,7 @@ export function PlatformSearchProvider({ children }: { children: ReactNode }) {
           onClose={finishClose}
         />
       ) : null}
-    </PlatformSearchContext>
+    </PlatformSearchContext.Provider>
   );
 }
 
@@ -126,7 +128,7 @@ function SearchPalette({
   onClose,
 }: {
   query: string;
-  closeRef: RefObject<CloseHandle>;
+  closeRef: MutableRefObject<CloseHandle>;
   onQuery: (query: string) => void;
   onClose: () => void;
 }) {
@@ -363,7 +365,7 @@ function searchHits({
           kind: "Event",
           title: event.title,
           detail: "",
-          href: `/planning/calendar/events/${event.id}`,
+          href: `/calendar/events/${event.id}`,
         },
       ];
     }),

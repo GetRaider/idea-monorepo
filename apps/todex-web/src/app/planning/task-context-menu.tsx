@@ -490,7 +490,7 @@ function TaskContextMenuItems({
       ) : null}
       {single ? (
         <>
-          <ContextMenuItem onSelect={() => execute(single.id)}>
+          <ContextMenuItem onSelect={() => execute([single.id])}>
             Execute
           </ContextMenuItem>
           <ContextMenuItem onSelect={() => enqueue(single.id)}>

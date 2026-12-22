@@ -1,7 +1,7 @@
 # Redesign 2: Research Brief
 
 Code: `TDX` | Scale: initiative | Status: current | Date: 2026-12-16
-Source: chat summary ("[TDX] Redesign 2", Claude, 2026-12-16). Design artifact: `todex-v9.html` (single-file clickable prototype, mock data, no backend).
+Source: chat summary ("[TDX] Redesign 2", Claude, 2026-12-16). Design artifact: [`todex-v9.html`](../design/redesign-2.design.html) (single-file clickable prototype, mock data, no backend).
 
 ## Decision to make
 

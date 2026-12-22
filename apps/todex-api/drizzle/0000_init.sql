@@ -880,7 +880,8 @@ CREATE TABLE "user_preferences" (
 	"ai_enabled" boolean DEFAULT false NOT NULL,
 	"sleep_mode" "sleep_mode" DEFAULT 'derived' NOT NULL,
 	"sleep_min_minutes" integer DEFAULT 480 NOT NULL,
-	"time_zone" text DEFAULT 'UTC' NOT NULL
+	"time_zone" text DEFAULT 'UTC' NOT NULL,
+	"time_format" text DEFAULT '24h' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "workspace_members" (

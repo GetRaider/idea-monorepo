@@ -1,16 +1,22 @@
 .todex-calendar .fc {
   height: 100%;
-  --fc-border-color: color-mix(in srgb, var(--foreground) 8%, transparent);
+  --fc-border-color: #1b1b1e;
   --fc-page-bg-color: transparent;
   --fc-neutral-bg-color: color-mix(in srgb, var(--foreground) 2%, transparent);
-  --fc-today-bg-color: color-mix(in srgb, var(--foreground) 2.5%, transparent);
+  --fc-today-bg-color: transparent;
+  --fc-non-business-color: rgb(0 0 0 / 0.18);
   --fc-highlight-color: color-mix(in srgb, var(--foreground) 12%, transparent);
-  --fc-now-indicator-color: var(--destructive);
+  --todex-now-color: #ff5f57;
   --fc-event-text-color: var(--foreground);
-  --todex-time-col-pad-left: 0.3rem;
-  --todex-time-col-pad-right: 0.75rem;
+  --todex-time-col-pad-left: 6px;
+  --todex-time-col-pad-right: 6px;
   color: var(--foreground);
   font-variant-numeric: tabular-nums;
+}
+
+.todex-calendar[data-dense] .fc {
+  --todex-time-col-pad-left: 3px;
+  --todex-time-col-pad-right: 2px;
 }
 
 .todex-calendar[data-draft-kind="event"] .fc {
@@ -21,19 +27,21 @@
   --fc-highlight-color: color-mix(in srgb, #3f3f46 45%, transparent);
 }
 
-.todex-calendar .fc-event.todex-cal-light {
-  color: #18181b;
+.todex-calendar .fc-theme-standard .fc-scrollgrid {
+  border: none;
 }
 
-.todex-calendar .fc-theme-standard td,
-.todex-calendar .fc-theme-standard th,
-.todex-calendar .fc-scrollgrid {
-  border-color: var(--border);
+/* Lines come from the columns and the hours; the header and all-day cells have none. */
+.todex-calendar .fc-scrollgrid-section > *,
+.todex-calendar .fc-col-header-cell,
+.todex-calendar .fc-timegrid-axis,
+.todex-calendar .fc-daygrid-day {
+  border: none !important;
 }
 
-.todex-calendar .fc-scrollgrid {
-  border-radius: 12px;
-  overflow: hidden;
+.todex-calendar .fc-scrollgrid-section-header > *,
+.todex-calendar .fc-scrollgrid-section-body:has(.fc-daygrid-body) > * {
+  border-bottom: 1px solid #1f1f23 !important;
 }
 
 .todex-calendar .fc-col-header .fc-timegrid-axis {
@@ -45,40 +53,28 @@
   vertical-align: middle;
 }
 .todex-calendar .fc-col-header-cell {
-  background: color-mix(in srgb, var(--foreground) 2%, transparent);
+  height: 52px;
   vertical-align: middle;
 }
 
 .todex-calendar .fc-col-header-cell-cushion {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 4px 7px;
-  border-radius: 999px;
-  color: var(--muted-foreground);
-  font-size: 0.68rem;
-  font-weight: 600;
+  display: block;
+  padding: 0;
+  font-weight: 400;
 }
 
-.todex-calendar .fc-day-today .fc-col-header-cell-cushion {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-  color: var(--foreground);
+.todex-calendar .todex-day-label {
+  gap: 7px;
+  font-size: 13px;
 }
 
-.todex-calendar[data-calendar-mode="both"] .fc-col-header-cell-cushion,
-.todex-calendar[data-calendar-mode="both"]
-  .fc-day-today
-  .fc-col-header-cell-cushion {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: flex-start;
-  width: 100%;
-  max-width: none;
-  border-radius: 0;
-  background: transparent;
-  padding: 6px 0 4px;
-  color: var(--muted-foreground);
+.todex-calendar[data-dense] .todex-day-label {
+  gap: 5px;
+  font-size: 12px;
+}
+
+.todex-calendar[data-calendar-mode="both"] .fc-col-header-cell-cushion {
+  padding: 10px 0 8px;
 }
 
 .todex-calendar[data-calendar-mode="both"] .fc-timegrid-col,
@@ -96,14 +92,8 @@
   bottom: 0;
   left: 50%;
   z-index: 4;
-  width: 1px;
-  background: var(--border);
+  border-left: 1px dashed #232327;
   pointer-events: none;
-}
-
-.todex-calendar .todex-day-pill {
-  background: color-mix(in srgb, var(--foreground) 8%, transparent);
-  color: var(--foreground);
 }
 
 .todex-calendar[data-calendar-mode="both"]
@@ -113,8 +103,14 @@
   margin-right: 0;
 }
 
-.todex-calendar .fc-timegrid-slot {
+/* Two 30-minute rows per hour. The filler text would hold small rows open. */
+.todex-calendar .fc .fc-timegrid-slot {
+  height: calc(var(--todex-hour-height) / 2);
   border-color: transparent;
+}
+
+.todex-calendar .fc .fc-timegrid-slot:empty::before {
+  content: none;
 }
 
 .todex-calendar .fc-timegrid-slot-lane.fc-timegrid-slot-minor,
@@ -123,7 +119,7 @@
 }
 
 .todex-calendar .fc-timegrid-slot-lane:not(.fc-timegrid-slot-minor) {
-  border-top: 1px solid color-mix(in srgb, var(--foreground) 7%, transparent);
+  border-top: 1px solid #1b1b1e;
 }
 
 .todex-calendar .fc-timegrid-axis,
@@ -133,8 +129,12 @@
   border-right-width: 0 !important;
 }
 
-.todex-calendar .fc-timegrid-cols td.fc-timegrid-axis + td.fc-timegrid-col {
-  border-left-width: 0 !important;
+/* Midnight sits on the edge of the grid, so its label would be cut in half. */
+.todex-calendar
+  .fc-timegrid-slots
+  tr:first-child
+  .fc-timegrid-slot-label-cushion {
+  visibility: hidden;
 }
 
 .todex-calendar .fc-timegrid-slot-label {
@@ -157,12 +157,60 @@
   transform: translateY(-50%);
 }
 
-.todex-calendar .fc-timegrid-col.fc-day-today {
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--foreground) 2.5%, transparent),
-    color-mix(in srgb, var(--foreground) 1%, transparent)
-  );
+/* What is already past, on past days and above today's line. */
+.todex-calendar .todex-past-shade,
+.todex-calendar .fc-timegrid-col.fc-day-past::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgb(8 8 9 / 0.45);
+  pointer-events: none;
+}
+
+.todex-calendar .fc-timegrid-col.fc-day-past::after {
+  top: 0;
+  bottom: 0;
+  z-index: 5;
+}
+
+/* Hangs from the line; the scroller clips what goes above midnight. */
+.todex-calendar .todex-past-shade {
+  bottom: calc(50% + 1px);
+  height: calc(var(--todex-hour-height) * 24);
+}
+
+/* Only plans fade: tracked time is what the past is for. */
+.todex-calendar[data-calendar-mode="both"] .todex-past-shade,
+.todex-calendar[data-calendar-mode="both"] .fc-timegrid-col.fc-day-past::after {
+  right: 50%;
+}
+
+.todex-calendar[data-calendar-mode="actual"] .todex-past-shade,
+.todex-calendar[data-calendar-mode="actual"]
+  .fc-timegrid-col.fc-day-past::after {
+  display: none;
+}
+
+.todex-calendar:not([data-calendar-mode="planned"])
+  .fc-timegrid-col.fc-day-future::after {
+  content: "Nothing tracked yet";
+  position: absolute;
+  top: calc(var(--todex-hour-height) * 10);
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  color: #8d8d93;
+  font-size: 11.5px;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+
+.todex-calendar[data-calendar-mode="both"]
+  .fc-timegrid-col.fc-day-future::after {
+  left: 50%;
 }
 
 .todex-calendar .fc-direction-ltr .fc-timegrid-col-events {
@@ -178,28 +226,33 @@
   pointer-events: none;
 }
 
-.todex-calendar .fc-event-main > .fc-event-main-frame.todex-cal-event-inner {
-  display: flex;
-  flex-direction: row;
-  align-items: flex-start;
-  column-gap: 4px;
-  width: 100%;
-  height: 100%;
-  min-width: 0;
-  max-width: 100%;
-  overflow: hidden;
-  padding: 2px 4px;
-}
-
-.todex-calendar .fc-timegrid-slot-label-cushion,
-.todex-calendar .fc-timegrid-axis-cushion {
-  color: var(--muted-foreground);
-  font-size: 11px;
+.todex-calendar .fc-timegrid-slot-label-cushion {
+  color: #8d8d93;
+  font-size: 10.5px;
   font-variant-numeric: tabular-nums;
 }
 
+.todex-calendar .fc-timegrid-axis-cushion {
+  box-sizing: border-box;
+  min-width: 56px;
+  padding: 0 4px 0 6px;
+}
+
+.todex-calendar .fc-daygrid-body .fc-timegrid-axis-frame {
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding-top: 11px;
+}
+
+.todex-calendar[data-all-day-collapsed]
+  .fc-daygrid-body
+  .fc-timegrid-axis-frame {
+  align-items: center;
+  padding-top: 0;
+}
+
 .todex-calendar .fc-timegrid-slot-label-cushion {
-  padding-right: 8px;
+  padding-right: 10px;
 }
 
 .todex-calendar .fc-timegrid-now-indicator-container {
@@ -207,17 +260,27 @@
   pointer-events: none;
 }
 
-/* Today's line: a 2px stroke with a short cap where it starts, both drawn as backgrounds. */
+/* Today's line: a 2px stroke, with a dot on the edge of the day. */
 .todex-calendar .fc-timegrid-now-indicator-line {
   z-index: 5;
   height: 10px;
   margin-top: -5px;
   border: none;
-  background:
-    linear-gradient(var(--destructive), var(--destructive)) left center / 3px
-      10px no-repeat,
-    linear-gradient(var(--destructive), var(--destructive)) left center / 100%
-      2px no-repeat;
+  background: linear-gradient(var(--todex-now-color), var(--todex-now-color))
+    left center / 100% 2px no-repeat;
+}
+
+.todex-calendar .todex-now-dot {
+  position: absolute;
+  top: 0;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--todex-now-color);
+  box-shadow:
+    0 0 0 3px rgb(255 95 87 / 0.18),
+    0 0 12px rgb(255 95 87 / 0.7);
 }
 
 .todex-calendar .fc-timegrid-now-indicator-arrow {
@@ -229,16 +292,17 @@
 
 .todex-calendar .todex-now-pill {
   position: relative;
-  display: inline-flex;
+  display: flex;
   margin-right: 2px;
   border-radius: 4px;
-  background: var(--destructive);
-  padding: 1px 4px;
-  color: var(--destructive-foreground);
-  font-size: 9px;
+  background: var(--todex-now-color);
+  padding: 1px 5px;
+  color: #fff;
+  font-size: 10.5px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  white-space: nowrap;
 }
 
 /* The other days get a thin line drawn from today's line, so both sit on the same pixel row. */
@@ -248,7 +312,7 @@
   position: absolute;
   top: 4.5px;
   height: 1px;
-  background: color-mix(in srgb, var(--destructive) 55%, transparent);
+  background: color-mix(in srgb, var(--todex-now-color) 40%, transparent);
   pointer-events: none;
 }
 
@@ -266,7 +330,7 @@
 .todex-calendar .fc-timegrid-event,
 .todex-calendar .fc-daygrid-event {
   border: none;
-  border-radius: 10px;
+  border-radius: 9px;
   overflow: hidden !important;
   background: transparent;
   box-shadow: none;
@@ -278,10 +342,6 @@
   container-type: size;
 }
 
-.todex-calendar .fc-daygrid-event {
-  min-height: 1.125rem;
-}
-
 /* Room between stacked and side-by-side events. */
 .todex-calendar .fc-timegrid-event-harness > .fc-timegrid-event {
   top: 1px;
@@ -289,36 +349,270 @@
   right: 2px;
 }
 
-/* 15 and 30 minute chips: icon and text centred on the block. */
-.todex-calendar
-  .fc-event-main
-  > .fc-event-main-frame.todex-cal-event-inner.todex-cal-short {
-  align-items: center;
-  padding-block: 0;
+.todex-calendar[data-calendar-mode="both"]
+  .fc-timegrid-event-harness
+  > .fc-timegrid-event {
+  left: 4px;
+  right: 6px;
 }
 
-.todex-calendar .fc-timegrid-event .todex-cal-event-inner {
-  height: 100%;
-}
-
+/* An event: a calm tint and one accent edge in its Space's colour. */
 .todex-calendar .todex-cal-event-inner {
-  min-height: 0;
-  background: color-mix(
-    in srgb,
-    var(--todex-block-color) 22%,
-    var(--background)
-  );
-  border-left: 2px solid var(--todex-block-color);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  padding: 6px 10px 6px 12px;
+  background: color-mix(in srgb, var(--todex-block-color) 9%, #18181b);
+  box-shadow:
+    inset 3px 0 0 color-mix(in srgb, var(--todex-block-color) 85%, #000),
+    inset 0 0 0 1px
+      color-mix(in srgb, var(--todex-block-color) 14%, transparent);
 }
 
-@container (max-height: 31px) {
-  .todex-calendar .todex-cal-time {
+.todex-calendar .fc-event:hover .todex-cal-event-inner {
+  background: color-mix(in srgb, var(--todex-block-color) 15%, #18181b);
+}
+
+.todex-calendar .todex-cal-no-space .todex-cal-event-inner {
+  background: #18181b;
+  box-shadow:
+    inset 3px 0 0 #4d4d54,
+    inset 0 0 0 1px #232327;
+}
+
+/* A task: an outline and its status, no accent edge. */
+.todex-calendar
+  :is(.todex-cal-kind-task, .todex-cal-kind-preview)
+  .todex-cal-event-inner {
+  background: #16161a;
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--todex-block-color) 38%, transparent);
+}
+
+.todex-calendar .todex-cal-kind-task:hover .todex-cal-event-inner {
+  background: #1b1b20;
+}
+
+/* Tracked time: a fuller fill, because it happened. */
+.todex-calendar .todex-cal-kind-session .todex-cal-event-inner {
+  background: color-mix(in srgb, var(--todex-block-color) 24%, #0f0f11);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--todex-block-color) 35%, transparent);
+}
+
+.todex-calendar .todex-cal-live .todex-cal-event-inner {
+  box-shadow: inset 0 0 0 1px var(--todex-block-color);
+}
+
+.todex-calendar .todex-cal-live-dot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--todex-block-color);
+}
+
+.todex-calendar .todex-cal-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12.5px;
+  line-height: 15px;
+}
+
+.todex-calendar .todex-cal-time {
+  flex: 0 100 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: #8f8f96;
+  font-size: 11px;
+  line-height: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todex-calendar[data-dense] .fc-timegrid-event .todex-cal-event-inner {
+  padding: 5px 7px 5px 9px;
+}
+
+.todex-calendar[data-dense] .fc-timegrid-event .todex-cal-head {
+  font-size: 12px;
+}
+
+.todex-calendar[data-dense] :is(.todex-cal-time, .todex-cal-scope) {
+  display: none;
+}
+
+/* The event's tasks, under its time. */
+.todex-calendar .todex-cal-scope {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 1px;
+  min-width: 0;
+}
+
+.todex-calendar .todex-cal-scope-task {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 16px;
+  border-radius: 4px;
+  color: #b4b4ba;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+.todex-calendar .todex-cal-scope-task > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todex-calendar .todex-cal-scope-task:hover > :last-child {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.todex-calendar .todex-cal-scope-task:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.3);
+}
+
+/* Too low for two lines: the time moves beside the title. */
+@container (max-height: 43.9px) {
+  .todex-calendar .fc-timegrid-event .todex-cal-event-inner {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding-block: 0;
+  }
+
+  .todex-calendar .todex-cal-extra {
     display: none;
   }
 }
 
+/* A quarter hour, or half an hour at the smallest zoom. */
+@container (max-height: 15.9px) {
+  .todex-calendar .fc-timegrid-event .todex-cal-head,
+  .todex-calendar[data-dense] .fc-timegrid-event .todex-cal-head {
+    font-size: 10px;
+    line-height: 1;
+  }
+
+  .todex-calendar .todex-cal-time {
+    font-size: 9.5px;
+    line-height: 1;
+  }
+}
+
+/* All-day row. */
+.todex-calendar .fc-daygrid-body .fc-non-business {
+  display: none;
+}
+
+.todex-calendar .fc-daygrid-day-frame {
+  min-height: 40px !important;
+  padding: 6px 8px 5px 6px;
+}
+
+.todex-calendar .fc-daygrid-day-events {
+  min-height: 0 !important;
+  margin: 0 !important;
+}
+
+.todex-calendar .fc-daygrid-day-bottom {
+  display: none;
+}
+
+.todex-calendar .fc-daygrid-event {
+  height: 24px;
+  margin: 0 0 3px !important;
+  border-radius: 7px;
+}
+
+.todex-calendar .fc-daygrid-event .fc-event-main {
+  height: 100%;
+}
+
+.todex-calendar .fc-daygrid-event .todex-cal-event-inner {
+  justify-content: center;
+  padding: 0 8px;
+  background: color-mix(in srgb, var(--todex-block-color) 16%, #18181b);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in srgb, var(--todex-block-color) 32%, transparent);
+}
+
+.todex-calendar .fc-daygrid-event:hover .todex-cal-event-inner {
+  background: color-mix(in srgb, var(--todex-block-color) 24%, #18181b);
+}
+
+.todex-calendar .fc-daygrid-event .todex-cal-head {
+  font-size: 12px;
+}
+
+.todex-calendar .fc-daygrid-event.todex-cal-kind-due .todex-cal-event-inner {
+  border: 1px dashed #2e2e33;
+  background: none;
+  box-shadow: none;
+  color: #cfcfd3;
+}
+
+.todex-calendar .fc-daygrid-event.todex-cal-kind-due {
+  cursor: pointer;
+}
+
+.todex-calendar .fc-daygrid-event.todex-cal-kind-due:hover {
+  background: rgb(255 255 255 / 0.03);
+}
+
+.todex-calendar .todex-cal-due {
+  flex: none;
+  margin-left: auto;
+  color: #8d8d93;
+  font-size: 10.5px;
+  font-style: normal;
+}
+
+.todex-calendar[data-all-day-collapsed] .fc-daygrid-day-frame {
+  min-height: 28px !important;
+  padding: 4px 6px;
+}
+
+.todex-calendar .fc-daygrid-event.todex-cal-kind-summary {
+  height: 20px;
+  margin: 0 !important;
+}
+
+.todex-calendar .todex-cal-sum {
+  max-width: 100%;
+  height: 20px;
+  overflow: hidden;
+  border: 1px solid #242428;
+  border-radius: 6px;
+  background: #1a1a1d;
+  padding: 0 8px;
+  color: #8d8d93;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.todex-calendar .todex-cal-sum:hover {
+  color: var(--foreground);
+}
+
 .todex-calendar .fc-timegrid-event .fc-event-main,
 .todex-calendar .fc-daygrid-event .fc-event-main {
+  border-radius: inherit;
   width: 100%;
   min-width: 0;
   overflow: hidden;
@@ -328,23 +622,19 @@
 .todex-calendar .todex-cal-title {
   flex: 0 1 auto;
   min-width: 0;
-  max-width: 100%;
   overflow: hidden;
+  font-weight: 550;
   text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.todex-calendar .todex-cal-secondary {
-  flex: 0 100 auto;
-  min-width: 0;
-  overflow: hidden;
   white-space: nowrap;
 }
 
 .todex-calendar
   .fc-timegrid-col-events
   .fc-timegrid-event-harness[data-todex-placed],
-.todex-calendar .fc-daygrid-event-harness[data-todex-placed] {
+.todex-calendar
+  .fc-daygrid-event-harness[data-todex-placed]:not(
+    .fc-daygrid-event-harness-abs
+  ) {
   left: var(--todex-harness-left) !important;
   right: auto !important;
   inset-inline-start: var(--todex-harness-left) !important;
@@ -354,48 +644,29 @@
   margin-right: 0 !important;
 }
 
-/* Declined: no fill, dashed outline in the event's colour, struck-through text. */
 .todex-calendar .fc-event.todex-cal-rsvp-no {
-  border: 1px dashed
-    color-mix(
-      in srgb,
-      var(--todex-block-color, var(--foreground)) 70%,
-      transparent
-    ) !important;
+  opacity: 0.5;
 }
 
-.todex-calendar .todex-cal-rsvp-no .todex-cal-event-inner {
-  background: transparent;
-  border-left: none;
-}
-
-.todex-calendar .todex-cal-rsvp-no .todex-cal-title,
-.todex-calendar .todex-cal-rsvp-no .todex-cal-time {
-  color: var(--todex-block-color);
+.todex-calendar .todex-cal-rsvp-no .todex-cal-title {
   text-decoration: line-through;
 }
 
-/* Maybe: the usual fill, with a hatched strip instead of the solid left edge. */
-.todex-calendar .todex-cal-rsvp-maybe .fc-event-main > .todex-cal-event-inner {
-  position: relative;
-  border-left: none;
-  padding-left: 9px;
+/* Maybe: the usual block, faded and hatched. */
+.todex-calendar .fc-event.todex-cal-rsvp-maybe {
+  opacity: 0.78;
 }
 
-.todex-calendar .todex-cal-rsvp-maybe .todex-cal-event-inner::before {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: 5px;
-  background: repeating-linear-gradient(
+.todex-calendar .todex-cal-rsvp-maybe .todex-cal-event-inner {
+  background-image: repeating-linear-gradient(
     135deg,
-    color-mix(in srgb, var(--foreground) 70%, transparent) 0 1.5px,
-    transparent 1.5px 4px
+    rgb(255 255 255 / 0.04) 0 6px,
+    transparent 6px 12px
   );
 }
 
 /* Rescale preview: where events would go, and the blocks they leave. */
-.todex-calendar .fc-event.todex-cal-rescale {
+.todex-calendar .fc-event.todex-cal-kind-rescale {
   box-shadow: none;
   border: 1px dashed var(--todex-block-color, var(--foreground)) !important;
   opacity: 0.9;
@@ -406,7 +677,7 @@
 }
 
 /* Travel buffers around an event: faint stripes in the event's colour, no text. */
-.todex-calendar .fc-event.todex-cal-buffer {
+.todex-calendar .fc-event.todex-cal-kind-buffer {
   box-shadow: none;
   border: none !important;
   pointer-events: none;
@@ -422,14 +693,8 @@
   ) !important;
 }
 
-.todex-calendar .fc-event.todex-cal-buffer .fc-event-main {
+.todex-calendar .fc-event.todex-cal-kind-buffer .fc-event-main {
   visibility: hidden;
-}
-
-/* The toolbar sizes by its own width: the side panel can make it narrow on any screen. */
-.todex-cal-toolbar[data-compact] .todex-cal-label,
-.todex-cal-toolbar[data-tight] .todex-cal-tight-label {
-  display: none;
 }
 
 /* Scrollbar column: no extra line at the grid's right edge. */
@@ -444,10 +709,10 @@
   background: transparent;
 }
 
-/* One thin line between the all-day row and the hours, not a thick bar. */
+/* The all-day row draws its own thin line, so the thick bar goes. */
 .todex-calendar .fc-timegrid-divider {
   padding: 0 !important;
-  border-width: 1px 0 0 !important;
+  border-width: 0 !important;
   background: transparent;
 }
 
@@ -457,7 +722,6 @@
     transparent;
 }
 
-/* Cut blocks waiting to be pasted. */
 /* Selected (clicked or Cmd-clicked): the block lights up. */
 .todex-calendar .fc-event.todex-cal-selected {
   z-index: 6;
@@ -472,6 +736,7 @@
     0 4px 14px color-mix(in srgb, var(--background) 60%, transparent);
 }
 
+/* Cut blocks waiting to be pasted. */
 .todex-calendar .fc-event.todex-cal-cut {
   opacity: 0.4;
 }

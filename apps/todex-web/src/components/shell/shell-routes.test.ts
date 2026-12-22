@@ -36,6 +36,21 @@ describe("defaultCrumbs", () => {
     expect(tabLabel(defaultCrumbs("/overview", []))).toBe("Overview");
   });
 
+  it("names the open space tab", () => {
+    const crumbs = defaultCrumbs("/planning/space/work/goals", [work]);
+    expect(crumbs).toEqual([
+      { label: "Work", href: "/planning/space/work", spaceColor: "#A1B6A1" },
+      { label: "Goals" },
+    ]);
+    expect(tabLabel(crumbs)).toBe("Work · Goals");
+    expect(defaultCrumbs("/planning/space/work/knowledge", [work])[1]).toEqual({
+      label: "Knowledge",
+    });
+    expect(defaultCrumbs("/planning/space/work/T-1", [work])[1]).toEqual({
+      label: "Planning",
+    });
+  });
+
   it("returns nothing for unknown routes", () => {
     expect(defaultCrumbs("/oauth/consent", [])).toEqual([]);
   });
@@ -45,5 +60,14 @@ describe("routeKey", () => {
   it("keeps Calendar and its open event on one page", () => {
     expect(routeKey("/calendar/events/event-1")).toBe(routeKey("/calendar"));
     expect(routeKey("/calendar/distribution")).not.toBe(routeKey("/calendar"));
+  });
+
+  it("keeps a Space board and its open task together, apart from its tabs", () => {
+    expect(routeKey("/planning/space/work/T-1")).toBe(
+      routeKey("/planning/space/work"),
+    );
+    expect(routeKey("/planning/space/work/goals")).not.toBe(
+      routeKey("/planning/space/work"),
+    );
   });
 });

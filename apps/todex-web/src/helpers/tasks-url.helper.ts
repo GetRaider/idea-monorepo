@@ -2,6 +2,9 @@ const TASKS_ROOT_PATH = "/planning";
 
 const VALID_SCHEDULE_DATES = ["today", "tomorrow"] as const;
 
+/** Second path segments that open a Space tab, so they never read as task keys. */
+export const SPACE_TABS = ["knowledge", "goals", "counters"] as const;
+
 export const TASKS_ROOT_VIEW_ID = "__tasks_root__";
 
 export const tasksUrlHelper = {
@@ -30,6 +33,10 @@ export const tasksUrlHelper = {
       return `${base}/${encodeURIComponent(parentTaskKey)}/${encodeURIComponent(taskKey)}`;
     },
 
+    buildSpaceTabUrl(spaceId: string, tab: SpaceTab): string {
+      return `${tasksUrlHelper.routing.buildBoardUrl(spaceId)}/${tab}`;
+    },
+
     buildEpicUrl(spaceId: string, epicId: string): string {
       return `${TASKS_ROOT_PATH}/space/${encodeURIComponent(spaceId)}/epics/${epicId}`;
     },
@@ -41,6 +48,8 @@ export const tasksUrlHelper = {
       if (spacePath[1] === "epics" && spacePath[2]) {
         return { kind: "epic", spaceId, epicId: spacePath[2] };
       }
+      const tab = SPACE_TABS.find((candidate) => candidate === spacePath[1]);
+      if (tab && spacePath.length === 2) return { kind: "tab", spaceId, tab };
       const taskSegment = spacePath[spacePath.length - 1];
       return {
         kind: "space",
@@ -64,12 +73,20 @@ export const tasksUrlHelper = {
       return decodePathSegment(match[1]);
     },
 
+    getSpaceTabFromPathname(pathname: string): SpaceTab | null {
+      const parsed = tasksUrlHelper.routing.parseSpacePath(
+        spacePathSegments(pathname),
+      );
+      return parsed?.kind === "tab" ? parsed.tab : null;
+    },
+
     getTaskKeyFromPathname(pathname: string): string | undefined {
-      const boardMatch = pathname.match(/^\/planning\/space\/[^/]+\/(.+)/);
-      if (boardMatch?.[1] && !boardMatch[1].startsWith("epics/") && boardMatch[1] !== "epics") {
-        const segments = boardMatch[1].split("/").filter(Boolean);
-        const taskKey = segments[segments.length - 1];
-        return taskKey ? decodePathSegment(taskKey) : undefined;
+      const spacePath = spacePathSegments(pathname);
+      if (spacePath.length > 0) {
+        const parsed = tasksUrlHelper.routing.parseSpacePath(spacePath);
+        return parsed?.kind === "space" && spacePath[1] !== "epics"
+          ? parsed.taskKey
+          : undefined;
       }
       const scheduleMatch = pathname.match(
         /^\/planning\/schedule\/(?:today|tomorrow)\/([^/]+)/,
@@ -96,6 +113,11 @@ export const tasksUrlHelper = {
   },
 };
 
+function spacePathSegments(pathname: string): string[] {
+  const match = pathname.match(/^\/planning\/space\/(.+)/);
+  return match?.[1]?.split("/").filter(Boolean) ?? [];
+}
+
 function decodePathSegment(value: string): string {
   try {
     return decodeURIComponent(value);
@@ -106,6 +128,8 @@ function decodePathSegment(value: string): string {
 
 export type ScheduleDate = (typeof VALID_SCHEDULE_DATES)[number];
 
+export type SpaceTab = (typeof SPACE_TABS)[number];
+
 export interface BoardPath {
   spaceId: string;
   taskKey?: string;
@@ -113,4 +137,5 @@ export interface BoardPath {
 
 export type SpacePath =
   | { kind: "space"; spaceId: string; taskKey?: string }
+  | { kind: "tab"; spaceId: string; tab: SpaceTab }
   | { kind: "epic"; spaceId: string; epicId: string };

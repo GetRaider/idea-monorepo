@@ -544,6 +544,19 @@ export function openSpaceTaskCount(tasks: Task[], spaceId: string): number {
   ).length;
 }
 
+/** Estimates of a Space's open tasks scheduled today. */
+export function plannedMinutesToday(
+  tasks: Task[],
+  spaceId: string,
+  now: Date,
+): number {
+  return tasks
+    .filter(
+      (task) => task.spaceId === spaceId && scheduleChip(task, now) === "Today",
+    )
+    .reduce((total, task) => total + task.estimation, 0);
+}
+
 export function normalizeDescriptionHtml(html: string): string {
   if (!html.trim()) return "";
   const text = html

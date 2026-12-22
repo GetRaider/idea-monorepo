@@ -132,7 +132,7 @@ export function DocsCanvasHeader({
   );
 }
 
-function CreateKnowledgeItemDialog({
+export function CreateKnowledgeItemDialog({
   kind,
   spaces,
   spaceId,

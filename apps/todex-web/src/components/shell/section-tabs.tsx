@@ -17,7 +17,7 @@ export function SectionTabs({ label, tabs, className }: SectionTabsProps) {
       )}
     >
       {tabs.map((tab) => {
-        const active = pathname === tab.href;
+        const active = tab.active ?? pathname === tab.href;
         return (
           <Link
             key={tab.href}
@@ -49,6 +49,8 @@ export interface SectionTab {
   label: string;
   count?: number;
   indicator?: ReactNode;
+  /** Overrides the exact path match, for tabs that own nested routes. */
+  active?: boolean;
 }
 
 interface SectionTabsProps {

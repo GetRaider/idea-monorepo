@@ -1,12 +1,6 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-} from "react";
+import { useEffect, useMemo, useState, type ComponentProps } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -33,28 +27,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   SpinnerRing,
   cn,
 } from "@repo/ui";
-import { DocType, TaskStatus } from "@repo/api/todex";
+import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
-import {
-  ChevronIcon,
-  CounterIcon,
-  RowsIcon,
-  SettingsIcon,
-  SortIcon,
-} from "@components/icons";
+import { BoardIcon, ChevronIcon, RowsIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -75,12 +55,7 @@ import {
   type BoardViewMode,
 } from "./task-board-preferences";
 import { ScheduleBoards } from "./schedule-boards";
-import {
-  BoardAxes,
-  ProgressStageSettings,
-  StageNameProvider,
-  useBoardAxes,
-} from "./board-axes";
+import { BoardAxes, StageNameProvider, useBoardAxes } from "./board-axes";
 import { TaskComposer, type TaskComposerValues } from "./task-composer";
 import { EpicRows } from "./epic-row";
 import { TaskKanban } from "./task-kanban";
@@ -102,8 +77,11 @@ import {
   type ListSortField,
   type NestedTask,
 } from "./task-helpers";
+import { SpaceHeader } from "./space-header";
 import { useTasks } from "./tasks-provider";
+import { useCreateGoal } from "./goals/use-create-goal";
 import { useUpdateEpic } from "./use-update-epic";
+import { ViewSettingsMenu } from "./view-settings-menu";
 import { PageHeader, pageCanvasClassName } from "@/components/shell";
 import { SegmentedControl } from "@/components/segmented-control";
 
@@ -202,21 +180,7 @@ export function TaskList() {
     },
     onError: () => toast.error("Could not create the epic"),
   });
-  const createGoal = useMutation({
-    mutationFn: () => {
-      if (!spaceId) throw new Error("Choose a space");
-      return todexClient.docs.create({
-        type: DocType.GOAL,
-        title: "Untitled",
-        spaceId,
-      });
-    },
-    onSuccess: async (goal) => {
-      await queryClient.invalidateQueries({ queryKey: ["docs"] });
-      router.push(`/planning/goals/${goal.id}`);
-    },
-    onError: () => toast.error("Could not create the goal"),
-  });
+  const createGoal = useCreateGoal();
   const epicsQuery = useQuery({
     queryKey: ["epics", spaceId],
     queryFn: () => todexClient.epics.list(spaceId ?? ""),
@@ -351,6 +315,8 @@ export function TaskList() {
   const showEmptySchedule =
     view.kind === "schedule" && scheduleSections.length === 0 && !search.trim();
   const isBoard = view.kind === "board";
+  const space =
+    isBoard && selectedBoard && !selectedBoard.isInbox ? selectedBoard : null;
   const hasVisibleTasks = epicColumns
     ? STATUS_ORDER.some(
         (status) =>
@@ -527,6 +493,34 @@ export function TaskList() {
   );
   const creatingEpic = createEpic.isPending;
   const creatingGoal = createGoal.isPending;
+  const viewControls = (
+    <>
+      <ViewModeSwitch viewMode={viewMode} onViewModeChange={setViewMode} />
+      <ViewSettingsMenu
+        spaceId={isBoard ? selectedBoard?.id : null}
+        listSubmode={listSubmode}
+        listSort={listSort}
+        onListSubmodeChange={setListSubmode}
+        onListSortChange={setListSort}
+        showEpics={spaceId ? showEpics : undefined}
+        showTasks={spaceId ? showTasks : undefined}
+        onShowEpicsChange={setShowEpics}
+        onShowTasksChange={setShowTasks}
+        scheduleCounters={
+          scheduledCounters.enabled
+            ? scheduledCounters.counters.map((counter) => ({
+                id: counter.id,
+                name: counter.name,
+                visible: !hiddenCounterIds.has(counter.id),
+              }))
+            : undefined
+        }
+        onToggleScheduleCounter={toggleCounterVisible}
+        onCreateEpic={space ? () => createEpic.mutate() : undefined}
+        creatingEpic={creatingEpic}
+      />
+    </>
+  );
 
   return (
     <StageNameProvider spaceIds={stageBoardIds}>
@@ -538,85 +532,73 @@ export function TaskList() {
             staleContentClassName,
         )}
       >
-        <PageHeader
-          title={title}
-          actions={
-            <>
-              <ViewModeSwitch
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-              />
-              <ViewSettingsMenu
-                spaceId={isBoard ? selectedBoard?.id : null}
-                listSubmode={listSubmode}
-                listSort={listSort}
-                onListSubmodeChange={setListSubmode}
-                onListSortChange={setListSort}
-                showEpics={spaceId ? showEpics : undefined}
-                showTasks={spaceId ? showTasks : undefined}
-                onShowEpicsChange={setShowEpics}
-                onShowTasksChange={setShowTasks}
-                scheduleCounters={
-                  scheduledCounters.enabled
-                    ? scheduledCounters.counters.map((counter) => ({
-                        id: counter.id,
-                        name: counter.name,
-                        visible: !hiddenCounterIds.has(counter.id),
-                      }))
-                    : undefined
-                }
-                onToggleScheduleCounter={toggleCounterVisible}
-              />
-              {view.kind === "board" ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <NewButton
-                      disabled={!createBoardId}
-                      loading={creatingEpic || creatingGoal}
-                    />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={openComposer}>
-                      Task
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={!spaceId || creatingEpic}
-                      onSelect={() => createEpic.mutate()}
-                    >
-                      <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={!spaceId || creatingGoal}
-                      onSelect={() => createGoal.mutate()}
-                    >
-                      <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <NewButton
-                  onClick={() => {
-                    const nextSpaceId = scheduleSections[0]?.board.id;
-                    if (!nextSpaceId) return;
-                    if (collapsedBoardIds.has(nextSpaceId)) {
-                      toggleBoardCollapsed(nextSpaceId);
-                    }
-                    setComposerBoardId(nextSpaceId);
-                  }}
-                  disabled={!createBoardId}
-                />
-              )}
-            </>
-          }
-        >
-          {isBoard && selectedBoard && !selectedBoard.isInbox ? (
+        {space ? (
+          <SpaceHeader
+            space={space}
+            actions={
+              <>
+                {viewControls}
+                <NewButton onClick={openComposer} disabled={!createBoardId}>
+                  New task
+                </NewButton>
+              </>
+            }
+          >
             <BoardAxes
-              spaceId={selectedBoard.id}
+              spaceId={space.id}
               sectionId={selectedAreaId}
               onAreaId={setAreaFilter}
             />
-          ) : null}
-        </PageHeader>
+          </SpaceHeader>
+        ) : (
+          <PageHeader
+            title={title}
+            actions={
+              <>
+                {viewControls}
+                {view.kind === "board" ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <NewButton
+                        disabled={!createBoardId}
+                        loading={creatingEpic || creatingGoal}
+                      />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem onSelect={openComposer}>
+                        Task
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={!spaceId || creatingEpic}
+                        onSelect={() => createEpic.mutate()}
+                      >
+                        <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        disabled={!spaceId || creatingGoal}
+                        onSelect={() => createGoal.mutate(spaceId)}
+                      >
+                        <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <NewButton
+                    onClick={() => {
+                      const nextSpaceId = scheduleSections[0]?.board.id;
+                      if (!nextSpaceId) return;
+                      if (collapsedBoardIds.has(nextSpaceId)) {
+                        toggleBoardCollapsed(nextSpaceId);
+                      }
+                      setComposerBoardId(nextSpaceId);
+                    }}
+                    disabled={!createBoardId}
+                  />
+                )}
+              </>
+            }
+          />
+        )}
         {view.kind === "schedule" && boards.length === 0 ? (
           <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
             <span>Create a space to schedule tasks.</span>
@@ -1056,234 +1038,6 @@ function TaskTree({
   );
 }
 
-const SORT_FIELD_OPTIONS = [
-  { value: "title", label: "Title" },
-  { value: "schedule", label: "Schedule" },
-  { value: "priority", label: "Priority" },
-] as const satisfies ReadonlyArray<SettingsOption<ListSortField>>;
-
-const SORT_DIRECTION_OPTIONS = [
-  { value: "asc", label: "Ascending" },
-  { value: "desc", label: "Descending" },
-] as const satisfies ReadonlyArray<SettingsOption<"asc" | "desc">>;
-
-function ViewSettingsMenu({
-  spaceId,
-  listSubmode,
-  listSort,
-  showEpics,
-  showTasks,
-  onListSubmodeChange,
-  onListSortChange,
-  onShowEpicsChange,
-  onShowTasksChange,
-  scheduleCounters,
-  onToggleScheduleCounter,
-}: ViewSettingsMenuProps) {
-  return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          className="h-8 w-8 text-muted-foreground"
-          aria-label="Space view settings"
-        >
-          <SettingsIcon size={16} />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        sideOffset={8}
-        className="w-80 rounded-xl border-border bg-panel p-1.5 shadow-lg"
-        onInteractOutside={(event) => {
-          const target = event.target;
-          if (
-            target instanceof Element &&
-            target.closest("[data-board-settings-select]")
-          ) {
-            event.preventDefault();
-          }
-        }}
-      >
-        <SettingsRow
-          icon={<RowsIcon size={16} />}
-          label="Layout"
-          control={
-            <SettingsChoice
-              label={listSubmode === "grouped" ? "Grouped" : "Single"}
-              onClick={() =>
-                onListSubmodeChange(
-                  listSubmode === "grouped" ? "single" : "grouped",
-                )
-              }
-            />
-          }
-        />
-        <SettingsRow
-          icon={<SortIcon size={16} />}
-          label="Sort"
-          control={
-            <SettingsChoice
-              label={listSort.enabled ? "On" : "Off"}
-              pressed={listSort.enabled}
-              onClick={() =>
-                onListSortChange({ ...listSort, enabled: !listSort.enabled })
-              }
-            />
-          }
-        />
-        <div className="mx-2 my-1 h-px bg-border" />
-        <SettingsRow
-          icon={<SortIcon size={16} />}
-          label="Sort by"
-          control={
-            <SettingsSelect
-              value={listSort.field}
-              disabled={!listSort.enabled}
-              options={SORT_FIELD_OPTIONS}
-              onValueChange={(field) =>
-                onListSortChange({ ...listSort, field })
-              }
-            />
-          }
-        />
-        <SettingsRow
-          icon={<ChevronIcon size={16} className="rotate-90" />}
-          label="Order"
-          control={
-            <SettingsSelect
-              value={listSort.direction}
-              disabled={!listSort.enabled}
-              options={SORT_DIRECTION_OPTIONS}
-              onValueChange={(direction) =>
-                onListSortChange({ ...listSort, direction })
-              }
-            />
-          }
-        />
-        {showEpics !== undefined && showTasks !== undefined ? (
-          <>
-            <div className="mx-2 my-1 h-px bg-border" />
-            <SettingsRow
-              icon={<RowsIcon size={16} />}
-              label="Show epics"
-              control={
-                <SettingsChoice
-                  label={showEpics ? "On" : "Off"}
-                  pressed={showEpics}
-                  onClick={() => onShowEpicsChange?.(!showEpics)}
-                />
-              }
-            />
-            <SettingsRow
-              icon={<RowsIcon size={16} />}
-              label="Show tasks"
-              control={
-                <SettingsChoice
-                  label={showTasks ? "On" : "Off"}
-                  pressed={showTasks}
-                  onClick={() => onShowTasksChange?.(!showTasks)}
-                />
-              }
-            />
-          </>
-        ) : null}
-        {spaceId ? (
-          <>
-            <div className="mx-2 my-1 h-px bg-border" />
-            <ProgressStageSettings spaceId={spaceId} />
-          </>
-        ) : null}
-        {scheduleCounters && scheduleCounters.length > 0 ? (
-          <>
-            <div className="mx-2 my-1 h-px bg-border" />
-            <p className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">
-              Counters
-            </p>
-            <div className="max-h-64 overflow-auto">
-              {scheduleCounters.map((counter) => (
-                <SettingsRow
-                  key={counter.id}
-                  icon={<CounterIcon size={16} />}
-                  label={counter.name}
-                  control={
-                    <SettingsChoice
-                      label={counter.visible ? "On" : "Off"}
-                      pressed={counter.visible}
-                      onClick={() => onToggleScheduleCounter?.(counter.id)}
-                    />
-                  }
-                />
-              ))}
-            </div>
-          </>
-        ) : null}
-      </PopoverContent>
-    </Popover>
-  );
-}
-
-function SettingsRow({ icon, label, control }: SettingsRowProps) {
-  return (
-    <div className="flex items-center gap-3 px-2.5 py-2">
-      <span className="text-muted-foreground">{icon}</span>
-      <span className="min-w-0 flex-1 truncate text-sm text-foreground">
-        {label}
-      </span>
-      {control}
-    </div>
-  );
-}
-
-function SettingsChoice({
-  label,
-  pressed = false,
-  onClick,
-}: SettingsChoiceProps) {
-  return (
-    <button
-      type="button"
-      aria-pressed={pressed}
-      className={cn(
-        "h-8 min-w-[4.75rem] rounded-md border border-border px-3 text-sm text-foreground",
-        "hover:bg-surface",
-        pressed && "bg-surface",
-      )}
-      onClick={onClick}
-    >
-      {label}
-    </button>
-  );
-}
-
-function SettingsSelect<Value extends string>({
-  value,
-  disabled,
-  options,
-  onValueChange,
-}: SettingsSelectProps<Value>) {
-  return (
-    <Select
-      value={value}
-      disabled={disabled}
-      onValueChange={(next) => onValueChange(next as Value)}
-    >
-      <SelectTrigger className="h-8 w-[8.25rem] rounded-md border-border bg-transparent px-2.5 text-sm shadow-none focus:ring-0 disabled:cursor-not-allowed disabled:opacity-40">
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent data-board-settings-select="" className="rounded-lg">
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 function ViewModeSwitch({
   viewMode,
   onViewModeChange,
@@ -1297,8 +1051,8 @@ function ViewModeSwitch({
       value={viewMode}
       onChange={onViewModeChange}
       options={[
-        { value: "kanban", label: "Kanban" },
-        { value: "list", label: "List" },
+        { value: "kanban", label: "Board", icon: <BoardIcon size={14} /> },
+        { value: "list", label: "List", icon: <RowsIcon size={14} /> },
       ]}
     />
   );
@@ -1347,56 +1101,6 @@ function PendingLabel({
       ) : null}
     </span>
   );
-}
-
-interface ViewSettingsMenuProps {
-  spaceId?: string | null;
-  listSubmode: BoardListSubmode;
-  listSort: {
-    enabled: boolean;
-    field: ListSortField;
-    direction: "asc" | "desc";
-  };
-  showEpics?: boolean;
-  showTasks?: boolean;
-  onListSubmodeChange: (next: BoardListSubmode) => void;
-  onListSortChange: (next: {
-    enabled: boolean;
-    field: ListSortField;
-    direction: "asc" | "desc";
-  }) => void;
-  onShowEpicsChange?: (next: boolean) => void;
-  onShowTasksChange?: (next: boolean) => void;
-  scheduleCounters?: ReadonlyArray<{
-    id: string;
-    name: string;
-    visible: boolean;
-  }>;
-  onToggleScheduleCounter?: (counterId: string) => void;
-}
-
-interface SettingsRowProps {
-  icon: ReactNode;
-  label: string;
-  control: ReactNode;
-}
-
-interface SettingsChoiceProps {
-  label: string;
-  pressed?: boolean;
-  onClick: () => void;
-}
-
-interface SettingsOption<Value extends string> {
-  value: Value;
-  label: string;
-}
-
-interface SettingsSelectProps<Value extends string> {
-  value: Value;
-  disabled: boolean;
-  options: ReadonlyArray<SettingsOption<Value>>;
-  onValueChange: (value: Value) => void;
 }
 
 interface ListFastCreate {

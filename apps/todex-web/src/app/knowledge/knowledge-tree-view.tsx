@@ -51,6 +51,29 @@ export function KnowledgeTreeView({
   trailing?: ReactNode;
   ready?: boolean;
 }) {
+  return (
+    <section className={docsSectionClassName()}>
+      <DocsCanvasHeader
+        crumbs={crumbs}
+        spaceId={spaceId}
+        folderId={folderId}
+        trailing={trailing}
+      />
+      <KnowledgeTree spaceId={spaceId} folderId={folderId} ready={ready} />
+    </section>
+  );
+}
+
+/** The tree itself, without a page header. */
+export function KnowledgeTree({
+  spaceId,
+  folderId = null,
+  ready = true,
+}: {
+  spaceId: string | null;
+  folderId?: string | null;
+  ready?: boolean;
+}) {
   const {
     state: { docs, folders, spaces, search, isLoading },
     actions: { changeTree },
@@ -104,13 +127,7 @@ export function KnowledgeTreeView({
   }
 
   return (
-    <section className={docsSectionClassName()}>
-      <DocsCanvasHeader
-        crumbs={crumbs}
-        spaceId={spaceId}
-        folderId={folderId}
-        trailing={trailing}
-      />
+    <>
       {gate.hold ? (
         <div className="flex-1" />
       ) : gate.showSkeleton ? (
@@ -140,7 +157,7 @@ export function KnowledgeTreeView({
       {dialog ? (
         <TreeItemDialog dialog={dialog} onClose={() => setDialog(null)} />
       ) : null}
-    </section>
+    </>
   );
 }
 

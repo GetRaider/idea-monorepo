@@ -226,7 +226,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - a doc or goal created from a tab belongs to that Space.
 - Tests: `tasks-url.helper.test.ts`: `reads space tabs`, `reads task keys`, `reads epics`; `shell-routes.test.ts`: `names the open space tab`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 3: Counters tab
 

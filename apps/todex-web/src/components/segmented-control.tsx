@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { cn } from "@repo/ui";
 
 export function SegmentedControl<Value extends string>({
@@ -26,6 +27,7 @@ export function SegmentedControl<Value extends string>({
             option.value === value && activeSegmentClassName,
           )}
         >
+          {option.icon}
           {option.label}
         </button>
       ))}
@@ -44,7 +46,7 @@ export const activeSegmentClassName =
 
 interface SegmentedControlProps<Value extends string> {
   label: string;
-  options: { value: Value; label: string }[];
+  options: { value: Value; label: string; icon?: ReactNode }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;

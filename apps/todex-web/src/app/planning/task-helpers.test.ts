@@ -17,6 +17,7 @@ import {
   sameBoardDropIndex,
   isInboxTask,
   openSpaceTaskCount,
+  plannedMinutesToday,
   isOverdueTask,
   statusAfterDoneToggle,
   normalizeDescriptionHtml,
@@ -612,6 +613,30 @@ describe("scheduleChip", () => {
     expect(
       scheduleChip(task({ scheduleSlots: [localSlot(12)] }), now),
     ).toBeNull();
+  });
+});
+
+describe("plannedMinutesToday", () => {
+  it("sums estimates of the Space's open tasks scheduled today", () => {
+    const now = new Date(2026, 8, 10, 15, 0, 0);
+    const today = [slot(new Date(2026, 8, 10, 9).toISOString())];
+    const tomorrow = [slot(new Date(2026, 8, 11, 9).toISOString())];
+    const planned = (overrides: Parameters<typeof task>[0]) =>
+      task({ spaceId: "work", scheduleSlots: today, ...overrides });
+    expect(
+      plannedMinutesToday(
+        [
+          planned({ estimation: 30 }),
+          planned({ estimation: 45, status: TaskStatus.IN_PROGRESS }),
+          planned({ estimation: 60, status: TaskStatus.DONE }),
+          planned({ estimation: 60, status: TaskStatus.CANCELLED }),
+          planned({ estimation: 60, scheduleSlots: tomorrow }),
+          planned({ estimation: 60, spaceId: "home" }),
+        ],
+        "work",
+        now,
+      ),
+    ).toBe(75);
   });
 });
 

@@ -377,6 +377,19 @@ export function dateInputToScheduleIso(
   return combineLocalDateAndTime(yearMonthDay, time);
 }
 
+/** One slot as long as the estimate. */
+export function scheduleSlotsFrom(
+  startAt: string,
+  estimation: number,
+): ScheduleSlotInput[] {
+  return [
+    {
+      startAt,
+      endAt: new Date(Date.parse(startAt) + estimation * 60_000).toISOString(),
+    },
+  ];
+}
+
 export function combineLocalDateAndTime(
   yearMonthDay: string,
   time: string,

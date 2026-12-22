@@ -103,6 +103,7 @@ export function EstimatePicker({
   onCommit,
   onCloseAutoFocus,
   appearance = "chip",
+  triggerClassName,
 }: EstimatePickerProps) {
   const [open, setOpen] = useState(false);
   const valueRef = useRef(value);
@@ -133,6 +134,7 @@ export function EstimatePicker({
           }
           className={cn(
             ESTIMATE_TRIGGER[appearance],
+            triggerClassName,
             appearance !== "inline" &&
               appearance !== "outline" &&
               (value.trim() ? "text-foreground" : "text-muted-foreground"),
@@ -254,6 +256,7 @@ interface EstimatePickerProps {
   onCommit?: (value: string) => void;
   onCloseAutoFocus?: (event: Event) => void;
   appearance?: EstimateAppearance;
+  triggerClassName?: string;
 }
 
 type EstimateAppearance = "chip" | "plain" | "inline" | "outline";

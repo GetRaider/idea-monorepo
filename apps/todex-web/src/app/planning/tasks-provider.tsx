@@ -41,6 +41,7 @@ import {
   projectCompletedTask,
   localDayScheduleQuery,
   nestTasks,
+  scheduleSlotsFrom,
   type NestedTask,
   type TaskCreateDraft,
   newestCachedTask,
@@ -956,16 +957,7 @@ function draftScheduleSlots(
         ? scheduleQuery.scheduleFrom
         : undefined;
   if (!startAt) return {};
-  return {
-    scheduleSlots: [
-      {
-        startAt,
-        endAt: new Date(
-          Date.parse(startAt) + draft.estimation * 60_000,
-        ).toISOString(),
-      },
-    ],
-  };
+  return { scheduleSlots: scheduleSlotsFrom(startAt, draft.estimation) };
 }
 
 function cachedTask(

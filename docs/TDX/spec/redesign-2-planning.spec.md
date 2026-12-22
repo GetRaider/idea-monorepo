@@ -335,7 +335,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - all chips are visible at 1024px without horizontal scrolling.
 - Tests: `create-menu.test.ts`: `sends the chosen schedule as a slot`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 9: Full task page
 

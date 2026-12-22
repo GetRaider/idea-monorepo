@@ -66,6 +66,11 @@ import { useCalendar } from "./calendar-provider";
 import type { SeriesScope } from "./calendar-series-scope";
 import { CalendarTaskPreview } from "./calendar-task-card";
 import { CalendarToolbar } from "./calendar-toolbar";
+import {
+  CALENDAR_VIEWS,
+  calendarViewName,
+  zoomedHourHeight,
+} from "./calendar-view-state";
 import { rescaleOverlay } from "./calendar-rescale-helpers";
 import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
 import "./calendar.css";
@@ -152,6 +157,7 @@ export function CalendarGrid() {
       focusRequest,
       mode,
       dayCount,
+      hourHeight,
       preferencesReady,
       previews,
       rescale,
@@ -159,6 +165,7 @@ export function CalendarGrid() {
     },
     actions: {
       setRange,
+      setHourHeight,
       openEvent,
       openTask,
       openComposer,
@@ -252,8 +259,7 @@ export function CalendarGrid() {
 
   useEffect(() => {
     if (!preferencesReady) return;
-    const view = CALENDAR_VIEW_BY_DAY_COUNT[dayCount];
-    if (!view) return;
+    const view = calendarViewName(dayCount);
     return afterCommit(() => {
       const api = calendarRef.current?.getApi();
       if (!api || api.view.type === view) return;
@@ -283,7 +289,28 @@ export function CalendarGrid() {
     scheduleRepaintTimegridOverlapLayout(rootRef.current, blocks, mode);
   }, [blocks, mode]);
 
-  const dayCountForGrid = dayCount;
+  // The time in the middle of the view stays there: the scroller keeps its centre ratio.
+  const zoomCenterRef = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const scroller = timeScroller(rootRef.current);
+    const center = zoomCenterRef.current;
+    zoomCenterRef.current = null;
+    if (scroller && center !== null) {
+      scroller.scrollTop =
+        center * scroller.scrollHeight - scroller.clientHeight / 2;
+    }
+    return afterCommit(() => calendarRef.current?.getApi().updateSize());
+  }, [hourHeight]);
+
+  function zoom(direction: 1 | -1) {
+    const scroller = timeScroller(rootRef.current);
+    if (scroller) {
+      zoomCenterRef.current =
+        (scroller.scrollTop + scroller.clientHeight / 2) /
+        scroller.scrollHeight;
+    }
+    setHourHeight(zoomedHourHeight(hourHeight, direction));
+  }
 
   function openFullEditor(fields: DraftFields) {
     openComposer({
@@ -606,8 +633,9 @@ export function CalendarGrid() {
       data-draft-kind={draft?.kind}
       data-calendar-mode={mode}
       style={{
-        ["--todex-day-count" as string]: String(dayCountForGrid),
-        ...nowLineSpan(range.from, dayCountForGrid),
+        ["--todex-day-count" as string]: String(dayCount),
+        ["--todex-hour-height" as string]: `${hourHeight}px`,
+        ...nowLineSpan(range.from, dayCount),
       }}
     >
       <CalendarToolbar
@@ -617,6 +645,7 @@ export function CalendarGrid() {
         onNext={() => calendarRef.current?.getApi().next()}
         onToday={() => calendarRef.current?.getApi().gotoDate(new Date())}
         onNew={openNewEvent}
+        onZoom={zoom}
       />
       <div
         ref={gridRef}
@@ -632,9 +661,7 @@ export function CalendarGrid() {
         <FullCalendar
           ref={calendarRef}
           plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
-          initialView={
-            CALENDAR_VIEW_BY_DAY_COUNT[dayCount] ?? "timeGridRollingWeek"
-          }
+          initialView={calendarViewName(dayCount)}
           headerToolbar={false}
           height="100%"
           nowIndicator
@@ -1379,48 +1406,11 @@ function scrollTime(): string {
   return `${String(hour).padStart(2, "0")}:00:00`;
 }
 
-const CALENDAR_VIEW_BY_DAY_COUNT: Record<number, string> = {
-  1: "timeGridDay",
-  2: "timeGridTwoDay",
-  3: "timeGridThreeDay",
-  4: "timeGridFourDay",
-  5: "timeGridFiveDay",
-  6: "timeGridSixDay",
-  7: "timeGridRollingWeek",
-};
-
-const CALENDAR_VIEWS = {
-  timeGridTwoDay: {
-    type: "timeGrid",
-    duration: { days: 2 },
-    dateAlignment: "day",
-  },
-  timeGridThreeDay: {
-    type: "timeGrid",
-    duration: { days: 3 },
-    dateAlignment: "day",
-  },
-  timeGridFourDay: {
-    type: "timeGrid",
-    duration: { days: 4 },
-    dateAlignment: "day",
-  },
-  timeGridFiveDay: {
-    type: "timeGrid",
-    duration: { days: 5 },
-    dateAlignment: "day",
-  },
-  timeGridSixDay: {
-    type: "timeGrid",
-    duration: { days: 6 },
-    dateAlignment: "day",
-  },
-  timeGridRollingWeek: {
-    type: "timeGrid",
-    duration: { days: 7 },
-    dateAlignment: "day",
-  },
-} as const;
+/** The scrolling box around the hours; the all-day row and headers are outside it. */
+function timeScroller(root: HTMLElement | null) {
+  const body = root?.querySelector(".fc-timegrid-body");
+  return body?.closest<HTMLElement>(".fc-scroller") ?? null;
+}
 
 const MENU_GAP = 8;
 const DRAFT_MENU_WIDTH = 352;

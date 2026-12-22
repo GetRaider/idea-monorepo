@@ -20,6 +20,17 @@ export function taskPatch(draft: TaskDraft, saved: TaskDraft): TaskPatch {
   return patch;
 }
 
+/** An open task with no time in the calendar yet. */
+export function isUnscheduledTask(
+  task: Pick<Task, "scheduleSlots" | "status">,
+) {
+  return (
+    task.status !== "done" &&
+    task.status !== "cancelled" &&
+    !task.scheduleSlots.some((slot) => slot.retiredAt == null)
+  );
+}
+
 export interface TaskDraft {
   title: string;
   start: string;

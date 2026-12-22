@@ -17,6 +17,7 @@ import { PlusIcon } from "@components/icons";
 
 import { useCalendar } from "./calendar-provider";
 import { PANEL_ASIDE, PanelHeader, SegmentedTabs } from "./calendar-panel-ui";
+import { isUnscheduledTask } from "./calendar-task-helpers";
 import {
   formatEstimate,
   TaskLine,
@@ -42,13 +43,7 @@ export function CalendarSchedulePanel() {
     : templates;
   const matchedTasks = tasks.filter((task) => {
     if (task.spaceId !== activeSpaceId) return false;
-    if (
-      task.scheduleSlots.some((slot) => slot.retiredAt == null) ||
-      task.status === "done" ||
-      task.status === "cancelled"
-    ) {
-      return false;
-    }
+    if (!isUnscheduledTask(task)) return false;
     if (!needle) return true;
     return `${task.taskKey} ${task.summary}`.toLowerCase().includes(needle);
   });

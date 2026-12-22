@@ -37,6 +37,15 @@ import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import { startGooglePulling } from "./google-pull-poller";
+import {
+  DEFAULT_VIEW_STATE,
+  readViewState,
+  viewStateEntries,
+  withDayCount,
+  withMode,
+  type CalendarViewState,
+  type HourHeight,
+} from "./calendar-view-state";
 import { repeatCandidates } from "./calendar-task-events";
 import type { DeleteTaskScope } from "../planning/delete-task-dialog";
 import {
@@ -66,8 +75,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [range, setRange] = useState(initialRange);
   const [visibility, setVisibility] =
     useState<CalendarVisibility>(DEFAULT_VISIBILITY);
-  const [mode, setModeState] = useState<CalendarMode>("planned");
-  const [dayCount, setDayCountState] = useState(7);
+  const [viewState, setViewState] = useState(DEFAULT_VIEW_STATE);
+  const { mode } = viewState;
   const [preferencesReady, setPreferencesReady] = useState(false);
   const [focusRequest, setFocusRequest] = useState<CalendarFocusRequest | null>(
     null,
@@ -132,7 +141,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     queryFn: () => todexClient.spaces.list(),
   });
   const scheduleQuery = useQuery({
-    queryKey: ["tasks", "schedule", range.from, range.to],
+    // Not "schedule": the sidebar caches a plain task list under that key for the same day.
+    queryKey: ["tasks", "calendar-range", range.from, range.to],
     queryFn: () =>
       todexClient.tasks.list({
         scheduleFrom: range.from,
@@ -184,19 +194,16 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const storedMode = readStorage(MODE_KEY);
-    const storedCount = Number(readStorage(DAY_KEY));
-    if (
-      storedMode === "planned" ||
-      storedMode === "actual" ||
-      storedMode === "both"
-    ) {
-      setModeState(storedMode);
-    }
-    if (Number.isInteger(storedCount) && storedCount >= 1 && storedCount <= 7) {
-      setDayCountState(storedCount);
-    }
+    setViewState(readViewState(readStorage));
     setPreferencesReady(true);
+  }, []);
+
+  const changeViewState = useCallback((next: CalendarViewState) => {
+    setViewState(next);
+    for (const [key, value] of viewStateEntries(next)) {
+      if (value === null) removeStorage(key);
+      else writeStorage(key, value);
+    }
   }, []);
 
   const selectedEvent =
@@ -588,7 +595,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         visibility,
         mode,
         // A rescale preview is read in the day view; the saved count is kept.
-        dayCount: visibleDayCount(mode, dayCount, rescale !== null),
+        dayCount: rescale ? 1 : viewState.dayCount,
+        customDayCount: viewState.customDayCount,
+        hourHeight: viewState.hourHeight,
         preferencesReady,
         focusRequest,
         scheduleOpen,
@@ -619,24 +628,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         setVisibility: (patch) => {
           setVisibility((current) => ({ ...current, ...patch }));
         },
-        setMode: (next) => {
-          setModeState((current) => {
-            if (next === "both" && current !== "both" && dayCount > 2) {
-              writeStorage(BEFORE_KEY, String(dayCount));
-            }
-            if (current === "both" && next !== "both") {
-              removeStorage(BEFORE_KEY);
-            }
-            writeStorage(MODE_KEY, next);
-            return next;
-          });
-        },
-        setDayCount: (count) => {
-          if (mode === "both" && count > 2) return;
-          if (mode === "both") removeStorage(BEFORE_KEY);
-          writeStorage(DAY_KEY, String(count));
-          setDayCountState(count);
-        },
+        setMode: (next) => changeViewState(withMode(viewState, next)),
+        setDayCount: (count) => changeViewState(withDayCount(viewState, count)),
+        setHourHeight: (hourHeight) =>
+          changeViewState({ ...viewState, hourHeight }),
         focusDay: (day) => {
           setFocusRequest({ date: day.toISOString(), id: Date.now() });
         },
@@ -760,7 +755,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       boardsQuery.data,
       visibility,
       mode,
-      dayCount,
+      viewState,
+      changeViewState,
       preferencesReady,
       focusRequest,
       scheduleOpen,
@@ -835,10 +831,6 @@ const DEFAULT_VISIBILITY: CalendarVisibility = {
   tasks: true,
 };
 
-const MODE_KEY = "todex.calendar.mode";
-const DAY_KEY = "todex.calendar.dayCount";
-const BEFORE_KEY = "todex.calendar.dayCountBeforeBoth";
-
 function readStorage(key: string) {
   try {
     return localStorage.getItem(key);
@@ -904,6 +896,9 @@ interface CalendarContextValue {
     visibility: CalendarVisibility;
     mode: CalendarMode;
     dayCount: number;
+    /** What the [n] days field holds while Day or Week is shown. */
+    customDayCount: number;
+    hourHeight: HourHeight;
     preferencesReady: boolean;
     focusRequest: CalendarFocusRequest | null;
     scheduleOpen: boolean;
@@ -929,6 +924,7 @@ interface CalendarContextValue {
     setVisibility: (patch: Partial<CalendarVisibility>) => void;
     setMode: (mode: CalendarMode) => void;
     setDayCount: (count: number) => void;
+    setHourHeight: (hourHeight: HourHeight) => void;
     focusDay: (day: Date) => void;
     setScheduleOpen: (open: boolean) => void;
     setTimeOpen: (open: boolean) => void;
@@ -1025,15 +1021,6 @@ type RescaleTarget = {
   startMinute?: number;
   endMinute?: number;
 };
-
-function visibleDayCount(
-  mode: CalendarMode,
-  dayCount: number,
-  previewing: boolean,
-) {
-  if (previewing) return 1;
-  return mode === "both" ? Math.min(dayCount, 2) : dayCount;
-}
 
 export interface CalendarTaskCreate {
   spaceId: string;

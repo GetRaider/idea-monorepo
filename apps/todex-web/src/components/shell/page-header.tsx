@@ -4,6 +4,7 @@ import { cn } from "@repo/ui";
 /** 20px above the title row comes from `pageCanvasClassName`; 16px between rows; 24px before content. */
 export function PageHeader({
   title,
+  titleAside,
   actions,
   children,
   className,
@@ -11,7 +12,14 @@ export function PageHeader({
   return (
     <header className={cn("mb-6 flex shrink-0 flex-col gap-4", className)}>
       <div className="flex min-w-0 items-center justify-between gap-3">
-        <h1 className={pageTitleClassName}>{title}</h1>
+        {titleAside ? (
+          <div className="flex min-w-0 items-center gap-1">
+            <h1 className={pageTitleClassName}>{title}</h1>
+            <div className="-my-[5px] shrink-0">{titleAside}</div>
+          </div>
+        ) : (
+          <h1 className={pageTitleClassName}>{title}</h1>
+        )}
         {actions ? (
           <div className="-my-[5px] flex shrink-0 items-center gap-2">
             {actions}
@@ -30,6 +38,8 @@ export const pageTitleClassName =
 
 interface PageHeaderProps {
   title: ReactNode;
+  /** Sits right after the title, outside the heading. */
+  titleAside?: ReactNode;
   actions?: ReactNode;
   children?: ReactNode;
   className?: string;

@@ -1,38 +1,36 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
-import {
-  Checkbox,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  cn,
-} from "@repo/ui";
+import { ZoomIn, ZoomOut } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
 
-import {
-  ChevronIcon,
-  ClockIcon,
-  LayersIcon,
-  PanelRightIcon,
-  SettingsIcon,
-  SlidersIcon,
-} from "@components/icons";
+import { ChevronIcon, ClockIcon, PanelRightIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
-import { SegmentedControl } from "@components/segmented-control";
-import { pageTitleClassName } from "@components/shell";
+import {
+  SegmentedControl,
+  activeSegmentClassName,
+  segmentClassName,
+  segmentedGroupClassName,
+} from "@components/segmented-control";
+import { PageHeader } from "@components/shell";
 
-import { CalendarDayBounds } from "./calendar-day-bounds";
-import { useElementWidth } from "./calendar-resize";
+import { UndoRescaleButton } from "./calendar-day-bounds";
+import { CalendarFilterMenu } from "./calendar-filter-menu";
+import { CalendarOptionsMenu } from "./calendar-options-menu";
 import { useCalendar } from "./calendar-provider";
-
-const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
-const DAY_OPTIONS = [1, 2, 3, 4, 5, 6, 7] as const;
-const MODES = [
-  { id: "planned", label: "Planned" },
-  { id: "actual", label: "Actual" },
-  { id: "both", label: "Both" },
-] as const;
+import { useElementWidth } from "./calendar-resize";
+import { isUnscheduledTask } from "./calendar-task-helpers";
+import {
+  toolbarButtonClassName,
+  toolbarIconButtonClassName,
+  toolbarLabelClassName,
+} from "./calendar-toolbar-button";
+import {
+  DEFAULT_HOUR_HEIGHT,
+  HOUR_HEIGHTS,
+  MAX_BOTH_DAY_COUNT,
+  WEEK_DAY_COUNT,
+} from "./calendar-view-state";
 
 export function CalendarToolbar({
   rangeFrom,
@@ -41,182 +39,72 @@ export function CalendarToolbar({
   onToday,
   onNext,
   onNew,
-}: {
-  rangeFrom: string;
-  rangeTo: string;
-  onPrevious: () => void;
-  onToday: () => void;
-  onNext: () => void;
-  onNew: () => void;
-}) {
+  onZoom,
+}: CalendarToolbarProps) {
   const {
-    state: { visibility, scheduleOpen, timeOpen, mode, dayCount },
-    actions: {
-      focusDay,
-      setVisibility,
-      setScheduleOpen,
-      setTimeOpen,
-      setMode,
-      setDayCount,
-    },
+    state: { tasks, scheduleOpen, timeOpen, mode },
+    actions: { setScheduleOpen, setTimeOpen, setMode },
   } = useCalendar();
-  const [dateOpen, setDateOpen] = useState(false);
-  const [filtersOpen, setFiltersOpen] = useState(false);
-  const [viewOpen, setViewOpen] = useState(false);
-  const anchor = new Date(rangeFrom);
-  const [pickerMonth, setPickerMonth] = useState(() => monthStart(anchor));
-
   const toolbar = useElementWidth<HTMLDivElement>();
+  const unscheduledCount = tasks.filter(isUnscheduledTask).length;
 
   return (
-    <div
-      ref={toolbar.ref}
-      className="todex-cal-toolbar flex min-w-0 items-center gap-2 overflow-hidden px-4 pb-4 pt-5 xl:px-8"
-      data-compact={toolbar.width > 0 && toolbar.width < 1080 ? "" : undefined}
-      data-tight={toolbar.width > 0 && toolbar.width < 840 ? "" : undefined}
+    <PageHeader
+      title="Calendar"
+      className="mb-5 px-4 pt-5 xl:px-8"
+      titleAside={<RangePicker rangeFrom={rangeFrom} rangeTo={rangeTo} />}
+      actions={
+        <>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Previous"
+              className={cn(toolbarButtonClassName, toolbarIconButtonClassName)}
+              onClick={onPrevious}
+            >
+              <ChevronIcon size={14} className="rotate-180" />
+            </button>
+            <button
+              type="button"
+              className={toolbarButtonClassName}
+              onClick={onToday}
+            >
+              Today
+            </button>
+            <button
+              type="button"
+              aria-label="Next"
+              className={cn(toolbarButtonClassName, toolbarIconButtonClassName)}
+              onClick={onNext}
+            >
+              <ChevronIcon size={14} />
+            </button>
+          </div>
+          <NewButton onClick={onNew} />
+        </>
+      }
     >
-      <h1 className={cn(pageTitleClassName, "mr-1 shrink-0")}>Calendar</h1>
-      <TodayMark onClick={onToday} />
-      <Popover
-        open={dateOpen}
-        onOpenChange={(open) => {
-          setDateOpen(open);
-          if (open) setPickerMonth(monthStart(new Date(rangeFrom)));
-        }}
+      <div
+        ref={toolbar.ref}
+        className="group/toolbar flex min-w-0 flex-wrap items-center gap-2"
+        data-compact={
+          toolbar.width > 0 && toolbar.width < COMPACT_WIDTH ? "" : undefined
+        }
       >
-        <PopoverTrigger asChild>
-          <button
-            type="button"
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-2 text-sm font-medium hover:bg-accent"
-          >
-            {rangeTitle(rangeFrom, rangeTo)}
-            <ChevronIcon
-              size={14}
-              className={cn(
-                "text-muted-foreground transition-transform",
-                dateOpen && "rotate-90",
-              )}
-            />
-          </button>
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-64 p-2">
-          <MiniMonth
-            month={pickerMonth}
-            selected={anchor}
-            onMonth={setPickerMonth}
-            onSelect={(day) => {
-              focusDay(day);
-              setDateOpen(false);
-            }}
-          />
-        </PopoverContent>
-      </Popover>
-      <div className="flex shrink-0 items-center gap-1">
-        <ToolbarButton label="Previous" onClick={onPrevious}>
-          <ChevronIcon size={14} className="rotate-180" />
-        </ToolbarButton>
-        <ToolbarButton label="Today" onClick={onToday}>
-          Today
-        </ToolbarButton>
-        <ToolbarButton label="Next" onClick={onNext}>
-          <ChevronIcon size={14} />
-        </ToolbarButton>
-      </div>
-
-      <div className="ml-auto flex shrink-0 items-center gap-1.5">
-        <Popover open={viewOpen} onOpenChange={setViewOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label="View"
-              title="View"
-              className="inline-flex h-8 items-center gap-1 rounded-lg border border-border bg-surface px-2.5 text-sm"
-            >
-              <LayersIcon size={14} />
-              <span className="todex-cal-label">
-                {MODES.find((option) => option.id === mode)?.label} ·{" "}
-              </span>
-              {dayCount}d
-              <ChevronIcon size={14} className="text-muted-foreground" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-48 p-2">
-            <p className="px-1 pb-1 text-xs text-muted-foreground">Show</p>
-            <SegmentedControl
-              label="Show"
-              className="mb-2 flex w-full"
-              value={mode}
-              onChange={setMode}
-              options={MODES.map((option) => ({
-                value: option.id,
-                label: option.label,
-              }))}
-            />
-            <p className="px-1 pb-1 text-xs text-muted-foreground">Days</p>
-            <div className="grid grid-cols-7 gap-0.5">
-              {DAY_OPTIONS.map((count) => {
-                const disabled = mode === "both" && count > 2;
-                return (
-                  <button
-                    key={count}
-                    type="button"
-                    disabled={disabled}
-                    aria-pressed={count === dayCount}
-                    aria-label={`${count} ${count === 1 ? "day" : "days"}`}
-                    className={cn(
-                      "h-7 rounded-md text-xs tabular-nums",
-                      count === dayCount ? "bg-accent" : "hover:bg-accent",
-                      disabled && "cursor-not-allowed text-muted-foreground/50",
-                    )}
-                    onClick={() => setDayCount(count)}
-                  >
-                    {count}
-                  </button>
-                );
-              })}
-            </div>
-          </PopoverContent>
-        </Popover>
-        <Popover open={filtersOpen} onOpenChange={setFiltersOpen}>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              disabled={mode === "actual"}
-              aria-label="Filters"
-              title="Filters"
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-sm disabled:cursor-not-allowed disabled:opacity-50"
-              aria-expanded={filtersOpen}
-            >
-              <SlidersIcon size={14} />
-              <span className="todex-cal-label">Filters</span>
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-44 p-2">
-            <ul className="flex flex-col gap-1">
-              <FilterRow
-                id="filter-events"
-                label="Events"
-                checked={visibility.events}
-                onCheckedChange={(checked) =>
-                  setVisibility({ events: checked })
-                }
-              />
-              <FilterRow
-                id="filter-tasks"
-                label="Tasks"
-                checked={visibility.tasks}
-                onCheckedChange={(checked) => setVisibility({ tasks: checked })}
-              />
-            </ul>
-          </PopoverContent>
-        </Popover>
-        <div
-          role="group"
-          aria-label="Side panel"
-          className="inline-flex h-8 overflow-hidden rounded-lg border border-border"
-        >
+        <DayCountControl />
+        <SegmentedControl
+          label="Show"
+          value={mode}
+          onChange={setMode}
+          options={MODE_OPTIONS}
+        />
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <ZoomControl onZoom={onZoom} />
+          <UndoRescaleButton />
+          <CalendarFilterMenu />
           <PanelToggle
-            label="Backlog"
+            label="To schedule"
+            count={unscheduledCount}
             pressed={scheduleOpen}
             onClick={() => setScheduleOpen(!scheduleOpen)}
           >
@@ -229,136 +117,212 @@ export function CalendarToolbar({
           >
             <ClockIcon size={14} />
           </PanelToggle>
+          <CalendarOptionsMenu />
         </div>
-        <CalendarDayBounds />
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              aria-label="Calendar settings"
-              title="Calendar settings"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface"
-            >
-              <SettingsIcon size={14} />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-48 p-1">
-            <Link
-              href="/planning/calendar/distribution"
-              className="flex h-8 items-center gap-2 rounded-md px-2 text-sm hover:bg-accent"
-            >
-              <SlidersIcon size={14} />
-              Time distribution
-            </Link>
-          </PopoverContent>
-        </Popover>
-        <NewButton onClick={onNew} />
       </div>
+    </PageHeader>
+  );
+}
+
+function RangePicker({ rangeFrom, rangeTo }: RangePickerProps) {
+  const {
+    actions: { focusDay },
+  } = useCalendar();
+  const [open, setOpen] = useState(false);
+  const anchor = new Date(rangeFrom);
+  const [month, setMonth] = useState(() => monthStart(anchor));
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next) setMonth(monthStart(anchor));
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          title="Pick a date"
+          className="inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 text-sm text-[#8d8d93] outline-none hover:bg-white/[0.03] hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/30"
+        >
+          {rangeTitle(rangeFrom, rangeTo)}
+          <ChevronIcon size={12} className="rotate-90" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-64 p-2">
+        <MiniMonth
+          month={month}
+          selected={anchor}
+          onMonth={setMonth}
+          onSelect={(day) => {
+            focusDay(day);
+            setOpen(false);
+          }}
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** Day / [n] days / Week. The field takes any count and the provider clamps it. */
+function DayCountControl() {
+  const {
+    state: { mode, dayCount, customDayCount },
+    actions: { setDayCount },
+  } = useCalendar();
+  const both = mode === "both";
+  const fieldCount = both
+    ? Math.min(customDayCount, MAX_BOTH_DAY_COUNT)
+    : customDayCount;
+  const custom = dayCount !== 1 && dayCount !== WEEK_DAY_COUNT;
+
+  function commit(text: string) {
+    const count = Number.parseInt(text, 10);
+    if (!Number.isNaN(count)) setDayCount(count);
+  }
+
+  return (
+    <div role="group" aria-label="Days" className={segmentedGroupClassName}>
+      <button
+        type="button"
+        aria-pressed={dayCount === 1}
+        className={cn(
+          segmentClassName,
+          dayCount === 1 && activeSegmentClassName,
+        )}
+        onClick={() => setDayCount(1)}
+      >
+        Day
+      </button>
+      <div
+        className={cn(
+          segmentClassName,
+          "gap-0 pr-0",
+          custom && activeSegmentClassName,
+        )}
+      >
+        <input
+          key={fieldCount}
+          defaultValue={fieldCount}
+          inputMode="numeric"
+          maxLength={2}
+          aria-label="Number of days"
+          title={
+            both
+              ? "Planned and Actual together show up to 2 days"
+              : "Type how many days to show, up to 14"
+          }
+          className="h-5 w-[22px] rounded-[5px] border border-[#2c2c31] bg-[#0b0b0d] p-0 text-center tabular-nums outline-none focus:border-[#76767d]"
+          onFocus={(event) => event.currentTarget.select()}
+          onKeyDown={(event) => {
+            const input = event.currentTarget;
+            if (event.key === "Enter") {
+              commit(input.value);
+              input.value = String(fieldCount);
+              input.blur();
+            }
+            if (event.key === "Escape") {
+              input.value = String(fieldCount);
+              input.blur();
+            }
+          }}
+          onBlur={(event) => {
+            const input = event.currentTarget;
+            if (input.value === String(fieldCount)) return;
+            commit(input.value);
+            input.value = String(fieldCount);
+          }}
+        />
+        <button
+          type="button"
+          aria-pressed={custom}
+          aria-label={`${fieldCount} days`}
+          className="h-full rounded-r-[7px] pl-[5px] pr-[11px] outline-none focus-visible:ring-2 focus-visible:ring-white/30"
+          onClick={() => setDayCount(fieldCount)}
+        >
+          days
+        </button>
+      </div>
+      <button
+        type="button"
+        disabled={both}
+        aria-pressed={dayCount === WEEK_DAY_COUNT}
+        className={cn(
+          segmentClassName,
+          dayCount === WEEK_DAY_COUNT && activeSegmentClassName,
+        )}
+        onClick={() => setDayCount(WEEK_DAY_COUNT)}
+      >
+        Week
+      </button>
     </div>
   );
 }
 
-/** One half of the Schedule | Time switch; the label hides below 1280px. */
+function ZoomControl({ onZoom }: ZoomControlProps) {
+  const {
+    state: { hourHeight },
+  } = useCalendar();
+  return (
+    <div
+      role="group"
+      aria-label="Zoom"
+      className="inline-flex h-8 shrink-0 items-center rounded-[9px] border border-[#232327] bg-[#121214] px-[3px]"
+    >
+      <button
+        type="button"
+        aria-label="Zoom out"
+        title="Zoom out"
+        disabled={hourHeight === HOUR_HEIGHTS[0]}
+        className={zoomButtonClassName}
+        onClick={() => onZoom(-1)}
+      >
+        <ZoomOut size={15} strokeWidth={1.5} aria-hidden />
+      </button>
+      <span
+        aria-live="polite"
+        className="min-w-[38px] text-center text-xs tabular-nums text-[#8d8d93]"
+      >
+        {Math.round((hourHeight / DEFAULT_HOUR_HEIGHT) * 100)}%
+      </span>
+      <button
+        type="button"
+        aria-label="Zoom in"
+        title="Zoom in"
+        disabled={hourHeight === HOUR_HEIGHTS.at(-1)}
+        className={zoomButtonClassName}
+        onClick={() => onZoom(1)}
+      >
+        <ZoomIn size={15} strokeWidth={1.5} aria-hidden />
+      </button>
+    </div>
+  );
+}
+
 function PanelToggle({
   label,
+  count = 0,
   pressed,
   onClick,
   children,
-}: {
-  label: string;
-  pressed: boolean;
-  onClick: () => void;
-  children: ReactNode;
-}) {
+}: PanelToggleProps) {
   return (
     <button
       type="button"
       aria-pressed={pressed}
-      aria-label={label}
+      aria-label={count > 0 ? `${label}, ${count}` : label}
       title={label}
-      className={cn(
-        "inline-flex items-center gap-1.5 px-2.5 text-sm",
-        pressed
-          ? "bg-accent text-foreground"
-          : "bg-surface text-muted-foreground",
-      )}
+      className={toolbarButtonClassName}
       onClick={onClick}
     >
       {children}
-      <span className="todex-cal-label">{label}</span>
+      <span className={toolbarLabelClassName}>{label}</span>
+      {count > 0 ? (
+        <span className="text-[11.5px] tabular-nums text-[#8d8d93]">
+          {count}
+        </span>
+      ) : null}
     </button>
-  );
-}
-
-function TodayMark({ onClick }: { onClick: () => void }) {
-  const today = new Date();
-  const month = today
-    .toLocaleDateString(undefined, { month: "short" })
-    .toUpperCase();
-  return (
-    <button
-      type="button"
-      className="inline-flex h-8 w-8 flex-col items-center justify-center rounded-lg border border-border bg-surface leading-none"
-      aria-label="Today"
-      onClick={onClick}
-    >
-      <span className="text-[8px] font-semibold tracking-wide text-muted-foreground">
-        {month}
-      </span>
-      <span className="text-sm font-semibold tabular-nums">
-        {today.getDate()}
-      </span>
-    </button>
-  );
-}
-
-function ToolbarButton({
-  label,
-  children,
-  onClick,
-}: {
-  label: string;
-  children: ReactNode;
-  onClick: () => void;
-}) {
-  const iconOnly = label !== "Today";
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className={cn(
-        "inline-flex h-8 items-center justify-center rounded-lg border border-border bg-surface text-sm",
-        iconOnly ? "w-8" : "px-2.5",
-      )}
-      onClick={onClick}
-    >
-      {children}
-    </button>
-  );
-}
-
-function FilterRow({
-  id,
-  label,
-  checked,
-  onCheckedChange,
-}: {
-  id: string;
-  label: string;
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  return (
-    <li className="flex items-center gap-2 rounded-md px-1 py-1">
-      <Checkbox
-        id={id}
-        checked={checked}
-        onCheckedChange={(value) => onCheckedChange(value === true)}
-      />
-      <label htmlFor={id} className="text-sm">
-        {label}
-      </label>
-    </li>
   );
 }
 
@@ -438,19 +402,27 @@ function MiniMonth({
   );
 }
 
+/** "Tuesday, 22 December", "22 – 24 December" or "30 Dec – 2 Jan 2027"; the year only when it is not this one. */
 function rangeTitle(from: string, to: string) {
   const start = new Date(from);
   const end = new Date(to);
   end.setDate(end.getDate() - 1);
-  const startLabel = start.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-  const endLabel = end.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-  });
-  return `${startLabel} – ${endLabel}, ${end.getFullYear()}`;
+  const year =
+    end.getFullYear() === new Date().getFullYear()
+      ? ""
+      : ` ${end.getFullYear()}`;
+  if (sameDay(start, end)) {
+    const weekday = start.toLocaleDateString("en-GB", { weekday: "long" });
+    return `${weekday}, ${dayAndMonth(start, "long")}${year}`;
+  }
+  if (start.getMonth() === end.getMonth()) {
+    return `${start.getDate()} – ${dayAndMonth(end, "long")}${year}`;
+  }
+  return `${dayAndMonth(start, "short")} – ${dayAndMonth(end, "short")}${year}`;
+}
+
+function dayAndMonth(date: Date, month: "short" | "long") {
+  return date.toLocaleDateString("en-GB", { day: "numeric", month });
 }
 
 function monthStart(date: Date) {
@@ -496,4 +468,45 @@ function monthGrid(visibleMonth: Date) {
     rows.push(week);
   }
   return rows;
+}
+
+const WEEK_LETTERS = ["M", "T", "W", "T", "F", "S", "S"] as const;
+
+const MODE_OPTIONS = [
+  { value: "planned" as const, label: "Planned" },
+  { value: "actual" as const, label: "Actual" },
+  { value: "both" as const, label: "Both" },
+];
+
+/** Labels stop fitting on one row below this toolbar width, whatever the window size. */
+const COMPACT_WIDTH = 900;
+
+const zoomButtonClassName =
+  "grid h-[26px] w-[26px] place-items-center rounded-[7px] text-[#a5a5ab] outline-none hover:bg-[#1f1f23] hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/30 disabled:pointer-events-none disabled:opacity-35";
+
+interface CalendarToolbarProps {
+  rangeFrom: string;
+  rangeTo: string;
+  onPrevious: () => void;
+  onToday: () => void;
+  onNext: () => void;
+  onNew: () => void;
+  onZoom: (direction: 1 | -1) => void;
+}
+
+interface RangePickerProps {
+  rangeFrom: string;
+  rangeTo: string;
+}
+
+interface ZoomControlProps {
+  onZoom: (direction: 1 | -1) => void;
+}
+
+interface PanelToggleProps {
+  label: string;
+  count?: number;
+  pressed: boolean;
+  onClick: () => void;
+  children: ReactNode;
 }

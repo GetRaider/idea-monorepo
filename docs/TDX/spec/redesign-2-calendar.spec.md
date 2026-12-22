@@ -186,7 +186,7 @@ Existing contracts reused as they are:
   - a reload restores days, mode and zoom; a stored count of 7 is kept.
 - Tests: `calendar-view-state.test.ts`: `clamps day count`, `caps both mode at two days`, `restores the count after both`, `ignores invalid stored values`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check at 1440, 1280 and 1024px.
-- Status: todo
+- Status: done
 
 ### Slice 2: v9 grid, blocks and all-day row
 

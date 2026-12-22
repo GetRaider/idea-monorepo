@@ -113,8 +113,14 @@
   margin-right: 0;
 }
 
-.todex-calendar .fc-timegrid-slot {
+/* Two 30-minute rows per hour. The filler text would hold small rows open. */
+.todex-calendar .fc .fc-timegrid-slot {
+  height: calc(var(--todex-hour-height) / 2);
   border-color: transparent;
+}
+
+.todex-calendar .fc .fc-timegrid-slot:empty::before {
+  content: none;
 }
 
 .todex-calendar .fc-timegrid-slot-lane.fc-timegrid-slot-minor,
@@ -424,12 +430,6 @@
 
 .todex-calendar .fc-event.todex-cal-buffer .fc-event-main {
   visibility: hidden;
-}
-
-/* The toolbar sizes by its own width: the side panel can make it narrow on any screen. */
-.todex-cal-toolbar[data-compact] .todex-cal-label,
-.todex-cal-toolbar[data-tight] .todex-cal-tight-label {
-  display: none;
 }
 
 /* Scrollbar column: no extra line at the grid's right edge. */

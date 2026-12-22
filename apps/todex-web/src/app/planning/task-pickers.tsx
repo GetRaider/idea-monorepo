@@ -17,6 +17,14 @@ import { useBesideCard } from "../calendar/beside-card";
 
 const ESTIMATE_PRESETS = ["15m", "30m", "1h", "2h", "4h", "1d"] as const;
 
+const ESTIMATE_TRIGGER: Record<EstimateAppearance, string> = {
+  chip: "inline-flex items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs hover:text-foreground",
+  plain:
+    "inline-flex h-8 items-center bg-transparent text-sm hover:text-foreground",
+  inline:
+    "inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-[7px] text-xs tabular-nums text-muted-foreground hover:bg-[#1b1b1e] hover:text-foreground hover:ring-1 hover:ring-[#3a3a40]",
+};
+
 export function DatePicker({
   emptyLabel,
   value,
@@ -115,14 +123,18 @@ export function EstimatePicker({
       <PopoverTrigger asChild>
         <button
           type="button"
+          aria-label={
+            appearance === "inline"
+              ? `Estimate: ${value.trim() || "none"}`
+              : undefined
+          }
           className={cn(
-            appearance === "chip"
-              ? "inline-flex items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs hover:text-foreground"
-              : "inline-flex h-8 items-center bg-transparent text-sm hover:text-foreground",
-            value.trim() ? "text-foreground" : "text-muted-foreground",
+            ESTIMATE_TRIGGER[appearance],
+            appearance !== "inline" &&
+              (value.trim() ? "text-foreground" : "text-muted-foreground"),
           )}
         >
-          {appearance === "chip" ? <ClockIcon size={12} /> : null}
+          {appearance === "plain" ? null : <ClockIcon size={12} />}
           {value.trim() || "Estimation"}
         </button>
       </PopoverTrigger>
@@ -232,5 +244,7 @@ interface EstimatePickerProps {
   value: string;
   onChange: (value: string) => void;
   onCommit?: (value: string) => void;
-  appearance?: "chip" | "plain";
+  appearance?: EstimateAppearance;
 }
+
+type EstimateAppearance = "chip" | "plain" | "inline";

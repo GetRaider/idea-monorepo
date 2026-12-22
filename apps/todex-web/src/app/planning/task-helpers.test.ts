@@ -3,6 +3,8 @@ import { TaskPriority, TaskStatus } from "@repo/api/todex";
 
 import {
   newestCachedTask,
+  dueChip,
+  scheduleChip,
   acceptanceCriteriaAreMet,
   taskChecklistProgress,
   taskProgressPercent,
@@ -566,13 +568,62 @@ function task(overrides: Partial<NestedTask>): NestedTask {
   };
 }
 
+describe("dueChip", () => {
+  const now = new Date(2026, 8, 10, 15, 0, 0);
+  const dueIn = (
+    days: number,
+    status: NestedTask["status"] = TaskStatus.TODO,
+  ) =>
+    dueChip(
+      task({ status, dueDate: new Date(2026, 8, 10 + days).toISOString() }),
+      now,
+    );
+
+  it("labels overdue and near due dates", () => {
+    expect(dueIn(-2)).toEqual({ label: "Overdue 2d", urgent: true });
+    expect(dueIn(0)).toEqual({ label: "Due today", urgent: true });
+    expect(dueIn(1)).toEqual({ label: "Due tomorrow", urgent: true });
+    expect(dueIn(3)).toEqual({ label: "Due in 3 days", urgent: false });
+  });
+
+  it("hides the due chip after three days", () => {
+    expect(dueIn(4)).toBeNull();
+    expect(dueChip(task({ dueDate: null }), now)).toBeNull();
+  });
+
+  it("hides the due chip on closed tasks", () => {
+    expect(dueIn(-2, TaskStatus.DONE)).toBeNull();
+    expect(dueIn(0, TaskStatus.CANCELLED)).toBeNull();
+  });
+});
+
+describe("scheduleChip", () => {
+  const now = new Date(2026, 8, 10, 15, 0, 0);
+  const localSlot = (day: number) =>
+    slot(new Date(2026, 8, day, 9).toISOString());
+
+  it("names only today and tomorrow, past slots included", () => {
+    expect(
+      scheduleChip(task({ scheduleSlots: [localSlot(8), localSlot(10)] }), now),
+    ).toBe("Today");
+    expect(scheduleChip(task({ scheduleSlots: [localSlot(11)] }), now)).toBe(
+      "Tomorrow",
+    );
+    expect(
+      scheduleChip(task({ scheduleSlots: [localSlot(12)] }), now),
+    ).toBeNull();
+  });
+});
+
 describe("newestCachedTask", () => {
   it("takes the highest version across cached lists, ignoring stale ones", () => {
     const stale = [{ id: "t", version: 3 }];
     const fresh = [{ id: "t", version: 7 }];
     expect(
-      newestCachedTask([stale, undefined, fresh, [{ id: "x", version: 9 }]], "t")
-        ?.version,
+      newestCachedTask(
+        [stale, undefined, fresh, [{ id: "x", version: 9 }]],
+        "t",
+      )?.version,
     ).toBe(7);
   });
 });

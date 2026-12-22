@@ -37,12 +37,26 @@ export function applyTaskSelection(
   return { selectedIds: new Set([input.taskId]), anchorId: input.taskId };
 }
 
+/** A plain click opens the task and leaves the bulk selection alone. */
+export function applyTaskClick(
+  input: TaskSelectionInput,
+): TaskSelectionResult & { opens: boolean } {
+  if (input.shift || input.toggle) {
+    return { ...applyTaskSelection(input), opens: false };
+  }
+  return {
+    selectedIds: input.selectedIds,
+    anchorId: input.taskId,
+    opens: true,
+  };
+}
+
 export function selectionForContextTarget(
   selectedIds: ReadonlySet<string>,
   taskId: string,
 ): ReadonlySet<string> {
   if (selectedIds.has(taskId)) return selectedIds;
-  return new Set([taskId]);
+  return new Set();
 }
 
 export function orderedTaskIds(surface: Element | null): string[] {

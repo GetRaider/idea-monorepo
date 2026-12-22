@@ -11,14 +11,9 @@ import { ChevronIcon, ClockIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import type { BoardDropData } from "./task-board-dnd";
-import {
-  DraggableTask,
-  InlineTitle,
-  PriorityMenu,
-  StatusMenu,
-} from "./task-board.ui";
+import { InlineTitle, PriorityMenu, StatusMenu } from "./task-board.ui";
+import { TaskCard } from "./task-card";
 import { TaskComposer } from "./task-composer";
-import { TaskContextMenu } from "./task-context-menu";
 import { statusAfterDoneToggle, type EpicColumn } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
@@ -163,7 +158,7 @@ function EpicRow({
             onPointerDown={(event) => event.stopPropagation()}
           >
             {row.tasks.map((task) => (
-              <EpicTaskCard key={task.id} task={task} />
+              <TaskCard key={task.id} node={task} showStatus />
             ))}
             <TaskComposer
               open={adding}
@@ -191,14 +186,12 @@ function EpicRow({
 
 export function EpicTaskCard({
   task,
-  draggable = true,
   onOpen,
   onToggleDone,
   onRename,
   onPriority,
 }: {
   task: Task;
-  draggable?: boolean;
   onOpen?: () => void;
   onToggleDone?: () => void;
   onRename?: (summary: string) => void;
@@ -208,7 +201,7 @@ export function EpicTaskCard({
     actions: { setSelectedTaskId, updateTask, updateTaskStatus },
   } = useTasks();
   const estimate = formatEstimation(task.estimation);
-  const card = (
+  return (
     <div
       data-task-id={task.id}
       className={cn(
@@ -262,13 +255,6 @@ export function EpicTaskCard({
         </span>
       ) : null}
     </div>
-  );
-
-  if (!draggable) return card;
-  return (
-    <DraggableTask taskId={task.id}>
-      <TaskContextMenu taskId={task.id}>{card}</TaskContextMenu>
-    </DraggableTask>
   );
 }
 

@@ -62,7 +62,7 @@ import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@/lib/todex-client";
 
 import { boardCollisionDetection, type BoardDropData } from "./task-board-dnd";
-import { BoardDropZone, StatusGlyph, TaskRow } from "./task-board.ui";
+import { BoardDropZone, StatusGlyph } from "./task-board.ui";
 import { useBoardPreferences } from "./board-preferences-provider";
 import {
   CountersScheduleBlock,
@@ -84,6 +84,7 @@ import {
 import { TaskComposer, type TaskComposerValues } from "./task-composer";
 import { EpicRows } from "./epic-row";
 import { TaskKanban } from "./task-kanban";
+import { TaskRow } from "./task-row";
 import {
   STATUS_LABEL,
   STATUS_ORDER,
@@ -1027,8 +1028,9 @@ function TaskTree({
         <li key={node.id}>
           <TaskRow
             node={node}
-            spaceNameById={spaceNameById}
-            showBoardName={showBoardName}
+            spaceName={
+              showBoardName ? spaceNameById.get(node.spaceId) : undefined
+            }
             spaceId={spaceId}
             depth={depth}
             expanded={expandedIds.has(node.id)}

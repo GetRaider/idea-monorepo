@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  applyTaskClick,
   applyTaskSelection,
   isToggleClick,
   selectionForContextTarget,
@@ -85,6 +86,45 @@ describe("applyTaskSelection", () => {
   });
 });
 
+describe("applyTaskClick", () => {
+  it("opening a task keeps the selection empty", () => {
+    const next = applyTaskClick({
+      selectedIds: new Set(),
+      anchorId: null,
+      taskId: "b",
+      orderedIds,
+      shift: false,
+      toggle: false,
+    });
+    expect(next.opens).toBe(true);
+    expect(next.selectedIds.size).toBe(0);
+  });
+
+  it("selects without opening when a modifier is held", () => {
+    const toggled = applyTaskClick({
+      selectedIds: new Set(),
+      anchorId: null,
+      taskId: "b",
+      orderedIds,
+      shift: false,
+      toggle: true,
+    });
+    expect(toggled.opens).toBe(false);
+    expect([...toggled.selectedIds]).toEqual(["b"]);
+
+    const ranged = applyTaskClick({
+      selectedIds: toggled.selectedIds,
+      anchorId: toggled.anchorId,
+      taskId: "d",
+      orderedIds,
+      shift: true,
+      toggle: false,
+    });
+    expect(ranged.opens).toBe(false);
+    expect([...ranged.selectedIds]).toEqual(["b", "c", "d"]);
+  });
+});
+
 describe("isToggleClick", () => {
   it("uses Command on macOS and Control on other platforms", () => {
     expect(isToggleClick({ metaKey: true, ctrlKey: false }, "MacIntel")).toBe(
@@ -105,9 +145,7 @@ describe("selectionForContextTarget", () => {
     expect(selectionForContextTarget(selectedIds, "b")).toBe(selectedIds);
   });
 
-  it("replaces the selection when the target is outside it", () => {
-    expect([...selectionForContextTarget(new Set(["a", "b"]), "c")]).toEqual([
-      "c",
-    ]);
+  it("clears the selection when the target is outside it", () => {
+    expect(selectionForContextTarget(new Set(["a", "b"]), "c").size).toBe(0);
   });
 });

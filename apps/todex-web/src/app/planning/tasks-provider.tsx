@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type MutableRefObject,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -46,10 +47,7 @@ import {
 } from "./task-helpers";
 import { COUNTERS_QUERY_KEY } from "./counters/use-counters";
 import type { DeleteTaskScope } from "./delete-task-dialog";
-import {
-  applyTaskSelection,
-  selectionForContextTarget,
-} from "./task-selection";
+import { applyTaskClick, selectionForContextTarget } from "./task-selection";
 
 const TasksContext = createContext<TasksContextValue | null>(null);
 
@@ -67,6 +65,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const [selectedTaskIds, setSelectedTaskIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [renamingTaskId, setRenamingTaskId] = useState<string | null>(null);
+  const renameDraftRef = useRef<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const [search, setSearch] = useState("");
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
@@ -180,7 +180,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     }
     setSelectedTaskIdState(taskId);
     anchorIdRef.current = taskId;
-    setSelectedTaskIds(taskId ? new Set([taskId]) : new Set());
     const selected = taskId
       ? loadedTasks.find((task) => task.id === taskId)
       : undefined;
@@ -194,14 +193,19 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   };
 
   const viewHref = hrefForTasksView(view);
+  const surfacePath = tasksUrlHelper.routing.getTaskKeyFromPathname(pathname)
+    ? viewHref
+    : pathname;
+
+  useEffect(() => {
+    anchorIdRef.current = null;
+    setSelectedTaskIds(new Set());
+    setRenamingTaskId(null);
+  }, [surfacePath]);
 
   useEffect(() => {
     const previousPathname = pathnameRef.current;
     pathnameRef.current = pathname;
-    if (previousPathname !== pathname) {
-      anchorIdRef.current = null;
-      setSelectedTaskIds(new Set());
-    }
     if (view.kind === "root" || view.kind === "none") {
       dismissedTaskKeyRef.current = null;
       setSelectedTaskIdState(null);
@@ -215,11 +219,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const match = loadedTasks.find((task) => task.taskKey === taskKey);
       if (match) {
         setSelectedTaskIdState(match.id);
-        setSelectedTaskIds((current) => {
-          if (current.has(match.id)) return current;
-          anchorIdRef.current = match.id;
-          return new Set([match.id]);
-        });
         if (view.kind === "board" && match.parentTaskId) {
           const parentTaskKey = loadedTasks.find(
             (task) => task.id === match.parentTaskId,
@@ -548,59 +547,58 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         scope,
       });
     },
-    onSuccess: () => {
+    onSuccess: (_result, { taskId }) => {
       setSelectedTaskId(null);
+      deselectTasks([taskId]);
       invalidateTasks();
       toast.success("Task deleted");
     },
     onError: () => toast.error("Could not delete task"),
   });
 
-  function selectTask(
+  function clickTask(
     taskId: string,
     gesture: { shift: boolean; toggle: boolean },
     orderedIds: readonly string[],
   ) {
-    if (!gesture.shift && !gesture.toggle) {
+    const next = applyTaskClick({
+      selectedIds: selectedTaskIds,
+      anchorId: anchorIdRef.current ?? selectedTaskId,
+      taskId,
+      orderedIds,
+      shift: gesture.shift,
+      toggle: gesture.toggle,
+    });
+    if (next.opens) {
       setSelectedTaskId(taskId);
       return;
     }
-    setSelectedTaskIds((current) => {
-      const selectedIds =
-        current.size > 0
-          ? current
-          : selectedTaskId
-            ? new Set([selectedTaskId])
-            : current;
-      const next = applyTaskSelection({
-        selectedIds,
-        anchorId: anchorIdRef.current ?? selectedTaskId,
-        taskId,
-        orderedIds,
-        shift: gesture.shift,
-        toggle: gesture.toggle,
-      });
-      anchorIdRef.current = next.anchorId;
-      return next.selectedIds;
-    });
+    anchorIdRef.current = next.anchorId;
+    setSelectedTaskIds(next.selectedIds);
+  }
+
+  function startRename(taskId: string) {
+    if (selectedTaskId) setSelectedTaskId(null);
+    renameDraftRef.current = null;
+    setRenamingTaskId(taskId);
   }
 
   function focusTaskSelection(taskId: string) {
-    setSelectedTaskIds((current) => {
-      const selectedIds =
-        current.size > 0
-          ? current
-          : selectedTaskId
-            ? new Set([selectedTaskId])
-            : current;
-      return selectionForContextTarget(selectedIds, taskId);
-    });
+    setSelectedTaskIds((current) => selectionForContextTarget(current, taskId));
     anchorIdRef.current = taskId;
   }
 
   function clearTaskSelection() {
     anchorIdRef.current = selectedTaskId;
-    setSelectedTaskIds(selectedTaskId ? new Set([selectedTaskId]) : new Set());
+    setSelectedTaskIds(new Set());
+  }
+
+  function deselectTasks(taskIds: string[]) {
+    setSelectedTaskIds((current) => {
+      const next = new Set(current);
+      for (const taskId of taskIds) next.delete(taskId);
+      return next;
+    });
   }
 
   function removeTasks(taskIds: string[], scope?: DeleteTaskScope) {
@@ -618,13 +616,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       .then(() => {
         if (selectedTaskId && taskIds.includes(selectedTaskId)) {
           setSelectedTaskId(null);
-        } else {
-          setSelectedTaskIds((current) => {
-            const next = new Set(current);
-            for (const taskId of taskIds) next.delete(taskId);
-            return next;
-          });
         }
+        deselectTasks(taskIds);
         invalidateTasks();
         toast.success(
           taskIds.length === 1
@@ -646,13 +639,16 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       selectedTask,
       selectedTaskId,
       selectedTaskIds,
+      renamingTaskId,
       search,
       createBoardId,
       isCreateDialogOpen,
     },
     actions: {
       setSelectedTaskId,
-      selectTask,
+      clickTask,
+      startRename,
+      stopRename: () => setRenamingTaskId(null),
       focusTaskSelection,
       clearTaskSelection,
       setSearch,
@@ -701,6 +697,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     },
     meta: {
       createInputRef,
+      renameDraftRef,
       isLoading: foldersQuery.isLoading || boardsQuery.isLoading,
       isTasksLoading,
       isTasksStale,
@@ -865,18 +862,22 @@ interface TasksContextValue {
     selectedBoard: Space | null;
     selectedTask: Task | null;
     selectedTaskId: string | null;
+    /** Bulk selection only. The open task is `selectedTaskId`. */
     selectedTaskIds: ReadonlySet<string>;
+    renamingTaskId: string | null;
     search: string;
     createBoardId: string | null;
     isCreateDialogOpen: boolean;
   };
   actions: {
     setSelectedTaskId: (taskId: string | null) => void;
-    selectTask: (
+    clickTask: (
       taskId: string,
       gesture: { shift: boolean; toggle: boolean },
       orderedIds: readonly string[],
     ) => void;
+    startRename: (taskId: string) => void;
+    stopRename: () => void;
     focusTaskSelection: (taskId: string) => void;
     clearTaskSelection: () => void;
     setSearch: (search: string) => void;
@@ -913,6 +914,8 @@ interface TasksContextValue {
   };
   meta: {
     createInputRef: RefObject<HTMLInputElement>;
+    /** Closing the panel remounts the page; the typed title must survive it. */
+    renameDraftRef: MutableRefObject<string | null>;
     isLoading: boolean;
     isTasksLoading: boolean;
     isTasksStale: boolean;

@@ -15,6 +15,13 @@ export const STATUS_LABEL: Record<Task["status"], string> = {
   [TaskStatus.CANCELLED]: "Cancelled",
 };
 
+export const PRIORITY_LABEL: Record<Task["priority"], string> = {
+  [TaskPriority.LOW]: "Low",
+  [TaskPriority.MEDIUM]: "Medium",
+  [TaskPriority.HIGH]: "High",
+  [TaskPriority.CRITICAL]: "Critical",
+};
+
 export function isClosedStatus(status: Task["status"]): boolean {
   return status === TaskStatus.DONE || status === TaskStatus.CANCELLED;
 }
@@ -558,6 +565,40 @@ export function isOverdueTask(task: Task, now: Date): boolean {
   return Date.parse(task.dueDate) < startOfToday.getTime();
 }
 
+export function dueChip(
+  task: Pick<Task, "status" | "dueDate">,
+  now: Date,
+): DueChip | null {
+  if (isClosedStatus(task.status) || task.dueDate == null) return null;
+  const days = localDaysBetween(now, new Date(task.dueDate));
+  if (Number.isNaN(days) || days > DUE_CHIP_MAX_DAYS) return null;
+  const urgent = days <= 1;
+  if (days < 0) return { label: `Overdue ${-days}d`, urgent };
+  if (days === 0) return { label: "Due today", urgent };
+  if (days === 1) return { label: "Due tomorrow", urgent };
+  return { label: `Due in ${days} days`, urgent };
+}
+
+export function scheduleChip(
+  task: Pick<Task, "status" | "scheduleSlots">,
+  now: Date,
+): "Today" | "Tomorrow" | null {
+  const days = activeScheduleSlots(task).map((slot) =>
+    localDaysBetween(now, new Date(slot.startAt)),
+  );
+  if (days.includes(0)) return "Today";
+  if (days.includes(1)) return "Tomorrow";
+  return null;
+}
+
+function localDaysBetween(from: Date, to: Date): number {
+  const start = new Date(from);
+  const end = new Date(to);
+  start.setHours(0, 0, 0, 0);
+  end.setHours(0, 0, 0, 0);
+  return Math.round((end.getTime() - start.getTime()) / DAY_MS);
+}
+
 export function tasksByCreatedAtDescending(
   tasks: Task[],
   limit: number,
@@ -600,6 +641,9 @@ export function sortGroupsByListSort(
   };
 }
 
+const DAY_MS = 24 * 60 * 60_000;
+const DUE_CHIP_MAX_DAYS = 3;
+
 const TASK_DAY_MONTHS = [
   "Jan",
   "Feb",
@@ -636,6 +680,11 @@ export function newestCachedTask<T extends { id: string; version: number }>(
     if (found && (!newest || found.version > newest.version)) newest = found;
   }
   return newest;
+}
+
+export interface DueChip {
+  label: string;
+  urgent: boolean;
 }
 
 export interface BoardDropNode {

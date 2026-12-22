@@ -1,0 +1,182 @@
+"use client";
+
+import type { CSSProperties } from "react";
+import { TaskStatus } from "@repo/api/todex";
+import { Checkbox, cn } from "@repo/ui";
+
+import { ChevronIcon } from "@components/icons";
+
+import { BoardDropZone, DraggableTask, TaskTitleInput } from "./task-board.ui";
+import {
+  TaskDateChips,
+  TaskEstimateChip,
+  TaskPriorityChip,
+  TaskRepeatLabel,
+  TaskStageLabel,
+} from "./task-chips";
+import { TaskContextMenu } from "./task-context-menu";
+import type { NestedTask } from "./task-helpers";
+import { useTasks } from "./tasks-provider";
+import { useTaskItem } from "./use-task-item";
+
+export function TaskRow({
+  node,
+  spaceName,
+  depth = 0,
+  expanded = false,
+  onToggleExpanded,
+  onToggleDone,
+  onCreateSubtask,
+  statusDrop,
+  spaceId,
+}: TaskRowProps) {
+  const {
+    state: { selectedTaskIds },
+  } = useTasks();
+  const item = useTaskItem(node);
+
+  const row = (
+    <TaskContextMenu taskId={node.id}>
+      <div
+        data-task-id={node.id}
+        aria-current={item.open || undefined}
+        className={cn(
+          "group flex min-h-11 cursor-pointer [container-type:inline-size] items-center gap-2.5 rounded-[9px] pl-[var(--row-indent)] pr-2 text-[13.5px] transition-colors duration-fast hover:bg-surface data-[state=open]:bg-surface",
+          item.open && "bg-surface shadow-[inset_2px_0_0_#e9e9ea]",
+          item.selected && "bg-[#2a2a2f] hover:bg-[#2a2a2f]",
+        )}
+        style={{ "--row-indent": `${depth * 20 + 8}px` } as CSSProperties}
+        {...item.pointerProps}
+      >
+        <Checkbox
+          data-no-dnd=""
+          aria-label={`Select ${node.taskKey}`}
+          className={cn(
+            "rounded-full opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+            selectedTaskIds.size > 0 && "opacity-100",
+          )}
+          checked={item.selected}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          onCheckedChange={item.toggleSelected}
+        />
+        {node.children.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-label={expanded ? "Collapse subtasks" : "Expand subtasks"}
+            data-no-dnd=""
+            className="flex size-4 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              onToggleExpanded?.();
+            }}
+          >
+            <ChevronIcon
+              size={12}
+              className={cn(
+                "transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+                expanded && "rotate-90",
+              )}
+            />
+          </button>
+        ) : (
+          <span className="size-4 shrink-0" />
+        )}
+        <span className="shrink-0 text-xs tabular-nums text-[#6f6f76]">
+          {node.taskKey}
+        </span>
+        <Checkbox
+          data-no-dnd=""
+          aria-label={`Complete ${node.taskKey}`}
+          checked={node.status === TaskStatus.DONE}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => event.stopPropagation()}
+          onCheckedChange={() => onToggleDone(node)}
+        />
+        <span className="flex min-w-0 flex-1 items-center gap-x-2 gap-y-1 py-1.5 [@container_(max-width:640px)]:flex-wrap">
+          {item.renaming ? (
+            <TaskTitleInput
+              value={node.summary}
+              draftRef={item.renameDraftRef}
+              className="flex-1 font-medium [@container_(max-width:640px)]:basis-full"
+              onSave={item.rename}
+              onClose={item.stopRename}
+            />
+          ) : (
+            <span
+              className={cn(
+                "min-w-0 truncate font-medium [@container_(max-width:640px)]:basis-full",
+                node.status === TaskStatus.DONE && "text-muted-foreground",
+                node.status === TaskStatus.CANCELLED &&
+                  "text-muted-foreground line-through",
+              )}
+            >
+              {node.summary}
+            </span>
+          )}
+          <TaskDateChips task={node} />
+          <TaskStageLabel task={node} />
+          <TaskRepeatLabel task={node} />
+        </span>
+        <button
+          type="button"
+          aria-label="Add subtask"
+          data-no-dnd=""
+          className="shrink-0 rounded-md px-1.5 text-xs text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@container_(max-width:640px)]:hidden"
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation();
+            onCreateSubtask(node.id);
+          }}
+        >
+          +
+        </button>
+        {spaceName ? (
+          <span className="shrink-0 text-xs text-muted-foreground">
+            {spaceName}
+          </span>
+        ) : null}
+        <span className="flex w-[84px] shrink-0">
+          <TaskPriorityChip
+            priority={node.priority}
+            onSelect={item.setPriority}
+          />
+        </span>
+        <span className="flex w-[72px] shrink-0 justify-end">
+          <TaskEstimateChip
+            estimation={node.estimation}
+            onSelect={item.setEstimation}
+          />
+        </span>
+      </div>
+    </TaskContextMenu>
+  );
+  if (depth > 0) return row;
+  const draggable = <DraggableTask taskId={node.id}>{row}</DraggableTask>;
+  if (!statusDrop) return draggable;
+  return (
+    <BoardDropZone
+      kind="row"
+      status={node.status}
+      index={null}
+      taskId={node.id}
+      spaceId={spaceId}
+    >
+      {draggable}
+    </BoardDropZone>
+  );
+}
+
+interface TaskRowProps {
+  node: NestedTask;
+  spaceName?: string;
+  depth?: number;
+  expanded?: boolean;
+  onToggleExpanded?: () => void;
+  onToggleDone: (task: NestedTask) => void;
+  onCreateSubtask: (parentTaskId: string) => void;
+  statusDrop?: boolean;
+  spaceId?: string;
+}

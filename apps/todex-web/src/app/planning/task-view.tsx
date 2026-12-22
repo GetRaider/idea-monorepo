@@ -671,7 +671,7 @@ function OpenedEpicBody({
           ) : (
             <div className="flex flex-col gap-2">
               {epicTasks.map((task) => (
-                <EpicTaskCard key={task.id} task={task} draggable={false} />
+                <EpicTaskCard key={task.id} task={task} />
               ))}
             </div>
           )}

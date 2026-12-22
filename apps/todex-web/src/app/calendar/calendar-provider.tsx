@@ -79,6 +79,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     null,
   );
   const [scheduleOpen, setScheduleOpenState] = useState(false);
+  const [scheduleTab, setScheduleTab] = useState<ScheduleTab>("tasks");
   const [timeOpen, setTimeOpenState] = useState(false);
   const [rescale, setRescale] = useState<RescalePreview | null>(null);
   const [lastApplied, setLastApplied] = useState<{
@@ -635,6 +636,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         preferencesReady,
         focusRequest,
         scheduleOpen,
+        scheduleTab,
         timeOpen,
         rescale,
         lastApplied,
@@ -670,6 +672,13 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         setScheduleOpen: (open) => {
           setScheduleOpenState(open);
           if (open) setTimeOpenState(false);
+        },
+        setScheduleTab,
+        showSchedule: (tab) => {
+          setScheduleTab(tab);
+          setScheduleOpenState(true);
+          setTimeOpenState(false);
+          setSelectedSessionId(null);
         },
         previewRescale: runPreview,
         clearRescale: () => setRescale(null),
@@ -779,6 +788,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       preferencesReady,
       focusRequest,
       scheduleOpen,
+      scheduleTab,
       timeOpen,
       rescale,
       rescaleRequest,
@@ -894,6 +904,8 @@ interface CalendarContextValue {
     preferencesReady: boolean;
     focusRequest: CalendarFocusRequest | null;
     scheduleOpen: boolean;
+    /** The tab To schedule shows. */
+    scheduleTab: ScheduleTab;
     /** The Space time panel (allocated / planned / actual). */
     timeOpen: boolean;
     /** A rescale preview shown on the grid and in the side panel. */
@@ -918,6 +930,9 @@ interface CalendarContextValue {
     setMiniMonthOpen: (open: boolean) => void;
     focusDay: (day: Date) => void;
     setScheduleOpen: (open: boolean) => void;
+    setScheduleTab: (tab: ScheduleTab) => void;
+    /** Opens To schedule on a tab, in place of Time or session details. */
+    showSchedule: (tab: ScheduleTab) => void;
     setTimeOpen: (open: boolean) => void;
     previewRescale: (request: {
       date: string;
@@ -991,6 +1006,8 @@ interface CalendarContextValue {
     updateSessionTitle: (sessionId: string, title: string) => Promise<unknown>;
   };
 }
+
+export type ScheduleTab = "tasks" | "blocks";
 
 interface CalendarFocusRequest {
   date: string;

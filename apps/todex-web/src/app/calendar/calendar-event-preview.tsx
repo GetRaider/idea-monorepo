@@ -167,6 +167,7 @@ export function CalendarEventPreview({
         onOpen={onOpenTask}
         eventWindow={{ start: fields.start, end: fields.end }}
         occurrenceStart={occurrenceStart}
+        adding={preview.addTasks}
       />
     </QuickCard>
   );
@@ -269,6 +270,8 @@ function useSaveAndNotifyShortcut(save: () => void) {
 
 export interface EventPreview {
   block: CalendarBlock;
+  /** Opened to link tasks: the task list is open from the start. */
+  addTasks?: boolean;
   left: number;
   top: number;
   maxHeight: number;

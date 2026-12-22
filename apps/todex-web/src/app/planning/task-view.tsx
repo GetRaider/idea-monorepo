@@ -280,7 +280,7 @@ export function TaskView() {
               />
             )}
             <div className="flex shrink-0 items-center gap-1">
-              <Button size="sm" onClick={() => execute(visibleTask.id)}>
+              <Button size="sm" onClick={() => execute([visibleTask.id])}>
                 Execute
               </Button>
               {taskIndex >= 0 ? (

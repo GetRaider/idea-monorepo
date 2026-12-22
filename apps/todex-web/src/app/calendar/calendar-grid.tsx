@@ -44,6 +44,7 @@ import {
   previousBlock,
 } from "./calendar-clipboard";
 import { CalendarContextMenu } from "./calendar-context-menu";
+import { blockPath, newSlotAt } from "./calendar-context-menu-helpers";
 import { PopupExit } from "./calendar-panel-ui";
 import {
   closesOnOutsideClick,
@@ -57,7 +58,11 @@ import {
   scheduleRepaintTimegridOverlapLayout,
   stampHarnessEvent,
 } from "./calendar-overlap";
-import { CalendarDraft, type DraftSelection } from "./calendar-draft";
+import {
+  CalendarDraft,
+  type DraftKind,
+  type DraftSelection,
+} from "./calendar-draft";
 import {
   CalendarEventPreview,
   type EventPreview,
@@ -95,6 +100,7 @@ export function CalendarGrid() {
   const draftFormRef = useRef<HTMLFormElement>(null);
   const draftOriginRef = useRef<SelectionOrigin | null>(null);
   const keepDraftFields = useRef(false);
+  const draftKindRef = useRef<DraftKind>("event");
   const [draft, setDraft] = useState<DraftSelection | null>(null);
   const [draftSession, setDraftSession] = useState(0);
   const [preview, setPreview] = useState<OpenPreview | null>(null);
@@ -361,7 +367,27 @@ export function CalendarGrid() {
     calendarRef.current?.getApi().scrollToTime({ minutes });
   }
 
-  function openPreview(block: CalendarBlock, element: Element | null) {
+  function openNewAt(anchor: Date, kind: DraftKind) {
+    draftKindRef.current = kind;
+    calendarRef.current
+      ?.getApi()
+      .select({ ...newSlotAt(anchor), allDay: false });
+    draftKindRef.current = "event";
+  }
+
+  function blockElement(block: CalendarBlock) {
+    return (
+      gridRef.current?.querySelector(
+        `[data-todex-event-id="${CSS.escape(block.key)}"]`,
+      ) ?? null
+    );
+  }
+
+  function openPreview(
+    block: CalendarBlock,
+    element: Element | null,
+    options?: { addTasks?: boolean },
+  ) {
     const frame = gridRef.current;
     if (!frame) return;
     const rect = element?.getBoundingClientRect();
@@ -377,7 +403,7 @@ export function CalendarGrid() {
           top: frame.clientHeight / 6,
           maxHeight: 380,
         };
-    setPreview({ block, ...anchor });
+    setPreview({ block, ...options, ...anchor });
   }
 
   useCalendarLink({
@@ -390,12 +416,7 @@ export function CalendarGrid() {
       // The grid draws the loaded events first, so the card can sit next to its block.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          openPreview(
-            block,
-            gridRef.current?.querySelector(
-              `[data-todex-event-id="${CSS.escape(block.key)}"]`,
-            ) ?? null,
-          );
+          openPreview(block, blockElement(block));
           setPreview((current) =>
             current ? { ...current, linked: true } : current,
           );
@@ -503,10 +524,7 @@ export function CalendarGrid() {
 
   function copyLink(block: CalendarBlock | undefined) {
     if (!block) return;
-    const path =
-      block.kind === "task" && block.taskId
-        ? `${CALENDAR_PATH}?task=${encodeURIComponent(block.taskId)}`
-        : eventPath(block);
+    const path = blockPath(block);
     if (!path) return;
     void navigator.clipboard
       .writeText(`${window.location.origin}${path}`)
@@ -626,10 +644,11 @@ export function CalendarGrid() {
     const rect = frame.getBoundingClientRect();
     closePreview();
     setMenu({
+      id: Date.now(),
       keys,
       anchor: block ? null : anchor,
-      left: clamp(event.clientX - rect.left, MENU_GAP, rect.width - 216),
-      top: clamp(event.clientY - rect.top, MENU_GAP, rect.height - 330),
+      left: event.clientX - rect.left,
+      top: event.clientY - rect.top,
     });
   }
 
@@ -873,6 +892,7 @@ export function CalendarGrid() {
                     closePreview();
                   }
                   const point = selection.jsEvent;
+                  const kind = draftKindRef.current;
                   const openDraft = () => {
                     // Moved to a date that is not shown: the card stays put.
                     if (keep && !frame.querySelector(".fc-highlight")) {
@@ -894,7 +914,7 @@ export function CalendarGrid() {
                       start: selection.start,
                       end: selection.end,
                       allDay: selection.allDay,
-                      kind: keep && current ? current.kind : "event",
+                      kind: keep && current ? current.kind : kind,
                       left: anchor.left,
                       top: anchor.top,
                       maxHeight: anchor.maxHeight,
@@ -1028,43 +1048,32 @@ export function CalendarGrid() {
             </div>
           </div>
           {menu ? (
-            <PopupExit dismissRef={menuDismiss} onExited={() => setMenu(null)}>
+            <PopupExit
+              key={menu.id}
+              dismissRef={menuDismiss}
+              onExited={() => setMenu(null)}
+            >
               <CalendarContextMenu
                 menu={menu}
-                count={menu.keys.length}
-                canRsvp={menuBlocks.some((block) => block.kind === "event")}
-                rsvp={sharedRsvp(menuBlocks)}
-                canCut={menuBlocks.some((block) => !block.readOnly)}
+                blocks={menuBlocks}
                 canPaste={Boolean(clipboard && menu.anchor)}
-                onRsvp={(status) => {
-                  closeMenu();
-                  void rsvpBlocks(menuBlocks, status);
+                onOpen={(block, options) => {
+                  setSelected(new Set());
+                  openPreview(block, blockElement(block), options);
                 }}
-                onDuplicate={() => {
-                  closeMenu();
-                  duplicateBlocks(menuBlocks.filter(selectable));
+                onNew={(kind) => {
+                  if (menu.anchor) openNewAt(menu.anchor, kind);
                 }}
-                onCopyLink={() => {
-                  closeMenu();
-                  copyLink(menuBlocks[0]);
-                }}
-                onDelete={() => {
-                  closeMenu();
-                  deleteBlocks(menuBlocks, false);
-                }}
-                onCopy={() => {
-                  copyBlocks(menuBlocks, "copy");
-                  closeMenu();
-                }}
-                onCut={() => {
-                  copyBlocks(menuBlocks, "cut");
-                  closeMenu();
-                }}
+                onRsvp={(status) => void rsvpBlocks(menuBlocks, status)}
+                onDuplicate={() => duplicateBlocks(menuBlocks)}
+                onCopyLink={() => copyLink(menuBlocks[0])}
+                onDelete={() => deleteBlocks(menuBlocks, false)}
+                onCopy={() => copyBlocks(menuBlocks, "copy")}
+                onCut={() => copyBlocks(menuBlocks, "cut")}
                 onPaste={() => {
                   if (menu.anchor) void pasteAt(menu.anchor);
-                  closeMenu();
                 }}
-                onClose={() => closeMenu()}
+                onClose={closeMenu}
               />
             </PopupExit>
           ) : null}
@@ -1445,6 +1454,8 @@ interface BlockClipboard {
 }
 
 interface ContextMenuState {
+  /** A new menu while the last one still fades out must not close with it. */
+  id: number;
   left: number;
   top: number;
   keys: string[];
@@ -1456,7 +1467,6 @@ function notifiesGuests(event: MouseEvent) {
   return (event.metaKey || event.ctrlKey) && !event.shiftKey;
 }
 
-/** The Going? answer all event blocks share (no answer counts as yes); null when mixed. */
 /** How many day columns lie before and after today, for the thin now line on other days. */
 function nowLineSpan(rangeFrom: string, dayCount: number) {
   const first = new Date(rangeFrom);
@@ -1470,23 +1480,3 @@ function nowLineSpan(rangeFrom: string, dayCount: number) {
     ["--todex-days-after" as string]: String(dayCount - index - 1),
   };
 }
-
-function sharedRsvp(items: CalendarBlock[]) {
-  const answers = new Set(
-    items
-      .filter((block) => block.kind === "event")
-      .map((block) => block.rsvpStatus ?? "yes"),
-  );
-  return answers.size === 1 ? ([...answers][0] ?? null) : null;
-}
-
-function eventPath(block: CalendarBlock) {
-  const eventId = block.originalStart ? block.seriesEventId : block.eventId;
-  if (!eventId) return null;
-  const search = block.originalStart
-    ? `?occurrence=${encodeURIComponent(block.originalStart)}`
-    : "";
-  return `${CALENDAR_PATH}/events/${eventId}${search}`;
-}
-
-const CALENDAR_PATH = "/calendar";

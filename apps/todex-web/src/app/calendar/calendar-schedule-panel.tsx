@@ -20,15 +20,15 @@ import { useUnscheduledTasks } from "./use-unscheduled-tasks";
 
 export function CalendarSchedulePanel() {
   const {
-    state: { templates, boards },
+    state: { templates, boards, scheduleTab: tab },
     actions: {
       createTemplate,
       updateTemplate,
       removeTemplate,
       setScheduleOpen,
+      setScheduleTab: setTab,
     },
   } = useCalendar();
-  const [tab, setTab] = useState<ScheduleTab>("tasks");
   const [query, setQuery] = useState("");
   const [title, setTitle] = useState("");
   const [minutes, setMinutes] = useState("30");
@@ -378,8 +378,6 @@ const rowClassName =
 
 const rowActionClassName =
   "shrink-0 rounded opacity-0 outline-none hover:text-foreground focus-visible:opacity-100 focus-visible:ring-2 focus-visible:ring-white/30 group-hover:opacity-100";
-
-type ScheduleTab = "tasks" | "blocks";
 
 interface ScheduleTabButtonProps {
   label: string;

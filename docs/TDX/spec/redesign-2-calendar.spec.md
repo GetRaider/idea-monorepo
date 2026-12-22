@@ -366,7 +366,7 @@ Existing contracts reused as they are:
   - the menu stays on screen at the bottom and right edges.
 - Tests: `calendar-context-menu.test.ts`: `offers start session only with open tasks`, `builds a reusable block from an event`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ## PRD deviations
 

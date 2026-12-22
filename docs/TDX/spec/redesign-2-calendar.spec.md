@@ -321,7 +321,7 @@ Existing contracts reused as they are:
   - ⌘⇧Enter still saves and notifies guests.
 - Tests: `calendar-popover.test.ts`: `outside click keeps a dirty popover`, `outside click closes a clean popover`, `event link outside the range moves the grid`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ### Slice 8: Task popover replaces the task panel
 

@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Hourglass, LockKeyhole, MoveHorizontal } from "lucide-react";
 import { Button, Input } from "@repo/ui";
-import type { AutoscaleMode, CalendarEvent } from "@repo/api/todex";
+import type { CalendarEvent } from "@repo/api/todex";
 
 import {
   AUTOSCALE_MODE_LABELS,
@@ -13,6 +13,7 @@ import {
   formatLocalDate,
 } from "./calendar-autoscale-helpers";
 import { deviceTimeZone } from "./calendar-datetime";
+import type { EventFields, EventFieldsChange } from "./calendar-event-fields";
 import {
   AutoscaleSelect,
   Disclosure,
@@ -21,17 +22,21 @@ import {
 } from "./calendar-panel-ui";
 import { useCalendar } from "./calendar-provider";
 
-/** Autoscale, Travel and date-lock rows for the opened event; each change saves at once. */
+/**
+ * Autoscale row of an opened event; expanded, also Buffer and date locks. The
+ * first two are saved with the event, a date lock is added or removed at once.
+ */
 export function CalendarAutoscaleRows({
   event,
-  locked = false,
-}: {
-  event: CalendarEvent;
-  locked?: boolean;
-}) {
+  occurrence,
+  fields,
+  expanded,
+  locked,
+  onChange,
+}: CalendarAutoscaleRowsProps) {
   const {
-    state: { events, locks, occurrence, saving },
-    actions: { updateEvent, createLock, removeLock },
+    state: { events, locks, saving },
+    actions: { createLock, removeLock },
   } = useCalendar();
   const [busy, setBusy] = useState(false);
   const [fromDate, setFromDate] = useState("");
@@ -57,21 +62,6 @@ export function CalendarAutoscaleRows({
       .finally(() => setBusy(false));
   }
 
-  function changeMode(autoscaleMode: AutoscaleMode | null) {
-    run(() => updateEvent(event.id, { autoscaleMode, scope: "series" }));
-  }
-
-  /** Buffers belong to the series, like the mode. */
-  const bufferSource =
-    events.find((candidate) => candidate.id === view.seriesId) ?? event;
-
-  function saveBuffers(change: {
-    bufferBeforeMinutes?: number;
-    bufferAfterMinutes?: number;
-  }) {
-    run(() => updateEvent(bufferSource.id, { ...change, scope: "series" }));
-  }
-
   function addRange() {
     if (!view.seriesId || !rangeValid) return;
     const seriesId = view.seriesId;
@@ -92,10 +82,10 @@ export function CalendarAutoscaleRows({
     <>
       <LabelRow icon={MoveHorizontal} label="Autoscale">
         <AutoscaleSelect
-          value={event.autoscaleMode}
-          disabled={pending || Boolean(forced) || locked}
+          value={fields.autoscaleMode}
+          disabled={Boolean(forced) || locked}
           inheritLabel={view.editsOccurrence ? "Same as series" : undefined}
-          onChange={changeMode}
+          onChange={(autoscaleMode) => onChange({ autoscaleMode })}
         />
         {forced || view.editsOccurrence ? (
           <span
@@ -106,15 +96,17 @@ export function CalendarAutoscaleRows({
           </span>
         ) : null}
       </LabelRow>
-      <LabelRow icon={Hourglass} label="Buffer">
-        <TravelValue
-          before={bufferSource.bufferBeforeMinutes}
-          after={bufferSource.bufferAfterMinutes}
-          disabled={pending || locked}
-          onChange={saveBuffers}
-        />
-      </LabelRow>
-      {view.seriesId && !forced && !locked ? (
+      {expanded ? (
+        <LabelRow icon={Hourglass} label="Buffer">
+          <TravelValue
+            before={fields.bufferBeforeMinutes}
+            after={fields.bufferAfterMinutes}
+            disabled={locked}
+            onChange={onChange}
+          />
+        </LabelRow>
+      ) : null}
+      {expanded && view.seriesId && !forced && !locked ? (
         <Disclosure
           icon={LockKeyhole}
           title={locksTitle(view.seriesLocks.length)}
@@ -196,4 +188,14 @@ export function CalendarAutoscaleRows({
 function locksTitle(count: number) {
   if (count === 0) return "Date locks";
   return count === 1 ? "Date locks · 1" : `Date locks · ${count}`;
+}
+
+interface CalendarAutoscaleRowsProps {
+  event: CalendarEvent;
+  /** Original start of the opened occurrence, when it belongs to a series. */
+  occurrence: string | null;
+  fields: EventFields;
+  expanded: boolean;
+  locked: boolean;
+  onChange: EventFieldsChange;
 }

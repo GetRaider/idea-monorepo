@@ -34,8 +34,9 @@ export function spaceCrumb(space: Space): Crumb {
   };
 }
 
-/** One key per page: a Space board and its open task share a key. */
+/** One key per page: a Space board and its open task share a key, as do Calendar and its open event. */
 export function routeKey(pathname: string) {
+  if (isUnder(pathname, "/calendar/events")) return "/calendar";
   const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
   return spaceId ? `/planning/space/${spaceId}` : pathname;
 }

@@ -13,6 +13,15 @@ export function fitCard(
   return { top, maxHeight: height };
 }
 
+/** Keeps a card that got wider inside the grid's right edge. */
+export function fitCardLeft(
+  left: number,
+  cardWidth: number,
+  frameWidth: number,
+) {
+  return Math.max(0, Math.min(left, frameWidth - cardWidth - BESIDE_GAP));
+}
+
 const BESIDE_GAP = 8;
 
 /**

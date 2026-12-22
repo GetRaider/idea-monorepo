@@ -23,9 +23,9 @@ import { taskPatch, type TaskDraft } from "./calendar-task-helpers";
 /** Full view of a task opened from the calendar: the event panel's layout with task fields. */
 export function CalendarTaskView() {
   const {
-    state: { selectedEvent, selectedTaskId, selectedTask },
+    state: { selectedTaskId, selectedTask },
   } = useCalendar();
-  if (selectedEvent || !selectedTaskId) return null;
+  if (!selectedTaskId) return null;
   if (!selectedTask) return <MissingTask />;
   return (
     <TaskEditor

@@ -90,7 +90,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const [rescaleRequest, setRescaleRequest] = useState<RescaleTarget | null>(
     null,
   );
-  const [composer, setComposer] = useState<CalendarComposer | null>(null);
   const [scopePrompt, setScopePrompt] = useState<{
     canSplit: boolean;
     taskRepeat: boolean;
@@ -205,8 +204,29 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const selectedEvent =
+  const listedEvent =
     eventsQuery.data?.find((event) => event.id === routeEventId) ?? null;
+  const linkQuery = useQuery({
+    // Under "calendar-events" so deleting or changing the event refreshes it.
+    queryKey: ["calendar-events", "link", routeEventId],
+    enabled: Boolean(routeEventId && eventsQuery.data && !listedEvent),
+    queryFn: () => todexClient.calendar.events.get(routeEventId ?? ""),
+    retry: false,
+  });
+  const linkedEvent = listedEvent ?? linkQuery.data ?? null;
+  const linkFailed = !listedEvent && linkQuery.isError;
+  const eventLink = useMemo<CalendarEventLink | null>(
+    () =>
+      routeEventId
+        ? {
+            eventId: routeEventId,
+            occurrence,
+            event: linkedEvent,
+            failed: linkFailed,
+          }
+        : null,
+    [routeEventId, occurrence, linkedEvent, linkFailed],
+  );
   const selectedTask =
     tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
 
@@ -330,10 +350,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       originalStart?: string;
       notifyGuests?: boolean;
     }) => todexClient.calendar.events.remove(input.eventId, input),
-    onSuccess: async () => {
-      await invalidateEvents();
-      router.push(CALENDAR_HOME);
-    },
+    onSuccess: invalidateEvents,
     onError: () => toast.error("Could not delete the event"),
   });
   const createTemplate = useMutation({
@@ -546,24 +563,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       if (taskRepeat && rule && scope !== "instance") {
         await repeatWithEvent(oneOff, rule, row.spaceId);
       }
-      // "This and following" starts a new series at this occurrence; an open
-      // full view moves to it, or it would keep showing the old series.
-      if (saved && saved.id !== master.id && routeEventId === master.id) {
-        router.push(
-          `${CALENDAR_HOME}/events/${saved.id}?occurrence=${encodeURIComponent(saved.start)}`,
-        );
-      }
       return saved;
     },
-    [
-      eventsQuery.data,
-      tasksQuery.data,
-      updateEvent,
-      askScope,
-      repeatWithEvent,
-      routeEventId,
-      router,
-    ],
+    [eventsQuery.data, tasksQuery.data, updateEvent, askScope, repeatWithEvent],
   );
 
   const saving =
@@ -605,12 +607,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         timeOpen,
         rescale,
         lastApplied,
-        composer,
+        eventLink,
         selectedSessionId,
-        selectedEvent,
         selectedTaskId,
         selectedTask,
-        occurrence,
         isLoading: eventsQuery.isLoading,
         showingPrevious:
           eventsQuery.isPlaceholderData ||
@@ -681,29 +681,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
           setTimeOpenState(open);
           if (open) setScheduleOpenState(false);
         },
-        openComposer: (next) => {
-          setComposer(next);
-          if (routeEventId || searchParams.get("task"))
-            router.push(CALENDAR_HOME);
-        },
-        closeComposer: () => setComposer(null),
         openSession: (sessionId) => {
-          setComposer(null);
           setSelectedSessionId(sessionId);
           if (routeEventId || searchParams.get("task"))
             router.push(CALENDAR_HOME);
         },
         closeSession: () => setSelectedSessionId(null),
-        openEvent: (eventId, originalStart) => {
-          setComposer(null);
-          const search = originalStart
-            ? `?occurrence=${encodeURIComponent(originalStart)}`
-            : "";
-          router.push(`${CALENDAR_HOME}/events/${eventId}${search}`);
+        // Not the router: it would mount another page, and with it a new grid.
+        clearEventLink: () => {
+          if (eventLink) window.history.replaceState(null, "", CALENDAR_HOME);
         },
-        closeEvent: () => router.push(CALENDAR_HOME),
         openTask: (taskId) => {
-          setComposer(null);
           router.push(`${CALENDAR_HOME}?task=${encodeURIComponent(taskId)}`);
         },
         closeTask: () => router.push(CALENDAR_HOME),
@@ -769,12 +757,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       lastApplied,
       undoRescale,
       runPreview,
-      composer,
+      eventLink,
       selectedSessionId,
-      selectedEvent,
       selectedTaskId,
       selectedTask,
-      occurrence,
       routeEventId,
       searchParams,
       router,
@@ -907,12 +893,11 @@ interface CalendarContextValue {
     rescale: RescalePreview | null;
     /** The last applied rescale, undoable until something else changes. */
     lastApplied: { date: string; timeZone: string } | null;
-    composer: CalendarComposer | null;
+    /** The event the address points at, until its popover closes. */
+    eventLink: CalendarEventLink | null;
     selectedSessionId: string | null;
-    selectedEvent: CalendarEvent | null;
     selectedTaskId: string | null;
     selectedTask: Task | null;
-    occurrence: string | null;
     isLoading: boolean;
     showingPrevious: boolean;
     /** A calendar create, update, or delete is in flight. */
@@ -939,12 +924,10 @@ interface CalendarContextValue {
     /** Writes the shown preview; on failure the preview is refreshed. */
     applyRescale: () => Promise<void>;
     undoRescale: () => Promise<void>;
-    openComposer: (draft: CalendarComposer) => void;
-    closeComposer: () => void;
     openSession: (sessionId: string) => void;
     closeSession: () => void;
-    openEvent: (eventId: string, originalStart?: string | null) => void;
-    closeEvent: () => void;
+    /** Back to the plain calendar address. */
+    clearEventLink: () => void;
     openTask: (taskId: string) => void;
     closeTask: () => void;
     createEvent: (body: unknown) => Promise<CalendarEvent>;
@@ -1007,13 +990,14 @@ interface CalendarFocusRequest {
   id: number;
 }
 
-export interface CalendarComposer {
-  title: string;
-  start: string;
-  end: string;
-  allDay: boolean;
-  kind: "event" | "task";
-  taskId: string;
+interface CalendarEventLink {
+  eventId: string;
+  /** Original start of one occurrence of a series. */
+  occurrence: string | null;
+  /** null while it loads. */
+  event: CalendarEvent | null;
+  /** The event is gone or could not be loaded. */
+  failed: boolean;
 }
 
 type RescaleTarget = {

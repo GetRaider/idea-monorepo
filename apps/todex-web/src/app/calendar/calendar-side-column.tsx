@@ -1,7 +1,6 @@
 "use client";
 
 import { CalendarDayPanel } from "./calendar-day-panel";
-import { CalendarEventView } from "./calendar-event-view";
 import { CalendarMiniMonth } from "./calendar-mini-month";
 import { useCalendar } from "./calendar-provider";
 import { CalendarRescalePanel } from "./calendar-rescale-panel";
@@ -13,8 +12,6 @@ import { CalendarTaskView } from "./calendar-task-view";
 export function CalendarSideSlot() {
   const {
     state: {
-      composer,
-      selectedEvent,
       selectedTaskId,
       selectedSessionId,
       scheduleOpen,
@@ -23,7 +20,6 @@ export function CalendarSideSlot() {
     },
   } = useCalendar();
   if (rescale) return <CalendarRescalePanel />;
-  if (composer || selectedEvent) return <CalendarEventView />;
   if (selectedTaskId) return <CalendarTaskView />;
   if (selectedSessionId) return <CalendarSessionView />;
   if (!scheduleOpen && !timeOpen) return null;

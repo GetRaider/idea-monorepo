@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   CalendarCheck,
   CalendarDays,
+  CheckSquare,
   CircleDot,
   Clock,
   Flag,
@@ -18,6 +19,7 @@ import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
 import { STATUS_LABEL, STATUS_ORDER } from "../planning/task-helpers";
 import type { CalendarBlock } from "./calendar-blocks";
 import {
+  CardKind,
   DateTimeValue,
   InlineSelect,
   LabelRow,
@@ -79,6 +81,8 @@ export function CalendarTaskPreview({
   return (
     <QuickCard
       className="calendar-event-preview"
+      label="Task"
+      header={<CardKind icon={CheckSquare}>Task</CardKind>}
       position={position}
       title={
         <TitleField

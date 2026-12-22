@@ -329,6 +329,7 @@ Existing contracts reused as they are:
   - The Slice 7 frame for tasks: the fields of `TaskFieldRows`, expanded with the read-only description, Open task, Remove from calendar, Delete task.
   - `?task=` links and due tasks open it. An unscheduled task opens centred over the grid.
   - Delete `calendar-task-view.tsx`.
+  - `apps/todex-api`: retiring a slot of a repeating task leaves the later occurrences scheduled, and a retired slot no longer blocks a new one at the same time.
 - Out of scope: editing the description in the calendar.
 - Depends on: 7
 - Read first:
@@ -342,7 +343,7 @@ Existing contracts reused as they are:
   - a link to a missing task shows an error toast.
 - Tests: `calendar-task-card.test.ts`: `removing a slot keeps the task's other slots`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 9: Block and slot context menus
 

@@ -1,4 +1,9 @@
-import type { CalendarTaskLink, Task } from "@repo/api/todex";
+import type {
+  CalendarTaskLink,
+  ScheduleSlot,
+  ScheduleSlotInput,
+  Task,
+} from "@repo/api/todex";
 
 import { unlinkedTasks } from "./calendar-blocks";
 import { inboxFirst } from "./calendar-view-state";
@@ -21,6 +26,30 @@ export function taskPatch(draft: TaskDraft, saved: TaskDraft): TaskPatch {
     patch.estimation = draft.estimation;
   }
   return patch;
+}
+
+/** Moves one slot, or adds a new one when there is no slot to move. */
+export function nextScheduleSlots(
+  slots: ScheduleSlot[],
+  slotId: string | null,
+  startAt: string,
+  endAt: string,
+): ScheduleSlotInput[] {
+  if (!slotId) return [...slots, { startAt, endAt }];
+  return slots.map((slot) =>
+    slot.id === slotId ? { ...slot, startAt, endAt } : slot,
+  );
+}
+
+/** Takes one slot off the calendar; it stays on the task as history. */
+export function retireSlot(
+  slots: ScheduleSlot[],
+  slotId: string,
+  retiredAt: string,
+): ScheduleSlotInput[] {
+  return slots.map((slot) =>
+    slot.id === slotId ? { ...slot, retiredAt } : slot,
+  );
 }
 
 /** Open tasks with no time and no event yet, without the Spaces the filter hides. */

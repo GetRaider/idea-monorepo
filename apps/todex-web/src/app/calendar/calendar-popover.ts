@@ -1,10 +1,16 @@
 import {
   expandRecurrenceStarts,
   type CalendarEvent,
+  type ScheduleSlot,
   type Space,
+  type Task,
 } from "@repo/api/todex";
 
-import { eventBlocks, type CalendarBlock } from "./calendar-blocks";
+import {
+  eventBlocks,
+  taskSlotBlock,
+  type CalendarBlock,
+} from "./calendar-blocks";
 
 /** Unsaved changes are only discarded on purpose, with ✕ or Esc. */
 export function closesOnOutsideClick(click: {
@@ -32,7 +38,7 @@ export function eventLinkTime(
   return { start, end: new Date(start.getTime() + duration) };
 }
 
-/** The date the grid has to go to for the linked event; null when it already shows it. */
+/** The date the grid has to go to for the linked block; null when it already shows it. */
 export function eventLinkMove(
   time: { start: Date; end: Date },
   visible: { from: Date; to: Date },
@@ -81,6 +87,49 @@ export function eventLinkBlock(input: {
   if (!block) return null;
   if (!event.seriesEventId) return block;
   return { ...block, series: true, seriesEventId: event.seriesEventId };
+}
+
+/**
+ * The task as the block its popover edits, whether or not the grid shows it. An
+ * unscheduled task gets a suggested time, starting now, and no slot id.
+ */
+export function taskPopoverBlock(input: {
+  task: Task;
+  boards: Space[];
+  visible: { from: Date; to: Date };
+  now: Date;
+}): CalendarBlock {
+  const { task, boards, visible, now } = input;
+  const slot = popoverSlot(task.scheduleSlots, visible, now) ?? {
+    id: null,
+    startAt: now.toISOString(),
+    endAt: new Date(
+      now.getTime() + (task.estimation ?? DEFAULT_TASK_MINUTES) * 60_000,
+    ).toISOString(),
+  };
+  return taskSlotBlock(task, slot, boards);
+}
+
+/** A slot the grid already shows, else any: the current or next one, else the last. */
+function popoverSlot(
+  slots: ScheduleSlot[],
+  visible: { from: Date; to: Date },
+  now: Date,
+) {
+  const active = slots
+    .filter((slot) => slot.retiredAt == null)
+    .sort(
+      (left, right) => Date.parse(left.startAt) - Date.parse(right.startAt),
+    );
+  const shown = active.filter(
+    (slot) =>
+      new Date(slot.startAt) < visible.to &&
+      new Date(slot.endAt) > visible.from,
+  );
+  const candidates = shown.length > 0 ? shown : active;
+  return (
+    candidates.find((slot) => new Date(slot.endAt) > now) ?? candidates.at(-1)
+  );
 }
 
 /** The first quarter hour at or after `from` with room for `minutes`, within that day. */
@@ -142,3 +191,4 @@ function validDate(iso: string | null) {
 }
 
 const QUARTER_HOUR_MS = 15 * 60_000;
+const DEFAULT_TASK_MINUTES = 30;

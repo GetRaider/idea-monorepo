@@ -45,7 +45,11 @@ import {
 } from "./calendar-clipboard";
 import { CalendarContextMenu } from "./calendar-context-menu";
 import { PopupExit } from "./calendar-panel-ui";
-import { closesOnOutsideClick, nextFreeSlot } from "./calendar-popover";
+import {
+  closesOnOutsideClick,
+  nextFreeSlot,
+  taskPopoverBlock,
+} from "./calendar-popover";
 import { usePlannableShading } from "./calendar-day-bounds";
 import { deviceTimeZone, fullCalendarEventBounds } from "./calendar-datetime";
 import {
@@ -80,7 +84,7 @@ import { rescaleOverlay } from "./calendar-rescale-helpers";
 import { CalendarSideSlot } from "./calendar-side-column";
 import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
 import { useCalendarBlocks } from "./use-calendar-blocks";
-import { useEventLink } from "./use-event-link";
+import { useCalendarLink } from "./use-calendar-link";
 import "./calendar.css";
 
 export function CalendarGrid() {
@@ -112,7 +116,7 @@ export function CalendarGrid() {
   };
   const closePreview = () => {
     setPopoverDirty(false);
-    clearEventLink();
+    clearLink();
     if (previewDismiss.current) previewDismiss.current();
     else setPreview(null);
   };
@@ -181,7 +185,7 @@ export function CalendarGrid() {
       setRange,
       setHourHeight,
       setAllDayCollapsed,
-      clearEventLink,
+      clearLink,
       openTask,
       openSession,
       createEvent,
@@ -278,10 +282,11 @@ export function CalendarGrid() {
       const target = event.target;
       if (!(target instanceof Element)) return;
       // Menus of the card (Repeat, dropdowns, date picker) render in portals.
+      // A dialog's backdrop closes only the dialog.
       const inside = Boolean(
         target.closest(
           ".calendar-event-preview, .fc-event, [data-radix-popper-content-wrapper], [role='dialog']",
-        ),
+        ) ?? document.querySelector("[aria-modal='true']"),
       );
       if (closesOnOutsideClick({ dirty: popoverDirty, inside }))
         closePreviewRef.current();
@@ -375,12 +380,13 @@ export function CalendarGrid() {
     setPreview({ block, ...anchor });
   }
 
-  useEventLink({
+  useCalendarLink({
     calendarRef,
     blocked: blockedByChanges,
     onOpen: (block) => {
       calendarRef.current?.getApi().unselect();
-      if (!block.allDay) scrollToHourBefore(block.start);
+      const unscheduled = block.kind === "task" && !block.slotId;
+      if (!block.allDay && !unscheduled) scrollToHourBefore(block.start);
       // The grid draws the loaded events first, so the card can sit next to its block.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
@@ -930,12 +936,29 @@ export function CalendarGrid() {
                     return;
                   }
                   if (block.kind === "task" ? !block.taskId : !block.eventId) {
-                    closePreview();
-                    if (block.kind === "due" && block.taskId)
-                      openTask(block.taskId);
+                    const dueTask =
+                      block.kind === "due" &&
+                      tasks.find((task) => task.id === block.taskId);
+                    if (!dueTask) {
+                      closePreview();
+                      return;
+                    }
+                    clearLink();
+                    openPreview(
+                      taskPopoverBlock({
+                        task: dueTask,
+                        boards,
+                        visible: {
+                          from: new Date(range.from),
+                          to: new Date(range.to),
+                        },
+                        now: new Date(),
+                      }),
+                      arg.el,
+                    );
                     return;
                   }
-                  clearEventLink();
+                  clearLink();
                   openPreview(block, arg.el);
                 }}
                 eventsSet={() => {
@@ -1088,26 +1111,10 @@ export function CalendarGrid() {
             >
               <CalendarTaskPreview
                 key={preview.block.key}
-                position={preview}
-                block={preview.block}
-                task={
-                  tasks.find((task) => task.id === preview.block.taskId) ?? null
-                }
-                boards={boards}
+                preview={preview}
+                blocked={blockedByChanges}
                 onClose={() => closePreview()}
-                onMore={() => {
-                  if (preview.block.taskId) openTask(preview.block.taskId);
-                  closePreview();
-                }}
-                onSave={async (patch) => {
-                  const block = preview.block;
-                  if (!block.taskId) return;
-                  await updateTask(block.taskId, {
-                    slotId: block.slotId,
-                    ...patch,
-                  });
-                  closePreview();
-                }}
+                onDirty={setPopoverDirty}
               />
             </PopupExit>
           ) : null}

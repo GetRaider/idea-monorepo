@@ -1,11 +1,10 @@
 import { BadRequestException } from "@nestjs/common";
+import type { ScheduleSlotInput } from "@repo/api/todex";
 
 export const MAX_SCHEDULE_SLOTS = 10;
 export const MIN_TIMED_SLOT_MINUTES = 15;
 
-export function assertScheduleSlots(
-  slots: Array<{ startAt: string; endAt: string }>,
-): void {
+export function assertScheduleSlots(slots: ScheduleSlotInput[]): void {
   if (slots.length > MAX_SCHEDULE_SLOTS) {
     throw new BadRequestException("A task can have at most 10 schedule slots");
   }
@@ -19,12 +18,40 @@ export function assertScheduleSlots(
     if ((end - start) / 60_000 < MIN_TIMED_SLOT_MINUTES) {
       throw new BadRequestException("Timed slots are at least 15 minutes");
     }
+    // A task may come back to a time it was removed from.
+    if (slot.retiredAt) continue;
     const key = `${start}:${end}`;
     if (seen.has(key)) {
       throw new BadRequestException("Duplicate schedule slot");
     }
     seen.add(key);
   }
+}
+
+/** True when an update takes slots off the calendar and leaves the rest where they were. */
+export function onlyRetiresSlots(
+  previous: ScheduleSlotInput[],
+  next: ScheduleSlotInput[],
+): boolean {
+  const before = new Map(
+    previous
+      .filter((slot) => !slot.retiredAt)
+      .map((slot) => [slot.id, slot] as const),
+  );
+  const remaining = next.filter((slot) => !slot.retiredAt);
+  const retired = next.filter((slot) => slot.retiredAt && before.has(slot.id));
+  return (
+    retired.length > 0 &&
+    remaining.length + retired.length === before.size &&
+    remaining.every((slot) => {
+      const stored = before.get(slot.id);
+      return (
+        stored !== undefined &&
+        Date.parse(stored.startAt) === Date.parse(slot.startAt) &&
+        Date.parse(stored.endAt) === Date.parse(slot.endAt)
+      );
+    })
+  );
 }
 
 export function rangesOverlap(

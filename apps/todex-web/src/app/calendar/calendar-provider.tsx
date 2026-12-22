@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   keepPreviousData,
   useMutation,
@@ -23,8 +23,6 @@ import type {
   CalendarEventTemplate,
   CalendarTaskLink,
   ExecutionCalendar,
-  ScheduleSlot,
-  ScheduleSlotInput,
   Task,
   TaskCalendarPreview,
   TaskRecurrence,
@@ -48,6 +46,7 @@ import {
   type HourHeight,
 } from "./calendar-view-state";
 import { repeatCandidates } from "./calendar-task-events";
+import { nextScheduleSlots, retireSlot } from "./calendar-task-helpers";
 import type { DeleteTaskScope } from "../planning/delete-task-dialog";
 import {
   SeriesScopeDialog,
@@ -69,7 +68,6 @@ const CALENDAR_HOME = "/calendar";
 const GOOGLE_PULL_INTERVAL_MS = 60_000;
 
 export function CalendarProvider({ children }: { children: ReactNode }) {
-  const router = useRouter();
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
@@ -100,7 +98,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   );
   const routeEventId = eventIdFromPath(pathname);
   const occurrence = searchParams.get("occurrence");
-  const selectedTaskId = routeEventId ? null : searchParams.get("task");
+  const routeTaskId = routeEventId ? null : searchParams.get("task") || null;
 
   useEffect(
     () =>
@@ -215,20 +213,42 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   });
   const linkedEvent = listedEvent ?? linkQuery.data ?? null;
   const linkFailed = !listedEvent && linkQuery.isError;
-  const eventLink = useMemo<CalendarEventLink | null>(
-    () =>
-      routeEventId
-        ? {
-            eventId: routeEventId,
-            occurrence,
-            event: linkedEvent,
-            failed: linkFailed,
-          }
-        : null,
-    [routeEventId, occurrence, linkedEvent, linkFailed],
-  );
-  const selectedTask =
-    tasksQuery.data?.find((task) => task.id === selectedTaskId) ?? null;
+  const linkedTask =
+    tasksQuery.data?.find((task) => task.id === routeTaskId) ?? null;
+  const tasksSettled =
+    boardsQuery.isError ||
+    (!tasksQuery.isFetching && (tasksQuery.isSuccess || tasksQuery.isError));
+  const taskFailed = !linkedTask && tasksSettled;
+  const link = useMemo<CalendarLink | null>(() => {
+    if (routeEventId) {
+      return {
+        kind: "event",
+        id: routeEventId,
+        occurrence,
+        event: linkedEvent,
+        failed: linkFailed,
+      };
+    }
+    if (!routeTaskId) return null;
+    return {
+      kind: "task",
+      id: routeTaskId,
+      task: linkedTask,
+      failed: taskFailed,
+    };
+  }, [
+    routeEventId,
+    occurrence,
+    linkedEvent,
+    linkFailed,
+    routeTaskId,
+    linkedTask,
+    taskFailed,
+  ]);
+  // Not the router: it would mount another page, and with it a new grid.
+  const clearLink = useCallback(() => {
+    if (link) window.history.replaceState(null, "", CALENDAR_HOME);
+  }, [link]);
 
   const invalidateEvents = useCallback(() => {
     // A rescale preview was built from the old events, and undo only covers
@@ -399,6 +419,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       slotId?: string | null;
       startAt?: string;
       endAt?: string;
+      /** Takes this slot off the calendar. */
+      retiredSlotId?: string;
       estimation?: number;
       summary?: string;
       status?: Task["status"];
@@ -418,6 +440,15 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
                 input.slotId ?? null,
                 input.startAt,
                 input.endAt,
+              ),
+            }
+          : {}),
+        ...(input.retiredSlotId
+          ? {
+              scheduleSlots: retireSlot(
+                task.scheduleSlots,
+                input.retiredSlotId,
+                new Date().toISOString(),
               ),
             }
           : {}),
@@ -607,10 +638,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         timeOpen,
         rescale,
         lastApplied,
-        eventLink,
+        link,
         selectedSessionId,
-        selectedTaskId,
-        selectedTask,
         isLoading: eventsQuery.isLoading,
         showingPrevious:
           eventsQuery.isPlaceholderData ||
@@ -683,18 +712,16 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         },
         openSession: (sessionId) => {
           setSelectedSessionId(sessionId);
-          if (routeEventId || searchParams.get("task"))
-            router.push(CALENDAR_HOME);
+          clearLink();
         },
         closeSession: () => setSelectedSessionId(null),
-        // Not the router: it would mount another page, and with it a new grid.
-        clearEventLink: () => {
-          if (eventLink) window.history.replaceState(null, "", CALENDAR_HOME);
-        },
-        openTask: (taskId) => {
-          router.push(`${CALENDAR_HOME}?task=${encodeURIComponent(taskId)}`);
-        },
-        closeTask: () => router.push(CALENDAR_HOME),
+        clearLink,
+        openTask: (taskId) =>
+          window.history.pushState(
+            null,
+            "",
+            `${CALENDAR_HOME}?task=${encodeURIComponent(taskId)}`,
+          ),
         createEvent: (body) => createEvent.mutateAsync(body),
         updateEvent: (eventId, body) =>
           updateEvent.mutateAsync({ eventId, body }),
@@ -717,6 +744,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         createTask: (body) => createTask.mutateAsync(body),
         updateTask: (taskId, patch) =>
           updateTask.mutateAsync({ taskId, ...patch }),
+        removeTaskSlot: (taskId, slotId) =>
+          updateTask.mutateAsync({ taskId, retiredSlotId: slotId }),
         removeTask: (taskId, scope) =>
           removeTask.mutateAsync({ taskId, scope }).then(() => undefined),
         updateSessionTitle: (sessionId, title) =>
@@ -757,13 +786,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       lastApplied,
       undoRescale,
       runPreview,
-      eventLink,
+      link,
+      clearLink,
       selectedSessionId,
-      selectedTaskId,
-      selectedTask,
-      routeEventId,
-      searchParams,
-      router,
       createEvent,
       updateEvent,
       editEvent,
@@ -846,24 +871,6 @@ function initialRange(): { from: string; to: string } {
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
-function nextScheduleSlots(
-  slots: ScheduleSlot[],
-  slotId: string | null,
-  startAt: string,
-  endAt: string,
-): ScheduleSlotInput[] {
-  const kept = slots.map((slot) => ({
-    id: slot.id,
-    startAt: slot.startAt,
-    endAt: slot.endAt,
-    retiredAt: slot.retiredAt,
-  }));
-  if (!slotId) return [...kept, { startAt, endAt }];
-  return kept.map((slot) =>
-    slot.id === slotId ? { ...slot, startAt, endAt } : slot,
-  );
-}
-
 interface CalendarContextValue {
   state: {
     range: { from: string; to: string };
@@ -893,11 +900,9 @@ interface CalendarContextValue {
     rescale: RescalePreview | null;
     /** The last applied rescale, undoable until something else changes. */
     lastApplied: { date: string; timeZone: string } | null;
-    /** The event the address points at, until its popover closes. */
-    eventLink: CalendarEventLink | null;
+    /** The event or task the address points at, until its popover closes. */
+    link: CalendarLink | null;
     selectedSessionId: string | null;
-    selectedTaskId: string | null;
-    selectedTask: Task | null;
     isLoading: boolean;
     showingPrevious: boolean;
     /** A calendar create, update, or delete is in flight. */
@@ -927,9 +932,9 @@ interface CalendarContextValue {
     openSession: (sessionId: string) => void;
     closeSession: () => void;
     /** Back to the plain calendar address. */
-    clearEventLink: () => void;
+    clearLink: () => void;
+    /** Points the address at the task, which opens its popover. */
     openTask: (taskId: string) => void;
-    closeTask: () => void;
     createEvent: (body: unknown) => Promise<CalendarEvent>;
     updateEvent: (eventId: string, body: unknown) => Promise<CalendarEvent>;
     /** Edits an event; for a repeating one, asks which occurrences first. null when cancelled. */
@@ -979,6 +984,8 @@ interface CalendarContextValue {
         spaceId?: string;
       },
     ) => Promise<Task>;
+    /** Takes one slot off the calendar; the task and its other slots stay. */
+    removeTaskSlot: (taskId: string, slotId: string) => Promise<Task>;
     /** Deletes the task itself, not just its calendar slot. */
     removeTask: (taskId: string, scope?: DeleteTaskScope) => Promise<void>;
     updateSessionTitle: (sessionId: string, title: string) => Promise<unknown>;
@@ -990,8 +997,20 @@ interface CalendarFocusRequest {
   id: number;
 }
 
+export type CalendarLink = CalendarEventLink | CalendarTaskPageLink;
+
+interface CalendarTaskPageLink {
+  kind: "task";
+  id: string;
+  /** null while it loads. */
+  task: Task | null;
+  /** The task is gone or could not be loaded. */
+  failed: boolean;
+}
+
 interface CalendarEventLink {
-  eventId: string;
+  kind: "event";
+  id: string;
   /** Original start of one occurrence of a series. */
   occurrence: string | null;
   /** null while it loads. */

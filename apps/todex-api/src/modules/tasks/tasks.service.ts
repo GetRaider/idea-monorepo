@@ -71,7 +71,7 @@ import {
   TaskPlacementError,
 } from "./task-placement";
 import { repeatSchedule, type RepeatSchedule } from "./repeat-schedule";
-import { assertScheduleSlots } from "./task-slots";
+import { assertScheduleSlots, onlyRetiresSlots } from "./task-slots";
 import {
   assertNoLiveLifecycleLock,
   executionIsActive,
@@ -248,6 +248,12 @@ export class TasksService {
         })
       : null;
     const scheduleSlots = repeat?.slots ?? body.scheduleSlots;
+    // Taking one occurrence off the calendar leaves the rest of its series scheduled.
+    const reschedulesSeries =
+      scheduleSlots !== undefined &&
+      existing.seriesId !== null &&
+      !existing.parentTaskId &&
+      !onlyRetiresSlots(await this.storedSlots(existing.id), scheduleSlots);
     const closing =
       (body.status === TaskStatus.DONE ||
         body.status === TaskStatus.CANCELLED) &&
@@ -414,12 +420,7 @@ export class TasksService {
     if (closing && body.status === TaskStatus.DONE) {
       await this.handOverNext(existing);
     }
-    if (
-      scheduleSlots !== undefined &&
-      existing.seriesId &&
-      !existing.parentTaskId &&
-      this.recurrence
-    ) {
+    if (reschedulesSeries && this.recurrence) {
       await this.recurrence.rescheduleFuture(
         workspaceId,
         task.id,
@@ -1136,9 +1137,7 @@ export class TasksService {
     task: TaskRow,
     slots: NonNullable<UpdateTaskBody["scheduleSlots"]>,
   ) {
-    assertScheduleSlots(
-      slots.map((slot) => ({ startAt: slot.startAt, endAt: slot.endAt })),
-    );
+    assertScheduleSlots(slots);
     const previous = await tx
       .select()
       .from(taskScheduleSlots)

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { CalendarEvent } from "@repo/api/todex";
+import type { CalendarEvent, Task } from "@repo/api/todex";
 
 import type { CalendarBlock } from "./calendar-blocks";
 import {
@@ -8,6 +8,7 @@ import {
   eventLinkMove,
   eventLinkTime,
   nextFreeSlot,
+  taskPopoverBlock,
 } from "./calendar-popover";
 
 const NOW = new Date(2026, 11, 22, 10, 5);
@@ -24,6 +25,30 @@ describe("closesOnOutsideClick", () => {
   it("outside click closes a clean popover", () => {
     expect(closesOnOutsideClick({ dirty: false, inside: false })).toBe(true);
     expect(closesOnOutsideClick({ dirty: false, inside: true })).toBe(false);
+  });
+});
+
+describe("taskPopoverBlock", () => {
+  const open = (task: Task) =>
+    taskPopoverBlock({ task, boards: [], visible, now: NOW });
+
+  it("prefers a slot the grid shows, then the next one, then the last", () => {
+    const past = taskSlot("past", at(2026, 11, 1, 9));
+    const shown = taskSlot("shown", at(2026, 11, 22, 8));
+    const later = taskSlot("later", at(2027, 0, 5, 9));
+    expect(open(task([past, later, shown])).slotId).toBe("shown");
+    expect(open(task([later, past])).slotId).toBe("later");
+    expect(open(task([past])).slotId).toBe("past");
+  });
+
+  it("suggests a time without a slot for an unscheduled task", () => {
+    const retired = {
+      ...taskSlot("retired", at(2026, 11, 22, 12)),
+      retiredAt: at(2026, 11, 22, 9),
+    };
+    const block = open(task([retired]));
+    expect(block).toMatchObject({ slotId: null, start: NOW });
+    expect(block.end.getTime() - NOW.getTime()).toBe(45 * 60_000);
   });
 });
 
@@ -161,6 +186,21 @@ function daily(overrides: Partial<CalendarEvent>) {
     },
     ...overrides,
   });
+}
+
+function taskSlot(id: string, startAt: string) {
+  const endAt = new Date(Date.parse(startAt) + 60 * 60_000).toISOString();
+  return { id, startAt, endAt, retiredAt: null };
+}
+
+function task(scheduleSlots: Task["scheduleSlots"]) {
+  return {
+    id: "task",
+    summary: "Task",
+    estimation: 45,
+    seriesId: null,
+    scheduleSlots,
+  } as Task;
 }
 
 function event(overrides: Partial<CalendarEvent>) {

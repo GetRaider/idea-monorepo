@@ -69,9 +69,6 @@ const TIME_FIELD = cn(
 export const PANEL_ASIDE =
   "m-2 flex w-[22rem] shrink-0 flex-col overflow-hidden rounded-2xl border border-border bg-popover shadow-2xl";
 
-/** Wider panel for event details, so labels and values sit on one line. */
-export const EVENT_PANEL_ASIDE = "w-[26rem]";
-
 const TRAVEL_OPTIONS = [0, 5, 10, 15, 20, 30, 45, 60, 90, 120] as const;
 const AUTOSCALE_ORDER: AutoscaleMode[] = ["flexible", "fixed_length", "locked"];
 
@@ -856,6 +853,8 @@ export function QuickCard({
           expanded ? "w-[500px]" : "w-[360px]",
           "absolute z-30 flex max-w-[calc(100%-1rem)] flex-col overflow-y-auto rounded-2xl border border-border bg-popover shadow-2xl",
           motion && popupMotionClassName,
+          // A width still in transition would be measured too small.
+          "transition-none",
         )}
         style={fit ?? position}
         onMouseDown={(event) => event.stopPropagation()}

@@ -6,21 +6,13 @@ import { useCalendar } from "./calendar-provider";
 import { CalendarRescalePanel } from "./calendar-rescale-panel";
 import { CalendarSchedulePanel } from "./calendar-schedule-panel";
 import { CalendarSessionView } from "./calendar-session-view";
-import { CalendarTaskView } from "./calendar-task-view";
 
 /** Right of the grid: one detail panel, or the mini month above To schedule or Time. */
 export function CalendarSideSlot() {
   const {
-    state: {
-      selectedTaskId,
-      selectedSessionId,
-      scheduleOpen,
-      timeOpen,
-      rescale,
-    },
+    state: { selectedSessionId, scheduleOpen, timeOpen, rescale },
   } = useCalendar();
   if (rescale) return <CalendarRescalePanel />;
-  if (selectedTaskId) return <CalendarTaskView />;
   if (selectedSessionId) return <CalendarSessionView />;
   if (!scheduleOpen && !timeOpen) return null;
   return (

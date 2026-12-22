@@ -18,6 +18,7 @@ import { DISTRIBUTION_QUERY_KEY } from "../calendar/time-distribution-helpers";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { openSpaceTaskCount, plannedMinutesToday } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
+import { useSpaceCounters } from "./use-space-counters";
 import { useSpaceDocs } from "./use-space-docs";
 
 /** Title, today's load and tabs of a Space; `actions` belong to the open tab. */
@@ -28,6 +29,7 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
     meta: { isTasksLoading, isTasksStale },
   } = useTasks();
   const { docs, goals } = useSpaceDocs(space.id);
+  const { enabled: areCountersEnabled, counters } = useSpaceCounters(space.id);
   const now = new Date();
   const allocatedMinutes = useAllocatedMinutes(space.id, now.getDay());
   const folder = folders.find((item) => item.id === space.folderId);
@@ -85,6 +87,18 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
               label: SPACE_TAB_LABELS.goals,
               count: goals?.length,
             },
+            ...(areCountersEnabled
+              ? [
+                  {
+                    href: tasksUrlHelper.routing.buildSpaceTabUrl(
+                      space.id,
+                      "counters",
+                    ),
+                    label: SPACE_TAB_LABELS.counters,
+                    count: counters?.length,
+                  },
+                ]
+              : []),
           ]}
         />
         <div className="ml-auto flex h-[42px] shrink-0 items-center gap-2.5 pb-2">

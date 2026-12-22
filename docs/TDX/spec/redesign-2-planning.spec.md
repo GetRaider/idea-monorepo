@@ -243,7 +243,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - a Space from another workspace is rejected.
 - Tests: in the counters API tests: `creates a counter linked to spaces`, `rejects an unknown space`.
 - Verify: `pnpm --filter todex-api test && pnpm --filter todex-web test && pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ### Slice 4: Toolbar with sort, filters and grouping
 

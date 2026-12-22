@@ -9,6 +9,7 @@ import { ListSkeleton } from "@components/list-skeleton";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
+import { SpaceCounters } from "../../space-counters";
 import { SpaceGoals } from "../../space-goals";
 import { SpaceKnowledge } from "../../space-knowledge";
 import { TaskList } from "../../task-list";
@@ -36,13 +37,8 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
     );
   }
 
-  // The Counters tab has no page yet; Inbox has no tabs.
-  if (
-    parsed.kind === "tab" &&
-    (selectedBoard.isInbox || parsed.tab === "counters")
-  ) {
-    notFound();
-  }
+  // Inbox has no tabs.
+  if (parsed.kind === "tab" && selectedBoard.isInbox) notFound();
 
   return (
     <div
@@ -55,8 +51,10 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
         <TaskList />
       ) : parsed.tab === "knowledge" ? (
         <SpaceKnowledge space={selectedBoard} />
-      ) : (
+      ) : parsed.tab === "goals" ? (
         <SpaceGoals space={selectedBoard} />
+      ) : (
+        <SpaceCounters space={selectedBoard} />
       )}
     </div>
   );

@@ -10,7 +10,7 @@ import type { CreateCounterBody, SetCounterDayBody } from "@repo/api/todex";
 import { migrateTestDatabase } from "../../../test/migrate-test-database";
 import { users } from "../../db/auth-schema";
 import { ensureOwnerWorkspace } from "../../db/ensure-workspace";
-import { counterDays, counterOccurrences } from "../../db/schema";
+import { counterDays, counterOccurrences, spaces } from "../../db/schema";
 import { CounterSectionsService } from "./counter-sections.service";
 import { CountersService } from "./counters.service";
 
@@ -524,6 +524,30 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     ).rejects.toThrow("Space not found");
   });
 
+  it("creates a counter linked to spaces", async () => {
+    const own = await seedWorkspace(database);
+    const spaceIds = [
+      await seedSpace(database, own),
+      await seedSpace(database, own),
+    ];
+    const linked = await create("2026-11-23", { spaceIds }, own);
+    const unlinked = await create("2026-11-23", {}, own);
+    expect([...linked.spaceIds].sort()).toEqual([...spaceIds].sort());
+    expect(unlinked.spaceIds).toEqual([]);
+  });
+
+  it("rejects an unknown space", async () => {
+    const own = await seedWorkspace(database);
+    const foreign = await seedSpace(database, otherWorkspaceId);
+    const known = await seedSpace(database, own);
+    for (const spaceId of [randomUUID(), foreign]) {
+      await expect(
+        create("2026-11-23", { spaceIds: [known, spaceId] }, own),
+      ).rejects.toThrow("Space not found");
+    }
+    expect(await service.list(own, "active", at("2026-11-23"))).toEqual([]);
+  });
+
   it("lists by status", async () => {
     const own = await seedWorkspace(database);
     const first = await create("2026-11-23", { name: "A" }, own);
@@ -566,6 +590,16 @@ async function seedWorkspace(database: NodePgDatabase) {
   const member = await ensureOwnerWorkspace(database, userId, "Counter tester");
   if (!member) throw new Error("Workspace seed failed");
   return member.workspaceId;
+}
+
+async function seedSpace(database: NodePgDatabase, workspaceId: string) {
+  const id = randomUUID();
+  await database.insert(spaces).values({
+    id,
+    workspaceId,
+    name: `Space ${id}`,
+  });
+  return id;
 }
 
 function at(value: string) {

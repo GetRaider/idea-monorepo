@@ -50,14 +50,17 @@ export function CounterSections({
   sections,
   selectedColumn = null,
   renderAction,
+  arrangeable = !renderAction,
   onCreate,
 }: {
   counters: Counter[];
   sections: CounterSection[];
   /** Narrows the rows to Counters scheduled on this day of their week. */
   selectedColumn?: number | null;
-  /** Replaces the day strip; such rows cannot be dragged. */
+  /** Replaces the day strip. */
   renderAction?: (counter: Counter) => ReactNode;
+  /** Rows and sections can be moved, sections edited, and empty ones show. */
+  arrangeable?: boolean;
   /** Starts a new Counter in a section, offered where there are none. */
   onCreate?: (sectionId: string | null) => void;
 }) {
@@ -72,7 +75,7 @@ export function CounterSections({
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
   // The user's empty sections show unless the list is narrowed.
-  const showsEmpty = !renderAction && selectedColumn === null;
+  const showsEmpty = arrangeable && selectedColumn === null;
   const groups = groupBySection(counters, sections).map((group) => ({
     ...group,
     shown: shownIn(group),
@@ -139,12 +142,12 @@ export function CounterSections({
   }
 
   function renderRow(counter: Counter, groupId: string) {
-    if (renderAction) {
+    if (!arrangeable) {
       return (
         <CounterRow
           key={counter.id}
           counter={counter}
-          action={renderAction(counter)}
+          action={renderAction?.(counter)}
         />
       );
     }
@@ -163,7 +166,7 @@ export function CounterSections({
   }
 
   function sectionMenu(group: CounterGroup) {
-    if (renderAction || group.sectionId === null) return null;
+    if (!arrangeable || group.sectionId === null) return null;
     const sectionId = group.sectionId;
     const deleting = sectionActions.remove.isPending;
     return (
@@ -229,7 +232,7 @@ export function CounterSections({
             >
               <SectionHeader
                 groupId={group.id}
-                sectionId={renderAction ? null : group.sectionId}
+                sectionId={arrangeable ? group.sectionId : null}
                 menu={sectionMenu(group)}
               >
                 <CollapsibleTrigger className="flex min-w-0 items-center gap-2 py-1 text-sm font-semibold">

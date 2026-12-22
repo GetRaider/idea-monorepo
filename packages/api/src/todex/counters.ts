@@ -179,6 +179,7 @@ export const CreateCounterBodySchema = z
     showInToday: z.boolean().default(true),
     sectionId: idSchema.nullable().default(null),
     color: SpaceColorSchema.default(DEFAULT_SPACE_COLOR),
+    spaceIds: spaceIdsSchema.default([]),
   })
   .strict();
 

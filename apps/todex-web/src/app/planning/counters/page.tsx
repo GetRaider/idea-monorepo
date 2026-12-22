@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Button,
   DropdownMenu,
@@ -17,23 +16,21 @@ import { NewButton } from "@components/new-button";
 import { staleContentClassName } from "@lib/stale-content";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { CounterFormDialog } from "./counter-form-dialog";
 import { dayShare, formatLocalDate } from "./counter-helpers";
 import { CounterSections } from "./counter-sections";
+import { CreateCounterDialog } from "./create-counter-dialog";
 import { SectionNameDialog } from "./section-name-dialog";
 import { useWeekWindow } from "./use-week-window";
 import {
   useCounterActions,
   useCounterList,
   useCounterSections,
-  useCreateCounter,
   useSectionActions,
 } from "./use-counters";
 import { BackToToday, CounterWeekHeader, WeekArrow } from "./week-header";
 import { SegmentedControl } from "@/components/segmented-control";
 
 export default function CountersPage() {
-  const router = useRouter();
   const [status, setStatus] = useState<CounterStatus>("active");
   // Which dialog is open; a new counter remembers the section it starts in.
   const [creating, setCreating] = useState<Creating | null>(null);
@@ -48,10 +45,6 @@ export default function CountersPage() {
   const sectionsQuery = useCounterSections();
   const listGate = useSkeletonGate(isPending || sectionsQuery.isPending);
   const sectionActions = useSectionActions();
-  const createCounter = useCreateCounter((counterId) => {
-    setCreating(null);
-    router.push(`/planning/counters/${counterId}`);
-  });
 
   // A dialog opens once the menu is gone, or the menu takes focus back.
   function openDialogAfterClose(event: Event) {
@@ -238,17 +231,9 @@ export default function CountersPage() {
         />
       ) : null}
       {creating?.kind === "counter" ? (
-        <CounterFormDialog
+        <CreateCounterDialog
           defaultSectionId={creating.sectionId}
-          isPending={createCounter.isPending}
           onClose={() => setCreating(null)}
-          onSubmit={(values) =>
-            createCounter.mutate({
-              ...values,
-              showInToday: true,
-              timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-            })
-          }
         />
       ) : null}
     </section>

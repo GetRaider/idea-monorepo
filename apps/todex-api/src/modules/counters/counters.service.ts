@@ -125,28 +125,35 @@ export class CountersService {
 
   async create(
     workspaceId: string,
-    body: CreateCounterBody,
+    { spaceIds, ...body }: CreateCounterBody,
     now = new Date(),
   ): Promise<CounterDetail> {
     await this.requireSection(workspaceId, body.sectionId);
+    await this.requireSpaces(workspaceId, spaceIds);
     const today = localDate(now, body.timeZone);
     const id = randomUUID();
     const [last] = await this.db
       .select({ position: max(counters.position) })
       .from(counters)
       .where(eq(counters.workspaceId, workspaceId));
-    await this.db.insert(counters).values({
-      id,
-      workspaceId,
-      ...body,
-      // Zod infers optional keys without strict null checks.
-      schedule: body.schedule!,
-      position: positionAfterHighest(last?.position ?? null),
-      anchorDate: today,
-      closedThrough: addDaysToDate(today, -1),
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
+    await this.db.transaction(async (tx) => {
+      const [counter] = await tx
+        .insert(counters)
+        .values({
+          id,
+          workspaceId,
+          ...body,
+          // Zod infers optional keys without strict null checks.
+          schedule: body.schedule!,
+          position: positionAfterHighest(last?.position ?? null),
+          anchorDate: today,
+          closedThrough: addDaysToDate(today, -1),
+          status: "active",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      await this.linkSpaces(tx, counter!, spaceIds, now);
     });
     return this.detail(workspaceId, id, now);
   }

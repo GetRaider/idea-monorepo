@@ -5,12 +5,12 @@ import type { UserPreferences } from "@repo/api/todex";
 import { PreferencesService } from "./preferences.service";
 
 describe("PreferencesService", () => {
-  it("reads a missing row as every module hidden", async () => {
+  it("reads a missing row with Calendar and Counters on and AI off", async () => {
     const service = new PreferencesService(fakeDatabase() as never);
 
     await expect(service.get("user-1")).resolves.toEqual({
-      calendarEnabled: false,
-      countersEnabled: false,
+      calendarEnabled: true,
+      countersEnabled: true,
       aiEnabled: false,
       sleepMode: "derived",
       sleepMinMinutes: 480,
@@ -42,21 +42,21 @@ describe("PreferencesService", () => {
     const service = new PreferencesService(fakeDatabase() as never);
 
     await expect(
-      service.update("user-1", { countersEnabled: true }),
+      service.update("user-1", { countersEnabled: false }),
     ).resolves.toMatchObject({
-      calendarEnabled: false,
-      countersEnabled: true,
+      calendarEnabled: true,
+      countersEnabled: false,
       aiEnabled: false,
     });
     await expect(
-      service.update("user-1", { calendarEnabled: true }),
-    ).resolves.toMatchObject({ calendarEnabled: true, countersEnabled: true });
+      service.update("user-1", { calendarEnabled: false }),
+    ).resolves.toMatchObject({ calendarEnabled: false, countersEnabled: false });
     await expect(
-      service.update("user-1", { countersEnabled: false }),
-    ).resolves.toMatchObject({ calendarEnabled: true, countersEnabled: false });
+      service.update("user-1", { countersEnabled: true }),
+    ).resolves.toMatchObject({ calendarEnabled: false, countersEnabled: true });
     await expect(service.get("user-1")).resolves.toMatchObject({
-      calendarEnabled: true,
-      countersEnabled: false,
+      calendarEnabled: false,
+      countersEnabled: true,
       timeZone: "UTC",
     });
   });
@@ -84,8 +84,8 @@ function fakeDatabase() {
             row = row
               ? { ...row, ...set }
               : {
-                  calendarEnabled: false,
-                  countersEnabled: false,
+                  calendarEnabled: true,
+                  countersEnabled: true,
                   aiEnabled: false,
                   sleepMode: "derived",
                   sleepMinMinutes: 480,

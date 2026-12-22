@@ -1,7 +1,10 @@
 "use client";
 
+import { cn } from "@repo/ui";
+
 import { useOpenCreateMenu } from "@components/create-menu";
 import { NewButton } from "@components/new-button";
+import { PageHeader, pageCanvasClassName } from "@components/shell";
 
 import { OVERVIEW_CANVAS_ID } from "./overview-chapters";
 import { OverviewSections } from "./overview-sections";
@@ -12,13 +15,16 @@ export default function OverviewPage() {
   return (
     <main
       id={OVERVIEW_CANVAS_ID}
-      className="min-h-0 min-w-0 flex-1 overflow-auto px-6 pb-6 pt-3"
+      className={cn(
+        "min-h-0 min-w-0 flex-1 overflow-auto",
+        pageCanvasClassName,
+      )}
     >
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Overview</h1>
-        <NewButton onClick={openCreateMenu} />
-      </div>
-      <div className="mt-6 flex w-full min-w-0 flex-col gap-8">
+      <PageHeader
+        title="Overview"
+        actions={<NewButton onClick={openCreateMenu} />}
+      />
+      <div className="flex w-full min-w-0 flex-col gap-8">
         <OverviewSections />
       </div>
     </main>

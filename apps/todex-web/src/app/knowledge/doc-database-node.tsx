@@ -56,10 +56,7 @@ function DocDatabaseView({ node, deleteNode }: NodeViewProps) {
   return (
     <NodeViewWrapper as="div" className="my-6" contentEditable={false}>
       {databaseId ? (
-        <DocDatabaseTable
-          databaseId={databaseId}
-          onDeleted={deleteNode}
-        />
+        <DocDatabaseTable databaseId={databaseId} onDeleted={deleteNode} />
       ) : (
         <div className="rounded-md border border-border p-3 text-sm text-muted-foreground">
           Missing database reference

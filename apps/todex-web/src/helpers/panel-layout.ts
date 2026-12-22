@@ -1,7 +1,3 @@
-export const TASKS_SIDEBAR_DEFAULT_WIDTH = 240;
-export const TASKS_SIDEBAR_MIN_WIDTH = 180;
-export const TASKS_SIDEBAR_MAX_WIDTH = 360;
-
 export const TASK_PANEL_DEFAULT_WIDTH = 480;
 export const TASK_PANEL_MIN_WIDTH = 360;
 export const TASK_PANEL_MAX_WIDTH = 720;

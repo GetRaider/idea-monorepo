@@ -6,8 +6,8 @@ import {
   type QueryKey,
 } from "@tanstack/react-query";
 import type { UpdateEpicBody } from "@repo/api/todex";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { applyEpicQueryData } from "@lib/optimistic-cache";
 

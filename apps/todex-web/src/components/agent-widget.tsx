@@ -10,7 +10,6 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 
 import {
   Button,
@@ -23,6 +22,7 @@ import {
 } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 
+import { toast } from "@lib/toast";
 import { env } from "@lib/env";
 import { todexClient } from "@lib/todex-client";
 
@@ -75,7 +75,7 @@ export function AgentWidget() {
                 closeRef.current.requestClose();
               else setOpen(true);
             }}
-            className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-[#1f1f1f] bg-black text-[#cfcfcc] transition-colors hover:text-foreground"
+            className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[7px] border border-[#26262b] bg-[linear-gradient(#1f1f23,#17171a)] text-[#8d8d93] shadow-[inset_0_1px_0_rgba(255,255,255,0.043)] transition-colors hover:border-[#34343a] hover:text-[#dedee2]"
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- static agent mark */}
             <img

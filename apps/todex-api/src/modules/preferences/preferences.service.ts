@@ -58,10 +58,10 @@ export class PreferencesService {
   }
 }
 
-/** Every module is hidden until the user turns it on. */
+/** Calendar and Counters start on; AI stays off until the user turns it on. */
 const DEFAULTS: UserPreferences = {
-  calendarEnabled: false,
-  countersEnabled: false,
+  calendarEnabled: true,
+  countersEnabled: true,
   aiEnabled: false,
   sleepMode: "derived",
   sleepMinMinutes: DEFAULT_SLEEP_MIN_MINUTES,

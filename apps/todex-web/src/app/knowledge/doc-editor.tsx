@@ -12,9 +12,10 @@ import type {
   ProseDoc,
 } from "@repo/api/todex";
 import { Button, ConfirmDialog, Spinner } from "@repo/ui";
-import { toast } from "sonner";
+import { toast } from "@lib/toast";
 import { applyDocsQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
+import { usePageCrumbs } from "@/components/shell";
 
 import { docsSectionClassName } from "./doc-collection";
 import { DocsCanvasHeader, type DocsCrumb } from "./docs-header";
@@ -54,6 +55,10 @@ export function DocEditor({ docId }: { docId: string }) {
   const doc = docQuery.data;
   const databaseId = doc?.databaseId ?? null;
   const database = useDocDatabase(databaseId);
+  usePageCrumbs(
+    doc ? crumbsForDoc(doc, folders, docs, database.data ?? null) : null,
+    { kind: "doc", id: docId },
+  );
 
   // Grow the title with its content so long titles wrap instead of scrolling.
   useLayoutEffect(() => {

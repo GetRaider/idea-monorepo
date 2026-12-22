@@ -2,7 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
   Button,
   Collapsible,
@@ -25,6 +24,7 @@ import {
   type TimeDistribution,
 } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import { ChevronIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 

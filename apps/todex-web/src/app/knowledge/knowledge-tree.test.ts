@@ -143,9 +143,9 @@ describe("searchTree", () => {
     expect(results.map((result) => [result.name, result.path])).toEqual([
       ["Inside", "Research / Alpha"],
     ]);
-    expect(
-      searchTree({ folders, docs, spaces, query: "deep" })[0]?.path,
-    ).toBe("Research / Alpha / Nested");
+    expect(searchTree({ folders, docs, spaces, query: "deep" })[0]?.path).toBe(
+      "Research / Alpha / Nested",
+    );
   });
 });
 

@@ -10,7 +10,6 @@ import {
   useQueryClient,
   type QueryClient,
 } from "@tanstack/react-query";
-import { toast } from "sonner";
 import {
   Button,
   Checkbox,
@@ -48,6 +47,7 @@ import type {
 
 type TaskPatch = Omit<UpdateTaskBody, "version">;
 
+import { toast } from "@lib/toast";
 import { ResizeHandle } from "@components/resize-handle";
 import { useExecutionCommands } from "../execution/execution-commands";
 import { formatDuration } from "../execution/execution-time";
@@ -124,6 +124,7 @@ import {
 import { collectDescendantIds } from "./task-selection";
 import { DeleteTaskDialog, type DeleteTaskScope } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
+import { spaceCrumb, usePageCrumbs, type Crumb } from "@/components/shell";
 import { useUpdateEpic } from "./use-update-epic";
 
 const SAVE_DEBOUNCE_MS = 600;
@@ -142,6 +143,10 @@ export function TaskView() {
       removeTask,
     },
   } = useTasks();
+  usePageCrumbs(
+    taskCrumbs(selectedTask, boards),
+    selectedTask ? { kind: "task", id: selectedTask.id } : undefined,
+  );
   const queryClient = useQueryClient();
   const { execute, enqueue } = useExecutionCommands();
   const isLargeScreen = useMinWidthLg();
@@ -377,6 +382,19 @@ export function TaskView() {
       )}
     </TaskPanelPresence>
   );
+}
+
+function taskCrumbs(task: Task | null, spaces: Space[]): Crumb[] | null {
+  const space = task ? spaces.find((item) => item.id === task.spaceId) : null;
+  if (!task || !space) return null;
+  return [
+    spaceCrumb(space),
+    {
+      label: "Planning",
+      href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+    },
+    { label: task.summary },
+  ];
 }
 
 function TaskPanelPresence({
@@ -766,29 +784,32 @@ function OpenedEpicBody({
               <span className="text-sm">{spaceName}</span>
             </DetailRow>
             {isInbox ? null : (
-            <DetailRow icon={<AreaMark />} label="Section">
-              {sections.some((section) => section.id === epic.sectionId) ? (
-                <Select
-                  value={epic.sectionId}
-                  onValueChange={(sectionId) =>
-                    updateEpic.mutate({ epicId: epic.id, body: { sectionId } })
-                  }
-                >
-                  <SelectTrigger className="h-8 w-full border-0 bg-transparent px-0 text-sm shadow-none">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {sections.map((section) => (
-                      <SelectItem key={section.id} value={section.id}>
-                        {section.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <span className="text-sm text-muted-foreground">General</span>
-              )}
-            </DetailRow>
+              <DetailRow icon={<AreaMark />} label="Section">
+                {sections.some((section) => section.id === epic.sectionId) ? (
+                  <Select
+                    value={epic.sectionId}
+                    onValueChange={(sectionId) =>
+                      updateEpic.mutate({
+                        epicId: epic.id,
+                        body: { sectionId },
+                      })
+                    }
+                  >
+                    <SelectTrigger className="h-8 w-full border-0 bg-transparent px-0 text-sm shadow-none">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {sections.map((section) => (
+                        <SelectItem key={section.id} value={section.id}>
+                          {section.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <span className="text-sm text-muted-foreground">General</span>
+                )}
+              </DetailRow>
             )}
           </div>
         </section>
@@ -1340,27 +1361,27 @@ function TaskViewBody({
             )}
           </DetailRow>
           {board?.isInbox ? null : (
-          <DetailRow icon={<LayersIcon size={16} />} label="Section">
-            {areas.some((area) => area.id === task.sectionId) ? (
-              <Select
-                value={task.sectionId}
-                onValueChange={(value) => onUpdate({ sectionId: value })}
-              >
-                <SelectTrigger className={VALUE}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {areas.map((area) => (
-                    <SelectItem key={area.id} value={area.id}>
-                      {area.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <span>General</span>
-            )}
-          </DetailRow>
+            <DetailRow icon={<LayersIcon size={16} />} label="Section">
+              {areas.some((area) => area.id === task.sectionId) ? (
+                <Select
+                  value={task.sectionId}
+                  onValueChange={(value) => onUpdate({ sectionId: value })}
+                >
+                  <SelectTrigger className={VALUE}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {areas.map((area) => (
+                      <SelectItem key={area.id} value={area.id}>
+                        {area.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              ) : (
+                <span>General</span>
+              )}
+            </DetailRow>
           )}
           <DetailRow icon={<FolderIcon size={16} />} label="Epic">
             <Select

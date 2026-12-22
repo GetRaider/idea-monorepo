@@ -11,6 +11,7 @@ import { BoltIcon, FlameIcon } from "@components/icons";
 import { countLabel } from "./counter-helpers";
 import { DayStrip } from "./day-strip";
 import { COMPACT_DAY_COLUMNS } from "./week-header";
+import { OpenMenu } from "@/components/shell";
 
 export function CounterRow({
   counter,
@@ -53,15 +54,23 @@ export function CounterRow({
           {counter.name.charAt(0).toUpperCase()}
         </span>
         <div className="min-w-0">
-          <Link
-            href={`/planning/counters/${counter.id}`}
-            className="block truncate text-sm font-medium hover:underline"
-            title={formatCounterRule(counter)}
-            // The browser's own link drag would take over the row drag.
-            draggable={false}
+          <OpenMenu
+            target={{
+              href: `/planning/counters/${counter.id}`,
+              label: counter.name,
+              spaceColor: null,
+            }}
           >
-            {counter.name}
-          </Link>
+            <Link
+              href={`/planning/counters/${counter.id}`}
+              className="block truncate text-sm font-medium hover:underline"
+              title={formatCounterRule(counter)}
+              // The browser's own link drag would take over the row drag.
+              draggable={false}
+            >
+              {counter.name}
+            </Link>
+          </OpenMenu>
           <CounterStats counter={counter} />
         </div>
       </div>

@@ -7,6 +7,7 @@ import { Button, Skeleton, cn } from "@repo/ui";
 import { formatCounterRule } from "@repo/api/todex";
 import type { CounterDetail } from "@repo/api/todex";
 
+import { usePageCrumbs } from "@/components/shell";
 import { staleContentClassName } from "@lib/stale-content";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
@@ -31,6 +32,11 @@ export default function CounterPage() {
   const { data, isPending, isError, isPlaceholderData } = useCounter(
     counterId,
     week.until,
+  );
+  usePageCrumbs(
+    data
+      ? [{ label: "Counters", href: "/planning/counters" }, { label: data.name }]
+      : null,
   );
   const gate = useSkeletonGate(isPending);
 

@@ -22,8 +22,8 @@ import { useQuery } from "@tanstack/react-query";
 import timeGridPlugin from "@fullcalendar/timegrid";
 import type { CalendarEvent, CalendarRsvpStatus } from "@repo/api/todex";
 import { cn } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { CalendarIcon, LockIcon, TasksIcon } from "@components/icons";
 import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";

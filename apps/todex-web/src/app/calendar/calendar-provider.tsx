@@ -31,6 +31,7 @@ import type {
   Space,
 } from "@repo/api/todex";
 
+import { toast } from "@lib/toast";
 import type { CalendarMode, CalendarVisibility } from "./calendar-blocks";
 import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 
@@ -47,7 +48,6 @@ import {
   DISTRIBUTION_QUERY_KEY,
   anchorMovedToday,
 } from "./time-distribution-helpers";
-import { toast } from "sonner";
 
 import { applyCalendarQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";

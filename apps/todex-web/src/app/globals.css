@@ -48,10 +48,6 @@
 }
 
 @layer components {
-  .app-chrome {
-    background: linear-gradient(180deg, #171717 0%, #303030 100%);
-  }
-
   .module-surface {
     position: relative;
     background-color: #131313;
@@ -500,5 +496,14 @@
     animation: none !important;
     transition: none !important;
     scroll-behavior: auto !important;
+  }
+}
+
+@keyframes toast-timer {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
   }
 }

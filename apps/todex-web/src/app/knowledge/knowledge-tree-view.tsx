@@ -8,6 +8,7 @@ import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuSeparator,
   ContextMenuTrigger,
   cn,
 } from "@repo/ui";
@@ -34,6 +35,7 @@ import {
   type TreeItem,
 } from "./knowledge-tree-dialogs";
 import { useExpandedFolders } from "./knowledge-tree-prefs";
+import { OpenMenuItems } from "@/components/shell";
 
 /** One Space's tree from its root or from a folder, with the New button creating there. */
 export function KnowledgeTreeView({
@@ -276,7 +278,17 @@ function TreeList({
                 </span>
               </div>
             </ContextMenuTrigger>
-            <ContextMenuContent className="w-44">
+            <ContextMenuContent className="w-52">
+              <OpenMenuItems
+                target={{
+                  href: isFolder
+                    ? `/knowledge/folder/${row.id}`
+                    : `/knowledge/${row.id}`,
+                  label: row.name || "Untitled",
+                  spaceColor: null,
+                }}
+              />
+              <ContextMenuSeparator />
               <ContextMenuItem onSelect={() => onAction("rename", item)}>
                 <Pencil className="size-4" aria-hidden />
                 Rename
@@ -300,11 +312,7 @@ function TreeList({
   );
 }
 
-function ResearchLink({
-  research,
-}: {
-  research: RowView["research"];
-}) {
+function ResearchLink({ research }: { research: RowView["research"] }) {
   if (!research) return null;
   return (
     <a

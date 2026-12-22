@@ -10,8 +10,8 @@ import {
 } from "@tanstack/react-query";
 import { TaskStatus, type Task } from "@repo/api/todex";
 import { Checkbox, Skeleton, buttonVariants, cn } from "@repo/ui";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";

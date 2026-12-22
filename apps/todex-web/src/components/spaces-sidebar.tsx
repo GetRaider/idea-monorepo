@@ -24,8 +24,8 @@ import {
   cn,
 } from "@repo/ui";
 import { positionForDrop, type Space, type SpaceFolder } from "@repo/api/todex";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { ChevronIcon } from "./icons";
 import { todexClient } from "@lib/todex-client";
 
@@ -140,7 +140,7 @@ function FolderBlock({
         droppable.setNodeRef(node);
       }}
       className={cn(
-        "relative my-1 flex items-center rounded-lg text-muted-foreground hover:bg-surface hover:text-foreground",
+        "relative flex h-8 items-center rounded-[9px] text-[13.5px] text-[#c4c4ca] hover:bg-white/[0.03] hover:text-white group-data-[collapsed]/sidebar:h-6 group-data-[collapsed]/sidebar:justify-center group-data-[collapsed]/sidebar:opacity-55",
         draggable.isDragging && "opacity-0",
         "cursor-grab active:cursor-grabbing",
       )}
@@ -148,10 +148,13 @@ function FolderBlock({
       {...draggable.attributes}
     >
       {showNest ? <NestOutline /> : null}
+      <div className="flex min-w-0 flex-1 items-center gap-2.5 pl-2.5 text-left group-data-[collapsed]/sidebar:flex-none group-data-[collapsed]/sidebar:pl-0">
+        {rendered.content}
+      </div>
       <CollapsibleTrigger asChild>
         <button
           type="button"
-          className="flex items-center rounded-lg py-1.5 pl-2 pr-1"
+          className="flex size-8 shrink-0 items-center justify-center rounded-[9px] text-[#6f6f76] hover:text-white group-data-[collapsed]/sidebar:hidden"
           aria-label={`${isExpanded ? "Collapse" : "Expand"} ${folder.name}`}
         >
           <ChevronIcon
@@ -163,9 +166,6 @@ function FolderBlock({
           />
         </button>
       </CollapsibleTrigger>
-      <div className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-3 text-left text-sm">
-        {rendered.content}
-      </div>
     </div>
   );
 

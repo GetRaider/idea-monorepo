@@ -9,8 +9,8 @@ import type {
   ExecutionSession,
   ExecutionState,
 } from "@repo/api/todex";
-import { toast } from "sonner";
 
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
 import {
@@ -38,7 +38,9 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
   const tasks = stateQuery.data?.tasks ?? [];
   const focusedTaskId = stateQuery.data?.focusedTaskId ?? null;
   const focused = tasks.find((task) => task.id === focusedTaskId) ?? null;
-  const tracking = tasks.some((task) => task.intervals.some((interval) => interval.endedAt == null));
+  const tracking = tasks.some((task) =>
+    task.intervals.some((interval) => interval.endedAt == null),
+  );
   const [focus, setFocus] = useState<StoredFocus>({
     mode: "timer",
     goalMinutes: null,
@@ -83,7 +85,9 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
   }, [storageReady, stateQuery.isLoading, initialGoalChecked, session]);
 
   // The next session should derive its goal from the next selected scope.
-  const [previousSessionId, setPreviousSessionId] = useState<string | null>(null);
+  const [previousSessionId, setPreviousSessionId] = useState<string | null>(
+    null,
+  );
   if (previousSessionId !== (session?.id ?? null)) {
     if (previousSessionId !== null && session == null) {
       setFocus((current) => ({ ...current, goalMinutes: null }));
@@ -194,7 +198,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       (tracking ? Math.max(0, Math.floor((now - syncedAt) / 1000)) : 0)
     : 0;
   const sessionElapsed = sessionElapsedSeconds(tasks, new Date(now));
-  const estimateMinutes = tasks.reduce((sum, task) => sum + task.estimation, 0) || null;
+  const estimateMinutes =
+    tasks.reduce((sum, task) => sum + task.estimation, 0) || null;
   const shownSeconds =
     mode === "timer" && goalMinutes == null && estimateMinutes == null
       ? null

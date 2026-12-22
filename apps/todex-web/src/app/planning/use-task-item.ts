@@ -16,7 +16,7 @@ const OPEN_DELAY_MS = 230;
 /** Pointer gestures and in-place edits shared by the task card and row. */
 export function useTaskItem(task: Task) {
   const {
-    state: { selectedTaskId, selectedTaskIds, renamingTaskId },
+    state: { selectedTaskId, selectedTaskIds, renamingTaskId, cursorTaskId },
     actions: { clickTask, startRename, stopRename, updateTask },
     meta: { renameDraftRef },
   } = useTasks();
@@ -71,6 +71,7 @@ export function useTaskItem(task: Task) {
   return {
     selected: selectedTaskIds.has(task.id),
     open: selectedTaskId === task.id,
+    atCursor: cursorTaskId === task.id,
     renaming: renamingTaskId === task.id,
     stopRename,
     renameDraftRef,

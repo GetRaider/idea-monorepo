@@ -221,6 +221,7 @@ export function TaskView() {
         <div
           ref={panelRef}
           data-state={state}
+          data-task-fullscreen={isDocked ? undefined : ""}
           className={cn(
             isDocked
               ? "relative flex min-h-0 shrink-0 flex-col border-l border-border bg-canvas text-foreground"

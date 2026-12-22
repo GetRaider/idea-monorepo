@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { useRouter } from "next/navigation";
 import {
@@ -50,6 +50,7 @@ import {
   type CombinedSection,
 } from "./task-board-dnd";
 import { BoardDropZone, StatusGlyph } from "./task-board.ui";
+import { TaskBulkBar, TaskBulkBarSpacer } from "./task-bulk-bar";
 import { useBoardPreferences } from "./board-preferences-provider";
 import {
   CountersScheduleBlock,
@@ -91,6 +92,7 @@ import { SpaceHeader } from "./space-header";
 import { useTasks } from "./tasks-provider";
 import { useCreateGoal } from "./goals/use-create-goal";
 import { useUpdateEpic } from "./use-update-epic";
+import { useTaskShortcuts } from "./use-task-shortcuts";
 import { ViewSettingsMenu } from "./view-settings-menu";
 import { PageHeader, pageCanvasClassName } from "@/components/shell";
 import { SegmentedControl } from "@/components/segmented-control";
@@ -130,6 +132,8 @@ export function TaskList() {
     null;
   const { viewMode, groupBy, listSort, filters, setViewMode, setFilters } =
     useBoardPreferences();
+  const surfaceRef = useRef<HTMLElement>(null);
+  useTaskShortcuts(surfaceRef);
   const sensors = useSensors(
     useSensor(BoardPointerSensor, { activationConstraint: { distance: 8 } }),
   );
@@ -471,159 +475,168 @@ export function TaskList() {
 
   return (
     <StageNameProvider spaceIds={stageBoardIds}>
-      <section
-        className={cn(
-          "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto",
-          pageCanvasClassName,
-          (isTasksStale || epicsQuery.isPlaceholderData) &&
-            staleContentClassName,
-        )}
-      >
-        {space ? (
-          <SpaceHeader
-            space={space}
-            actions={
-              <>
-                {viewControls}
-                <NewButton onClick={focusQuickAdd} disabled={!createBoardId}>
-                  New task
-                </NewButton>
-              </>
-            }
-          >
-            <TaskToolbar
-              sections={
-                <BoardAxes
-                  spaceId={space.id}
-                  sectionId={selectedAreaId}
-                  openTaskCounts={openTaskCountBySection(tasks)}
-                  onAreaId={setAreaFilter}
-                />
+      <div className="relative flex min-h-0 min-w-0 flex-1 flex-col">
+        <section
+          ref={surfaceRef}
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-auto",
+            pageCanvasClassName,
+            (isTasksStale || epicsQuery.isPlaceholderData) &&
+              staleContentClassName,
+          )}
+        >
+          {space ? (
+            <SpaceHeader
+              space={space}
+              actions={
+                <>
+                  {viewControls}
+                  <NewButton onClick={focusQuickAdd} disabled={!createBoardId}>
+                    New task
+                  </NewButton>
+                </>
               }
-            />
-          </SpaceHeader>
-        ) : (
-          <PageHeader
-            title={title}
-            actions={
-              <>
-                {viewControls}
-                {view.kind === "board" ? (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <NewButton
-                        disabled={!createBoardId}
-                        loading={creatingEpic || creatingGoal}
-                      />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        onSelect={() => setTimeout(focusQuickAdd)}
-                      >
-                        Task
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!spaceId || creatingEpic}
-                        onSelect={() => createEpic.mutate()}
-                      >
-                        <PendingLabel pending={creatingEpic}>Epic</PendingLabel>
-                      </DropdownMenuItem>
-                      <DropdownMenuItem
-                        disabled={!spaceId || creatingGoal}
-                        onSelect={() => createGoal.mutate(spaceId)}
-                      >
-                        <PendingLabel pending={creatingGoal}>Goal</PendingLabel>
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                ) : (
-                  <NewButton
-                    onClick={() => {
-                      const nextSpaceId = scheduleSections[0]?.board.id;
-                      if (!nextSpaceId) return;
-                      if (collapsedBoardIds.has(nextSpaceId)) {
-                        flushSync(() => toggleBoardCollapsed(nextSpaceId));
-                      }
-                      focusQuickAdd();
-                    }}
-                    disabled={!createBoardId}
+            >
+              <TaskToolbar
+                sections={
+                  <BoardAxes
+                    spaceId={space.id}
+                    sectionId={selectedAreaId}
+                    openTaskCounts={openTaskCountBySection(tasks)}
+                    onAreaId={setAreaFilter}
                   />
-                )}
-              </>
-            }
-          >
-            <TaskToolbar showSchedule={isBoard} />
-          </PageHeader>
-        )}
-        {view.kind === "schedule" && boards.length === 0 ? (
-          <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
-            <span>Create a space to schedule tasks.</span>
-            <Button size="sm" onClick={openCreateDialog}>
-              Create space
-            </Button>
-          </div>
-        ) : null}
-        {filtersActive && !hasVisibleTasks && !showEmptySchedule ? (
-          <p className="mb-3 text-sm text-muted-foreground">
-            No tasks match these filters.{" "}
-            <button
-              type="button"
-              className="text-foreground underline underline-offset-2"
-              onClick={() => setFilters(DEFAULT_TASK_FILTERS)}
+                }
+              />
+            </SpaceHeader>
+          ) : (
+            <PageHeader
+              title={title}
+              actions={
+                <>
+                  {viewControls}
+                  {view.kind === "board" ? (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <NewButton
+                          disabled={!createBoardId}
+                          loading={creatingEpic || creatingGoal}
+                        />
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          onSelect={() => setTimeout(focusQuickAdd)}
+                        >
+                          Task
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={!spaceId || creatingEpic}
+                          onSelect={() => createEpic.mutate()}
+                        >
+                          <PendingLabel pending={creatingEpic}>
+                            Epic
+                          </PendingLabel>
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          disabled={!spaceId || creatingGoal}
+                          onSelect={() => createGoal.mutate(spaceId)}
+                        >
+                          <PendingLabel pending={creatingGoal}>
+                            Goal
+                          </PendingLabel>
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  ) : (
+                    <NewButton
+                      onClick={() => {
+                        const nextSpaceId = scheduleSections[0]?.board.id;
+                        if (!nextSpaceId) return;
+                        if (collapsedBoardIds.has(nextSpaceId)) {
+                          flushSync(() => toggleBoardCollapsed(nextSpaceId));
+                        }
+                        focusQuickAdd();
+                      }}
+                      disabled={!createBoardId}
+                    />
+                  )}
+                </>
+              }
             >
-              Clear filters
-            </button>
-          </p>
-        ) : search.trim() && !hasVisibleTasks && !showEmptySchedule ? (
-          <p className="mb-3 text-sm text-muted-foreground">
-            No tasks match “{search.trim()}”.
-          </p>
-        ) : null}
-        {showEmptySchedule ? (
-          <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-            Nothing scheduled
-          </p>
-        ) : (
-          <DndContext
-            sensors={sensors}
-            collisionDetection={boardCollisionDetection}
-            measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
-            autoScroll={{ threshold: { x: 0, y: 0.15 } }}
-            onDragStart={handleDragStart}
-            onDragCancel={() => setActiveTaskId(null)}
-            onDragEnd={handleDragEnd}
-          >
-            <div
-              key={viewMode}
-              className="animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
-            >
-              {renderBoardSurface()}
+              <TaskToolbar showSchedule={isBoard} />
+            </PageHeader>
+          )}
+          {view.kind === "schedule" && boards.length === 0 ? (
+            <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
+              <span>Create a space to schedule tasks.</span>
+              <Button size="sm" onClick={openCreateDialog}>
+                Create space
+              </Button>
             </div>
-            <DragOverlay dropAnimation={null}>
-              {activeTask ? (
-                <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
-                  <span className="mr-2 font-mono text-xs text-muted-foreground">
-                    {activeTask.taskKey}
-                  </span>
-                  {activeTask.summary}
-                </div>
-              ) : draggingEpic ? (
-                <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
-                  {draggingEpic.name}
-                </div>
-              ) : null}
-            </DragOverlay>
-          </DndContext>
-        )}
-        {view.kind === "schedule" ? (
-          <CountersScheduleBlock
-            counters={visibleScheduleCounters}
-            isError={scheduledCounters.isError}
-            collapsed={countersCollapsed}
-            onToggleCollapsed={toggleCountersCollapsed}
-          />
-        ) : null}
-      </section>
+          ) : null}
+          {filtersActive && !hasVisibleTasks && !showEmptySchedule ? (
+            <p className="mb-3 text-sm text-muted-foreground">
+              No tasks match these filters.{" "}
+              <button
+                type="button"
+                className="text-foreground underline underline-offset-2"
+                onClick={() => setFilters(DEFAULT_TASK_FILTERS)}
+              >
+                Clear filters
+              </button>
+            </p>
+          ) : search.trim() && !hasVisibleTasks && !showEmptySchedule ? (
+            <p className="mb-3 text-sm text-muted-foreground">
+              No tasks match “{search.trim()}”.
+            </p>
+          ) : null}
+          {showEmptySchedule ? (
+            <p className="px-2 py-8 text-center text-sm text-muted-foreground">
+              Nothing scheduled
+            </p>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={boardCollisionDetection}
+              measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+              autoScroll={{ threshold: { x: 0, y: 0.15 } }}
+              onDragStart={handleDragStart}
+              onDragCancel={() => setActiveTaskId(null)}
+              onDragEnd={handleDragEnd}
+            >
+              <div
+                key={viewMode}
+                className="animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
+              >
+                {renderBoardSurface()}
+              </div>
+              <DragOverlay dropAnimation={null}>
+                {activeTask ? (
+                  <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
+                    <span className="mr-2 font-mono text-xs text-muted-foreground">
+                      {activeTask.taskKey}
+                    </span>
+                    {activeTask.summary}
+                  </div>
+                ) : draggingEpic ? (
+                  <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
+                    {draggingEpic.name}
+                  </div>
+                ) : null}
+              </DragOverlay>
+            </DndContext>
+          )}
+          {view.kind === "schedule" ? (
+            <CountersScheduleBlock
+              counters={visibleScheduleCounters}
+              isError={scheduledCounters.isError}
+              collapsed={countersCollapsed}
+              onToggleCollapsed={toggleCountersCollapsed}
+            />
+          ) : null}
+          <TaskBulkBarSpacer />
+        </section>
+        <TaskBulkBar />
+      </div>
     </StageNameProvider>
   );
 }

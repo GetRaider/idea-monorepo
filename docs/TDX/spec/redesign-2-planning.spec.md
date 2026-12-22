@@ -303,7 +303,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - the bar does not cover the last row.
 - Tests: `task-bulk.test.ts`: `restores each task to its own values`, `reports failed tasks`, `offers no undo when closing repeating tasks`, `skips queued tasks`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 7: Inbox
 

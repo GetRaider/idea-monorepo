@@ -43,6 +43,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
           aria-current={item.open || undefined}
           className={cn(
             "flex w-full cursor-pointer flex-col gap-2.5 rounded-[10px] border border-[#222226] bg-gradient-to-b from-[#17171a] to-[#141416] p-3 text-left shadow-sm transition-[border-color,box-shadow] duration-fast hover:border-[#34343a] data-[state=open]:border-[#5c5c64]",
+            item.atCursor && "ring-1 ring-[#5c5c64]",
             item.open && "border-[#5c5c64] ring-1 ring-inset ring-[#5c5c64]",
             item.selected &&
               "border-[#8a8a92] ring-1 ring-inset ring-[#8a8a92]",

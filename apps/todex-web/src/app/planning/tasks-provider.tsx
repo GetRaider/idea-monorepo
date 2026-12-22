@@ -66,6 +66,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     () => new Set(),
   );
   const [renamingTaskId, setRenamingTaskId] = useState<string | null>(null);
+  const [cursorTaskId, setCursorTaskId] = useState<string | null>(null);
   const renameDraftRef = useRef<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const [search, setSearch] = useState("");
@@ -201,6 +202,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     anchorIdRef.current = null;
     setSelectedTaskIds(new Set());
     setRenamingTaskId(null);
+    setCursorTaskId(null);
   }, [surfacePath]);
 
   useEffect(() => {
@@ -419,6 +421,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       taskId: string;
       body: TaskPatch;
       optimistic?: boolean;
+      silent?: boolean;
     }) => {
       const current = cachedTask(queryClient, input.taskId);
       const version = input.body.version ?? current?.version;
@@ -447,11 +450,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       );
       return { previous };
     },
-    onError: (_error, _input, context) => {
+    onError: (_error, input, context) => {
       context?.previous?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
-      toast.error("Could not save task");
+      if (!input.silent) toast.error("Could not save task");
     },
     onSuccess: (task, input) => {
       queryClient.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (current) =>
@@ -562,6 +565,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     gesture: { shift: boolean; toggle: boolean },
     orderedIds: readonly string[],
   ) {
+    setCursorTaskId(taskId);
     const next = applyTaskClick({
       selectedIds: selectedTaskIds,
       anchorId: anchorIdRef.current ?? selectedTaskId,
@@ -641,6 +645,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       selectedTaskId,
       selectedTaskIds,
       renamingTaskId,
+      cursorTaskId,
       search,
       createBoardId,
       isCreateDialogOpen,
@@ -652,6 +657,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       stopRename: () => setRenamingTaskId(null),
       focusTaskSelection,
       clearTaskSelection,
+      selectTasks: (taskIds) => setSelectedTaskIds(new Set(taskIds)),
+      setCursorTaskId,
       setSearch,
       setScheduleTargetBoardId,
       openCreateDialog: () => setIsCreateDialogOpen(true),
@@ -675,7 +682,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           () => false,
         ),
       updateTask: (taskId, body, options) =>
-        updateTask.mutateAsync({ taskId, body, optimistic: options?.quiet }),
+        updateTask.mutateAsync({
+          taskId,
+          body,
+          optimistic: options?.quiet,
+          silent: options?.silent,
+        }),
       updateTaskStatus: (taskId, status) => {
         const previousStatus = cachedTask(queryClient, taskId)?.status;
         updateTask.mutate(
@@ -869,6 +881,8 @@ interface TasksContextValue {
     /** Bulk selection only. The open task is `selectedTaskId`. */
     selectedTaskIds: ReadonlySet<string>;
     renamingTaskId: string | null;
+    /** The task J/K, X, E and Enter act on. */
+    cursorTaskId: string | null;
     search: string;
     createBoardId: string | null;
     isCreateDialogOpen: boolean;
@@ -884,6 +898,8 @@ interface TasksContextValue {
     stopRename: () => void;
     focusTaskSelection: (taskId: string) => void;
     clearTaskSelection: () => void;
+    selectTasks: (taskIds: readonly string[]) => void;
+    setCursorTaskId: (taskId: string | null) => void;
     setSearch: (search: string) => void;
     setScheduleTargetBoardId: (spaceId: string) => void;
     openCreateDialog: () => void;
@@ -910,7 +926,8 @@ interface TasksContextValue {
     updateTask: (
       taskId: string,
       body: TaskPatch,
-      options?: { quiet?: boolean },
+      /** `silent` leaves reporting a failure to the caller. */
+      options?: { quiet?: boolean; silent?: boolean },
     ) => Promise<Task>;
     updateTaskStatus: (taskId: string, status: Task["status"]) => void;
     moveTask: (taskId: string, body: TaskMove) => void;

@@ -207,7 +207,7 @@ Existing contracts reused as they are:
   - rescale preview, buffers, locks and cut blocks are still recognisable.
 - Tests: `calendar-blocks.test.ts`: `adds due tasks to the all-day row`, `skips closed tasks`, `summarises a collapsed day`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check against v9.
-- Status: todo
+- Status: done
 
 ### Slice 3: Calendar lives at `/calendar`
 

@@ -83,6 +83,18 @@ describe("calendar view state", () => {
     expect(stored({})).toEqual(DEFAULT_VIEW_STATE);
   });
 
+  it("restores the collapsed all-day row", () => {
+    expect(
+      stored({ "todex.calendar.allDayCollapsed": "true" }).allDayCollapsed,
+    ).toBe(true);
+    expect(
+      stored({ "todex.calendar.allDayCollapsed": "yes" }).allDayCollapsed,
+    ).toBe(false);
+    expect(
+      viewStateEntries({ ...DEFAULT_VIEW_STATE, allDayCollapsed: true }),
+    ).toContainEqual(["todex.calendar.allDayCollapsed", "true"]);
+  });
+
   it("steps the zoom and stops at both ends", () => {
     expect(zoomedHourHeight(52, 1)).toBe(64);
     expect(zoomedHourHeight(52, -1)).toBe(44);

@@ -13,6 +13,8 @@ import {
   blockHint,
   blocksForRange,
   bufferBlocks,
+  collapseAllDay,
+  dueTaskBlocks,
   eventBlocks,
   taskIdsCoveredByEvents,
   unlinkedPreviews,
@@ -101,6 +103,84 @@ describe("event task scope", () => {
     );
     expect(blocks.flatMap((block) => (block.taskId ? [block.taskId] : []))).toEqual([
       "loose",
+    ]);
+  });
+});
+
+describe("all-day row", () => {
+  const rangeStart = new Date(2026, 9, 7);
+  const rangeEnd = new Date(2026, 9, 10);
+  const block = (overrides: Partial<CalendarBlock>) =>
+    ({ kind: "event", title: "Block", ...overrides }) as CalendarBlock;
+  const dueOn = (id: string, day: number, overrides: Partial<Task> = {}) =>
+    task({ id, dueDate: new Date(2026, 9, day).toISOString(), ...overrides });
+
+  it("adds due tasks to the all-day row", () => {
+    const blocks = dueTaskBlocks(
+      [dueOn("before", 6), dueOn("today", 7), dueOn("last", 9), dueOn("after", 10)],
+      [],
+      rangeStart,
+      rangeEnd,
+    );
+    expect(blocks.map((item) => item.taskId)).toEqual(["today", "last"]);
+    expect(blocks[0]).toMatchObject({
+      kind: "due",
+      allDay: true,
+      readOnly: true,
+      start: new Date(2026, 9, 7),
+      end: new Date(2026, 9, 8),
+    });
+  });
+
+  it("skips closed tasks", () => {
+    expect(
+      dueTaskBlocks(
+        [
+          dueOn("done", 7, { status: TaskStatus.DONE }),
+          dueOn("cancelled", 7, { status: TaskStatus.CANCELLED }),
+          task({ id: "no-date" }),
+        ],
+        [],
+        rangeStart,
+        rangeEnd,
+      ),
+    ).toEqual([]);
+  });
+
+  it("shows a task once when it already fills its due day", () => {
+    const due = dueOn("whole-day", 7);
+    const planned = [
+      block({
+        kind: "task",
+        taskId: "whole-day",
+        allDay: true,
+        start: new Date(2026, 9, 7),
+        end: new Date(2026, 9, 8),
+      }),
+    ];
+    expect(dueTaskBlocks([due], [], rangeStart, rangeEnd, planned)).toEqual([]);
+  });
+
+  it("summarises a collapsed day", () => {
+    const timed = block({
+      key: "timed",
+      start: new Date(2026, 9, 7, 10),
+      end: new Date(2026, 9, 7, 11),
+    });
+    const trip = block({
+      key: "trip",
+      allDay: true,
+      start: new Date(2026, 9, 7),
+      end: new Date(2026, 9, 9),
+    });
+    const due = dueTaskBlocks([dueOn("today", 7)], [], rangeStart, rangeEnd);
+    const collapsed = collapseAllDay([timed, trip, ...due], rangeStart, rangeEnd);
+    expect(
+      collapsed.map((item) => [item.kind, item.title, item.start.getDate()]),
+    ).toEqual([
+      [timed.kind, timed.title, 7],
+      ["summary", "2 items", 7],
+      ["summary", "1 item", 8],
     ]);
   });
 });

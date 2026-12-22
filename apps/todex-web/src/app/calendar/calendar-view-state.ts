@@ -6,6 +6,8 @@ export const DEFAULT_DAY_COUNT = 3;
 export const WEEK_DAY_COUNT = 7;
 export const MAX_DAY_COUNT = 14;
 export const MAX_BOTH_DAY_COUNT = 2;
+/** From this many days blocks show only their title. */
+export const DENSE_DAY_COUNT = 8;
 
 export const DEFAULT_VIEW_STATE: CalendarViewState = {
   mode: "planned",
@@ -13,6 +15,7 @@ export const DEFAULT_VIEW_STATE: CalendarViewState = {
   dayCountBeforeBoth: null,
   customDayCount: DEFAULT_DAY_COUNT,
   hourHeight: DEFAULT_HOUR_HEIGHT,
+  allDayCollapsed: false,
 };
 
 const STORAGE_KEYS = {
@@ -21,6 +24,7 @@ const STORAGE_KEYS = {
   dayCountBeforeBoth: "todex.calendar.dayCountBeforeBoth",
   customDayCount: "todex.calendar.customDayCount",
   hourHeight: "todex.calendar.hourHeight",
+  allDayCollapsed: "todex.calendar.allDayCollapsed",
 } as const satisfies Record<keyof CalendarViewState, string>;
 
 /** FullCalendar views for 1 to 14 days, each starting on the day it is opened at. */
@@ -106,6 +110,7 @@ export function readViewState(
     hourHeight:
       HOUR_HEIGHTS.find((height) => height === storedHourHeight) ??
       DEFAULT_HOUR_HEIGHT,
+    allDayCollapsed: read(STORAGE_KEYS.allDayCollapsed) === "true",
   };
   if (customDayCount !== null && isCustomDayCount(customDayCount)) {
     state.customDayCount = customDayCount;
@@ -136,6 +141,7 @@ export function viewStateEntries(
     ],
     [STORAGE_KEYS.customDayCount, String(state.customDayCount)],
     [STORAGE_KEYS.hourHeight, String(state.hourHeight)],
+    [STORAGE_KEYS.allDayCollapsed, String(state.allDayCollapsed)],
   ];
 }
 
@@ -162,6 +168,7 @@ export interface CalendarViewState {
   dayCountBeforeBoth: number | null;
   customDayCount: number;
   hourHeight: HourHeight;
+  allDayCollapsed: boolean;
 }
 
 type CalendarViewOptions = {

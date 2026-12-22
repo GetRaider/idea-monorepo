@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { Button, Input } from "@repo/ui";
@@ -10,6 +10,7 @@ import { todexClient } from "@lib/todex-client";
 
 import { AnchorSelect, useAnchorSeries } from "./calendar-day-anchors";
 import { deviceTimeZone } from "./calendar-datetime";
+import { plannableBusinessHours } from "./calendar-plannable-shading";
 import { useCalendar } from "./calendar-provider";
 import { toolbarButtonClassName } from "./calendar-toolbar-button";
 import { useUserPreferences } from "../settings/use-calendar-enabled";
@@ -239,6 +240,27 @@ export function usePlannableHoursLabel() {
   const day = usePlannableDay(formatWallDate(new Date(), deviceTimeZone()));
   if (!day.data) return null;
   return `${formatClock(day.data.startMinute)}–${formatClock(day.data.endMinute)}`;
+}
+
+/** The hours outside the plannable ones, for the grid to shade; today may have its own. */
+export function usePlannableShading(range: { from: string; to: string }) {
+  const today = formatWallDate(new Date(), deviceTimeZone());
+  const day = usePlannableDay(today).data;
+  const distribution = useQuery({
+    queryKey: DISTRIBUTION_QUERY_KEY,
+    queryFn: () => todexClient.calendar.distribution.get(),
+  });
+  const dayBounds = distribution.data?.dayBounds;
+  return useMemo(
+    () =>
+      plannableBusinessHours(
+        new Date(range.from),
+        new Date(range.to),
+        dayBounds ?? [],
+        day ? new Map([[today, day]]) : undefined,
+      ),
+    [range.from, range.to, dayBounds, day, today],
+  );
 }
 
 function usePlannableDay(date: string) {

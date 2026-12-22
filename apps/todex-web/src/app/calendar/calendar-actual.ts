@@ -70,15 +70,6 @@ export function splitIntervalAtLocalMidnight(
   return slices;
 }
 
-export function formatChipRange(start: Date, end: Date) {
-  const time = new Intl.DateTimeFormat(undefined, {
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  });
-  return `${time.format(start)}–${time.format(end)} • ${formatChipDuration(chipSpanMinutes(start, end))}`;
-}
-
 export function chipSpanMinutes(start: Date, end: Date) {
   const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
   const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
@@ -97,12 +88,4 @@ export function formatSliceRange(start: Date, end: Date) {
 
 function clockMinutes(date: Date) {
   return date.getHours() * 60 + date.getMinutes();
-}
-
-function formatChipDuration(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  if (hours === 0) return `${rest}m`;
-  if (rest === 0) return `${hours}h`;
-  return `${hours}h ${rest}m`;
 }

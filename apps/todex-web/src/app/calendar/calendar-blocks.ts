@@ -175,9 +175,110 @@ export function visibleBlocks(
     if (mode === "planned" && block.lane === "actual") return false;
     if (mode === "actual" && block.lane === "planned") return false;
     if (block.kind === "session" || block.kind === "rescale") return true;
-    if (block.kind === "task" || block.kind === "preview") return visibility.tasks;
+    if (block.kind === "task" || block.kind === "preview" || block.kind === "due") {
+      return visibility.tasks;
+    }
     return visibility.events;
   });
+}
+
+/**
+ * Open tasks on the all-day row of the day they are due. Tasks on an event count
+ * too. A task that already fills that day is left out, so it shows once.
+ */
+export function dueTaskBlocks(
+  tasks: Task[],
+  spaces: Space[],
+  rangeStart: Date,
+  rangeEnd: Date,
+  planned: CalendarBlock[] = [],
+): CalendarBlock[] {
+  return tasks.flatMap((task) => {
+    if (!task.dueDate || task.status === "done" || task.status === "cancelled") {
+      return [];
+    }
+    const start = localDayStart(new Date(task.dueDate));
+    const end = nextLocalDay(start);
+    if (start >= rangeEnd || end <= rangeStart) return [];
+    const shown = planned.some(
+      (block) =>
+        block.taskId === task.id &&
+        block.allDay &&
+        block.start < end &&
+        block.end > start,
+    );
+    if (shown) return [];
+    return [
+      plannedBlock({
+        key: `due:${task.id}`,
+        kind: "due",
+        eventId: null,
+        taskId: task.id,
+        slotId: null,
+        title: task.summary,
+        start,
+        end,
+        allDay: true,
+        color: spaceColor(task.spaceId, spaces),
+        rsvpStatus: null,
+        originalStart: null,
+        readOnly: true,
+        series: false,
+        seriesEventId: null,
+        spaceId: task.spaceId,
+        task: { key: task.taskKey, status: task.status },
+      }),
+    ];
+  });
+}
+
+/** Swaps the all-day blocks for one "N items" block per day that has any. */
+export function collapseAllDay(
+  blocks: CalendarBlock[],
+  rangeStart: Date,
+  rangeEnd: Date,
+): CalendarBlock[] {
+  const allDay = blocks.filter((block) => block.allDay);
+  const collapsed = blocks.filter((block) => !block.allDay);
+  let start = localDayStart(rangeStart);
+  while (start < rangeEnd) {
+    const end = nextLocalDay(start);
+    const count = allDay.filter(
+      (block) => block.start < end && block.end > start,
+    ).length;
+    if (count > 0) {
+      collapsed.push(
+        plannedBlock({
+          key: `summary:${start.toISOString()}`,
+          kind: "summary",
+          eventId: null,
+          taskId: null,
+          slotId: null,
+          title: count === 1 ? "1 item" : `${count} items`,
+          start,
+          end,
+          allDay: true,
+          color: NEUTRAL_BLOCK_COLOR,
+          rsvpStatus: null,
+          originalStart: null,
+          readOnly: true,
+          series: false,
+          seriesEventId: null,
+          spaceId: null,
+        }),
+      );
+    }
+    start = end;
+  }
+  return collapsed;
+}
+
+function localDayStart(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+function nextLocalDay(date: Date) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + 1);
 }
 
 function taskBlocks(
@@ -225,9 +326,10 @@ function taskBlocks(
           rsvpStatus: null,
           originalStart: null,
           readOnly: false,
-          series: false,
+          series: task.seriesId !== null,
           seriesEventId: null,
           spaceId: task.spaceId,
+          task: { key: task.taskKey, status: task.status },
         }),
       );
     }
@@ -306,6 +408,7 @@ function sessionBlocks(
           seriesEventId: null,
           spaceId: session.spaceId,
           autoscale: null,
+          live: slice.endedAt == null && pieceIndex === pieces.length - 1,
         });
       });
     });
@@ -408,8 +511,19 @@ function bufferOf(event: CalendarEvent) {
 
 export interface CalendarBlock {
   key: string;
-  /** "rescale" = where a rescale preview would put an event. */
-  kind: "event" | "task" | "session" | "preview" | "rescale" | "buffer";
+  /**
+   * "rescale" = where a rescale preview would put an event. "due" = a task on
+   * its due date. "summary" = the item count of a day in the collapsed row.
+   */
+  kind:
+    | "event"
+    | "task"
+    | "session"
+    | "preview"
+    | "rescale"
+    | "buffer"
+    | "due"
+    | "summary";
   lane: "planned" | "actual";
   eventId: string | null;
   taskId: string | null;
@@ -431,6 +545,10 @@ export interface CalendarBlock {
   autoscale: ResolvedAutoscaleMode | null;
   /** Travel minutes around an event, drawn as striped edges. */
   buffer?: { before: number; after: number };
+  /** Set for task and due blocks. */
+  task?: { key: string; status: Task["status"] };
+  /** A session slice that is still running. */
+  live?: boolean;
 }
 
 export interface CalendarVisibility {

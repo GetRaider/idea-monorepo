@@ -598,6 +598,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         dayCount: rescale ? 1 : viewState.dayCount,
         customDayCount: viewState.customDayCount,
         hourHeight: viewState.hourHeight,
+        allDayCollapsed: viewState.allDayCollapsed,
         preferencesReady,
         focusRequest,
         scheduleOpen,
@@ -632,6 +633,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         setDayCount: (count) => changeViewState(withDayCount(viewState, count)),
         setHourHeight: (hourHeight) =>
           changeViewState({ ...viewState, hourHeight }),
+        setAllDayCollapsed: (allDayCollapsed) =>
+          changeViewState({ ...viewState, allDayCollapsed }),
         focusDay: (day) => {
           setFocusRequest({ date: day.toISOString(), id: Date.now() });
         },
@@ -899,6 +902,7 @@ interface CalendarContextValue {
     /** What the [n] days field holds while Day or Week is shown. */
     customDayCount: number;
     hourHeight: HourHeight;
+    allDayCollapsed: boolean;
     preferencesReady: boolean;
     focusRequest: CalendarFocusRequest | null;
     scheduleOpen: boolean;
@@ -925,6 +929,7 @@ interface CalendarContextValue {
     setMode: (mode: CalendarMode) => void;
     setDayCount: (count: number) => void;
     setHourHeight: (hourHeight: HourHeight) => void;
+    setAllDayCollapsed: (collapsed: boolean) => void;
     focusDay: (day: Date) => void;
     setScheduleOpen: (open: boolean) => void;
     setTimeOpen: (open: boolean) => void;

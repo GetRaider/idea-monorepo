@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import {
   chipSpanMinutes,
-  formatChipRange,
   formatSliceRange,
   sessionDisplayTitle,
   splitIntervalAtLocalMidnight,
@@ -66,6 +65,5 @@ describe("session display", () => {
     const start = new Date(2026, 10, 10, 15, 43, 50);
     const end = new Date(2026, 10, 10, 17, 22, 10);
     expect(chipSpanMinutes(start, end)).toBe(99);
-    expect(formatChipRange(start, end)).toBe("15:43–17:22 • 1h 39m");
   });
 });

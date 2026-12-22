@@ -34,6 +34,7 @@ What could break. What was verified in code and what was not.
 - Scope:
 - Out of scope:
 - Depends on:
+- Read first: files, PRD sections, design screens (`data-screen` names). The only context `implement` loads
 - Acceptance: testable conditions (test, command, behavior)
 - Verify: exact commands
 - Status: todo | in-progress | done

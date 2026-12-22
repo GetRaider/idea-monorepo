@@ -137,7 +137,7 @@ Every step uses the same fields:
 ### 6. Implement
 
 - **Required:** Always
-- **Who:** Coding agent, fresh session per slice
+- **Who:** Coding agent, fresh session per slice: `/clear` before each `/implement`. A long session multiplies the cost of every request
 - **Skill:** `implement`
 - **Input:** one slice of `spec/<feature>.spec.md`, or a small task
 - **Output:** code, tests, slice status `done`, a commit

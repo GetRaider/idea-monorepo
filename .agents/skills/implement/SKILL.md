@@ -12,9 +12,25 @@ Input: `$ARGUMENTS` can be a slice number (`2`), a project code, feature slug an
 
 Project documents live in `docs/<PROJECT>/` (project codes are the commit scopes: `GEN` for monorepo-wide work, `TAD`, `DVN`, `PRT`, `TMP`, `TDX`, `EVL`, `ARV`). General documents live in `docs/`.
 
+## Step 0. One slice per session
+
+When the input is a spec slice, check this conversation before anything else. If it already implemented a slice, wrote a spec, or ran a long exploration, stop and reply only: "This session already holds earlier work. Run `/clear`, then `/implement $ARGUMENTS` again." Do not start the slice here.
+
+Reason: every request re-reads the whole conversation, so a long session multiplies the cost of each slice. The spec carries everything the slice needs. Small tasks without a spec (Path B) skip this check.
+
 ## Step 1. Choose the path
 
-Look for `docs/<PROJECT>/spec/<feature>.spec.md` and read the related `prd/<feature>.prd.md`, `design/<feature>.design.html` and `system-design/<feature>.excalidraw` in the same `docs/<PROJECT>/` folder when they exist (same `<feature>` slug). Also read `AGENTS.md` / `CLAUDE.md` and the ADRs in `docs/adr/` and `docs/<PROJECT>/adr/` for the areas you will touch.
+Look for `docs/<PROJECT>/spec/<feature>.spec.md`. For a slice, read **only** what it needs:
+
+- the spec's Approach, Contracts and this slice;
+- the files and design screens listed in the slice's **Read first**;
+- the PRD sections the slice references, not the whole PRD;
+- design: only the `<section data-screen>` blocks named in Read first, not the whole `design.html`;
+- system design: only the text of the `.excalidraw` (extract `elements[].text` with a script), never the raw JSON.
+
+Do not explore beyond Read first unless the slice cannot be built without it. If you need more, read the minimum, and report the missing entries under Open so the spec gets fixed. Large reference docs (over ~500 lines, e.g. a schema reference) are searched, never read whole.
+
+`AGENTS.md` / `CLAUDE.md` are already loaded. Read the ADRs in `docs/adr/` and `docs/<PROJECT>/adr/` only for the areas you will touch.
 
 | Situation                         | Action                                                                        |
 | --------------------------------- | ----------------------------------------------------------------------------- |
@@ -56,6 +72,7 @@ If the user answers "no, just do it" to a proposal, implement directly, keep the
 
 1. For a bug, reproduce it first when practical, then confirm the scenario after the fix.
 2. Test the changed behavior and its edge cases: contracts, permissions, error states, regression risks. Run focused tests while developing.
+   Keep command output out of the context: report pass or fail and only the failing lines, never whole logs.
 3. Before finishing, run the repo's verification command from the root (in this repo: `pnpm verify:affected`; add `--build` for substantial or integration changes, `--e2e` for UI or API flows). For a slice, also run the slice's `Verify` commands.
 4. Fix failures you introduced. If verification is blocked or there are baseline failures, state exactly which commands passed and which did not. Never invent results.
 5. Review your own final diff for mistakes and unintended changes.
@@ -73,6 +90,6 @@ If the user answers "no, just do it" to a proposal, implement directly, keep the
 - **Verified:** commands actually run and their outcomes.
 - **Check by hand:** only for user-visible behavior, what the user should try (always for slice 1, it validates the approach).
 - **Open:** unresolved risks, out-of-slice findings, spec or PRD edits proposed. Omit if empty.
-- **Next:** the next slice (`todo`) and a suggestion to start it in a fresh session.
+- **Next:** always end with: "Run `/clear`, then `/implement <PROJECT> <feature> <next slice>`." Name the next `todo` slice, or say the feature is ready for `review-changes` (also after `/clear`).
 
 Do not invent a TODO list after a completed task.

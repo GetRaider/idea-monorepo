@@ -69,6 +69,7 @@ Each slice must:
 - Fit one agent session
 - Have testable Acceptance and exact Verify commands
 - State its dependencies
+- List **Read first**: the exact files, PRD sections and design screens (`data-screen` names) the slice needs. `implement` reads only this list in a fresh session, so whatever you learned while exploring that the slice depends on must be here or in Contracts.
 
 Slice 1 should validate the riskiest assumption of the approach.
 If a slice does not fit one session, split it.
@@ -83,7 +84,7 @@ After approval, write `docs/<PROJECT>/spec/<feature>.spec.md`, using the same `<
 
 If the code contradicted a PRD decision, list it under PRD deviations and propose the exact PRD edit. Edit the PRD only with the user's approval, never silently.
 
-Finish with: file path, slice list, deviations, open questions. Next step: `/implement`.
+Finish with: file path, slice list, deviations, open questions. Then always end with: "Run `/clear`, then `/implement <PROJECT> <feature> 1`." The exploration done for the spec must not travel into the slices.
 
 ## Template
 

@@ -18,6 +18,7 @@ import {
   splitIntervalAtLocalMidnight,
 } from "./calendar-actual";
 import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
+import type { CalendarFilters } from "./calendar-view-state";
 import { formatDuration } from "./time-distribution-helpers";
 
 export const NEUTRAL_BLOCK_COLOR = "#7c7c86";
@@ -65,7 +66,7 @@ export function blocksForRange(
   return [
     ...eventBlocks(events, spaces, rangeStart, rangeEnd, timeZone, locks),
     ...taskBlocks(tasks, events, spaces, rangeStart, rangeEnd),
-    ...previewBlocks(previews, rangeStart, rangeEnd),
+    ...previewBlocks(previews, tasks, rangeStart, rangeEnd),
     ...sessionBlocks(sessions, rangeStart, rangeEnd, now, timeZone),
   ];
 }
@@ -168,17 +169,21 @@ export function eventBlocks(
 
 export function visibleBlocks(
   blocks: CalendarBlock[],
-  visibility: CalendarVisibility,
+  filters: CalendarFilters,
   mode: CalendarMode,
 ): CalendarBlock[] {
   return blocks.filter((block) => {
     if (mode === "planned" && block.lane === "actual") return false;
     if (mode === "actual" && block.lane === "planned") return false;
-    if (block.kind === "session" || block.kind === "rescale") return true;
-    if (block.kind === "task" || block.kind === "preview" || block.kind === "due") {
-      return visibility.tasks;
+    if (block.kind === "rescale") return true;
+    if (block.spaceId && filters.hiddenSpaceIds.includes(block.spaceId)) {
+      return false;
     }
-    return visibility.events;
+    if (block.kind === "session") return true;
+    if (block.kind === "task" || block.kind === "preview" || block.kind === "due") {
+      return filters.tasks;
+    }
+    return filters.events;
   });
 }
 
@@ -339,10 +344,14 @@ function taskBlocks(
 
 function previewBlocks(
   previews: TaskCalendarPreview[],
+  tasks: Task[],
   rangeStart: Date,
   rangeEnd: Date,
 ): CalendarBlock[] {
   const blocks: CalendarBlock[] = [];
+  const spaceBySeries = new Map(
+    tasks.map((task) => [task.seriesId, task.spaceId]),
+  );
   for (const preview of previews) {
     preview.slots.forEach((slot, index) => {
       const start = new Date(slot.startAt);
@@ -365,7 +374,7 @@ function previewBlocks(
           readOnly: true,
           series: true,
           seriesEventId: null,
-          spaceId: null,
+          spaceId: spaceBySeries.get(preview.seriesId) ?? null,
         }),
       );
     });
@@ -474,6 +483,27 @@ function spaceColor(spaceId: string | null, spaces: Space[]) {
   return spaces.find((space) => space.id === spaceId)?.color ?? NEUTRAL_BLOCK_COLOR;
 }
 
+/** An occurrence's own scope when it was edited on its own, else its series'. */
+export function blockTaskScope(block: CalendarBlock, events: CalendarEvent[]) {
+  const own = events.find((event) => event.id === block.eventId);
+  if (own) return own.taskScope;
+  const series = events.find((event) => event.id === block.seriesEventId);
+  return series?.taskScope ?? [];
+}
+
+/** How many scope tasks fit in an event block under its title and time. */
+export function scopeTaskLimit(blockHeight: number) {
+  if (blockHeight < SCOPE_MIN_BLOCK_HEIGHT) return 0;
+  return Math.max(
+    1,
+    Math.floor((blockHeight - SCOPE_TOP) / SCOPE_ROW_HEIGHT),
+  );
+}
+
+const SCOPE_MIN_BLOCK_HEIGHT = 70;
+const SCOPE_TOP = 44;
+const SCOPE_ROW_HEIGHT = 18;
+
 /** Read-only striped blocks for the travel time before and after buffered events. */
 export function bufferBlocks(blocks: CalendarBlock[]): CalendarBlock[] {
   const minute = 60_000;
@@ -549,11 +579,6 @@ export interface CalendarBlock {
   task?: { key: string; status: Task["status"] };
   /** A session slice that is still running. */
   live?: boolean;
-}
-
-export interface CalendarVisibility {
-  events: boolean;
-  tasks: boolean;
 }
 
 export type CalendarMode = "planned" | "actual" | "both";

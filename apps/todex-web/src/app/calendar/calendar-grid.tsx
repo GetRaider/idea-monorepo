@@ -19,7 +19,7 @@ import interactionPlugin from "@fullcalendar/interaction";
 import FullCalendar from "@fullcalendar/react";
 import { useQuery } from "@tanstack/react-query";
 import timeGridPlugin from "@fullcalendar/timegrid";
-import type { CalendarEvent, CalendarRsvpStatus } from "@repo/api/todex";
+import type { CalendarRsvpStatus, Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { toast } from "@lib/toast";
@@ -30,6 +30,7 @@ import { useTimeFormat } from "@lib/use-time-format";
 
 import {
   blockHint,
+  blockTaskScope,
   blocksForRange,
   bufferBlocks,
   collapseAllDay,
@@ -68,10 +69,12 @@ import {
   CalendarChip,
   DayHeader,
   chipClassNames,
+  scopeTaskIdAt,
 } from "./calendar-grid.ui";
 import { useCalendar } from "./calendar-provider";
 import type { SeriesScope } from "./calendar-series-scope";
 import { CalendarTaskPreview } from "./calendar-task-card";
+import { scopeTasksForOccurrence, type ScopeRow } from "./calendar-task-events";
 import { CalendarToolbar } from "./calendar-toolbar";
 import {
   CALENDAR_VIEWS,
@@ -162,7 +165,7 @@ export function CalendarGrid() {
       sessions,
       boards,
       range,
-      visibility,
+      filters,
       focusRequest,
       mode,
       dayCount,
@@ -212,7 +215,7 @@ export function CalendarGrid() {
     );
     return visibleBlocks(
       [...planned, ...dueTaskBlocks(tasks, boards, from, to, planned)],
-      visibility,
+      filters,
       mode,
     );
   }, [
@@ -224,7 +227,7 @@ export function CalendarGrid() {
     locks,
     range.from,
     range.to,
-    visibility,
+    filters,
     mode,
     timeZone,
     previews,
@@ -249,6 +252,25 @@ export function CalendarGrid() {
       ? collapseAllDay(shown, new Date(range.from), new Date(range.to))
       : shown;
   }, [baseBlocks, overlay, allDayCollapsed, range.from, range.to]);
+  const scopeRows = useMemo(() => {
+    const rows = new Map<string, ScopeRow<Task>[]>();
+    if (!filters.taskScope) return rows;
+    for (const block of baseBlocks) {
+      if (block.kind !== "event" || block.allDay) continue;
+      const taskIds = blockTaskScope(block, events);
+      if (taskIds.length === 0) continue;
+      rows.set(
+        block.key,
+        scopeTasksForOccurrence(
+          taskIds,
+          tasks,
+          block.originalStart ?? block.start.toISOString(),
+          timeZone,
+        ),
+      );
+    }
+    return rows;
+  }, [filters.taskScope, baseBlocks, events, tasks, timeZone]);
   const plannableShading = usePlannableShading(range);
 
   useEffect(() => {
@@ -740,6 +762,7 @@ export function CalendarGrid() {
                 ].filter(Boolean),
                 extendedProps: {
                   ...block,
+                  scopeRows: scopeRows.get(block.key),
                   order: block.kind === "due" ? 1 : 0,
                   hint: blockHint(
                     block,
@@ -770,7 +793,11 @@ export function CalendarGrid() {
                 )
               }
               eventContent={(arg) => (
-                <CalendarChip arg={arg} timeFormat={timeFormat} />
+                <CalendarChip
+                  arg={arg}
+                  timeFormat={timeFormat}
+                  hourHeight={hourHeight}
+                />
               )}
               datesSet={(arg) => {
                 rememberRange(arg, setRange);
@@ -845,6 +872,12 @@ export function CalendarGrid() {
                   return;
                 }
                 if (selected.size > 0) setSelected(new Set());
+                const scopeTaskId = scopeTaskIdAt(arg.jsEvent.target);
+                if (scopeTaskId) {
+                  closePreview();
+                  openTask(scopeTaskId);
+                  return;
+                }
                 if (block.kind === "session" && block.sessionId) {
                   closePreview();
                   openSession(block.sessionId);
@@ -1077,7 +1110,7 @@ export function CalendarGrid() {
                 ) ?? null
               }
               boards={boards}
-              taskScope={previewTaskScope(preview.block, events)}
+              taskScope={blockTaskScope(preview.block, events)}
               tasks={tasks}
               onOpenTask={(taskId) => {
                 closePreview();
@@ -1453,11 +1486,3 @@ function eventPath(block: CalendarBlock) {
 }
 
 const CALENDAR_PATH = "/calendar";
-
-/** An occurrence's own scope when it was edited on its own, else its series'. */
-function previewTaskScope(block: CalendarBlock, events: CalendarEvent[]) {
-  const own = events.find((event) => event.id === block.eventId);
-  if (own) return own.taskScope;
-  const series = events.find((event) => event.id === block.seriesEventId);
-  return series?.taskScope ?? [];
-}

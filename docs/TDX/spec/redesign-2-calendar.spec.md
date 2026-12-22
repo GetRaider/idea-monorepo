@@ -272,7 +272,7 @@ Existing contracts reused as they are:
   - filters survive a reload, and the id of a deleted Space is ignored and not counted.
 - Tests: `calendar-blocks.test.ts`: `hides blocks of hidden spaces`, `keeps events without a space`; `calendar-view-state.test.ts`: `counts active filters`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`
-- Status: todo
+- Status: done
 
 ### Slice 6: Side column with mini month
 

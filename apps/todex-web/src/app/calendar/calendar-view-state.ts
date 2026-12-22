@@ -9,6 +9,13 @@ export const MAX_BOTH_DAY_COUNT = 2;
 /** From this many days blocks show only their title. */
 export const DENSE_DAY_COUNT = 8;
 
+export const DEFAULT_FILTERS: CalendarFilters = {
+  events: true,
+  tasks: true,
+  taskScope: false,
+  hiddenSpaceIds: [],
+};
+
 export const DEFAULT_VIEW_STATE: CalendarViewState = {
   mode: "planned",
   dayCount: DEFAULT_DAY_COUNT,
@@ -16,6 +23,7 @@ export const DEFAULT_VIEW_STATE: CalendarViewState = {
   customDayCount: DEFAULT_DAY_COUNT,
   hourHeight: DEFAULT_HOUR_HEIGHT,
   allDayCollapsed: false,
+  filters: DEFAULT_FILTERS,
 };
 
 const STORAGE_KEYS = {
@@ -25,6 +33,7 @@ const STORAGE_KEYS = {
   customDayCount: "todex.calendar.customDayCount",
   hourHeight: "todex.calendar.hourHeight",
   allDayCollapsed: "todex.calendar.allDayCollapsed",
+  filters: "todex.calendar.filters",
 } as const satisfies Record<keyof CalendarViewState, string>;
 
 /** FullCalendar views for 1 to 14 days, each starting on the day it is opened at. */
@@ -98,6 +107,34 @@ export function zoomedHourHeight(
   );
 }
 
+/** The hidden Spaces that still exist; a deleted one stays in storage but means nothing. */
+export function hiddenSpaces<S extends { id: string }>(
+  filters: CalendarFilters,
+  spaces: S[],
+): S[] {
+  return spaces.filter((space) => filters.hiddenSpaceIds.includes(space.id));
+}
+
+/** The Filter badge: hidden Spaces plus each switch that is off its default. */
+export function countActiveFilters(
+  filters: CalendarFilters,
+  spaces: { id: string }[],
+): number {
+  const changedSwitches = FILTER_SWITCHES.filter(
+    (name) => filters[name] !== DEFAULT_FILTERS[name],
+  );
+  return changedSwitches.length + hiddenSpaces(filters, spaces).length;
+}
+
+export function withSpaceShown(
+  filters: CalendarFilters,
+  spaceId: string,
+  shown: boolean,
+): CalendarFilters {
+  const others = filters.hiddenSpaceIds.filter((id) => id !== spaceId);
+  return { ...filters, hiddenSpaceIds: shown ? others : [...others, spaceId] };
+}
+
 export function readViewState(
   read: (key: string) => string | null,
 ): CalendarViewState {
@@ -111,6 +148,7 @@ export function readViewState(
       HOUR_HEIGHTS.find((height) => height === storedHourHeight) ??
       DEFAULT_HOUR_HEIGHT,
     allDayCollapsed: read(STORAGE_KEYS.allDayCollapsed) === "true",
+    filters: readFilters(read(STORAGE_KEYS.filters)),
   };
   if (customDayCount !== null && isCustomDayCount(customDayCount)) {
     state.customDayCount = customDayCount;
@@ -142,7 +180,35 @@ export function viewStateEntries(
     [STORAGE_KEYS.customDayCount, String(state.customDayCount)],
     [STORAGE_KEYS.hourHeight, String(state.hourHeight)],
     [STORAGE_KEYS.allDayCollapsed, String(state.allDayCollapsed)],
+    [STORAGE_KEYS.filters, JSON.stringify(state.filters)],
   ];
+}
+
+function readFilters(text: string | null): CalendarFilters {
+  const stored = parseObject(text);
+  const readSwitch = (name: FilterSwitch) => {
+    const value = stored[name];
+    return typeof value === "boolean" ? value : DEFAULT_FILTERS[name];
+  };
+  return {
+    events: readSwitch("events"),
+    tasks: readSwitch("tasks"),
+    taskScope: readSwitch("taskScope"),
+    hiddenSpaceIds: Array.isArray(stored.hiddenSpaceIds)
+      ? stored.hiddenSpaceIds.filter((id) => typeof id === "string")
+      : [],
+  };
+}
+
+function parseObject(text: string | null): Record<string, unknown> {
+  try {
+    const value: unknown = JSON.parse(text ?? "{}");
+    return value && typeof value === "object"
+      ? (value as Record<string, unknown>)
+      : {};
+  } catch {
+    return {};
+  }
 }
 
 function isCustomDayCount(count: number) {
@@ -160,6 +226,18 @@ function isCalendarMode(value: string | null): value is CalendarMode {
   return value === "planned" || value === "actual" || value === "both";
 }
 
+const FILTER_SWITCHES = ["events", "tasks", "taskScope"] as const;
+
+type FilterSwitch = (typeof FILTER_SWITCHES)[number];
+
+export interface CalendarFilters {
+  events: boolean;
+  tasks: boolean;
+  /** Lists an event's tasks inside its block. */
+  taskScope: boolean;
+  hiddenSpaceIds: string[];
+}
+
 export type HourHeight = (typeof HOUR_HEIGHTS)[number];
 
 export interface CalendarViewState {
@@ -169,6 +247,7 @@ export interface CalendarViewState {
   customDayCount: number;
   hourHeight: HourHeight;
   allDayCollapsed: boolean;
+  filters: CalendarFilters;
 }
 
 type CalendarViewOptions = {

@@ -445,8 +445,46 @@
   font-size: 12px;
 }
 
-.todex-calendar[data-dense] .todex-cal-time {
+.todex-calendar[data-dense] :is(.todex-cal-time, .todex-cal-scope) {
   display: none;
+}
+
+/* The event's tasks, under its time. */
+.todex-calendar .todex-cal-scope {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  margin-top: 1px;
+  min-width: 0;
+}
+
+.todex-calendar .todex-cal-scope-task {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 16px;
+  border-radius: 4px;
+  color: #b4b4ba;
+  font-size: 11.5px;
+  line-height: 16px;
+}
+
+.todex-calendar .todex-cal-scope-task > :last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.todex-calendar .todex-cal-scope-task:hover > :last-child {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.todex-calendar .todex-cal-scope-task:focus-visible {
+  outline: 2px solid rgb(255 255 255 / 0.3);
 }
 
 /* Too low for two lines: the time moves beside the title. */

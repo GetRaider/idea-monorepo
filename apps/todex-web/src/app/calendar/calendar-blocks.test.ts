@@ -16,11 +16,14 @@ import {
   collapseAllDay,
   dueTaskBlocks,
   eventBlocks,
+  scopeTaskLimit,
   taskIdsCoveredByEvents,
   unlinkedPreviews,
   unlinkedTasks,
+  visibleBlocks,
   type CalendarBlock,
 } from "./calendar-blocks";
+import { DEFAULT_FILTERS } from "./calendar-view-state";
 
 describe("unlinkedTasks", () => {
   it("drops tasks linked to an event in any week", () => {
@@ -216,6 +219,74 @@ describe("bufferBlocks", () => {
       ["buffer:gym:before", "buffer", "2026-12-03T16:30:00.000Z", "2026-12-03T17:00:00.000Z", true],
       ["buffer:gym:after", "buffer", "2026-12-03T18:00:00.000Z", "2026-12-03T18:15:00.000Z", true],
     ]);
+  });
+});
+
+describe("visibleBlocks", () => {
+  const blocks = (["event", "task", "due", "preview", "session"] as const).map(
+    (kind) =>
+      ({
+        key: kind,
+        kind,
+        lane: kind === "session" ? "actual" : "planned",
+        spaceId: "space-1",
+      }) as CalendarBlock,
+  );
+  const hidden = { ...DEFAULT_FILTERS, hiddenSpaceIds: ["space-1"] };
+
+  it("hides blocks of hidden spaces", () => {
+    const other = { ...blocks[0], key: "other", spaceId: "space-2" };
+    for (const mode of ["planned", "actual", "both"] as const) {
+      expect(visibleBlocks(blocks, DEFAULT_FILTERS, mode)).not.toEqual([]);
+      expect(visibleBlocks(blocks, hidden, mode)).toEqual([]);
+    }
+    expect(
+      visibleBlocks([...blocks, other as CalendarBlock], hidden, "both").map(
+        (block) => block.key,
+      ),
+    ).toEqual(["other"]);
+  });
+
+  it("keeps events without a space", () => {
+    const personal = { ...blocks[0], spaceId: null } as CalendarBlock;
+    expect(visibleBlocks([personal], hidden, "planned")).toEqual([personal]);
+  });
+
+  it("gives upcoming occurrences the space of their series", () => {
+    const previews = [
+      {
+        seriesId: "series-1",
+        occurrenceKey: "next",
+        title: "Read",
+        slots: [
+          {
+            startAt: "2026-12-02T08:00:00.000Z",
+            endAt: "2026-12-02T09:00:00.000Z",
+          },
+        ],
+      },
+    ];
+    const upcoming = blocksForRange(
+      [],
+      [task({ seriesId: "series-1", spaceId: "space-1", scheduleSlots: [] })],
+      [],
+      [],
+      new Date("2026-12-01T00:00:00.000Z"),
+      new Date("2026-12-07T00:00:00.000Z"),
+      new Date("2026-12-01T00:00:00.000Z"),
+      "UTC",
+      previews,
+    );
+    expect(upcoming.map((block) => block.kind)).toEqual(["preview"]);
+    expect(visibleBlocks(upcoming, hidden, "planned")).toEqual([]);
+  });
+});
+
+describe("scopeTaskLimit", () => {
+  it("lists tasks only in blocks tall enough for them", () => {
+    expect(scopeTaskLimit(69)).toBe(0);
+    expect(scopeTaskLimit(70)).toBe(1);
+    expect(scopeTaskLimit(98)).toBe(3);
   });
 });
 

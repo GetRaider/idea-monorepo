@@ -1,16 +1,25 @@
 import type { EventContentArg } from "@fullcalendar/core";
 import { cn } from "@repo/ui";
-import { TaskStatus, type TimeFormat } from "@repo/api/todex";
+import { TaskStatus, type Task, type TimeFormat } from "@repo/api/todex";
 
 import { ChevronIcon, LockIcon } from "@components/icons";
 
 import { StatusGlyph } from "../planning/task-board.ui";
 import { chipSpanMinutes, formatSliceRange } from "./calendar-actual";
-import type { CalendarBlock, CalendarMode } from "./calendar-blocks";
+import {
+  scopeTaskLimit,
+  type CalendarBlock,
+  type CalendarMode,
+} from "./calendar-blocks";
 import { formatDurationLabel } from "./calendar-datetime";
 import { overlapStamp } from "./calendar-overlap";
+import type { ScopeRow } from "./calendar-task-events";
 
-export function CalendarChip({ arg, timeFormat }: CalendarChipProps) {
+export function CalendarChip({
+  arg,
+  timeFormat,
+  hourHeight,
+}: CalendarChipProps) {
   const block = arg.event.extendedProps as ChipBlock;
   const { start, end, allDay, title } = arg.event;
   if (block.kind === "summary") {
@@ -47,7 +56,24 @@ export function CalendarChip({ arg, timeFormat }: CalendarChipProps) {
           </span>
         </span>
       ) : null}
+      {block.scopeRows && start && end ? (
+        <ScopeTasks
+          rows={block.scopeRows}
+          limit={scopeTaskLimit(
+            (segmentMinutes(arg, start, end) / 60) * hourHeight - BLOCK_GAP,
+          )}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** The task of a scope row under a click; the grid opens it, since FullCalendar sees the click first. */
+export function scopeTaskIdAt(target: EventTarget | null) {
+  if (!(target instanceof Element)) return null;
+  return (
+    target.closest<HTMLElement>("[data-scope-task-id]")?.dataset.scopeTaskId ??
+    null
   );
 }
 
@@ -109,6 +135,38 @@ export function chipClassNames(block: CalendarBlock) {
   ].filter(Boolean);
 }
 
+function ScopeTasks({ rows, limit }: ScopeTasksProps) {
+  if (limit === 0 || rows.length === 0) return null;
+  return (
+    <span className="todex-cal-scope">
+      {rows.slice(0, limit).map(({ scopeId, task, upcoming }) => (
+        <button
+          key={scopeId}
+          type="button"
+          title="Open task"
+          data-scope-task-id={task.id}
+          className="todex-cal-scope-task"
+        >
+          <StatusGlyph status={upcoming ? TaskStatus.TODO : task.status} />
+          <span>{task.summary}</span>
+        </button>
+      ))}
+    </span>
+  );
+}
+
+/** Minutes of the piece being drawn: an event over midnight has one piece per day. */
+function segmentMinutes(arg: EventContentArg, start: Date, end: Date) {
+  const midnightAfterStart = new Date(start);
+  midnightAfterStart.setHours(24, 0, 0, 0);
+  const midnightBeforeEnd = new Date(end);
+  midnightBeforeEnd.setHours(0, 0, 0, 0);
+  if (arg.isStart && arg.isEnd) return chipSpanMinutes(start, end);
+  if (arg.isStart) return chipSpanMinutes(start, midnightAfterStart);
+  if (arg.isEnd) return chipSpanMinutes(midnightBeforeEnd, end);
+  return 24 * 60;
+}
+
 function ChipIcon({ block }: { block: CalendarBlock }) {
   switch (block.kind) {
     case "task":
@@ -140,11 +198,23 @@ function chipDetails(block: CalendarBlock, start: Date, end: Date) {
   return ` • ${duration}${tracked}${running}${repeats}`;
 }
 
-type ChipBlock = CalendarBlock & { hint?: string | null };
+/** What the block insets take off its slot height. */
+const BLOCK_GAP = 3;
+
+type ChipBlock = CalendarBlock & {
+  hint?: string | null;
+  scopeRows?: ScopeRow<Task>[];
+};
+
+interface ScopeTasksProps {
+  rows: ScopeRow<Task>[];
+  limit: number;
+}
 
 interface CalendarChipProps {
   arg: EventContentArg;
   timeFormat: TimeFormat;
+  hourHeight: number;
 }
 
 interface DayHeaderProps {

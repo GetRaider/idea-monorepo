@@ -2,13 +2,16 @@ import { describe, expect, it } from "vitest";
 
 import {
   CALENDAR_VIEWS,
+  DEFAULT_FILTERS,
   DEFAULT_VIEW_STATE,
   calendarViewName,
   clampDayCount,
+  countActiveFilters,
   readViewState,
   viewStateEntries,
   withDayCount,
   withMode,
+  withSpaceShown,
   zoomedHourHeight,
 } from "./calendar-view-state";
 
@@ -78,9 +81,42 @@ describe("calendar view state", () => {
         "todex.calendar.dayCountBeforeBoth": "many",
         "todex.calendar.customDayCount": "7",
         "todex.calendar.hourHeight": "53",
+        "todex.calendar.filters": '{"events":"no","hiddenSpaceIds":7}',
       }),
     ).toEqual(DEFAULT_VIEW_STATE);
+    expect(stored({ "todex.calendar.filters": "{broken" })).toEqual(
+      DEFAULT_VIEW_STATE,
+    );
     expect(stored({})).toEqual(DEFAULT_VIEW_STATE);
+  });
+
+  it("counts active filters", () => {
+    const spaces = [{ id: "space-1" }, { id: "space-2" }];
+    expect(countActiveFilters(DEFAULT_FILTERS, spaces)).toBe(0);
+    expect(
+      countActiveFilters(
+        {
+          events: false,
+          tasks: false,
+          taskScope: true,
+          hiddenSpaceIds: ["space-1", "deleted"],
+        },
+        spaces,
+      ),
+    ).toBe(4);
+  });
+
+  it("restores filters after a reload", () => {
+    const filters = {
+      ...withSpaceShown(DEFAULT_FILTERS, "space-1", false),
+      taskScope: true,
+    };
+    const entries = viewStateEntries({ ...DEFAULT_VIEW_STATE, filters });
+    const [, text] = entries.find(([key]) => key === "todex.calendar.filters")!;
+    expect(stored({ "todex.calendar.filters": text! }).filters).toEqual(
+      filters,
+    );
+    expect(withSpaceShown(filters, "space-1", true).hiddenSpaceIds).toEqual([]);
   });
 
   it("restores the collapsed all-day row", () => {

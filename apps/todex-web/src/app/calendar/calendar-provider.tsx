@@ -32,7 +32,7 @@ import type {
 } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
-import type { CalendarMode, CalendarVisibility } from "./calendar-blocks";
+import type { CalendarMode } from "./calendar-blocks";
 import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
@@ -43,6 +43,7 @@ import {
   viewStateEntries,
   withDayCount,
   withMode,
+  type CalendarFilters,
   type CalendarViewState,
   type HourHeight,
 } from "./calendar-view-state";
@@ -73,8 +74,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
   const [range, setRange] = useState(initialRange);
-  const [visibility, setVisibility] =
-    useState<CalendarVisibility>(DEFAULT_VISIBILITY);
   const [viewState, setViewState] = useState(DEFAULT_VIEW_STATE);
   const { mode } = viewState;
   const [preferencesReady, setPreferencesReady] = useState(false);
@@ -592,7 +591,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         sessions: sessionsQuery.data?.sessions ?? [],
         previews: scheduleQuery.data?.previews ?? [],
         boards: boardsQuery.data ?? [],
-        visibility,
+        filters: viewState.filters,
         mode,
         // A rescale preview is read in the day view; the saved count is kept.
         dayCount: rescale ? 1 : viewState.dayCount,
@@ -626,9 +625,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
               : next,
           );
         },
-        setVisibility: (patch) => {
-          setVisibility((current) => ({ ...current, ...patch }));
-        },
+        setFilters: (filters) => changeViewState({ ...viewState, filters }),
         setMode: (next) => changeViewState(withMode(viewState, next)),
         setDayCount: (count) => changeViewState(withDayCount(viewState, count)),
         setHourHeight: (hourHeight) =>
@@ -756,7 +753,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       sessionsQuery.data,
       scheduleQuery.data,
       boardsQuery.data,
-      visibility,
       mode,
       viewState,
       changeViewState,
@@ -829,11 +825,6 @@ function eventIdFromPath(pathname: string): string | null {
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 
-const DEFAULT_VISIBILITY: CalendarVisibility = {
-  events: true,
-  tasks: true,
-};
-
 function readStorage(key: string) {
   try {
     return localStorage.getItem(key);
@@ -896,7 +887,7 @@ interface CalendarContextValue {
     sessions: ExecutionCalendar["sessions"];
     previews: TaskCalendarPreview[];
     boards: Space[];
-    visibility: CalendarVisibility;
+    filters: CalendarFilters;
     mode: CalendarMode;
     dayCount: number;
     /** What the [n] days field holds while Day or Week is shown. */
@@ -925,7 +916,7 @@ interface CalendarContextValue {
   };
   actions: {
     setRange: (range: { from: string; to: string }) => void;
-    setVisibility: (patch: Partial<CalendarVisibility>) => void;
+    setFilters: (filters: CalendarFilters) => void;
     setMode: (mode: CalendarMode) => void;
     setDayCount: (count: number) => void;
     setHourHeight: (hourHeight: HourHeight) => void;

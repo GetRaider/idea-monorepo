@@ -228,7 +228,7 @@ Existing contracts reused as they are:
   - `rg "planning/calendar" apps/todex-web/src` finds nothing.
 - Tests: update `shell-routes.test.ts`, `shell-tabs.test.ts` and `editor-mentions.test.ts`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`
-- Status: todo
+- Status: done
 
 ### Slice 4: 12-hour and 24-hour time
 

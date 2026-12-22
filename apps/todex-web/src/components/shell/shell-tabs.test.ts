@@ -10,7 +10,7 @@ import {
 } from "./shell-tabs";
 
 const overview = target("/overview", "Overview");
-const calendar = target("/planning/calendar", "Calendar");
+const calendar = target("/calendar", "Calendar");
 const goals = target("/planning/goals", "Goals");
 
 describe("shell tabs", () => {

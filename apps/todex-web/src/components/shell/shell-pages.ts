@@ -43,10 +43,10 @@ const SHELL_PAGES: ShellPage[] = [
     matches: ["/knowledge"],
   },
   {
-    href: "/planning/calendar",
+    href: "/calendar",
     label: "Calendar",
     icon: CalendarDaysIcon,
-    matches: ["/planning/calendar", "/calendar"],
+    matches: ["/calendar"],
     module: "calendar",
   },
   {

@@ -363,7 +363,7 @@ function searchHits({
           kind: "Event",
           title: event.title,
           detail: "",
-          href: `/planning/calendar/events/${event.id}`,
+          href: `/calendar/events/${event.id}`,
         },
       ];
     }),

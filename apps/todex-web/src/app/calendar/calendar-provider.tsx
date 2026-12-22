@@ -62,7 +62,7 @@ import { applyCalendarQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
 
 const CalendarContext = createContext<CalendarContextValue | null>(null);
-const CALENDAR_HOME = "/planning/calendar";
+const CALENDAR_HOME = "/calendar";
 
 /** Google changes show up within a minute; Google push notifications replace this once the app runs in production. */
 const GOOGLE_PULL_INTERVAL_MS = 60_000;
@@ -825,7 +825,7 @@ function eventBody(body: unknown): Record<string, unknown> {
 }
 
 function eventIdFromPath(pathname: string): string | null {
-  const match = pathname.match(/^\/planning\/calendar\/events\/([^/]+)/);
+  const match = pathname.match(/^\/calendar\/events\/([^/]+)/);
   return match?.[1] ? decodeURIComponent(match[1]) : null;
 }
 

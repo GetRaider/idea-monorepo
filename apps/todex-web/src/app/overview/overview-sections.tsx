@@ -98,7 +98,7 @@ function TodaySection() {
           />
         </QueryState>
       </Panel>
-      <Panel title="Events" href="/planning/calendar">
+      <Panel title="Events" href="/calendar">
         <QueryState
           isLoading={eventsQuery.isPending}
           isError={eventsQuery.isError}
@@ -253,7 +253,7 @@ function UpcomingSection() {
           />
         </QueryState>
       </Panel>
-      <Panel title="Events" href="/planning/calendar">
+      <Panel title="Events" href="/calendar">
         <QueryState
           isLoading={eventsQuery.isPending}
           isError={eventsQuery.isError}
@@ -680,11 +680,11 @@ function tasksOnDay(tasks: Task[], day: Date): Task[] {
 }
 
 function eventHref(event: CalendarBlock): string {
-  if (!event.eventId) return "/planning/calendar";
+  if (!event.eventId) return "/calendar";
   if (!event.originalStart) {
-    return `/planning/calendar/events/${event.eventId}`;
+    return `/calendar/events/${event.eventId}`;
   }
-  return `/planning/calendar/events/${event.eventId}?occurrence=${encodeURIComponent(event.originalStart)}`;
+  return `/calendar/events/${event.eventId}?occurrence=${encodeURIComponent(event.originalStart)}`;
 }
 
 function formatBlockWhen(event: CalendarBlock): string {

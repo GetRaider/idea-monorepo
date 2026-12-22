@@ -55,7 +55,6 @@ const ROUTE_LABELS: [prefix: string, label: string][] = [
   ["/overview", "Overview"],
   ["/execution", "Execution"],
   ["/knowledge", "Knowledge"],
-  ["/planning/calendar", "Calendar"],
   ["/calendar", "Calendar"],
   ["/planning/goals", "Goals"],
   ["/planning/counters", "Counters"],

@@ -1,14 +1,19 @@
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
+import { CalendarLayout } from "./calendar-layout";
+
 export const metadata: Metadata = {
-  title: "Calendar",
+  title: {
+    absolute: "Calendar | Todex",
+    template: "%s | Todex",
+  },
 };
 
-export default function CalendarLayout({ children }: CalendarLayoutProps) {
-  return children;
+export default function Layout({ children }: LayoutProps) {
+  return <CalendarLayout>{children}</CalendarLayout>;
 }
 
-interface CalendarLayoutProps {
+interface LayoutProps {
   children: ReactNode;
 }

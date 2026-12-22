@@ -263,7 +263,7 @@ function CreatePalette({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
-      router.push("/planning/calendar");
+      router.push("/calendar");
       presence.requestClose();
     },
     onError: () => toast.error("Could not create the event"),

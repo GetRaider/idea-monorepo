@@ -1458,7 +1458,7 @@ function eventPath(block: CalendarBlock) {
   return `${CALENDAR_PATH}/events/${eventId}${search}`;
 }
 
-const CALENDAR_PATH = "/planning/calendar";
+const CALENDAR_PATH = "/calendar";
 
 /** An occurrence's own scope when it was edited on its own, else its series'. */
 function previewTaskScope(block: CalendarBlock, events: CalendarEvent[]) {

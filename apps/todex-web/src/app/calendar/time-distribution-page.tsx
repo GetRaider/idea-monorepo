@@ -348,8 +348,7 @@ function PageShell({
         <DocsBreadcrumb
           className="min-w-0"
           crumbs={[
-            { label: "Planning", href: "/planning" },
-            { label: "Calendar", href: "/planning/calendar" },
+            { label: "Calendar", href: "/calendar" },
             { label: "Time distribution" },
           ]}
         />

@@ -1,5 +1,5 @@
 import { SectionLoading } from "@components/list-skeleton";
 
-export default function CalendarLoading() {
+export default function CalendarSectionLoading() {
   return <SectionLoading />;
 }

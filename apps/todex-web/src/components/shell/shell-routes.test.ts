@@ -11,7 +11,7 @@ describe("defaultCrumbs", () => {
     expect(defaultCrumbs("/execution/history", [])).toEqual([
       { label: "Execution" },
     ]);
-    expect(defaultCrumbs("/planning/calendar/distribution", [])).toEqual([
+    expect(defaultCrumbs("/calendar/distribution", [])).toEqual([
       { label: "Calendar" },
     ]);
     expect(defaultCrumbs("/planning/goals", [])).toEqual([{ label: "Goals" }]);

@@ -64,7 +64,7 @@ function OptionsList({ onHours }: OptionsListProps) {
           {hours}
         </span>
       </button>
-      <Link href="/planning/calendar/distribution" className={optionClassName}>
+      <Link href="/calendar/distribution" className={optionClassName}>
         <SlidersIcon size={14} />
         Time distribution
       </Link>

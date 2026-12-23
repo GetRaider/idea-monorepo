@@ -10,12 +10,14 @@ export function KnowledgeContentEditor({
   ref,
   docId,
   canHoldDatabase,
+  canMention,
   document,
   onChange,
 }: {
   ref?: Ref<TemplateTarget>;
   docId: string;
   canHoldDatabase: boolean;
+  canMention?: boolean;
   document: ProseDoc;
   onChange: (next: ProseDoc) => void;
 }) {
@@ -26,6 +28,7 @@ export function KnowledgeContentEditor({
       content=""
       appearance="plain"
       knowledgeMode
+      canMention={canMention}
       knowledgeHostDocId={canHoldDatabase ? docId : undefined}
       excludeDocId={docId}
       document={

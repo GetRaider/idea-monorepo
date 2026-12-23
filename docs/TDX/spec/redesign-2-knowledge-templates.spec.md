@@ -158,7 +158,7 @@ CREATE TABLE "doc_templates" (
   - templates of another workspace are not readable.
 - Tests: `doc-templates.db.test.ts`: `keeps templates inside a workspace`, `removes mentions and databases`.
 - Verify: as slice 1.
-- Status: todo
+- Status: done
 
 ### Slice 5: Templates and "@" in event descriptions
 

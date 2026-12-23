@@ -22,6 +22,7 @@ import {
   ALLOCATION_TIERS,
   AUTOSCALE_MODES,
   type SeriesTemplate,
+  type ProseDoc,
   type TaskRecurrence,
   DEFAULT_SLEEP_MIN_MINUTES,
   DEFAULT_TIME_FORMAT,
@@ -923,6 +924,33 @@ export const docTasks = pgTable(
   (table) => [
     primaryKey({ columns: [table.docId, table.taskId] }),
     index("doc_tasks_task_id_idx").on(table.taskId),
+  ],
+);
+
+/** A workspace's own doc templates; the built-in ones are code. */
+export const docTemplates = pgTable(
+  "doc_templates",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    spaceId: text("space_id").references(() => spaces.id, {
+      onDelete: "set null",
+    }),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    content: jsonb("content").$type<ProseDoc>().notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
+  },
+  (table) => [
+    index("doc_templates_workspace_idx").on(table.workspaceId),
+    check("doc_templates_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check(
+      "doc_templates_description_length",
+      maxLength(table.description, TEXT_LIMITS.shortText),
+    ),
   ],
 );
 

@@ -22,6 +22,7 @@ import { SpacesModule } from "./spaces/spaces.module";
 import { CalendarModule } from "./calendar/calendar.module";
 import { CountersModule } from "./counters/counters.module";
 import { DocsModule } from "./docs/docs.module";
+import { DocTemplatesModule } from "./doc-templates/doc-templates.module";
 import { DocDatabasesModule } from "./doc-databases/doc-databases.module";
 import { ExecutionModule } from "./execution/execution.module";
 import { FoldersModule } from "./folders/folders.module";
@@ -55,6 +56,7 @@ export const todexAuthModule = AuthModule.forRoot({
     RelationsModule,
     DocsModule,
     DocDatabasesModule,
+    DocTemplatesModule,
     ExecutionModule,
     CalendarModule,
     CountersModule,

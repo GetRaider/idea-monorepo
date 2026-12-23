@@ -240,6 +240,7 @@ export function TaskDescriptionEditor({
   contentClassName,
   knowledgeMode = false,
   knowledgeHostDocId,
+  canMention = true,
   ref,
 }: TaskDescriptionEditorProps) {
   const [imageInsert, setImageInsert] = useState<
@@ -309,7 +310,9 @@ export function TaskDescriptionEditor({
         placeholder: ({ node }) => {
           if (node.type.name === "detailsSummary") return "Toggle";
           return knowledgeMode
-            ? "Type / for blocks, @ to mention…"
+            ? canMention
+              ? "Type / for blocks, @ to mention…"
+              : "Type / for blocks…"
             : placeholder;
         },
       }),
@@ -537,7 +540,7 @@ export function TaskDescriptionEditor({
   }, [editor, slashCommands]);
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || !canMention) return;
 
     const closeMentionMenu = () => setMentionMenu(null);
     const updateMentionMenu = () => {
@@ -566,7 +569,7 @@ export function TaskDescriptionEditor({
       editor.off("selectionUpdate", updateMentionMenu);
       editor.off("blur", closeMentionMenu);
     };
-  }, [editor]);
+  }, [editor, canMention]);
 
   useEffect(() => {
     setActiveSlashIndex(0);
@@ -1007,6 +1010,7 @@ interface TaskDescriptionEditorProps {
   placeholder?: string;
   contentClassName?: string;
   knowledgeMode?: boolean;
+  canMention?: boolean;
   /** Lets /database create a database hosted by this doc; omit inside a database doc. */
   knowledgeHostDocId?: string;
 }

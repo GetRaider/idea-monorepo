@@ -94,8 +94,19 @@ export type {
   UpdateDocBody,
   UpdateGoalDocBody,
 } from "./doc.ts";
-export { BUILT_IN_TEMPLATES } from "./doc-template.ts";
-export type { BuiltInTemplate } from "./doc-template.ts";
+export {
+  BUILT_IN_TEMPLATES,
+  CreateDocTemplateBodySchema,
+  DocTemplateSchema,
+  UpdateDocTemplateBodySchema,
+  templateContent,
+} from "./doc-template.ts";
+export type {
+  BuiltInTemplate,
+  CreateDocTemplateBody,
+  DocTemplate,
+  UpdateDocTemplateBody,
+} from "./doc-template.ts";
 export {
   CreateSpaceFolderBodySchema,
   SpaceFolderSchema,

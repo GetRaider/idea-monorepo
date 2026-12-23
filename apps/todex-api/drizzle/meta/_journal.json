@@ -29,6 +29,13 @@
       "when": 1797986961754,
       "tag": "0003_goal_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797989790131,
+      "tag": "0004_doc_templates",
+      "breakpoints": true
     }
   ]
 }

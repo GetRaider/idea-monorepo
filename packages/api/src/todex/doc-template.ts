@@ -1,4 +1,14 @@
-import type { ProseDoc, ProseNode } from "./prose.ts";
+import { z } from "zod";
+
+import { IsoDateTimeSchema } from "./iso.ts";
+import { TEXT_LIMITS } from "./limits.ts";
+import {
+  EMPTY_PROSE_DOC,
+  ProseDocSchema,
+  projectProse,
+  type ProseDoc,
+  type ProseNode,
+} from "./prose.ts";
 
 /** Templates every workspace has. They are code: nobody can edit or delete them. */
 export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
@@ -77,6 +87,64 @@ export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
   },
 ];
 
+/**
+ * What a template may hold: mentions and databases belong to one place, so a
+ * copy in another doc must not point at them.
+ */
+export function templateContent(content: ProseDoc): ProseDoc {
+  const { doc } = projectProse(
+    content,
+    () => false,
+    () => "",
+  );
+  return { type: "doc", content: withoutDatabases(doc.content ?? []) };
+}
+
+function withoutDatabases(nodes: ProseNode[]): ProseNode[] {
+  return nodes
+    .filter((node) => node.type !== "databaseView")
+    .map((node) =>
+      node.content
+        ? { ...node, content: withoutDatabases(node.content) }
+        : node,
+    );
+}
+
+const NameSchema = z.string().trim().min(1).max(TEXT_LIMITS.name);
+const DescriptionSchema = z.string().trim().max(TEXT_LIMITS.shortText);
+
+export const DocTemplateSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  /** Where the template was made; null when that Space is gone or was not given. */
+  spaceId: z.string().nullable(),
+  name: z.string(),
+  description: z.string(),
+  content: ProseDocSchema,
+  createdAt: IsoDateTimeSchema,
+  updatedAt: IsoDateTimeSchema,
+});
+
+export const CreateDocTemplateBodySchema = z
+  .object({
+    name: NameSchema,
+    description: DescriptionSchema.default(""),
+    content: ProseDocSchema.default(EMPTY_PROSE_DOC),
+    spaceId: z.string().min(1).optional(),
+  })
+  .strict();
+
+export const UpdateDocTemplateBodySchema = z
+  .object({
+    name: NameSchema.optional(),
+    description: DescriptionSchema.optional(),
+    content: ProseDocSchema.optional(),
+  })
+  .strict()
+  .refine((value) => Object.values(value).some((item) => item !== undefined), {
+    message: "No changes",
+  });
+
 function prose(...content: ProseNode[]): ProseDoc {
   return { type: "doc", content };
 }
@@ -115,6 +183,10 @@ function checklist(...items: string[]): ProseNode {
 function textNodes(text: string): ProseNode[] {
   return [{ type: "text", text }];
 }
+
+export type DocTemplate = z.infer<typeof DocTemplateSchema>;
+export type CreateDocTemplateBody = z.infer<typeof CreateDocTemplateBodySchema>;
+export type UpdateDocTemplateBody = z.infer<typeof UpdateDocTemplateBodySchema>;
 
 export interface BuiltInTemplate {
   id: string;

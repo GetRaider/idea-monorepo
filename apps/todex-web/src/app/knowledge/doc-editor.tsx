@@ -49,6 +49,7 @@ import {
 } from "./doc-title";
 import { KnowledgeContentEditor } from "./knowledge-content-editor";
 import { TemplateMenu, type TemplateTarget } from "./templates/template-menu";
+import { useCreateTemplate } from "./templates/use-templates";
 import {
   DatabaseDocProperties,
   useDocDatabase,
@@ -65,6 +66,7 @@ export function DocEditor({ docId }: { docId: string }) {
     queryFn: () => todexClient.docs.get(docId),
   });
   const [draft, setDraft] = useState<DocDraft | null>(null);
+  const saveAsTemplate = useCreateTemplate();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const skipSaveRef = useRef(true);
   const loadedDocIdRef = useRef<string | null>(null);
@@ -259,6 +261,21 @@ export function DocEditor({ docId }: { docId: string }) {
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem
+                disabled={saveAsTemplate.isPending}
+                onSelect={() =>
+                  saveAsTemplate.mutate(
+                    {
+                      name: titleForSaving(draft.title),
+                      content: draft.content,
+                      spaceId: doc.spaceId,
+                    },
+                    { onSuccess: () => toast.success("Template saved") },
+                  )
+                }
+              >
+                Save as template
+              </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => setConfirmDelete(true)}>
                 Delete doc
               </DropdownMenuItem>

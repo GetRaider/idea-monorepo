@@ -1,5 +1,6 @@
 import type { Editor, Range } from "@tiptap/core";
 
+import { supportedNodes } from "./supported-nodes";
 import type { Template } from "./use-templates";
 
 /**
@@ -11,7 +12,10 @@ export function insertTemplate(
   template: Template,
   replace?: Range,
 ) {
-  const nodes = template.content.content ?? [];
+  const nodes = supportedNodes(
+    template.content.content ?? [],
+    (type) => type in editor.schema.nodes,
+  );
   if (nodes.length === 0) return;
   const chain = editor.chain().focus();
   if (replace) chain.deleteRange(replace);

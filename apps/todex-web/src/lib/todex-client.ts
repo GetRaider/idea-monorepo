@@ -39,6 +39,9 @@ import {
   DocSchema,
   DocSummarySchema,
   DocTaskSchema,
+  CreateDocTemplateBodySchema,
+  DocTemplateSchema,
+  UpdateDocTemplateBodySchema,
   EpicDetailSchema,
   EpicSchema,
   EnqueueExecutionBodySchema,
@@ -93,7 +96,7 @@ import {
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
 } from "@repo/api/todex";
-import type { CounterStatus } from "@repo/api/todex";
+import type { UpdateDocTemplateBody, CounterStatus } from "@repo/api/todex";
 import { z } from "zod";
 
 import { env } from "./env";
@@ -303,6 +306,29 @@ export const todexClient = {
       call(
         "delete",
         `/v1/doc-folders/${folderId}`,
+        z.object({ ok: z.boolean() }),
+      ),
+  },
+  docTemplates: {
+    list: () => call("get", "/v1/doc-templates", z.array(DocTemplateSchema)),
+    create: (body: z.input<typeof CreateDocTemplateBodySchema>) =>
+      call(
+        "post",
+        "/v1/doc-templates",
+        DocTemplateSchema,
+        CreateDocTemplateBodySchema.parse(body),
+      ),
+    update: (templateId: string, body: UpdateDocTemplateBody) =>
+      call(
+        "patch",
+        `/v1/doc-templates/${templateId}`,
+        DocTemplateSchema,
+        UpdateDocTemplateBodySchema.parse(body),
+      ),
+    remove: (templateId: string) =>
+      call(
+        "delete",
+        `/v1/doc-templates/${templateId}`,
         z.object({ ok: z.boolean() }),
       ),
   },

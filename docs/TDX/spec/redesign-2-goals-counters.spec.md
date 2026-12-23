@@ -26,7 +26,7 @@ Status: done
 
 ## Approach
 
-**Year and quarter are stored, not derived from the deadline.** v9 can plan "Q3 2027" without a date. They become two columns next to `goal_deadline`. A due date fills both, on the server, so the agent tools get it too. Existing goals are filled from their deadline in the migration; the rest are in Backlog.
+**Year and quarter are stored, not derived from the deadline.** v9 can plan "Q3 2027" without a date. They become two columns next to `goal_deadline`. A due date fills both, on the server, so the agent tools get it too. Goals without a deadline are in Backlog.
 
 - Rejected: storing the last day of the quarter as the deadline. It would show a due date that nobody set.
 
@@ -47,7 +47,7 @@ Status: done
 ## Changes by area
 
 - `packages/api/src/todex`: `doc.ts`, `enums.ts`, `counters.ts`; new `goal-activity.ts`.
-- `apps/todex-api`: `docs.goal_year`, `docs.goal_quarter`, status `todo`, table `goal_activity` (additive migrations); `modules/docs`, `db/mappers.ts`; `modules/counters` (`month`, `bestStreak`).
+- `apps/todex-api`: `docs.goal_year`, `docs.goal_quarter`, status `todo`, table `goal_activity` (in the initial migration); `modules/docs`, `db/mappers.ts`; `modules/counters` (`month`, `bestStreak`).
 - `apps/todex-web/src/app/planning/goals`: new `goal-periods.ts` (pure, with tests), `goal.ui.tsx`, `goal-details.tsx`, `goal-tasks.tsx`, `goal-activity.tsx`, `use-goal-draft.ts`; `goal-rows.tsx`, `goal-editor.tsx`, `page.tsx`; `space-goals.tsx`, `planning/page.tsx` (status names).
 - `apps/todex-web/src/app/planning/task-criteria.tsx`: the list part becomes reusable for goals.
 - `apps/todex-web/src/app/planning/counters`: list, row, day menu and counter page; `collapsible-section.tsx`, `counter-stat-tiles.tsx` and unused parts of `week-header.tsx` are deleted.
@@ -101,7 +101,7 @@ bestStreak: number; // never below the current streak
 
 ## Risks & unknowns
 
-- `ALTER TYPE … ADD VALUE` runs inside the migration transaction. Postgres allows it from version 12 as long as the new value is not used in the same transaction, so the migration must not write `todo`.
+- Everything is part of `0000_init.sql`; there is no new migration file (only local databases exist), so an existing local database has to be recreated or updated by hand.
 - Goal edits are saved with a debounce as one patch. History must compare rows, not read the patch, or every save would add lines.
 - A goal links at most 100 tasks. Linking an epic can pass that; the page must say so instead of failing silently.
 - The day menu sits in rows that are also drag sources. It must not start a drag.
@@ -110,7 +110,7 @@ bestStreak: number; // never below the current streak
 
 ### Slice 1: Goals by year and quarter
 
-- Scope: the first migration with its backfill; contract fields; status names; `goalRows` for all goals and for a Space with collapsible years and quarters; New goal; status names on the Planning page.
+- Scope: the columns in the initial migration; contract fields; status names; `goalRows` for all goals and for a Space with collapsible years and quarters; New goal; status names on the Planning page.
 - Out of scope: the goal page, except that it keeps working with the new fields.
 - Depends on: none
 - Read first: `goals/page.tsx`, `goal-rows.tsx`, `space-goals.tsx`; `packages/api/src/todex/doc.ts`; `docs.service.ts` (`list`, `mergeBody`, `splitDocBody`); `db/mappers.ts`; `lib/optimistic-cache.ts`; v9 `goalRows`, `gRow`, `gStIc`.
@@ -118,7 +118,6 @@ bestStreak: number; // never below the current streak
   - goals stand under their year and quarter; a year without a quarter stands under "Any time"; no year means Backlog;
   - each year shows its goal count and average progress, the current year is marked;
   - setting a deadline of 2027-02-15 puts the goal in Q1 2027;
-  - goals that had a deadline before the migration are in its quarter.
 - Tests: `goal-periods.test.ts`: `groups goals by year and quarter`, `averages progress of a year`; API `goal-period.db.test.ts`: `fills year and quarter from a deadline`, `clears the quarter with the year`, `counts linked tasks`.
 - Verify: `pnpm --filter todex-web test && pnpm --filter todex-api test && pnpm verify:affected --build`, then a manual check.
 - Status: done

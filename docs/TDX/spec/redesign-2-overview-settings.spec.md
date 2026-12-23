@@ -51,7 +51,7 @@ Also out:
 ## Changes by area
 
 - `packages/api/src/todex/space.ts`: `icon`, `SPACE_ICONS`; `sections` on create.
-- `apps/todex-api`: `spaces.icon` (additive migration), `db/mappers.ts`, `modules/spaces/spaces.service.ts`.
+- `apps/todex-api`: `spaces.icon` (in the initial migration), `db/mappers.ts`, `modules/spaces/spaces.service.ts`.
 - `apps/todex-web/src/app/planning`: `space-tile.tsx`, `space-dialogs.tsx`, new `space-form-dialog.tsx`, `folder-form-dialog.tsx`; `page.tsx` becomes a redirect.
 - `apps/todex-web/src/app/overview`: new `overview-plan.tsx`, `overview-stats.tsx`, `overview-goals.tsx`, `overview-counters.tsx`; `overview-day.ts` keeps what the plan needs; the old sections and `overview-chapters.ts` are deleted.
 - `apps/todex-web/src/app/settings`: a layout with section links and one file per section; `apps/todex-web/src/app/execution/session-preferences.ts` gains `clock` and `goalMinutes`.

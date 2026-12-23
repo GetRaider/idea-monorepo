@@ -1,2 +1,0 @@
-CREATE TYPE "public"."space_icon" AS ENUM('briefcase', 'spark', 'heart', 'book', 'target', 'calendar', 'knowledge', 'bolt');--> statement-breakpoint
-ALTER TABLE "spaces" ADD COLUMN "icon" "space_icon";

@@ -49,7 +49,7 @@ Status: done
 ## Changes by area
 
 - `packages/api/src/todex`: `doc.ts`; new `doc-template.ts` (schemas, built-in templates, `templateText`).
-- `apps/todex-api`: `modules/docs` (`usedIn`, `GET :id/tasks`); new `modules/doc-templates`; table `doc_templates` (additive migration).
+- `apps/todex-api`: `modules/docs` (`usedIn`, `GET :id/tasks`); new `modules/doc-templates`; table `doc_templates` (in the initial migration).
 - `apps/todex-web/src/app/knowledge`: new `knowledge-list.tsx`, `knowledge-views.tsx`, `doc-side.tsx`, `templates/template-menu.tsx`, `templates/[templateId]/page.tsx`; `page.tsx`, `knowledge-tree.ts`, `knowledge-tree-view.tsx`, `knowledge-tree-prefs.ts`, `docs-header.tsx`, `docs-provider.tsx`, `doc-editor.tsx`, `templates/page.tsx`.
 - `apps/todex-web/src/app/planning`: `space-knowledge.tsx`; `task-description-editor.tsx` (templates in the slash menu and an `EditorTemplateButton`).
 - `apps/todex-web/src/app/calendar/calendar-event-fields.tsx`.

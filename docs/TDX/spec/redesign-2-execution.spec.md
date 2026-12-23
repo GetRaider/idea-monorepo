@@ -52,7 +52,7 @@ Status: done
 ## Changes by area
 
 - `packages/api/src/todex/execution.ts`: `notes`.
-- `apps/todex-api`: `execution_sessions.notes` with an additive migration; `execution/` gets `track`, `tasks` and notes on `PATCH sessions/:id`.
+- `apps/todex-api`: `execution_sessions.notes` in the initial migration; `execution/` gets `track`, `tasks` and notes on `PATCH sessions/:id`.
 - `apps/todex-web/src/app/execution/`: `execution-canvas.tsx`, `page.tsx`, `execution-queue-list.tsx`, `execution-suggestions-panel.tsx`, `execution-session-screen.tsx`, `execution-session-list.tsx`, `execution-provider.tsx`; new `execution-capacity.ts` (pure, with tests), `execution-capacity-card.tsx`, `session-setup.tsx`, `session-clock.tsx`, `session-task.tsx`, `session-tasks.tsx`, `session-notes.tsx`, `session-summary.tsx`. `execution-panel.tsx`, `execution-workspace-view.tsx` and `execution-task-details.tsx` are deleted once replaced.
 - `apps/todex-web/src/components/shell/session-pill.tsx`.
 
@@ -86,7 +86,7 @@ overflowIndex(estimations: number[], leftMinutes: number): number | null;
 
 ## Risks & unknowns
 
-- The repo has one squashed migration. A new additive file must be generated with `drizzle-kit generate`, never by editing `0000`.
+- The repo has one migration. The column goes into `0000_init.sql` and its snapshot, with no new file, as in `redesign-2-shell` (only local databases exist).
 - Notes are saved with a debounce while the state query refetches. The editor must not take server text while it has unsaved input.
 - Finishing from the pill happens on any page, so the summary must be mounted in the shell, not on the session page.
 - The done checkbox goes through the task lifecycle, which may delay the change (existing behavior).

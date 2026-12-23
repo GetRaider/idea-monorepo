@@ -5101,6 +5101,122 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.doc_templates": {
+      "name": "doc_templates",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "workspace_id": {
+          "name": "workspace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "space_id": {
+          "name": "space_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
+        "content": {
+          "name": "content",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "doc_templates_workspace_idx": {
+          "name": "doc_templates_workspace_idx",
+          "columns": [
+            {
+              "expression": "workspace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "doc_templates_workspace_id_workspaces_id_fk": {
+          "name": "doc_templates_workspace_id_workspaces_id_fk",
+          "tableFrom": "doc_templates",
+          "tableTo": "workspaces",
+          "columnsFrom": [
+            "workspace_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "doc_templates_space_id_spaces_id_fk": {
+          "name": "doc_templates_space_id_spaces_id_fk",
+          "tableFrom": "doc_templates",
+          "tableTo": "spaces",
+          "columnsFrom": [
+            "space_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "doc_templates_name_length": {
+          "name": "doc_templates_name_length",
+          "value": "length(\"doc_templates\".\"name\") <= 200"
+        },
+        "doc_templates_description_length": {
+          "name": "doc_templates_description_length",
+          "value": "length(\"doc_templates\".\"description\") <= 500"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.docs": {
       "name": "docs",
       "schema": "",
@@ -5184,6 +5300,18 @@
         "goal_deadline": {
           "name": "goal_deadline",
           "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "goal_year": {
+          "name": "goal_year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "goal_quarter": {
+          "name": "goal_quarter",
+          "type": "integer",
           "primaryKey": false,
           "notNull": false
         },
@@ -5393,6 +5521,14 @@
         "docs_goal_deadline_requires_goal": {
           "name": "docs_goal_deadline_requires_goal",
           "value": "\"docs\".\"goal_deadline\" is null OR \"docs\".\"type\" = 'goal'"
+        },
+        "docs_goal_period_requires_goal": {
+          "name": "docs_goal_period_requires_goal",
+          "value": "(\"docs\".\"goal_year\" is null AND \"docs\".\"goal_quarter\" is null) OR \"docs\".\"type\" = 'goal'"
+        },
+        "docs_goal_quarter_requires_year": {
+          "name": "docs_goal_quarter_requires_year",
+          "value": "\"docs\".\"goal_quarter\" is null OR (\"docs\".\"goal_year\" is not null AND \"docs\".\"goal_quarter\" between 1 and 4)"
         },
         "docs_database_doc_has_no_folder": {
           "name": "docs_database_doc_has_no_folder",
@@ -6092,6 +6228,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "notes": {
+          "name": "notes",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "''"
+        },
         "started_at": {
           "name": "started_at",
           "type": "timestamp with time zone",
@@ -6234,6 +6377,107 @@
         "execution_sessions_title_length": {
           "name": "execution_sessions_title_length",
           "value": "length(\"execution_sessions\".\"title\") <= 200"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.goal_activity": {
+      "name": "goal_activity",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "goal_id": {
+          "name": "goal_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "text": {
+          "name": "text",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "from_value": {
+          "name": "from_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "to_value": {
+          "name": "to_value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "goal_activity_goal_created_idx": {
+          "name": "goal_activity_goal_created_idx",
+          "columns": [
+            {
+              "expression": "goal_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "goal_activity_goal_id_docs_id_fk": {
+          "name": "goal_activity_goal_id_docs_id_fk",
+          "tableFrom": "goal_activity",
+          "tableTo": "docs",
+          "columnsFrom": [
+            "goal_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "goal_activity_text_length": {
+          "name": "goal_activity_text_length",
+          "value": "length(\"goal_activity\".\"text\") <= 4000"
+        },
+        "goal_activity_comment_has_text": {
+          "name": "goal_activity_comment_has_text",
+          "value": "(\"goal_activity\".\"kind\" = 'comment') = (\"goal_activity\".\"text\" is not null)"
         }
       },
       "isRLSEnabled": false
@@ -7237,6 +7481,13 @@
           "notNull": true,
           "default": "'#B8A4D1'"
         },
+        "icon": {
+          "name": "icon",
+          "type": "space_icon",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "position": {
           "name": "position",
           "type": "double precision",
@@ -7376,6 +7627,10 @@
           "name": "spaces_color_known",
           "value": "\"spaces\".\"color\" in ('#B8A4D1', '#AD8570', '#93B7CC', '#A1B6A1', '#C9A2AD', '#CEBD8C', '#8FBAB5', '#A5A9B0')"
         },
+        "spaces_task_key_prefix_length": {
+          "name": "spaces_task_key_prefix_length",
+          "value": "\"spaces\".\"task_key_prefix\" is null OR length(\"spaces\".\"task_key_prefix\") <= 16"
+        },
         "spaces_name_length": {
           "name": "spaces_name_length",
           "value": "length(\"spaces\".\"name\") <= 200"
@@ -7383,10 +7638,6 @@
         "spaces_emoji_length": {
           "name": "spaces_emoji_length",
           "value": "length(\"spaces\".\"emoji\") <= 16"
-        },
-        "spaces_task_key_prefix_length": {
-          "name": "spaces_task_key_prefix_length",
-          "value": "\"spaces\".\"task_key_prefix\" is null OR length(\"spaces\".\"task_key_prefix\") <= 16"
         }
       },
       "isRLSEnabled": false
@@ -8948,6 +9199,7 @@
       "name": "goal_status",
       "schema": "public",
       "values": [
+        "todo",
         "active",
         "paused",
         "done"
@@ -9014,6 +9266,20 @@
       "values": [
         "derived",
         "blocks"
+      ]
+    },
+    "public.space_icon": {
+      "name": "space_icon",
+      "schema": "public",
+      "values": [
+        "briefcase",
+        "spark",
+        "heart",
+        "book",
+        "target",
+        "calendar",
+        "knowledge",
+        "bolt"
       ]
     },
     "public.task_complexity": {

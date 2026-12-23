@@ -19,6 +19,9 @@ import {
   CreateCalendarEventBodySchema,
   CreateCalendarEventTemplateBodySchema,
   CreateDocBodySchema,
+  CreateGoalCommentBodySchema,
+  GoalActivitySchema,
+  GoalCommentSchema,
   DocDatabaseSchema,
   CreateDocDatabaseSchema,
   RenameDocDatabaseSchema,
@@ -762,6 +765,22 @@ export const todexClient = {
       ),
     remove: (docId: string) =>
       call("delete", `/v1/docs/${docId}`, z.object({ ok: z.boolean() })),
+    /** Goals only. */
+    activity: (goalId: string) =>
+      call("get", `/v1/docs/${goalId}/activity`, z.array(GoalActivitySchema)),
+    comment: (goalId: string, text: string) =>
+      call(
+        "post",
+        `/v1/docs/${goalId}/comments`,
+        GoalCommentSchema,
+        CreateGoalCommentBodySchema.parse({ text }),
+      ),
+    removeComment: (goalId: string, commentId: string) =>
+      call(
+        "delete",
+        `/v1/docs/${goalId}/comments/${commentId}`,
+        z.object({ ok: z.boolean() }),
+      ),
   },
   agent: {
     conversations: {

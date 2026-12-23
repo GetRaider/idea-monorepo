@@ -47,11 +47,13 @@ import {
   docDatabaseProperties,
   docTasks,
   epics,
+  goalActivity,
   spaces,
   tasks,
   workspaces,
 } from "../../db/schema";
 import type { DocRow } from "../../db/schema";
+import { goalChanges } from "./goal-activity";
 import { validateDocDatabaseCell } from "../doc-databases/doc-database-cell";
 import { mapDoc, mapDocSummary } from "../../db/mappers";
 import { planningProgress } from "../epics/progress";
@@ -284,6 +286,9 @@ export class DocsService {
       if (body.linkedTaskIds) {
         await this.writeLinkedTasks(tx, existing.id, body.linkedTaskIds);
       }
+      if (nextBody && "why" in nextBody) {
+        await this.recordGoalChanges(tx, existing, nextBody);
+      }
     });
 
     await this.workspaceService.bumpUpdatedAt(workspaceId);
@@ -511,14 +516,24 @@ export class DocsService {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
-    return mergeGoalBody(
-      readGoalDocBody(existing.body, {
-        status: existing.goalStatus,
-        deadline: existing.goalDeadline,
-        year: existing.goalYear,
-        quarter: existing.goalQuarter,
-      }),
-      parsed.data,
+    return mergeGoalBody(goalBodyOf(existing), parsed.data);
+  }
+
+  private async recordGoalChanges(
+    tx: DocsWriter,
+    existing: DocRow,
+    nextBody: GoalDocBody,
+  ) {
+    const changes = goalChanges(goalBodyOf(existing), nextBody);
+    if (changes.length === 0) return;
+    await tx.insert(goalActivity).values(
+      changes.map(({ kind, from, to }) => ({
+        id: randomUUID(),
+        goalId: existing.id,
+        kind,
+        fromValue: from,
+        toValue: to,
+      })),
     );
   }
 
@@ -735,6 +750,15 @@ export class DocsService {
   }
 }
 
+function goalBodyOf(goal: DocRow): GoalDocBody {
+  return readGoalDocBody(goal.body, {
+    status: goal.goalStatus,
+    deadline: goal.goalDeadline,
+    year: goal.goalYear,
+    quarter: goal.goalQuarter,
+  });
+}
+
 function proseFields(body: DocBody): ProseField[] {
   if ("content" in body) return [{ key: "content", doc: body.content }];
   return [{ key: "why", doc: body.why }];
@@ -830,10 +854,10 @@ function goalPeriod(existing: GoalDocBody, patch: UpdateGoalDocBody) {
   ) {
     return goalPeriodOf(patch.deadline);
   }
-  return {
-    year: patch.year === undefined ? existing.year : patch.year,
-    quarter: patch.quarter === undefined ? existing.quarter : patch.quarter,
-  };
+  const year = patch.year === undefined ? existing.year : patch.year;
+  const quarter =
+    patch.quarter === undefined ? existing.quarter : patch.quarter;
+  return { year, quarter: year === null ? null : quarter };
 }
 
 function keepMention(

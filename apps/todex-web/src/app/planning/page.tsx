@@ -24,7 +24,7 @@ import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { GOAL_STATUS_LABEL } from "./goals/goal.ui";
+import { GOAL_STATUS_LABEL } from "./goals/goal-status";
 import { TaskComposer } from "./task-composer";
 import {
   INBOX_BOARD_NAME,

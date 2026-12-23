@@ -502,5 +502,17 @@ export type {
 } from "./time-overview.ts";
 export { applyDocDatabaseView } from "./knowledge-query.ts";
 export type { DocDatabaseViewItem } from "./knowledge-query.ts";
+export {
+  CreateGoalCommentBodySchema,
+  GoalActivitySchema,
+  GoalCommentSchema,
+  goalPeriodName,
+} from "./goal-activity.ts";
+export type {
+  CreateGoalCommentBody,
+  GoalActivity,
+  GoalChange,
+  GoalComment,
+} from "./goal-activity.ts";
 export { TaskActivitySchema } from "./task-activity.ts";
 export type { TaskActivity } from "./task-activity.ts";

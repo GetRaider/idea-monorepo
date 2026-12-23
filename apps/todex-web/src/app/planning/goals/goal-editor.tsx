@@ -34,16 +34,13 @@ import {
   TaskCard,
   TaskTextButton,
 } from "../task-section.ui";
+import { GoalActivityCard } from "./goal-activity";
 import { GoalStatusCard, GoalWhenCard } from "./goal-details";
 import { formatGoalDate, goalPeriodLabel } from "./goal-periods";
 import { goalProgress } from "./goal-progress";
 import { GoalTasks } from "./goal-tasks";
-import {
-  GOAL_STATUS_LABEL,
-  GoalBar,
-  GoalStatusGlyph,
-  MetaDot,
-} from "./goal.ui";
+import { GoalBar, GoalStatusGlyph, MetaDot } from "./goal.ui";
+import { GOAL_STATUS_LABEL } from "./goal-status";
 import { useGoalDraft, type GoalDraft } from "./use-goal-draft";
 
 export function GoalEditor({ goalId }: { goalId: string }) {
@@ -66,7 +63,7 @@ export function GoalEditor({ goalId }: { goalId: string }) {
     );
   }
 
-  if (isLoading || !draft) {
+  if (isLoading || !goal || !draft) {
     return (
       <section className={docsSectionClassName()}>
         <Spinner delay={150} className="flex-1" />
@@ -79,6 +76,7 @@ export function GoalEditor({ goalId }: { goalId: string }) {
       <GoalContent
         goalId={goalId}
         draft={draft}
+        savedAt={goal.updatedAt}
         onChange={change}
         actions={
           <>
@@ -93,7 +91,13 @@ export function GoalEditor({ goalId }: { goalId: string }) {
   );
 }
 
-function GoalContent({ goalId, draft, onChange, actions }: GoalContentProps) {
+function GoalContent({
+  goalId,
+  draft,
+  savedAt,
+  onChange,
+  actions,
+}: GoalContentProps) {
   const spacesQuery = useQuery({
     queryKey: ["boards"],
     queryFn: () => todexClient.spaces.list(),
@@ -218,6 +222,7 @@ function GoalContent({ goalId, draft, onChange, actions }: GoalContentProps) {
             linkedTaskIds={draft.linkedTaskIds}
             onChange={(linkedTaskIds) => onChange({ linkedTaskIds })}
           />
+          <GoalActivityCard goalId={goalId} savedAt={savedAt} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <GoalStatusCard draft={draft} onChange={onChange} />
@@ -372,6 +377,7 @@ function withParagraph(document: ProseDoc): ProseDoc {
 interface GoalContentProps {
   goalId: string;
   draft: GoalDraft;
+  savedAt: string;
   onChange: (patch: Partial<GoalDraft>) => void;
   actions: ReactNode;
 }

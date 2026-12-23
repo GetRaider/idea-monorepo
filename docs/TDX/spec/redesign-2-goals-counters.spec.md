@@ -151,7 +151,7 @@ bestStreak: number; // never below the current streak
   - another workspace gets 404.
 - Tests: `goal-activity.db.test.ts`: `records a status change once`, `records nothing for a description change`, `keeps comments of another workspace out of reach`.
 - Verify: `pnpm --filter todex-api test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 4: Counters by section
 

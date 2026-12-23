@@ -1,4 +1,4 @@
-import { goalPeriodOf } from "@repo/api/todex";
+import { goalPeriodName, goalPeriodOf } from "@repo/api/todex";
 import type { DocSummary } from "@repo/api/todex";
 
 /** Goals under the year and quarter they are planned for, earliest first. */
@@ -36,8 +36,7 @@ export function formatGoalDate(date: string, currentYear: number): string {
 }
 
 export function goalPeriodLabel(year: number | null, quarter: number | null) {
-  if (year === null) return "Backlog";
-  return quarter === null ? String(year) : `Q${quarter} ${year}`;
+  return goalPeriodName(year, quarter) ?? "Backlog";
 }
 
 /** What picking a due date changes; clearing it leaves the period as it is. */

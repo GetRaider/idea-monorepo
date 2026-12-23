@@ -50,13 +50,6 @@ export function MetaDot() {
   );
 }
 
-export const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
-  [GoalStatus.TODO]: "To Do",
-  [GoalStatus.ACTIVE]: "In Progress",
-  [GoalStatus.PAUSED]: "Postponed",
-  [GoalStatus.DONE]: "Achieved",
-};
-
 const STATUS_GLYPH: Record<GoalStatus, ReactNode> = {
   [GoalStatus.TODO]: <circle cx="7" cy="7" r="5.5" stroke="#8a8a92" />,
   [GoalStatus.ACTIVE]: (

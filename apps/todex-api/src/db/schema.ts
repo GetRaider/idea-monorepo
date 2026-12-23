@@ -2,6 +2,7 @@ import {
   DEFAULT_SPACE_COLOR,
   DocType,
   GoalStatus,
+  type GoalActivity,
   SPACE_COLORS,
   TEXT_LIMITS,
   RelationEntityType,
@@ -922,6 +923,35 @@ export const docTasks = pgTable(
   (table) => [
     primaryKey({ columns: [table.docId, table.taskId] }),
     index("doc_tasks_task_id_idx").on(table.taskId),
+  ],
+);
+
+/** Comments on a goal, and what changed in its status, deadline and period. */
+export const goalActivity = pgTable(
+  "goal_activity",
+  {
+    id: text("id").primaryKey(),
+    goalId: text("goal_id")
+      .notNull()
+      .references(() => docs.id, { onDelete: "cascade" }),
+    kind: text("kind")
+      .$type<Exclude<GoalActivity["kind"], "created">>()
+      .notNull(),
+    text: text("text"),
+    fromValue: text("from_value"),
+    toValue: text("to_value"),
+    createdAt: createdAtColumn,
+  },
+  (table) => [
+    index("goal_activity_goal_created_idx").on(table.goalId, table.createdAt),
+    check(
+      "goal_activity_text_length",
+      maxLength(table.text, TEXT_LIMITS.longText),
+    ),
+    check(
+      "goal_activity_comment_has_text",
+      sql`(${table.kind} = 'comment') = (${table.text} is not null)`,
+    ),
   ],
 );
 
@@ -1954,6 +1984,7 @@ export type CounterSectionRow = typeof counterSections.$inferSelect;
 export type CounterOccurrenceRow = typeof counterOccurrences.$inferSelect;
 export type CounterDayRow = typeof counterDays.$inferSelect;
 export type DocRow = typeof docs.$inferSelect;
+export type GoalActivityRow = typeof goalActivity.$inferSelect;
 export type CalendarEventRow = typeof calendarEvents.$inferSelect;
 export type CalendarEventTemplateRow =
   typeof calendarEventTemplates.$inferSelect;

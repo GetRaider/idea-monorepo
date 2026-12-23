@@ -19,12 +19,8 @@ import {
   QUARTER_MONTHS,
   type GoalYear,
 } from "./goal-periods";
-import {
-  GOAL_STATUS_LABEL,
-  GoalBar,
-  GoalStatusGlyph,
-  MetaDot,
-} from "./goal.ui";
+import { GoalBar, GoalStatusGlyph, MetaDot } from "./goal.ui";
+import { GOAL_STATUS_LABEL } from "./goal-status";
 
 /** Goals by year and quarter, then the ones without a year. */
 export function GoalRows({

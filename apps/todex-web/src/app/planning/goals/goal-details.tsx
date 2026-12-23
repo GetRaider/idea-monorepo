@@ -9,7 +9,8 @@ import { SegmentedControl } from "@components/segmented-control";
 
 import { TaskCard } from "../task-section.ui";
 import { dueDatePeriod, goalPeriodLabel, yearChoices } from "./goal-periods";
-import { GOAL_STATUS_LABEL, GoalStatusGlyph } from "./goal.ui";
+import { GoalStatusGlyph } from "./goal.ui";
+import { GOAL_STATUS_LABEL } from "./goal-status";
 import type { GoalDraft } from "./use-goal-draft";
 
 export function GoalStatusCard({ draft, onChange }: GoalDetailProps) {

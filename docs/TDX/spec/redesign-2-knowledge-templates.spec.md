@@ -129,7 +129,7 @@ CREATE TABLE "doc_templates" (
   - autosave, Enter from title to body, and database docs work as before.
 - Tests: `docs-used-in.db.test.ts`: `lists the tasks of a doc`.
 - Verify: as slice 1.
-- Status: todo
+- Status: done
 
 ### Slice 3: Built-in templates in every rich editor
 

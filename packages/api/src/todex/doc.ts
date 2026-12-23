@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { TEXT_LIMITS } from "./limits.ts";
 
-import { AcceptanceCriteriaSchema } from "./task.ts";
+import { AcceptanceCriteriaSchema, taskStatusSchema } from "./task.ts";
 import { DocType, GoalStatus } from "./enums.ts";
 import { EMPTY_PROSE_DOC, ProseDocSchema } from "./prose.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
@@ -118,6 +118,15 @@ export const DocSummarySchema = z.object({
   hostsDatabase: z.boolean(),
   /** Tasks that have the doc as a reference or mention it. */
   usedInTasks: z.number().int().nonnegative(),
+});
+
+/** A task that uses a doc. */
+export const DocTaskSchema = z.object({
+  id: z.string(),
+  taskKey: z.string(),
+  summary: z.string(),
+  status: taskStatusSchema,
+  spaceId: z.string(),
 });
 
 export const CommonDocSchema = z.object({
@@ -264,6 +273,7 @@ export type DocBody = CommonDocBody | GoalDocBody;
 export type UpdateCommonDocBody = z.infer<typeof UpdateCommonDocBodySchema>;
 export type UpdateGoalDocBody = z.infer<typeof UpdateGoalDocBodySchema>;
 export type DocResearch = z.infer<typeof DocResearchSchema>;
+export type DocTask = z.infer<typeof DocTaskSchema>;
 export type DocSummary = z.infer<typeof DocSummarySchema>;
 export type CommonDoc = z.infer<typeof CommonDocSchema>;
 export type GoalDoc = z.infer<typeof GoalDocSchema>;

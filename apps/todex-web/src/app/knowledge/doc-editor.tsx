@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DocType } from "@repo/api/todex";
@@ -10,15 +10,35 @@ import type {
   DocSummary,
   DocDatabase,
   ProseDoc,
+  Space,
 } from "@repo/api/todex";
-import { Button, ConfirmDialog, Spinner } from "@repo/ui";
+import {
+  Button,
+  ConfirmDialog,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  Spinner,
+  SpinnerRing,
+} from "@repo/ui";
+
+import { EllipsisIcon, FolderIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { applyDocsQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
-import { usePageCrumbs } from "@/components/shell";
+import { spaceCrumb, usePageCrumbs, type Crumb } from "@/components/shell";
+import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
+import { MetaDot } from "../planning/goals/goal.ui";
+import { GrowingTextarea } from "../planning/growing-textarea";
 import { docsSectionClassName } from "./doc-collection";
-import { DocsBreadcrumb, type DocsCrumb } from "./docs-header";
+import { DocSide } from "./doc-side";
+import {
+  KnowledgeSpaceTile,
+  ResearchLink,
+  formatUpdated,
+} from "./knowledge.ui";
 import { folderPath } from "./knowledge-tree";
 import { useDocs } from "./docs-provider";
 import {
@@ -32,13 +52,12 @@ import {
   DatabaseDocProperties,
   useDocDatabase,
 } from "./database-doc-properties";
-import { DocResearchProperty } from "./doc-research";
 
 export function DocEditor({ docId }: { docId: string }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const {
-    state: { folders, docs },
+    state: { folders, docs, spaces },
   } = useDocs();
   const docQuery = useQuery({
     queryKey: ["docs", docId],
@@ -50,23 +69,18 @@ export function DocEditor({ docId }: { docId: string }) {
   const loadedDocIdRef = useRef<string | null>(null);
   const saveDraftRef = useRef<(next: DocDraft) => void>(() => undefined);
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
-  const titleRef = useRef<HTMLTextAreaElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   const doc = docQuery.data;
   const databaseId = doc?.databaseId ?? null;
   const database = useDocDatabase(databaseId);
+  const space = spaces.find((item) => item.id === doc?.spaceId);
+  const docFolders = doc?.folderId ? folderPath(folders, doc.folderId) : [];
   usePageCrumbs(
-    doc ? crumbsForDoc(doc, folders, docs, database.data ?? null) : null,
+    doc
+      ? crumbsForDoc(doc, space, docFolders, docs, database.data ?? null)
+      : null,
     { kind: "doc", id: docId },
   );
-
-  // Grow the title with its content so long titles wrap instead of scrolling.
-  useLayoutEffect(() => {
-    const title = titleRef.current;
-    if (!title) return;
-    title.style.height = "auto";
-    title.style.height = `${title.scrollHeight}px`;
-  }, [draft?.title]);
 
   useEffect(() => {
     if (doc?.type === DocType.GOAL) {
@@ -195,36 +209,16 @@ export function DocEditor({ docId }: { docId: string }) {
     );
   }
 
+  const folderNames = docFolders.map((folder) => folder.name);
+
   return (
     <section className={docsSectionClassName()}>
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <DocsBreadcrumb
-          className="min-w-0"
-          crumbs={crumbsForDoc(doc, folders, docs, database.data ?? null)}
-        />
-        <div className="flex items-center gap-3">
-          {save.isPending ? (
-            <span className="text-xs text-muted-foreground" role="status">
-              Saving…
-            </span>
-          ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            onClick={() => setConfirmDelete(true)}
-          >
-            Delete
-          </Button>
-        </div>
-      </div>
-      <div className="mx-auto w-full max-w-[820px] pb-20 pt-8">
-        <textarea
-          ref={titleRef}
+      <header className="flex shrink-0 items-start gap-4">
+        <GrowingTextarea
           aria-label="Title"
           value={draft.title}
           placeholder={UNTITLED}
-          rows={1}
-          className="mb-4 w-full resize-none overflow-hidden bg-transparent text-4xl font-bold leading-tight tracking-tight text-foreground outline-none placeholder:text-muted-foreground"
+          className="flex-1 text-[26px] font-bold leading-[34px] tracking-[-0.022em]"
           onKeyDown={(event) => {
             // Titles are one line: Enter moves into the body like in Notion.
             if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
@@ -238,22 +232,49 @@ export function DocEditor({ docId }: { docId: string }) {
             setDraft((current) => (current ? { ...current, title } : current));
           }}
         />
-        <DocResearchProperty docId={doc.id} research={doc.research} />
-        {doc.databaseId ? (
-          <DatabaseDocProperties docId={doc.id} databaseId={doc.databaseId} />
-        ) : null}
-        <div ref={bodyRef}>
-          <KnowledgeContentEditor
-            docId={doc.id}
-            canHoldDatabase={doc.databaseId === null}
-            document={draft.content}
-            onChange={(content) =>
-              setDraft((current) =>
-                current ? { ...current, content } : current,
-              )
-            }
-          />
+        <span className="flex h-[34px] shrink-0 items-center gap-2">
+          {save.isPending ? (
+            <SpinnerRing className="size-4 border-2" aria-label="Saving" />
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                size="icon"
+                variant="ghost"
+                className="size-8 text-muted-foreground"
+                aria-label="Doc actions"
+              >
+                <EllipsisIcon size={16} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem onSelect={() => setConfirmDelete(true)}>
+                Delete doc
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </span>
+      </header>
+      <DocMeta doc={doc} space={space} folderNames={folderNames} />
+      <div className="grid items-start gap-x-14 gap-y-8 lg:grid-cols-[minmax(0,1fr)_260px]">
+        <div className="min-w-0 max-w-[720px] pb-20">
+          {doc.databaseId ? (
+            <DatabaseDocProperties docId={doc.id} databaseId={doc.databaseId} />
+          ) : null}
+          <div ref={bodyRef}>
+            <KnowledgeContentEditor
+              docId={doc.id}
+              canHoldDatabase={doc.databaseId === null}
+              document={draft.content}
+              onChange={(content) =>
+                setDraft((current) =>
+                  current ? { ...current, content } : current,
+                )
+              }
+            />
+          </div>
         </div>
+        <DocSide doc={doc} space={space} folderNames={folderNames} />
       </div>
       {confirmDelete ? (
         <ConfirmDialog
@@ -267,6 +288,34 @@ export function DocEditor({ docId }: { docId: string }) {
         />
       ) : null}
     </section>
+  );
+}
+
+function DocMeta({ doc, space, folderNames }: DocMetaProps) {
+  return (
+    <div className="mb-6 mt-2 flex shrink-0 flex-wrap items-center gap-2 border-b border-white/[0.06] pb-5 text-[13px] text-muted-foreground">
+      {space ? (
+        <>
+          <KnowledgeSpaceTile space={space} size={18} />
+          <span>{space.name}</span>
+          <MetaDot />
+        </>
+      ) : null}
+      {folderNames.length > 0 ? (
+        <>
+          <FolderIcon size={14} />
+          <span>{folderNames.join(" / ")}</span>
+          <MetaDot />
+        </>
+      ) : null}
+      {doc.research ? (
+        <>
+          <ResearchLink research={doc.research} />
+          <MetaDot />
+        </>
+      ) : null}
+      <span>Updated {formatUpdated(doc.updatedAt)}</span>
+    </div>
   );
 }
 
@@ -307,30 +356,38 @@ function patchFromDraft(draft: DocDraft) {
 
 function crumbsForDoc(
   doc: Doc,
-  folders: DocFolder[],
+  space: Space | undefined,
+  docFolders: DocFolder[],
   docs: DocSummary[],
   database: DocDatabase | null,
-): DocsCrumb[] {
-  const crumbs: DocsCrumb[] = [{ label: "Knowledge", href: "/knowledge" }];
+): Crumb[] {
+  const crumbs: Crumb[] = space
+    ? [
+        spaceCrumb(space),
+        {
+          label: "Knowledge",
+          href: tasksUrlHelper.routing.buildSpaceTabUrl(space.id, "knowledge"),
+        },
+      ]
+    : [{ label: "Knowledge", href: "/knowledge" }];
   if (doc.databaseId) {
-    const host = database
-      ? docs.find((item) => item.id === database.hostDocId)
-      : undefined;
+    const host = docs.find((item) => item.id === database?.hostDocId);
     if (host) crumbs.push({ label: host.title, href: `/knowledge/${host.id}` });
     if (database) crumbs.push({ label: database.name });
-    crumbs.push({ label: doc.title });
-    return crumbs;
   }
-  if (doc.folderId) {
-    for (const folder of folderPath(folders, doc.folderId)) {
-      crumbs.push({
-        label: folder.name,
-        href: `/knowledge/folder/${folder.id}`,
-      });
-    }
+  for (const folder of docFolders) {
+    crumbs.push({
+      label: folder.name,
+      href: `/knowledge/folder/${folder.id}`,
+    });
   }
-  crumbs.push({ label: doc.docKey });
-  return crumbs;
+  return [...crumbs, { label: doc.title }];
+}
+
+interface DocMetaProps {
+  doc: Doc;
+  space?: Space;
+  folderNames: string[];
 }
 
 interface DocDraft {

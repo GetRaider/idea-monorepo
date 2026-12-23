@@ -212,7 +212,7 @@ export function DocsBreadcrumb({
   );
 }
 
-export interface DocsCrumb {
+interface DocsCrumb {
   label: string;
   href?: string;
 }

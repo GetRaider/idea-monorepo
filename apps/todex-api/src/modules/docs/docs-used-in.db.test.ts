@@ -1,4 +1,5 @@
 import { DocType } from "@repo/api/todex";
+import { eq } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -8,6 +9,7 @@ import {
   seedWorkspace,
   type SeededWorkspace,
 } from "../../../test/seed-workspace";
+import { tasks } from "../../db/schema";
 import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
 import { DocsService } from "./docs.service";
@@ -74,5 +76,26 @@ describe.skipIf(!databaseUrl)("tasks that use a doc (database)", () => {
       docs.find((doc) => doc.id === docId)?.usedInTasks;
     expect(countOf(used.id)).toBe(2);
     expect(countOf(unused.id)).toBe(0);
+  });
+
+  it("lists the tasks of a doc", async () => {
+    const doc = await createDoc("Brief");
+    const first = await seeded.createTask("Write it");
+    const second = await seeded.createTask("Read it");
+    await seeded.createTask("Unrelated");
+    await mention(first.id, doc.id);
+    await addReference(second.id, doc.id);
+    await addReference(first.id, doc.id);
+    await database
+      .update(tasks)
+      .set({ status: "done", completedAt: new Date() })
+      .where(eq(tasks.id, first.id));
+
+    const listed = await docsService.listTasks(seeded.workspaceId, doc.id);
+    expect(listed.map((task) => task.summary)).toEqual(["Read it", "Write it"]);
+    const other = await seedWorkspace(database);
+    await expect(
+      docsService.listTasks(other.workspaceId, doc.id),
+    ).rejects.toThrow();
   });
 });

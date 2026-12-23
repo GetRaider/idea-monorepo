@@ -29,7 +29,7 @@ export const AcceptanceCriteriaSchema = z
     }
   });
 
-const taskStatusSchema = z.enum([
+export const taskStatusSchema = z.enum([
   TaskStatus.TODO,
   TaskStatus.IN_PROGRESS,
   TaskStatus.DONE,

@@ -75,6 +75,11 @@ export class DocsController {
     return { ok: true };
   }
 
+  @Get(":id/tasks")
+  async tasks(@Req() request: WorkspaceRequest, @Param("id") docId: string) {
+    return this.docsService.listTasks(request.workspaceId, docId);
+  }
+
   @Get(":id/activity")
   async activity(@Req() request: WorkspaceRequest, @Param("id") docId: string) {
     return this.goalActivityService.list(request.workspaceId, docId);

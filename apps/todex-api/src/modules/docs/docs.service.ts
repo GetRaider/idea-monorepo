@@ -53,7 +53,7 @@ import {
   workspaces,
 } from "../../db/schema";
 import type { DocRow } from "../../db/schema";
-import { countDocTasks } from "./doc-usage";
+import { countDocTasks, listDocTasks } from "./doc-usage";
 import { goalChanges } from "./goal-activity";
 import { validateDocDatabaseCell } from "../doc-databases/doc-database-cell";
 import { mapDoc, mapDocSummary } from "../../db/mappers";
@@ -156,6 +156,11 @@ export class DocsService {
     const linkedTaskIds =
       row.type === DocType.GOAL ? await this.linkedTaskIds(row.id) : [];
     return mapDoc(row, linkedTaskIds);
+  }
+
+  async listTasks(workspaceId: string, docId: string) {
+    await this.requireInWorkspace(workspaceId, docId);
+    return listDocTasks(this.db, workspaceId, docId);
   }
 
   /** placement puts the new doc inside a database instead of the folder tree. */

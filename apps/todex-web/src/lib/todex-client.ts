@@ -38,6 +38,7 @@ import {
   DocFolderSchema,
   DocSchema,
   DocSummarySchema,
+  DocTaskSchema,
   EpicDetailSchema,
   EpicSchema,
   EnqueueExecutionBodySchema,
@@ -765,6 +766,8 @@ export const todexClient = {
       ),
     remove: (docId: string) =>
       call("delete", `/v1/docs/${docId}`, z.object({ ok: z.boolean() })),
+    tasks: (docId: string) =>
+      call("get", `/v1/docs/${docId}/tasks`, z.array(DocTaskSchema)),
     /** Goals only. */
     activity: (goalId: string) =>
       call("get", `/v1/docs/${goalId}/activity`, z.array(GoalActivitySchema)),

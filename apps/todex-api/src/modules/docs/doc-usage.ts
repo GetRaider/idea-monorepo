@@ -1,9 +1,10 @@
 import { and, count, eq, isNotNull, sql } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { union } from "drizzle-orm/pg-core";
-import { RelationEntityType, RelationKind } from "@repo/api/todex";
+import { RelationEntityType, RelationKind, TaskStatus } from "@repo/api/todex";
+import type { DocTask } from "@repo/api/todex";
 
-import { entityRelations, taskReferences } from "../../db/schema";
+import { entityRelations, taskReferences, tasks } from "../../db/schema";
 
 /** How many tasks use each doc of a workspace. */
 export async function countDocTasks(
@@ -16,6 +17,37 @@ export async function countDocTasks(
     .from(usage)
     .groupBy(usage.docId);
   return new Map(rows.map((row) => [row.docId, row.taskCount]));
+}
+
+/** The tasks that use one doc: open ones first, then by key. */
+export async function listDocTasks(
+  db: NodePgDatabase,
+  workspaceId: string,
+  docId: string,
+): Promise<DocTask[]> {
+  const usage = docTaskPairs(db, workspaceId);
+  const rows = await db
+    .select({
+      id: tasks.id,
+      taskKey: tasks.taskKey,
+      summary: tasks.summary,
+      status: tasks.status,
+      spaceId: tasks.spaceId,
+    })
+    .from(usage)
+    .innerJoin(tasks, eq(tasks.id, usage.taskId))
+    .where(eq(usage.docId, docId));
+  return rows
+    .map((row) => ({ ...row, status: row.status as TaskStatus }))
+    .sort(
+      (left, right) =>
+        Number(isClosed(left.status)) - Number(isClosed(right.status)) ||
+        left.taskKey.localeCompare(right.taskKey, "en", { numeric: true }),
+    );
+}
+
+function isClosed(status: TaskStatus) {
+  return status === TaskStatus.DONE || status === TaskStatus.CANCELLED;
 }
 
 /**

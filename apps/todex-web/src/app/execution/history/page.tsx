@@ -3,14 +3,13 @@
 import { ListSkeleton } from "@components/list-skeleton";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { useExecution } from "../execution-provider";
-import { ExecutionSessionList } from "../execution-session-list";
 import { ExecutionCanvas } from "../execution-canvas";
+import { useExecution } from "../execution-provider";
+import { SessionHistory } from "../session-history";
 
 export default function ExecutionHistoryPage() {
   const {
     state: { sessions, isLoading, isError },
-    actions: { updateSession, deleteSession },
   } = useExecution();
   const completed = sessions.filter((session) => session.endedAt != null);
   const gate = useSkeletonGate(isLoading);
@@ -27,12 +26,7 @@ export default function ExecutionHistoryPage() {
         </p>
       ) : (
         <div className={gate.contentClassName}>
-          <ExecutionSessionList
-            sessions={completed}
-            empty="No completed executions yet."
-            onUpdate={updateSession}
-            onDelete={deleteSession}
-          />
+          <SessionHistory sessions={completed} />
         </div>
       )}
     </ExecutionCanvas>

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { formatEstimation } from "@repo/api/todex";
 import {
   cn,
-  ConfirmDialog,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
@@ -33,11 +32,10 @@ import {
 } from "../icons";
 
 export function SessionPill() {
-  const [finishOpen, setFinishOpen] = useState(false);
   const {
     state: { session, tasks },
-    actions: { pause, resume, complete, setCounting },
-    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isCompleting },
+    actions: { pause, resume, finish, setCounting },
+    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isFinishing },
   } = useExecution();
   const [heldSession, setHeldSession] = useState(session);
 
@@ -167,9 +165,9 @@ export function SessionPill() {
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem
-                  disabled={isCompleting}
+                  disabled={isFinishing}
                   className="text-destructive focus:text-destructive"
-                  onSelect={() => setFinishOpen(true)}
+                  onSelect={finish}
                 >
                   <StopIcon size={14} />
                   Finish session
@@ -177,18 +175,6 @@ export function SessionPill() {
               </DropdownMenuContent>
             </DropdownMenu>
           </span>
-          {finishOpen ? (
-            <ConfirmDialog
-              title="Finish execution"
-              description="Unfinished tasks stay as they are. This session is saved to History."
-              confirmLabel="Finish"
-              onConfirm={() => {
-                complete();
-                setFinishOpen(false);
-              }}
-              onClose={() => setFinishOpen(false)}
-            />
-          ) : null}
         </>
       )}
     </ExecutionStatusPresence>

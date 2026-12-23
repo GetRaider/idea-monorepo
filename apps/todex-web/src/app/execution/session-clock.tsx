@@ -20,7 +20,7 @@ export function SessionClock({ onFocus, onFinish }: SessionClockProps) {
   const {
     state: { tasks },
     actions: { pause, resume },
-    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isCompleting },
+    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isFinishing },
   } = useExecution();
   const isTimer = mode === "timer";
   const goal = formatEstimation(goalMinutes) || "0m";
@@ -95,7 +95,7 @@ export function SessionClock({ onFocus, onFinish }: SessionClockProps) {
             <FocusIcon size={13} />
             Focus mode
           </SessionButton>
-          <SessionButton disabled={isCompleting} onClick={onFinish}>
+          <SessionButton disabled={isFinishing} onClick={onFinish}>
             Finish
           </SessionButton>
         </div>

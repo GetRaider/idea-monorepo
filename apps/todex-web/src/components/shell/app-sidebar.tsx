@@ -24,6 +24,7 @@ import {
 } from "@/app/planning/tasks-provider";
 import { localDayScheduleQuery } from "@/app/planning/task-helpers";
 import { useExecution } from "@/app/execution/execution-provider";
+import { isFinishedTask } from "@/app/execution/execution-time";
 
 import { FolderIcon, InboxIcon, PlusIcon } from "../icons";
 import { SpaceSwatch } from "../space-swatch";
@@ -112,7 +113,7 @@ function useSidebarCounts(): SidebarCounts {
     todayTasks: todayQuery.data ?? [],
     inboxTasks: inboxQuery.data ?? [],
     inboxId,
-    queueLength: queue.length,
+    queueLength: queue.filter((item) => !isFinishedTask(item.task)).length,
     sessionLive: session !== null,
   });
 }

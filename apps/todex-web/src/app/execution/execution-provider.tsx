@@ -19,6 +19,7 @@ import {
   type FocusMode,
 } from "./execution-time";
 import { playSessionSignal } from "./session-signal";
+import type { FinishedSession } from "./session-summary";
 import { useGoalAlert } from "./use-goal-alert";
 
 const ExecutionContext = createContext<ExecutionContextValue | null>(null);
@@ -107,6 +108,9 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
     return queryClient.invalidateQueries({ queryKey: ["execution"] });
   }
 
+  const [finishedSession, setFinishedSession] =
+    useState<FinishedSession | null>(null);
+
   const executeTask = useMutation({
     mutationFn: (taskIds: string[]) =>
       todexClient.execution.execute({ taskIds }),
@@ -163,15 +167,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       toast.error(readError(error, "Could not save the notes")),
   });
   const updateSession = useMutation({
-    mutationFn: (input: {
-      sessionId: string;
-      startedAt: string;
-      endedAt: string;
-    }) =>
-      todexClient.execution.updateSession(input.sessionId, {
-        startedAt: input.startedAt,
-        endedAt: input.endedAt,
-      }),
+    mutationFn: ({ sessionId, change }: SessionUpdate) =>
+      todexClient.execution.updateSession(sessionId, change),
     onSuccess: invalidate,
     onError: (error) =>
       toast.error(readError(error, "Could not update the session")),
@@ -227,7 +224,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       return invalidate();
     },
     onError: (error) =>
-      toast.error(readError(error, "Could not complete execution")),
+      toast.error(readError(error, "Could not finish the session")),
   });
   const elapsedSeconds = focused
     ? focused.actualTime +
@@ -259,6 +256,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       focused,
       queue: stateQuery.data?.queue ?? [],
       sessions: sessionsQuery.data ?? [],
+      finishedSession,
       isLoading:
         stateQuery.isLoading || (onExecution && sessionsQuery.isLoading),
       isPending:
@@ -272,8 +270,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       pause: () => pause.mutate(),
       resume: () => resume.mutate(),
       removeQueued: (taskId) => removeQueued.mutate(taskId),
-      updateSession: (sessionId: string, startedAt: string, endedAt: string) =>
-        updateSession.mutate({ sessionId, startedAt, endedAt }),
+      updateSession: (sessionId, change) =>
+        updateSession.mutate({ sessionId, change }),
       deleteSession: (sessionId) => deleteSession.mutate(sessionId),
       reorder: (taskIds) => reorder.mutate(taskIds),
       setCounting: (taskId, counting) =>
@@ -290,14 +288,29 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
         );
         saveNotes.mutate({ sessionId, notes });
       },
-      complete: () => complete.mutate(),
+      finish: () => {
+        if (!session || complete.isPending) return;
+        const finishedAt = new Date();
+        const finished: FinishedSession = {
+          session,
+          tasks,
+          mode,
+          goalMinutes: goalMinutes ?? estimateMinutes,
+          elapsedSeconds: sessionElapsedSeconds(tasks, finishedAt),
+          finishedAt,
+        };
+        complete.mutate(undefined, {
+          onSuccess: () => setFinishedSession(finished),
+        });
+      },
+      closeSummary: () => setFinishedSession(null),
       setMode: (next: FocusMode) =>
         setFocus((current) => ({ ...current, mode: next })),
       setGoalMinutes: (minutes: number | null) =>
         setFocus((current) => ({ ...current, goalMinutes: minutes })),
     },
     meta: {
-      isCompleting: complete.isPending,
+      isFinishing: complete.isPending,
       isExecuting: executeTask.isPending,
       now: new Date(now),
       tracking,
@@ -360,6 +373,8 @@ interface ExecutionContextValue {
     focused: ExecutionCurrent | null;
     queue: ExecutionQueueItem[];
     sessions: ExecutionSession[];
+    /** Set while its summary is open. */
+    finishedSession: FinishedSession | null;
     isLoading: boolean;
     isPending: boolean;
     isError: boolean;
@@ -370,23 +385,21 @@ interface ExecutionContextValue {
     pause: () => void;
     resume: () => void;
     removeQueued: (taskId: string) => void;
-    updateSession: (
-      sessionId: string,
-      startedAt: string,
-      endedAt: string,
-    ) => void;
+    updateSession: (sessionId: string, change: SessionUpdate["change"]) => void;
     deleteSession: (sessionId: string) => void;
     reorder: (taskIds: string[]) => void;
     /** Starts or stops time for one task of the running session. */
     setCounting: (taskId: string, counting: boolean) => void;
     addTask: (taskId: string) => void;
     saveNotes: (sessionId: string, notes: string) => void;
-    complete: () => void;
+    /** Ends the session at once; the summary follows. */
+    finish: () => void;
+    closeSummary: () => void;
     setMode: (mode: FocusMode) => void;
     setGoalMinutes: (minutes: number | null) => void;
   };
   meta: {
-    isCompleting: boolean;
+    isFinishing: boolean;
     isExecuting: boolean;
     /** Ticks every second while time is counted. */
     now: Date;
@@ -402,6 +415,11 @@ interface ExecutionContextValue {
 
 const FOCUS_STORAGE_KEY = "todex.execution.focus";
 const MAX_STORED_GOAL_MINUTES = 24 * 60;
+
+interface SessionUpdate {
+  sessionId: string;
+  change: { startedAt?: string; endedAt?: string; notes?: string };
+}
 
 interface StoredFocus {
   mode: FocusMode;

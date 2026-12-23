@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { TooltipProvider } from "@repo/ui";
 
 import { ExecutionProvider } from "../app/execution/execution-provider";
+import { SessionSummaryDialog } from "../app/execution/session-summary-dialog";
 import { SpaceDialogsProvider } from "../app/planning/space-dialogs";
 import { TasksProvider } from "../app/planning/tasks-provider";
 import { AuthGuard } from "./AuthGuard";
@@ -39,6 +40,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
           <PlatformSearchProvider>
             <CreateMenuProvider>
               <TasksProvider>
+                <SessionSummaryDialog />
                 <SpaceDialogsProvider>
                   <ShellProvider>
                     <div className="relative flex h-screen overflow-hidden bg-[#09090a]">

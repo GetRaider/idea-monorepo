@@ -1,7 +1,7 @@
 # Redesign 2 — Execution: Tech Spec
 
 PRD: none (the user asked for specs and implementation of all remaining Redesign 2 areas on 2026-12-22, without a separate approval of each draft) | Research: [redesign-2.research.md](../research/redesign-2.research.md) | UX Design: [`todex-v9.html`](../design/redesign-2.design.html), referenced by function and CSS class; the later definition wins | System Design: none, because no service, boundary or datastore is added.
-Status: in-progress
+Status: done
 
 ## Scope
 
@@ -152,7 +152,7 @@ overflowIndex(estimations: number[], leftMinutes: number): number | null;
   - the note appears in History.
 - Tests: `session-summary.test.ts`: `counts time, done and share of goal`, `lists only unfinished tasks`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ## PRD deviations
 

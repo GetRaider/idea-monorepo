@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ConfirmDialog, Spinner } from "@repo/ui";
+import { Spinner } from "@repo/ui";
 
 import { ExecutionCanvas } from "./execution-canvas";
 import { ExecutionFocusView } from "./execution-focus-view";
@@ -28,11 +28,10 @@ function SessionScreenBody() {
   const params = useSearchParams();
   const {
     state: { session, tasks, focused, isLoading },
-    actions: { complete, setCounting },
+    actions: { finish, setCounting },
   } = useExecution();
 
   const finishTask = useFinishSessionTask();
-  const [finishOpen, setFinishOpen] = useState(false);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
   const sessionId = session?.id;
   const isFocusView = params.get("view") === "focus";
@@ -89,27 +88,14 @@ function SessionScreenBody() {
 
   if (!session) return <Spinner delay={150} className="flex-1" />;
 
-  const finishDialog = finishOpen ? (
-    <ConfirmDialog
-      title="Finish execution"
-      description="Unfinished tasks stay as they are. This session is saved to History."
-      confirmLabel="Finish"
-      onConfirm={() => complete()}
-      onClose={() => setFinishOpen(false)}
-    />
-  ) : null;
-
   if (isFocusView) {
     return (
-      <>
-        <ExecutionFocusView
-          session={session}
-          onExit={() => setFocusView(false)}
-          onTaskDone={(taskId) => void finishAndGoOn(taskId)}
-          onFinish={() => setFinishOpen(true)}
-        />
-        {finishDialog}
-      </>
+      <ExecutionFocusView
+        session={session}
+        onExit={() => setFocusView(false)}
+        onTaskDone={(taskId) => void finishAndGoOn(taskId)}
+        onFinish={finish}
+      />
     );
   }
 
@@ -126,10 +112,7 @@ function SessionScreenBody() {
           />
         ) : null}
         <div className="flex min-w-0 flex-col gap-3.5">
-          <SessionClock
-            onFocus={() => setFocusView(true)}
-            onFinish={() => setFinishOpen(true)}
-          />
+          <SessionClock onFocus={() => setFocusView(true)} onFinish={finish} />
           <SessionTasks
             session={session}
             selectedTaskId={selectedTask?.id ?? null}
@@ -137,7 +120,6 @@ function SessionScreenBody() {
           />
         </div>
       </div>
-      {finishDialog}
     </ExecutionCanvas>
   );
 }

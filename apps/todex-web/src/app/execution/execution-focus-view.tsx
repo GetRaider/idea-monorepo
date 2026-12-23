@@ -34,7 +34,7 @@ export function ExecutionFocusView({
   const {
     state: { tasks },
     actions: { pause, resume, setCounting },
-    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isCompleting },
+    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isFinishing },
   } = useExecution();
   const rootRef = useRef<HTMLDivElement>(null);
   const exitRef = useRef(onExit);
@@ -160,11 +160,7 @@ export function ExecutionFocusView({
               Done: {current.taskKey}
             </button>
           ) : null}
-          <SessionButton
-            size="large"
-            disabled={isCompleting}
-            onClick={onFinish}
-          >
+          <SessionButton size="large" disabled={isFinishing} onClick={onFinish}>
             <StopIcon size={13} />
             Finish
           </SessionButton>

@@ -21,6 +21,7 @@ function summary(overrides: Partial<DocSummary>): DocSummary {
     goalTasks: null,
     progressPercent: null,
     hostsDatabase: false,
+    usedInTasks: 0,
     research: null,
     createdAt: "2026-12-08T00:00:00.000Z",
     updatedAt: "2026-12-08T00:00:00.000Z",

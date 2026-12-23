@@ -116,6 +116,8 @@ export const DocSummarySchema = z.object({
   progressPercent: z.number().int().min(0).max(100).nullable(),
   /** True when the doc hosts at least one database. */
   hostsDatabase: z.boolean(),
+  /** Tasks that have the doc as a reference or mention it. */
+  usedInTasks: z.number().int().nonnegative(),
 });
 
 export const CommonDocSchema = z.object({

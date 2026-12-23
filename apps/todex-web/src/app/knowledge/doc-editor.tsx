@@ -18,7 +18,7 @@ import { todexClient } from "@lib/todex-client";
 import { usePageCrumbs } from "@/components/shell";
 
 import { docsSectionClassName } from "./doc-collection";
-import { DocsCanvasHeader, type DocsCrumb } from "./docs-header";
+import { DocsBreadcrumb, type DocsCrumb } from "./docs-header";
 import { folderPath } from "./knowledge-tree";
 import { useDocs } from "./docs-provider";
 import {
@@ -197,26 +197,26 @@ export function DocEditor({ docId }: { docId: string }) {
 
   return (
     <section className={docsSectionClassName()}>
-      <DocsCanvasHeader
-        crumbs={crumbsForDoc(doc, folders, docs, database.data ?? null)}
-        showNew={false}
-        trailing={
-          <div className="flex items-center gap-3">
-            {save.isPending ? (
-              <span className="text-xs text-muted-foreground" role="status">
-                Saving…
-              </span>
-            ) : null}
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setConfirmDelete(true)}
-            >
-              Delete
-            </Button>
-          </div>
-        }
-      />
+      <div className="mb-6 flex items-center justify-between gap-4">
+        <DocsBreadcrumb
+          className="min-w-0"
+          crumbs={crumbsForDoc(doc, folders, docs, database.data ?? null)}
+        />
+        <div className="flex items-center gap-3">
+          {save.isPending ? (
+            <span className="text-xs text-muted-foreground" role="status">
+              Saving…
+            </span>
+          ) : null}
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => setConfirmDelete(true)}
+          >
+            Delete
+          </Button>
+        </div>
+      </div>
       <div className="mx-auto w-full max-w-[820px] pb-20 pt-8">
         <textarea
           ref={titleRef}

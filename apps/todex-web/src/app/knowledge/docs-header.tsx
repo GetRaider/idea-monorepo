@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -8,10 +8,6 @@ import {
   Dialog,
   DialogActions,
   DialogCancelButton,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
   Input,
   Label,
   Select,
@@ -23,116 +19,78 @@ import {
 } from "@repo/ui";
 import { DocType } from "@repo/api/todex";
 
+import { FolderIcon, RowsIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
+import { SegmentedControl } from "@components/segmented-control";
 
 import { useDocs } from "./docs-provider";
-import { PageHeader } from "@/components/shell";
 
-export function DocsCanvasHeader({
-  crumbs,
+/** View switch, New folder and New doc; without a Space both ask for one. */
+export function KnowledgeActions({
   spaceId = null,
   folderId = null,
-  showNew = true,
-  trailing,
-  title,
-  children,
-}: {
-  /** With a title the header is a page header; otherwise it shows the crumbs. */
-  title?: string;
-  children?: ReactNode;
-  crumbs: DocsCrumb[];
-  spaceId?: string | null;
-  folderId?: string | null;
-  showNew?: boolean;
-  trailing?: ReactNode;
-}) {
+}: KnowledgeActionsProps) {
   const {
-    state: { spaces, creatingDoc, creatingFolder },
-    actions: { createDoc, createFolder },
+    state: { spaces, view, creatingDoc, creatingFolder },
+    actions: { createDoc, createFolder, setView },
   } = useDocs();
   const router = useRouter();
   const [picker, setPicker] = useState<null | "doc" | "folder">(null);
-  const currentSpace = spaces.find((space) => space.id === spaceId) ?? null;
-  const folderSpaces = spaces.filter((space) => !space.isInbox);
-  const canCreateFolder = currentSpace
-    ? !currentSpace.isInbox
-    : folderSpaces.length > 0;
+  const isInbox = spaces.some((space) => space.id === spaceId && space.isInbox);
 
   function createDocument(targetSpaceId: string) {
     void createDoc(DocType.COMMON, targetSpaceId, folderId);
   }
 
-  const actions = (
+  return (
     <>
-      {showNew || trailing ? (
-        <div className="flex shrink-0 items-center gap-2">
-          {trailing}
-          {showNew ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <NewButton loading={creatingDoc || creatingFolder} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (spaceId) {
-                      createDocument(spaceId);
-                      return;
-                    }
-                    setPicker("doc");
-                  }}
-                >
-                  Doc
-                </DropdownMenuItem>
-                {canCreateFolder ? (
-                  <DropdownMenuItem onSelect={() => setPicker("folder")}>
-                    Folder
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </div>
-      ) : null}
+      <SegmentedControl
+        label="Knowledge view"
+        options={VIEW_OPTIONS}
+        value={view}
+        onChange={setView}
+      />
+      {isInbox ? null : (
+        <Button
+          size="sm"
+          variant="outline"
+          loading={creatingFolder}
+          onClick={() => setPicker("folder")}
+        >
+          <FolderIcon size={16} />
+          New folder
+        </Button>
+      )}
+      <NewButton
+        loading={creatingDoc}
+        onClick={() => (spaceId ? createDocument(spaceId) : setPicker("doc"))}
+      >
+        New doc
+      </NewButton>
       {picker ? (
         <CreateKnowledgeItemDialog
           kind={picker}
-          spaces={picker === "folder" ? folderSpaces : spaces}
-          spaceId={
-            picker === "folder" && currentSpace?.isInbox ? null : spaceId
+          spaces={
+            picker === "folder"
+              ? spaces.filter((space) => !space.isInbox)
+              : spaces
           }
+          spaceId={spaceId}
           onClose={() => setPicker(null)}
           onCreateDoc={createDocument}
           onCreateFolder={async (targetSpaceId, name) => {
-            if (targetSpaceId === spaceId) {
-              await createFolder(name, targetSpaceId, folderId);
-              return;
-            }
-            const folder = await createFolder(name, targetSpaceId);
-            router.push(`/knowledge/folder/${folder.id}`);
+            const folder = await createFolder(name, targetSpaceId, folderId);
+            // The list of all docs has no place for an empty folder.
+            if (!spaceId && view === "list")
+              router.push(`/knowledge/folder/${folder.id}`);
           }}
         />
       ) : null}
     </>
   );
-
-  if (title) {
-    return (
-      <PageHeader title={title} actions={actions}>
-        {children}
-      </PageHeader>
-    );
-  }
-
-  return (
-    <div className="mb-6 flex items-center justify-between gap-4">
-      <DocsBreadcrumb className="min-w-0" crumbs={crumbs} />
-      {actions}
-    </div>
-  );
 }
 
-export function CreateKnowledgeItemDialog({
+function CreateKnowledgeItemDialog({
   kind,
   spaces,
   spaceId,
@@ -257,4 +215,14 @@ export function DocsBreadcrumb({
 export interface DocsCrumb {
   label: string;
   href?: string;
+}
+
+const VIEW_OPTIONS = [
+  { value: "list" as const, label: "List", icon: <RowsIcon size={14} /> },
+  { value: "tree" as const, label: "Tree", icon: <FolderIcon size={14} /> },
+];
+
+interface KnowledgeActionsProps {
+  spaceId?: string | null;
+  folderId?: string | null;
 }

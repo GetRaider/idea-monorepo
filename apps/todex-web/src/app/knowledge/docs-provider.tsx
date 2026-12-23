@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, use, useState, type ReactNode } from "react";
+import { createContext, use, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   keepPreviousData,
@@ -9,17 +9,19 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { DocType } from "@repo/api/todex";
-import type { DocFolder, DocSummary, Space, SpaceColor } from "@repo/api/todex";
+import type { DocFolder, DocSummary, Space } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
+
+import { useKnowledgeView, type KnowledgeView } from "./knowledge-tree-prefs";
 
 const DocsContext = createContext<DocsContextValue | null>(null);
 
 export function DocsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
-  const [search, setSearch] = useState("");
+  const { view, setView } = useKnowledgeView();
   const docsQuery = useQuery({
     queryKey: ["docs"],
     queryFn: () => todexClient.docs.list(),
@@ -101,34 +103,23 @@ export function DocsProvider({ children }: { children: ReactNode }) {
     },
     onError: () => toast.error("Could not update Knowledge"),
   });
-  const createSpace = useMutation({
-    mutationFn: (input: { name: string; color: SpaceColor }) =>
-      todexClient.spaces.create({
-        name: input.name,
-        folderId: null,
-        color: input.color,
-      }),
-    onSuccess: async (space) => {
-      await queryClient.invalidateQueries({ queryKey: ["boards"] });
-      toast.success(`Space "${space.name}" created`);
-    },
-    onError: () => toast.error("Could not create the space"),
-  });
-
   const value: DocsContextValue = {
     state: {
       docs: docsQuery.data ?? [],
       spaces: spacesQuery.data ?? [],
       folders: foldersQuery.data ?? [],
-      search,
+      view,
       isLoading:
         docsQuery.isLoading || spacesQuery.isLoading || foldersQuery.isLoading,
+      isError:
+        docsQuery.isLoadingError ||
+        spacesQuery.isLoadingError ||
+        foldersQuery.isLoadingError,
       creatingDoc: createDoc.isPending,
       creatingFolder: createFolder.isPending,
-      creatingSpace: createSpace.isPending,
     },
     actions: {
-      setSearch,
+      setView,
       createDoc: async (type, spaceId, folderId) => {
         await createDoc.mutateAsync({ type, spaceId, folderId });
       },
@@ -140,7 +131,6 @@ export function DocsProvider({ children }: { children: ReactNode }) {
       changeTree: async (change) => {
         await changeTree.mutateAsync(change);
       },
-      createSpace: (name, color) => createSpace.mutateAsync({ name, color }),
     },
   };
 
@@ -158,14 +148,14 @@ interface DocsContextValue {
     docs: DocSummary[];
     spaces: Space[];
     folders: DocFolder[];
-    search: string;
+    view: KnowledgeView;
     isLoading: boolean;
+    isError: boolean;
     creatingDoc: boolean;
     creatingFolder: boolean;
-    creatingSpace: boolean;
   };
   actions: {
-    setSearch: (search: string) => void;
+    setView: (view: KnowledgeView) => void;
     createDoc: (
       type: DocType,
       spaceId: string,
@@ -178,7 +168,6 @@ interface DocsContextValue {
     ) => Promise<DocFolder>;
     deleteFolder: (folderId: string) => Promise<void>;
     changeTree: (change: TreeChange) => Promise<void>;
-    createSpace: (name: string, color: SpaceColor) => Promise<Space>;
   };
 }
 

@@ -3,17 +3,10 @@ import type { Space } from "@repo/api/todex";
 import { tasksUrlHelper, type SpaceTab } from "../../helpers/tasks-url.helper";
 
 export function defaultCrumbs(pathname: string, spaces: Space[]): Crumb[] {
-  const spaceId =
-    tasksUrlHelper.routing.getSpaceIdFromPathname(pathname) ??
-    pathname.match(/^\/knowledge\/space\/([^/]+)/)?.[1] ??
-    null;
+  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
   if (spaceId) {
     const tab = tasksUrlHelper.routing.getSpaceTabFromPathname(pathname);
-    const section = tab
-      ? SPACE_TAB_LABELS[tab]
-      : pathname.startsWith("/knowledge")
-        ? "Knowledge"
-        : PLANNING_LABEL;
+    const section = tab ? SPACE_TAB_LABELS[tab] : PLANNING_LABEL;
     const space = spaces.find((candidate) => candidate.id === spaceId);
     if (!space) return [{ label: section }];
     return [spaceCrumb(space), { label: section }];

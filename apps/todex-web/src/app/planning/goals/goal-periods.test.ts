@@ -112,6 +112,7 @@ function goal(title: string, change: Partial<DocSummary> = {}): DocSummary {
     title,
     research: null,
     hostsDatabase: false,
+    usedInTasks: 0,
     goalStatus: GoalStatus.TODO,
     goalDeadline: null,
     goalYear: null,

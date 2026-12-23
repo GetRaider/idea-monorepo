@@ -53,6 +53,7 @@ import {
   workspaces,
 } from "../../db/schema";
 import type { DocRow } from "../../db/schema";
+import { countDocTasks } from "./doc-usage";
 import { goalChanges } from "./goal-activity";
 import { validateDocDatabaseCell } from "../doc-databases/doc-database-cell";
 import { mapDoc, mapDocSummary } from "../../db/mappers";
@@ -129,6 +130,7 @@ export class DocsService {
       row.type === DocType.GOAL ? [row.id] : [],
     );
     const progressByGoalId = await this.progressByGoal(goalIds);
+    const taskCounts = await countDocTasks(this.db, workspaceId);
     const hostIds = new Set(
       rows.length === 0
         ? []
@@ -144,6 +146,7 @@ export class DocsService {
         row,
         progressByGoalId.get(row.id) ?? null,
         hostIds.has(row.id),
+        taskCounts.get(row.id),
       ),
     );
   }

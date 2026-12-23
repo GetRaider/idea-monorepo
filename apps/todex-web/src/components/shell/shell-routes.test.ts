@@ -22,7 +22,7 @@ describe("defaultCrumbs", () => {
       { label: "Work", href: "/planning/space/work", spaceColor: "#A1B6A1" },
       { label: "Planning" },
     ]);
-    expect(defaultCrumbs("/knowledge/space/work", [work])[1]).toEqual({
+    expect(defaultCrumbs("/planning/space/work/knowledge", [work])[1]).toEqual({
       label: "Knowledge",
     });
   });

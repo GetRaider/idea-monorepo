@@ -114,7 +114,7 @@ CREATE TABLE "doc_templates" (
   - a doc used by one task through a reference and a mention shows "1 task".
 - Tests: `knowledge-tree.test.ts`: `keeps a closed Space in place`, `groups docs by top folder`; `docs-used-in.db.test.ts`: `counts a task once`.
 - Verify: `pnpm --filter todex-api test && pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 2: Doc page
 

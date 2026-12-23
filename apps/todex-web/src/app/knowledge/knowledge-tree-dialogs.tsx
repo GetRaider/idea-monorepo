@@ -137,7 +137,10 @@ export function DeleteItemDialog({ item, onClose }: TreeItemDialogProps) {
 }
 
 /** The change that puts `item` at `destination`; a folder without a parent lands at the Space root. */
-export function moveChange(item: TreeItem, destination: MoveDestination) {
+export function moveChange(
+  item: TreeItem,
+  destination: Pick<MoveDestination, "spaceId" | "folderId">,
+) {
   if (item.kind === "doc") {
     return {
       kind: "doc" as const,
@@ -179,6 +182,11 @@ export interface TreeItem {
   kind: "folder" | "doc";
   id: string;
   name: string;
+}
+
+export interface TreeItemAction {
+  kind: "rename" | "move" | "delete";
+  item: TreeItem;
 }
 
 interface TreeItemDialogProps {

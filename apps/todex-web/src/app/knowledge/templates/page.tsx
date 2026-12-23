@@ -1,22 +1,16 @@
 "use client";
 
+import { PageHeader } from "@/components/shell";
+
 import { docsSectionClassName } from "../doc-collection";
-import { DocsCanvasHeader } from "../docs-header";
 import { KnowledgeTabs } from "../knowledge-tabs";
 
 export default function TemplatesPage() {
   return (
     <section className={docsSectionClassName()}>
-      <DocsCanvasHeader
-        crumbs={[
-          { label: "Knowledge", href: "/knowledge" },
-          { label: "Templates" },
-        ]}
-        showNew={false}
-        title="Knowledge"
-      >
+      <PageHeader title="Knowledge">
         <KnowledgeTabs />
-      </DocsCanvasHeader>
+      </PageHeader>
       <p className="text-sm text-muted-foreground">
         Document templates are not available yet.
       </p>

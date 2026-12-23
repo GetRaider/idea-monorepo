@@ -135,6 +135,7 @@ export function mapDocSummary(
   row: DocSummaryRow,
   progress: PlanningProgress | null = null,
   hostsDatabase = false,
+  usedInTasks = 0,
 ): DocSummary {
   const summary = {
     id: row.id,
@@ -153,6 +154,7 @@ export function mapDocSummary(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     hostsDatabase,
+    usedInTasks,
   };
   if (row.type !== DocType.GOAL) {
     return {

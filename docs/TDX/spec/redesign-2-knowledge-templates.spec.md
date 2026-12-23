@@ -44,7 +44,7 @@ Status: todo
 
 **Event descriptions stay plain text.** They go to Google Calendar and are read back, and Todex adds its own block to them. A template is inserted as text ("- item", "[ ] item"), as v9 `tplText` does for text fields. "@" inserts the title with a link.
 
-- Rejected: HTML descriptions. The Google round trip parses text, and the limit is 4000 characters.
+- Rejected: HTML descriptions. The Google round trip parses text, and the API takes at most 20,000 characters.
 
 ## Changes by area
 
@@ -167,9 +167,9 @@ CREATE TABLE "doc_templates" (
 - Depends on: slice 4
 - Read first: `calendar/calendar-event-fields.tsx`, `planning/editor-mentions.ts`, `editor-mentions.ui.tsx`; `packages/api/src/todex/calendar-description.ts`; v9 `tplText`, `tplApply`.
 - Acceptance:
-  - a template is inserted at the cursor as text; an insert that would pass 4000 characters is refused with a message;
+  - a template is inserted at the cursor as text; an insert that would pass the 20,000 characters the API takes is refused with a message;
   - "@" finds tasks, docs and goals and inserts the title with a link;
   - a read-only event shows neither.
 - Tests: `doc-template.test.ts`: `writes a template as text`.
 - Verify: as slice 1.
-- Status: todo
+- Status: done

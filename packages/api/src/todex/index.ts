@@ -100,6 +100,7 @@ export {
   DocTemplateSchema,
   UpdateDocTemplateBodySchema,
   templateContent,
+  templateText,
 } from "./doc-template.ts";
 export type {
   BuiltInTemplate,

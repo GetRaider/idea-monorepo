@@ -22,6 +22,7 @@ import {
   Switch,
 } from "./calendar-panel-ui";
 import { CalendarWhenFields } from "./calendar-when";
+import { EventDescription } from "./event-description";
 
 /** The rows new and existing events share: the first few, or every field when expanded. */
 export function EventFieldRows({
@@ -82,13 +83,10 @@ export function EventFieldRows({
         <div className="grid grid-cols-[1rem_5.5rem_minmax(0,1fr)] gap-x-3 pt-2">
           <AlignLeft size={16} className="mt-0.5 text-muted-foreground" />
           <span className="text-sm text-muted-foreground">Description</span>
-          <textarea
+          <EventDescription
             value={fields.description}
-            disabled={locked}
-            aria-label="Description"
-            placeholder="Add description..."
-            className="min-h-24 w-full resize-y rounded-md bg-transparent px-1.5 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60"
-            onChange={(input) => onChange({ description: input.target.value })}
+            locked={locked}
+            onChange={(description) => onChange({ description })}
           />
         </div>
       ) : null}

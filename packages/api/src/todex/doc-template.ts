@@ -100,6 +100,67 @@ export function templateContent(content: ProseDoc): ProseDoc {
   return { type: "doc", content: withoutDatabases(doc.content ?? []) };
 }
 
+/** A template as plain text, for fields that hold no rich text. */
+export function templateText(content: ProseDoc): string {
+  return (content.content ?? [])
+    .flatMap((node, index) => {
+      const lines = blockLines(node);
+      return node.type === "heading" && index > 0 ? ["", ...lines] : lines;
+    })
+    .join("\n")
+    .trimEnd();
+}
+
+function blockLines(node: ProseNode, indent = ""): string[] {
+  if (LIST_TYPES.has(node.type)) {
+    return (node.content ?? []).flatMap((item, index) =>
+      itemLines(item, listMarker(node, item, index), indent),
+    );
+  }
+  if (node.type === "tableRow") {
+    return [
+      (node.content ?? [])
+        .map((cell) => blocksText(cell.content ?? []).join(" "))
+        .join(" | "),
+    ];
+  }
+  const isBlockGroup = node.content?.some((child) => isBlock(child));
+  if (isBlockGroup) return blocksText(node.content ?? []);
+  return [`${indent}${inlineText(node)}`];
+}
+
+function itemLines(item: ProseNode, marker: string, indent: string): string[] {
+  const [first, ...rest] = item.content ?? [];
+  return [
+    `${indent}${marker}${first ? inlineText(first) : ""}`,
+    ...rest.flatMap((child) => blockLines(child, `${indent}  `)),
+  ];
+}
+
+function listMarker(list: ProseNode, item: ProseNode, index: number) {
+  if (list.type === "orderedList") return `${index + 1}. `;
+  if (list.type === "taskList") return item.attrs?.checked ? "[x] " : "[ ] ";
+  return "- ";
+}
+
+function blocksText(nodes: ProseNode[]) {
+  return nodes.flatMap((node) => blockLines(node));
+}
+
+function inlineText(node: ProseNode): string {
+  if (node.type === "hardBreak") return "\n";
+  if (node.type === "image") {
+    return typeof node.attrs?.src === "string" ? node.attrs.src : "";
+  }
+  return node.text ?? (node.content ?? []).map(inlineText).join("");
+}
+
+function isBlock(node: ProseNode) {
+  return node.type !== "text" && node.type !== "hardBreak";
+}
+
+const LIST_TYPES = new Set(["bulletList", "orderedList", "taskList"]);
+
 function withoutDatabases(nodes: ProseNode[]): ProseNode[] {
   return nodes
     .filter((node) => node.type !== "databaseView")

@@ -872,7 +872,7 @@ interface TasksContextValue {
     removeTasks: (taskIds: string[], scope?: DeleteTaskScope) => void;
   };
   meta: {
-    createInputRef: RefObject<HTMLInputElement>;
+    createInputRef: RefObject<HTMLInputElement | null>;
     /** Closing the panel remounts the page; the typed title must survive it. */
     renameDraftRef: MutableRefObject<string | null>;
     isLoading: boolean;

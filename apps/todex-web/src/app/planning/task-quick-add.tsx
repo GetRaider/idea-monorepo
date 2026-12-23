@@ -196,7 +196,7 @@ interface TaskQuickAddProps {
   target: string;
   layout: "card" | "row";
   defaultWhen?: QuickAddWhen;
-  inputRef?: RefObject<HTMLInputElement>;
+  inputRef?: RefObject<HTMLInputElement | null>;
   /** Resolves to false when the task was not created. */
   onCreate: (values: QuickAddValues) => Promise<boolean>;
 }

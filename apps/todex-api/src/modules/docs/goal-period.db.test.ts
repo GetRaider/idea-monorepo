@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { DocType, GoalStatus, TaskStatus } from "@repo/api/todex";
 import { eq } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -9,7 +10,7 @@ import {
   seedWorkspace,
   type SeededWorkspace,
 } from "../../../test/seed-workspace";
-import { tasks } from "../../db/schema";
+import { spaces, tasks } from "../../db/schema";
 import { RelationsService } from "../relations/relations.service";
 import { WorkspaceService } from "../workspace/workspace.service";
 import { DocsService } from "./docs.service";
@@ -114,5 +115,26 @@ describe.skipIf(!databaseUrl)("goal period (database)", () => {
       goalTasks: { total: 2, done: 1 },
       progressPercent: 50,
     });
+  });
+
+  it("keeps goals out of Inbox", async () => {
+    const inboxId = randomUUID();
+    await database.insert(spaces).values({
+      id: inboxId,
+      workspaceId: seeded.workspaceId,
+      name: "Inbox",
+      isInbox: true,
+      position: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const inInbox = { type: DocType.GOAL, title: "Goal", linkedTaskIds: [] };
+    await expect(
+      docsService.create(seeded.workspaceId, inInbox),
+    ).rejects.toThrow("other than Inbox");
+    const goal = await createGoal();
+    await expect(
+      docsService.update(seeded.workspaceId, goal.id, { spaceId: inboxId }),
+    ).rejects.toThrow("other than Inbox");
   });
 });

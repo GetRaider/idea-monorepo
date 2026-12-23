@@ -170,7 +170,8 @@ export class DocsService {
     placement?: DatabasePlacement,
   ) {
     const spaceId = body.spaceId ?? (await this.inboxId(workspaceId));
-    await this.requireSpace(workspaceId, spaceId);
+    const space = await this.requireSpace(workspaceId, spaceId);
+    if (body.type === DocType.GOAL) assertGoalSpace(space);
     if (placement && body.folderId) {
       throw new BadRequestException("A database doc cannot be in a folder");
     }
@@ -251,7 +252,10 @@ export class DocsService {
       : null;
 
     const nextSpaceId = body.spaceId ?? existing.spaceId;
-    if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
+    if (nextSpaceId !== existing.spaceId) {
+      const space = await this.requireSpace(workspaceId, nextSpaceId);
+      if (existing.type === DocType.GOAL) assertGoalSpace(space);
+    }
     const folderId = await this.folderForMove(existing, body, nextSpaceId);
     if (folderId) {
       await this.requireDocsFolder(workspaceId, folderId, nextSpaceId);
@@ -646,11 +650,12 @@ export class DocsService {
 
   private async requireSpace(workspaceId: string, spaceId: string) {
     const [space] = await this.db
-      .select({ id: spaces.id })
+      .select({ isInbox: spaces.isInbox })
       .from(spaces)
       .where(and(eq(spaces.id, spaceId), eq(spaces.workspaceId, workspaceId)))
       .limit(1);
     if (!space) throw new ForbiddenException();
+    return space;
   }
 
   private async requireDocsFolder(
@@ -755,6 +760,13 @@ export class DocsService {
         taskId,
       })),
     );
+  }
+}
+
+/** Goals belong to the Spaces a person made; Inbox only holds what is to be sorted. */
+function assertGoalSpace(space: { isInbox: boolean }) {
+  if (space.isInbox) {
+    throw new BadRequestException("A goal needs a Space other than Inbox");
   }
 }
 

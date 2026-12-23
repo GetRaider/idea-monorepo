@@ -71,7 +71,7 @@ export function WorkspaceSwitcher() {
         </DropdownMenuCheckboxItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link href="/settings">Workspace settings</Link>
+          <Link href="/settings?section=workspace">Workspace settings</Link>
         </DropdownMenuItem>
         <Tooltip>
           <TooltipTrigger asChild>

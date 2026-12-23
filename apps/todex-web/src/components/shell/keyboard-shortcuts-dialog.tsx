@@ -2,6 +2,8 @@
 
 import { Dialog } from "@repo/ui";
 
+import { KeyboardKeys, SHORTCUT_GROUPS } from "./shortcuts";
+
 export function KeyboardShortcutsDialog({ onClose }: { onClose: () => void }) {
   return (
     <Dialog title="Keyboard shortcuts" onClose={onClose} maxWidth={420}>
@@ -19,9 +21,7 @@ export function KeyboardShortcutsDialog({ onClose }: { onClose: () => void }) {
                 >
                   <dt className="text-muted-foreground">{shortcut.label}</dt>
                   <dd>
-                    <kbd className="rounded-md border border-border px-1.5 py-0.5 font-sans text-xs text-foreground">
-                      {shortcut.keys}
-                    </kbd>
+                    <KeyboardKeys keys={shortcut.keys} />
                   </dd>
                 </div>
               ))}
@@ -31,37 +31,4 @@ export function KeyboardShortcutsDialog({ onClose }: { onClose: () => void }) {
       </div>
     </Dialog>
   );
-}
-
-const SHORTCUT_GROUPS: ShortcutGroup[] = [
-  {
-    title: "Everywhere",
-    shortcuts: [
-      { keys: "⌘K", label: "Create" },
-      { keys: "⌘F", label: "Search" },
-      { keys: "⌘\\", label: "Toggle sidebar" },
-      { keys: "⌘,", label: "Settings" },
-    ],
-  },
-  {
-    title: "Tasks",
-    shortcuts: [
-      { keys: "J / K", label: "Move down / up" },
-      { keys: "Enter", label: "Open" },
-      { keys: "E", label: "Rename" },
-      { keys: "X", label: "Select" },
-      { keys: "⌘ Click", label: "Add to selection" },
-      { keys: "Esc", label: "Close the task, then clear the selection" },
-    ],
-  },
-];
-
-interface Shortcut {
-  keys: string;
-  label: string;
-}
-
-interface ShortcutGroup {
-  title: string;
-  shortcuts: Shortcut[];
 }

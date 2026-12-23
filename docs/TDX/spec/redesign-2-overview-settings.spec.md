@@ -1,7 +1,7 @@
 # Redesign 2 — Overview, Settings and Spaces: Tech Spec
 
 PRD: none (the user asked for specs and implementation of all remaining Redesign 2 areas on 2026-12-22, without a separate approval of each draft) | Research: [redesign-2.research.md](../research/redesign-2.research.md) | UX Design: [`todex-v9.html`](../design/redesign-2.design.html), referenced by function and CSS class; the later definition wins | System Design: none (one additive column)
-Status: todo
+Status: done
 
 ## Scope
 
@@ -40,7 +40,7 @@ Also out:
 
 **Overview has its own read of the day.** It asks for the tasks scheduled on the shown day, as the Today page does. The time of the day is the sum of the distribution for that weekday; without Calendar there is no such number, and the card shows only the planned time.
 
-**The plan card selects tasks for the queue** and nothing else. Every other change happens on the task, which a click opens.
+**The plan card selects tasks for the queue** and marks them done; priority and estimate change in place, as in the task list. Every other change happens on the task, which a click opens.
 
 **`/planning` leads to Overview.** v9 has no Planning home, the sidebar has not linked to it since the shell slice, and Overview takes over its job. Today and Tomorrow keep their pages, for links and for editing many tasks.
 
@@ -127,4 +127,4 @@ goalMinutes: number | null;   // null: the sum of the estimates
   - the name of the account can be changed.
 - Tests: `settings-sections.test.ts`: `reads the section from the address`; `session-preferences.test.ts`: `keeps older stored settings`.
 - Verify: as slice 1.
-- Status: todo
+- Status: done

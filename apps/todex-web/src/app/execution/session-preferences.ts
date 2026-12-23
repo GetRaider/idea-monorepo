@@ -2,6 +2,8 @@
 
 import { useSyncExternalStore } from "react";
 
+import type { FocusMode } from "./execution-time";
+
 /** How sessions behave in this browser. */
 export function useSessionPreferences() {
   const preferences = useSyncExternalStore(
@@ -24,6 +26,13 @@ export function readSessionPreferences(): SessionPreferences {
     cached = parsePreferences(raw);
   }
   return cached;
+}
+
+/** The on/off preferences this device can follow. */
+export function sessionSwitches() {
+  return SESSION_SWITCHES.filter(
+    ({ key }) => key !== "vibration" || "vibrate" in navigator,
+  );
 }
 
 function setPreference<Key extends keyof SessionPreferences>(
@@ -51,7 +60,8 @@ function subscribe(listener: () => void) {
   };
 }
 
-function parsePreferences(raw: string | null): SessionPreferences {
+/** Anything missing or unknown in what an older version stored gets its default. */
+export function parsePreferences(raw: string | null): SessionPreferences {
   if (!raw) return DEFAULT_SESSION_PREFERENCES;
   try {
     const stored = JSON.parse(raw) as Partial<SessionPreferences> | null;
@@ -59,17 +69,37 @@ function parsePreferences(raw: string | null): SessionPreferences {
       focusOnStart: stored?.focusOnStart === true,
       sound: stored?.sound === true,
       vibration: stored?.vibration === true,
+      clock:
+        stored?.clock === "stopwatch"
+          ? "stopwatch"
+          : DEFAULT_SESSION_PREFERENCES.clock,
+      goalMinutes:
+        GOAL_PRESETS.find((minutes) => minutes === stored?.goalMinutes) ?? null,
     };
   } catch {
     return DEFAULT_SESSION_PREFERENCES;
   }
 }
 
+export const GOAL_PRESETS = [25, 50, 90];
+
+const SESSION_SWITCHES = [
+  { key: "focusOnStart", label: "Open focus mode on start", hint: undefined },
+  {
+    key: "sound",
+    label: "Sound",
+    hint: "A soft chime when a session starts, reaches its goal and ends",
+  },
+  { key: "vibration", label: "Vibration", hint: "On devices that support it" },
+] as const;
+
 const STORAGE_KEY = "todex.execution.preferences";
 const DEFAULT_SESSION_PREFERENCES: SessionPreferences = {
   focusOnStart: false,
   sound: false,
   vibration: false,
+  clock: "timer",
+  goalMinutes: null,
 };
 const listeners = new Set<() => void>();
 let cachedRaw: string | null = null;
@@ -79,4 +109,8 @@ export interface SessionPreferences {
   focusOnStart: boolean;
   sound: boolean;
   vibration: boolean;
+  /** What a new session starts with. */
+  clock: FocusMode;
+  /** null: the sum of the estimates. */
+  goalMinutes: number | null;
 }

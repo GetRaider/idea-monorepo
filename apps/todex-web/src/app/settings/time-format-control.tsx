@@ -9,6 +9,7 @@ import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { useTimeFormat } from "@lib/use-time-format";
 
+import { SettingsRow } from "./settings.ui";
 import {
   USER_PREFERENCES_KEY,
   useUserPreferences,
@@ -58,6 +59,17 @@ export function TimeFormatControl({ className }: TimeFormatControlProps) {
       }}
       className={cn("whitespace-nowrap", className)}
     />
+  );
+}
+
+export function TimeFormatRow() {
+  return (
+    <SettingsRow
+      label="Time format"
+      description="How times appear in Calendar, Overview and Execution."
+    >
+      <TimeFormatControl />
+    </SettingsRow>
   );
 }
 

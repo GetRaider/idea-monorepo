@@ -18,6 +18,7 @@ import {
   sessionElapsedSeconds,
   type FocusMode,
 } from "./execution-time";
+import { useSessionPreferences } from "./session-preferences";
 import { playSessionSignal } from "./session-signal";
 import type { FinishedSession } from "./session-summary";
 import { useGoalAlert } from "./use-goal-alert";
@@ -44,12 +45,15 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
   const tracking = tasks.some((task) =>
     task.intervals.some((interval) => interval.endedAt == null),
   );
-  const [focus, setFocus] = useState<StoredFocus>({
-    mode: "timer",
-    goalMinutes: null,
-  });
+  const { preferences } = useSessionPreferences();
+  const defaultFocus: StoredFocus = {
+    mode: preferences.clock,
+    goalMinutes: preferences.goalMinutes,
+  };
+  /** What was picked for this session; null follows the defaults. */
+  const [pickedFocus, setPickedFocus] = useState<StoredFocus | null>(null);
   const [storageReady, setStorageReady] = useState(false);
-  const { mode, goalMinutes } = focus;
+  const { mode, goalMinutes } = pickedFocus ?? defaultFocus;
   const [trackedTaskId, setTrackedTaskId] = useState(focused?.id ?? null);
   const [now, setNow] = useState(() => Date.now());
   const [syncedAt, setSyncedAt] = useState(() => Date.now());
@@ -70,30 +74,30 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const stored = readStoredFocus();
-    if (stored) setFocus(stored);
+    if (stored) setPickedFocus(stored);
     setStorageReady(true);
   }, []);
 
   useEffect(() => {
     if (!storageReady) return;
-    writeStoredFocus(focus);
-  }, [focus, storageReady]);
+    writeStoredFocus(pickedFocus);
+  }, [pickedFocus, storageReady]);
 
-  // Discard a stale goal from an earlier session when opening Preparation.
+  // Discard what was picked for an earlier session when opening Preparation.
   const [initialGoalChecked, setInitialGoalChecked] = useState(false);
   useEffect(() => {
     if (!storageReady || stateQuery.isLoading || initialGoalChecked) return;
     setInitialGoalChecked(true);
-    if (!session) setFocus((current) => ({ ...current, goalMinutes: null }));
+    if (!session) setPickedFocus(null);
   }, [storageReady, stateQuery.isLoading, initialGoalChecked, session]);
 
-  // The next session should derive its goal from the next selected scope.
+  // The next session starts from the defaults and its own scope.
   const [previousSessionId, setPreviousSessionId] = useState<string | null>(
     null,
   );
   if (previousSessionId !== (session?.id ?? null)) {
     if (previousSessionId !== null && session == null) {
-      setFocus((current) => ({ ...current, goalMinutes: null }));
+      setPickedFocus(null);
     }
     setPreviousSessionId(session?.id ?? null);
   }
@@ -115,6 +119,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
     mutationFn: (taskIds: string[]) =>
       todexClient.execution.execute({ taskIds }),
     onSuccess: () => {
+      // Later changes of the defaults leave a running session alone.
+      setPickedFocus({ mode, goalMinutes });
       playSessionSignal("start");
       return invalidate();
     },
@@ -304,10 +310,9 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
         });
       },
       closeSummary: () => setFinishedSession(null),
-      setMode: (next: FocusMode) =>
-        setFocus((current) => ({ ...current, mode: next })),
+      setMode: (next: FocusMode) => setPickedFocus({ mode: next, goalMinutes }),
       setGoalMinutes: (minutes: number | null) =>
-        setFocus((current) => ({ ...current, goalMinutes: minutes })),
+        setPickedFocus({ mode, goalMinutes: minutes }),
     },
     meta: {
       isFinishing: complete.isPending,
@@ -361,8 +366,12 @@ function readStoredFocus(): StoredFocus | null {
   }
 }
 
-function writeStoredFocus(focus: StoredFocus) {
+function writeStoredFocus(focus: StoredFocus | null) {
   if (typeof window === "undefined") return;
+  if (!focus) {
+    window.sessionStorage.removeItem(FOCUS_STORAGE_KEY);
+    return;
+  }
   window.sessionStorage.setItem(FOCUS_STORAGE_KEY, JSON.stringify(focus));
 }
 

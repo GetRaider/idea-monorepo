@@ -15,7 +15,7 @@ import {
   TooltipTrigger,
 } from "@repo/ui";
 
-import { signOut, useSession } from "@lib/auth-client";
+import { leaveTodex, useSession } from "@lib/auth-client";
 
 import { SidebarToggleIcon } from "../icons";
 
@@ -33,11 +33,6 @@ export function AccountMenu() {
   const toggleLabel = `${sidebarCollapsed ? "Expand" : "Collapse"} sidebar`;
   const name = session?.user.name ?? "";
   const email = session?.user.email ?? "";
-
-  const handleSignOut = async () => {
-    await signOut();
-    window.location.replace("/sign-in");
-  };
 
   return (
     <div className="mt-2 flex shrink-0 items-center gap-1 group-data-[collapsed]/sidebar:flex-col">
@@ -60,7 +55,7 @@ export function AccountMenu() {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem asChild>
-            <Link href="/settings#profile">Profile</Link>
+            <Link href="/settings?section=account">Profile</Link>
           </DropdownMenuItem>
           <DropdownMenuItem asChild>
             <Link href="/settings">Settings</Link>
@@ -69,7 +64,7 @@ export function AccountMenu() {
             Keyboard shortcuts
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem onSelect={handleSignOut}>Sign out</DropdownMenuItem>
+          <DropdownMenuItem onSelect={leaveTodex}>Sign out</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       <Tooltip>

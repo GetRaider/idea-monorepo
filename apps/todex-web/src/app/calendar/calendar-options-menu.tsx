@@ -69,7 +69,7 @@ function OptionsList({ onHours }: OptionsListProps) {
         <SlidersIcon size={14} />
         Time distribution
       </Link>
-      <Link href="/settings#calendar" className={optionClassName}>
+      <Link href="/settings?section=calendar" className={optionClassName}>
         <SettingsIcon size={14} />
         Calendar settings
       </Link>

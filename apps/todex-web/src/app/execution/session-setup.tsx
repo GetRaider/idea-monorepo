@@ -24,7 +24,11 @@ import { StatusGlyph } from "../planning/task-board.ui";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { ExecutionSpaceTile, SegmentedControl } from "./execution.ui";
 import type { FocusMode } from "./execution-time";
-import { useSessionPreferences } from "./session-preferences";
+import {
+  GOAL_PRESETS,
+  sessionSwitches,
+  useSessionPreferences,
+} from "./session-preferences";
 
 /** Clock and goal of the session about to start with `tasks`, all of one Space. */
 export function SessionSetup({
@@ -125,9 +129,7 @@ function SessionPreferenceSwitches() {
 
   return (
     <div className="flex flex-col gap-2.5 text-[12.5px] text-muted-foreground">
-      {PREFERENCE_SWITCHES.filter(
-        ({ key }) => key !== "vibration" || "vibrate" in navigator,
-      ).map(({ key, label, hint }) => (
+      {sessionSwitches().map(({ key, label, hint }) => (
         <div key={key} className="flex items-center justify-between">
           <label
             htmlFor={`${id}-${key}`}
@@ -279,7 +281,6 @@ function NextBlock({
   );
 }
 
-const GOAL_PRESETS = [25, 50, 90];
 const MAX_GOAL_MINUTES = 24 * 60;
 
 const EXECUTOR_OPTIONS = [
@@ -291,16 +292,6 @@ const EXECUTOR_OPTIONS = [
     badge: "Soon",
     disabledReason: "AI Agent execution is coming soon",
   },
-] as const;
-
-const PREFERENCE_SWITCHES = [
-  { key: "focusOnStart", label: "Open focus mode on start", hint: undefined },
-  {
-    key: "sound",
-    label: "Sound",
-    hint: "A soft chime when a session starts, reaches its goal and ends",
-  },
-  { key: "vibration", label: "Vibration", hint: "On devices that support it" },
 ] as const;
 
 const CLOCK_OPTIONS = [

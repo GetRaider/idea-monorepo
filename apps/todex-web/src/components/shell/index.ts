@@ -12,3 +12,4 @@ export { SPACE_TAB_LABELS, spaceCrumb } from "./shell-routes";
 export { TopBar } from "./top-bar";
 export type { SectionTab } from "./section-tabs";
 export type { Crumb } from "./shell-routes";
+export { KeyboardKeys, SHORTCUT_GROUPS } from "./shortcuts";

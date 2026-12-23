@@ -1,14 +1,28 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button } from "@repo/ui";
+import { Button, cn, ConfirmDialog, Switch } from "@repo/ui";
 
 import { authClient } from "@lib/auth-client";
 import { env } from "@lib/env";
+import { toast } from "@lib/toast";
 
-export function McpAccessSettings() {
+import {
+  SettingsAddRow,
+  SettingsGroup,
+  SettingsInput,
+  SettingsMessage,
+  SettingsRow,
+} from "./settings.ui";
+
+export function McpAccessGroup() {
   const queryClient = useQueryClient();
+  const id = useId();
+  const [isCreating, setIsCreating] = useState(false);
+  const [revoking, setRevoking] = useState<{ id: string; name: string } | null>(
+    null,
+  );
   const [name, setName] = useState("");
   const [write, setWrite] = useState(false);
   const [createdKey, setCreatedKey] = useState<string | null>(null);
@@ -47,6 +61,8 @@ export function McpAccessSettings() {
     onSuccess: async (data) => {
       setCreatedKey(data.key);
       setName("");
+      setWrite(false);
+      setIsCreating(false);
       await queryClient.invalidateQueries({ queryKey: ["mcp-tokens"] });
     },
   });
@@ -59,123 +75,161 @@ export function McpAccessSettings() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["mcp-tokens"] });
     },
+    onError: (error) => toast.error(error.message),
   });
 
-  const rows = tokens.data ?? [];
+  const serverUrl = `${env.api.baseUrl}/mcp`;
 
   return (
-    <section className="mt-6 max-w-lg rounded-xl border border-border p-4">
-      <h2 className="text-sm font-medium">MCP access</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        Personal tokens let Cursor, Claude, or ChatGPT call Todex as you. A new
-        token is shown once.
-      </p>
-      <form
-        className="mt-4 flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          setCreatedKey(null);
-          createToken.mutate();
-        }}
+    <SettingsGroup
+      title="MCP server"
+      note="A token lets an MCP client call Todex as you."
+    >
+      <SettingsRow
+        label="Server URL"
+        description="Add it to Claude, Cursor or any MCP client."
       >
-        <label className="flex flex-col gap-1 text-sm">
-          Name
-          <input
-            className="rounded-md border border-border bg-transparent px-3 py-2"
-            value={name}
-            maxLength={32}
-            required
-            onChange={(event) => setName(event.target.value)}
-          />
-        </label>
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={write}
-            onChange={(event) => setWrite(event.target.checked)}
-          />
-          Allow writes
-        </label>
-        <Button
-          type="submit"
-          size="sm"
-          loading={createToken.isPending}
-          disabled={name.trim().length === 0}
+        <code className={codeClassName}>{serverUrl}</code>
+        <CopyButton value={serverUrl} label="Copy the server URL" />
+      </SettingsRow>
+      {createdKey ? (
+        <SettingsRow
+          label="Your new token"
+          description="Copy it now. It will not be shown again."
+        >
+          <code className={cn(codeClassName, "break-all")}>{createdKey}</code>
+          <CopyButton value={createdKey} label="Copy the token" />
+        </SettingsRow>
+      ) : null}
+      {tokens.isPending ? (
+        <SettingsMessage>Loading tokens…</SettingsMessage>
+      ) : tokens.isError ? (
+        <SettingsMessage>{tokens.error.message}</SettingsMessage>
+      ) : (
+        tokens.data.map((token) => (
+          <SettingsRow
+            key={token.id}
+            label={token.name ?? "Token"}
+            description={[
+              token.start ?? token.prefix ?? "tdx_",
+              scopeLabel(token.permissions),
+              token.expiresAt
+                ? `expires ${new Date(token.expiresAt).toLocaleDateString()}`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          >
+            <Button
+              size="sm"
+              variant="outline"
+              aria-label={`Revoke ${token.name ?? "token"}`}
+              onClick={() =>
+                setRevoking({ id: token.id, name: token.name ?? "this token" })
+              }
+            >
+              Revoke
+            </Button>
+          </SettingsRow>
+        ))
+      )}
+      {isCreating ? (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            setCreatedKey(null);
+            createToken.mutate();
+          }}
+        >
+          <SettingsRow label="Token name" labelFor={`${id}-name`}>
+            <SettingsInput
+              id={`${id}-name`}
+              autoFocus
+              value={name}
+              maxLength={32}
+              required
+              onChange={(event) => setName(event.target.value)}
+            />
+          </SettingsRow>
+          <SettingsRow
+            label="Allow writes"
+            labelFor={`${id}-write`}
+            description="Without it the client can only read."
+          >
+            <Switch
+              id={`${id}-write`}
+              checked={write}
+              onCheckedChange={setWrite}
+            />
+          </SettingsRow>
+          <div className="flex justify-end gap-2 px-4 pb-3">
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => setIsCreating(false)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              size="sm"
+              loading={createToken.isPending}
+              disabled={name.trim().length === 0}
+            >
+              Create token
+            </Button>
+          </div>
+          {createToken.error ? (
+            <p role="alert" className="px-4 pb-3 text-xs text-[#f0a0a0]">
+              {createToken.error.message}
+            </p>
+          ) : null}
+        </form>
+      ) : (
+        <SettingsAddRow
+          onClick={() => {
+            createToken.reset();
+            setIsCreating(true);
+          }}
         >
           Create token
-        </Button>
-        {createToken.error ? (
-          <p className="text-sm text-destructive">
-            {createToken.error.message}
-          </p>
-        ) : null}
-      </form>
-      {createdKey ? (
-        <div className="mt-4 rounded-md border border-border p-3">
-          <p className="text-xs text-muted-foreground">
-            Copy this token now. It will not be shown again.
-          </p>
-          <p className="mt-2 break-all font-mono text-sm">{createdKey}</p>
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="mt-2"
-            onClick={() => void navigator.clipboard.writeText(createdKey)}
-          >
-            Copy
-          </Button>
-        </div>
+        </SettingsAddRow>
+      )}
+      {revoking ? (
+        <ConfirmDialog
+          title={`Revoke ${revoking.name}?`}
+          description="Clients that use it lose access at once."
+          confirmLabel="Revoke"
+          onClose={() => setRevoking(null)}
+          onConfirm={async () => {
+            await revokeToken.mutateAsync(revoking.id);
+          }}
+        />
       ) : null}
-      <div className="mt-4">
-        {tokens.isPending ? (
-          <p className="text-sm text-muted-foreground">Loading tokens…</p>
-        ) : tokens.isError ? (
-          <p className="text-sm text-destructive">{tokens.error.message}</p>
-        ) : rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            You have no MCP tokens.
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {rows.map((token) => (
-              <li
-                key={token.id}
-                className="flex items-start justify-between gap-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{token.name ?? "Token"}</p>
-                  <p className="text-muted-foreground">
-                    {token.start ?? token.prefix ?? "tdx_"} ·{" "}
-                    {scopeLabel(token.permissions)}
-                    {token.expiresAt
-                      ? ` · expires ${new Date(token.expiresAt).toLocaleDateString()}`
-                      : ""}
-                  </p>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  loading={revokeToken.isPending}
-                  onClick={() => {
-                    if (
-                      window.confirm(`Revoke ${token.name ?? "this token"}?`)
-                    ) {
-                      revokeToken.mutate(token.id);
-                    }
-                  }}
-                >
-                  Revoke
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </section>
+    </SettingsGroup>
   );
 }
+
+function CopyButton({ value, label }: { value: string; label: string }) {
+  return (
+    <Button
+      size="sm"
+      variant="outline"
+      aria-label={label}
+      onClick={() =>
+        navigator.clipboard.writeText(value).then(
+          () => toast.success("Copied"),
+          () => toast.error("Could not copy"),
+        )
+      }
+    >
+      Copy
+    </Button>
+  );
+}
+
+const codeClassName =
+  "min-w-0 rounded-md border border-[#26262b] bg-[#0b0b0d] px-2 py-1 font-mono text-xs";
 
 function scopeLabel(permissions: unknown): string {
   const parsed = parsePermissions(permissions);

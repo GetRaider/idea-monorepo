@@ -377,6 +377,32 @@ export function dateInputToScheduleIso(
   return combineLocalDateAndTime(yearMonthDay, time);
 }
 
+export function compareTasksForNavigation(left: Task, right: Task): number {
+  const createdDelta = left.createdAt.localeCompare(right.createdAt);
+  if (createdDelta !== 0) return createdDelta;
+  return left.taskKey.localeCompare(right.taskKey);
+}
+
+/** "1/3", or nothing without criteria. */
+export function criteriaCount(criteria: Task["acceptanceCriteria"]) {
+  if (criteria.length === 0) return undefined;
+  return `${criteria.filter((item) => item.done).length}/${criteria.length}`;
+}
+
+/** Root tasks of the Space that can move under `parent`. */
+export function linkableSubtasks(tasks: Task[], parent: Task): Task[] {
+  const parentIds = new Set(tasks.map((task) => task.parentTaskId));
+  return tasks.filter(
+    (task) =>
+      task.id !== parent.id &&
+      task.spaceId === parent.spaceId &&
+      task.parentTaskId == null &&
+      !parentIds.has(task.id) &&
+      task.recurrence == null &&
+      task.status !== TaskStatus.CANCELLED,
+  );
+}
+
 /** One slot as long as the estimate. */
 export function scheduleSlotsFrom(
   startAt: string,

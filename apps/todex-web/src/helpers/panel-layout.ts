@@ -1,4 +1,4 @@
-export const TASK_PANEL_DEFAULT_WIDTH = 480;
+export const TASK_PANEL_DEFAULT_WIDTH = 500;
 export const TASK_PANEL_MIN_WIDTH = 360;
 export const TASK_PANEL_MAX_WIDTH = 720;
 

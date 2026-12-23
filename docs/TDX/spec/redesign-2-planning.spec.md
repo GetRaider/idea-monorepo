@@ -356,7 +356,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - the pager, Duplicate and Delete still work, and an epic link opens the epic view.
 - Tests: `task-page.test.ts`: `offers only linkable tasks as subtasks`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 10: Short task panel
 
@@ -373,7 +373,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - at 1024px with the panel open the board still scrolls sideways.
 - Tests: none new; the shared logic is covered by Slice 9.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 11: Dependencies, locks and activity
 

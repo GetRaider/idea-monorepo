@@ -201,7 +201,7 @@ export function TimePicker({
       aria-label={label}
       value={value}
       disabled={disabled}
-      className="h-8 w-[3.75rem] min-w-0 shrink-0 appearance-none bg-background px-1 text-center tabular-nums disabled:hidden [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
+      className="h-7 w-auto min-w-[3.25rem] shrink-0 appearance-none rounded-md border-[#26262b] bg-transparent px-1.5 text-center text-[13px] tabular-nums disabled:hidden [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
       onFocus={onFocus}
       onBlur={onBlur}
       onChange={(event) => onChange(event.target.value)}

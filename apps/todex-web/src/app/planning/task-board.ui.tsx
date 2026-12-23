@@ -405,18 +405,21 @@ export function StatusGlyph({
   status: Task["status"];
   large?: boolean;
 }) {
-  const glyph = STATUS_GLYPH[status];
+  const size = large ? 18 : 14;
   return (
-    <span
+    <svg
       aria-hidden
-      className={cn(
-        "inline-flex items-center justify-center leading-none",
-        large ? "h-6 w-6 text-xl" : "h-3.5 w-3.5 text-sm",
-        glyph.className,
-      )}
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      fill="none"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
     >
-      {glyph.mark}
-    </span>
+      {STATUS_GLYPH[status]}
+    </svg>
   );
 }
 
@@ -532,14 +535,26 @@ export function BoardGlyph() {
   );
 }
 
-const STATUS_GLYPH: Record<
-  Task["status"],
-  { mark: string; className: string }
-> = {
-  [TaskStatus.TODO]: { mark: "◯", className: "text-[#888]" },
-  [TaskStatus.IN_PROGRESS]: { mark: "◐", className: "text-amber-500" },
-  [TaskStatus.DONE]: { mark: "✓", className: "text-emerald-500" },
-  [TaskStatus.CANCELLED]: { mark: "—", className: "text-zinc-400" },
+const STATUS_GLYPH: Record<Task["status"], ReactNode> = {
+  [TaskStatus.TODO]: <circle cx="7" cy="7" r="5.5" stroke="#8a8a92" />,
+  [TaskStatus.IN_PROGRESS]: (
+    <>
+      <circle cx="7" cy="7" r="5.5" stroke="#ffd60a" />
+      <path d="M7 3.2a3.8 3.8 0 0 1 0 7.6z" fill="#ffd60a" />
+    </>
+  ),
+  [TaskStatus.DONE]: (
+    <>
+      <circle cx="7" cy="7" r="6.3" fill="#8fe0a8" />
+      <path d="M4.3 7.2l1.8 1.8 3.6-3.8" stroke="#080808" />
+    </>
+  ),
+  [TaskStatus.CANCELLED]: (
+    <>
+      <circle cx="7" cy="7" r="5.5" stroke="#6a6a72" />
+      <path d="M4.6 7h4.8" stroke="#6a6a72" />
+    </>
+  ),
 };
 
 export const PRIORITY_ICON: Record<Task["priority"], string> = {

@@ -68,6 +68,19 @@ export class DayOverridesService {
     };
   }
 
+  /** The date goes back to its weekday default. */
+  async remove(workspaceId: string, date: string, timeZone?: string) {
+    await this.db
+      .delete(dayOverrides)
+      .where(
+        and(
+          eq(dayOverrides.workspaceId, workspaceId),
+          eq(dayOverrides.date, date),
+        ),
+      );
+    return this.get(workspaceId, date, timeZone);
+  }
+
   /** The weekday's anchor events, which the rescale always keeps Locked. */
   async anchorEventIds(workspaceId: string, date: string) {
     const bounds = await this.weekdayBounds(workspaceId, date);

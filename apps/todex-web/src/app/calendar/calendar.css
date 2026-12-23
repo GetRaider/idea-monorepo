@@ -192,27 +192,6 @@
   display: none;
 }
 
-.todex-calendar:not([data-calendar-mode="planned"])
-  .fc-timegrid-col.fc-day-future::after {
-  content: "Nothing tracked yet";
-  position: absolute;
-  top: calc(var(--todex-hour-height) * 10);
-  left: 0;
-  right: 0;
-  overflow: hidden;
-  color: #8d8d93;
-  font-size: 11.5px;
-  text-align: center;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  pointer-events: none;
-}
-
-.todex-calendar[data-calendar-mode="both"]
-  .fc-timegrid-col.fc-day-future::after {
-  left: 50%;
-}
-
 .todex-calendar .fc-direction-ltr .fc-timegrid-col-events {
   margin-left: var(--todex-time-col-pad-left);
   margin-right: var(--todex-time-col-pad-right);

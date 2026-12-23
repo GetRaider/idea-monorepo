@@ -2,15 +2,13 @@
 
 import type { ReactNode } from "react";
 import type { Task } from "@repo/api/todex";
+import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
+
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuTrigger,
-  cn,
-} from "@repo/ui";
-
+} from "@components/ui";
 import {
   CloseIcon,
   LayersIcon,
@@ -20,8 +18,8 @@ import {
 import { SpaceSwatch } from "@components/space-swatch";
 
 import type { BulkChange } from "./task-bulk";
-import { StatusGlyph } from "./task-board.ui";
-import { PRIORITY_DOT } from "./task-chips";
+import { PRIORITY_DOT, StatusGlyph } from "./task-board.ui";
+
 import {
   PRIORITY_LABEL,
   PRIORITY_ORDER,
@@ -156,11 +154,7 @@ function BarMenu({ title, label, icon, children }: BarMenuProps) {
           {label}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="top"
-        align="start"
-        className="max-h-80 w-52 overflow-y-auto"
-      >
+      <DropdownMenuContent side="top" align="start" className="max-h-80 w-52">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
           {title}
         </DropdownMenuLabel>

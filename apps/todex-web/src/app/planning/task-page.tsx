@@ -9,7 +9,7 @@ import { pageCanvasClassName } from "@/components/shell";
 import { formatDuration } from "../execution/execution-time";
 import { GrowingTextarea } from "./growing-textarea";
 import { TaskActivityCard } from "./task-activity";
-import { TaskBlockedNote } from "./task-blocked";
+import { TaskBlockedLabel } from "./task-blocked";
 import { TaskCriteria } from "./task-criteria";
 import { TaskDependencies, TaskDependencyActions } from "./task-dependencies";
 import {
@@ -17,7 +17,7 @@ import {
   type TemplateTarget,
 } from "../knowledge/templates/template-menu";
 import { TaskDescriptionEditor } from "./task-description-editor";
-import { TaskFields, type TaskFieldName } from "./task-fields";
+import { TaskFields, useSpaceEpics, type TaskFieldName } from "./task-fields";
 import { criteriaCount, directSubtaskCounts } from "./task-helpers";
 import {
   TaskReferenceActions,
@@ -40,18 +40,20 @@ export function TaskPage({ editor, actions }: TaskPageProps) {
   } = useTasks();
   const { task } = editor;
   const space = boards.find((board) => board.id === task.spaceId);
+  const epicName = useSpaceEpics(task.spaceId).find(
+    (epic) => epic.id === task.epicId,
+  )?.name;
 
   return (
     <div className={cn("min-h-0 flex-1 overflow-y-auto", pageCanvasClassName)}>
-      <header className="flex flex-wrap items-start gap-x-6 gap-y-3">
+      <header className="-mt-1.5 flex flex-wrap items-start gap-x-6 gap-y-3">
         <TaskTitle
           editor={editor}
           className="min-w-[min(100%,20rem)] flex-1 text-[26px] font-bold leading-[34px] tracking-[-0.022em]"
         />
         {actions}
       </header>
-      <TaskBlockedNote taskId={task.id} />
-      <div className="mb-6 mt-3 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+      <div className="mb-6 mt-1 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
         <span className="tabular-nums text-[#6f6f76]">{task.taskKey}</span>
         {space ? (
           <>
@@ -60,6 +62,13 @@ export function TaskPage({ editor, actions }: TaskPageProps) {
             {space.name}
           </>
         ) : null}
+        {epicName ? (
+          <>
+            <span aria-hidden>·</span>
+            {epicName}
+          </>
+        ) : null}
+        <TaskBlockedLabel taskId={task.id} />
       </div>
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -70,7 +79,7 @@ export function TaskPage({ editor, actions }: TaskPageProps) {
                 value={editor.outcome}
                 maxLength={500}
                 placeholder="What should be true when this task is done?"
-                className="border-l-2 border-[#8fe0a8] pl-3 text-[15px] font-medium leading-[22px]"
+                className="text-[13.5px] leading-[1.6]"
                 onChange={(event) => editor.changeOutcome(event.target.value)}
                 onBlur={editor.flush}
               />
@@ -208,7 +217,7 @@ function TaskContext({
 function BriefBlock({ title, count, aside, children }: BriefBlockProps) {
   return (
     <div className="border-t border-[#222226] p-4 first:border-t-0">
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex items-center gap-2.5">
         <h3 className="flex gap-1.5 text-xs text-muted-foreground">
           {title}
           {count ? <span className="text-[#6f6f76]">{count}</span> : null}

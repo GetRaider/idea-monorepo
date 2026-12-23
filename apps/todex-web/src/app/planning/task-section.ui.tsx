@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  createContext,
+  useContext,
   useRef,
   type ComponentProps,
   type CSSProperties,
@@ -196,6 +198,15 @@ export function TaskTextButton({
   );
 }
 
+/** Lines without dividers, as the Short view shows them. */
+export function CompactTaskLines({ children }: { children: ReactNode }) {
+  return (
+    <CompactLinesContext.Provider value>
+      <div className="flex flex-col">{children}</div>
+    </CompactLinesContext.Provider>
+  );
+}
+
 /** One line of a list: `lead`, the title that opens it, details, remove. */
 export function TaskLine({
   lead,
@@ -208,12 +219,21 @@ export function TaskLine({
   onRemove,
   children,
 }: TaskLineProps) {
+  const compact = useContext(CompactLinesContext);
   const titleClassName = cn(
-    "min-w-0 flex-1 truncate text-left text-[13.5px]",
+    "min-w-0 flex-1 truncate text-left",
+    compact ? "text-[13px]" : "text-[13.5px]",
     done && "text-muted-foreground line-through",
   );
   return (
-    <div className="group flex min-h-[46px] items-center gap-2.5 border-t border-[#222226] px-4 first:border-t-0 hover:bg-[#1c1c20]">
+    <div
+      className={cn(
+        "group flex items-center gap-2.5",
+        compact
+          ? "-mx-2 min-h-8 rounded-[6px] px-2 hover:bg-[#202023]"
+          : "min-h-[46px] border-t border-[#222226] px-4 first:border-t-0 hover:bg-[#1c1c20]",
+      )}
+    >
       <span className="flex shrink-0 items-center gap-2.5 text-muted-foreground">
         {lead}
       </span>
@@ -248,7 +268,12 @@ export function TaskLine({
           type="button"
           aria-label={removeLabel}
           title={removeLabel}
-          className="flex size-6 shrink-0 items-center justify-center rounded text-[#6f6f76] opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+          className={cn(
+            "size-6 shrink-0 items-center justify-center rounded text-[#6f6f76] hover:text-foreground",
+            compact
+              ? "sr-only focus-visible:not-sr-only focus-visible:flex group-hover:not-sr-only group-hover:flex"
+              : "flex opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+          )}
           onClick={onRemove}
         >
           <CloseIcon size={12} />
@@ -258,9 +283,52 @@ export function TaskLine({
   );
 }
 
-export function TaskLineNote({ children }: { children: ReactNode }) {
+/** How the line's item relates to the task, such as "Is blocked by". */
+export function TaskLineRelation({
+  blocking,
+  children,
+}: {
+  blocking: boolean;
+  children: ReactNode;
+}) {
+  const compact = useContext(CompactLinesContext);
   return (
-    <p className="flex min-h-[46px] items-center border-t border-[#222226] px-4 text-[13px] text-[#6f6f76] first:border-t-0">
+    <span
+      className={cn(
+        compact
+          ? "rounded-[6px] bg-white/5 px-[7px] py-px text-[11px]"
+          : "w-[82px] text-xs",
+        blocking && "text-[#f0a0a0]",
+        blocking && compact && "bg-[#3a1f22]",
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
+/** Icon of an activity line; on its own tile in the Short view. */
+export function TaskLineIcon({ children }: { children: ReactNode }) {
+  const compact = useContext(CompactLinesContext);
+  if (!compact) return children;
+  return (
+    <span className="grid size-[22px] place-items-center rounded-[7px] border border-[#26262b] bg-white/[0.04] [&_svg]:size-3">
+      {children}
+    </span>
+  );
+}
+
+export function TaskLineNote({ children }: { children: ReactNode }) {
+  const compact = useContext(CompactLinesContext);
+  return (
+    <p
+      className={cn(
+        "text-[#6f6f76]",
+        compact
+          ? "text-[12.5px]"
+          : "flex min-h-[46px] items-center border-t border-[#222226] px-4 text-[13px] first:border-t-0",
+      )}
+    >
       {children}
     </p>
   );
@@ -290,8 +358,9 @@ export function TaskMeter({ label, value, percent, color }: TaskMeterProps) {
   );
 }
 
-export const highlightedCardClassName =
-  "border-white/[0.14] bg-[radial-gradient(90%_80%_at_50%_-10%,rgba(255,255,255,0.075),transparent_70%),linear-gradient(180deg,#17171a,#0f0f11)] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_14px_34px_-16px_rgba(0,0,0,0.9)]";
+const CompactLinesContext = createContext(false);
+
+export const highlightedCardClassName = "highlighted-card";
 
 interface CollapsibleCardProps {
   title: string;

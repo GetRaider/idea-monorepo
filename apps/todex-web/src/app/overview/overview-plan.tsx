@@ -5,8 +5,12 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
-import { Button, Checkbox, cn, Skeleton } from "@repo/ui";
+import { cn, Skeleton } from "@repo/ui";
 
+import { ButtonLink, Checkbox } from "@components/ui";
+import { SunIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import { Button } from "@components/ui";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import {
   activeSegmentClassName,
@@ -120,11 +124,11 @@ export function OverviewPlan({ now }: { now: Date }) {
                   setSelectedIds(new Set());
                 }}
               >
-                {label}
+                <span className="leading-none">{label}</span>
                 {queries[id].data ? (
                   <span
                     className={cn(
-                      "rounded-[5px] bg-white/5 px-[5px] text-[11px] tabular-nums text-[#6a6a72]",
+                      "inline-flex h-4 items-center rounded-[5px] bg-white/5 px-[5px] text-[11px] leading-none tabular-nums text-[#6a6a72]",
                       day === id && "bg-white/10 text-[#d6d6da]",
                     )}
                   >
@@ -171,7 +175,15 @@ export function OverviewPlan({ now }: { now: Date }) {
         <>
           <PlanCapacity plan={plan} />
           {plan.groups.length === 0 ? (
-            <TaskLineNote>Nothing planned</TaskLineNote>
+            <EmptyState
+              icon={SunIcon}
+              title="Nothing planned"
+              text="Give tasks a date and they line up here by Space."
+            >
+              <ButtonLink href="/planning/today" variant="secondary">
+                Open Planning
+              </ButtonLink>
+            </EmptyState>
           ) : (
             plan.groups.map((group) => (
               <PlanSpace

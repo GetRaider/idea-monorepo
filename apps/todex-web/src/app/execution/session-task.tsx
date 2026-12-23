@@ -5,8 +5,9 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { TaskStatus } from "@repo/api/todex";
 import type { ExecutionCurrent, Task } from "@repo/api/todex";
-import { buttonVariants, Checkbox, cn, Spinner } from "@repo/ui";
+import { buttonVariants, cn, Spinner } from "@repo/ui";
 
+import { Checkbox } from "@components/ui";
 import { CheckIcon, FileTextIcon, GoalIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 

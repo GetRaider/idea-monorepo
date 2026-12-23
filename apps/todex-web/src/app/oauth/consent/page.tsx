@@ -2,8 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Button } from "@repo/ui";
 
+import { Button } from "@components/ui";
 import { env } from "@lib/env";
 
 import { describeRedirect } from "./describe-redirect";

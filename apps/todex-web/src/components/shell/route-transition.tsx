@@ -57,7 +57,7 @@ function PageSkeleton() {
     <div
       aria-hidden
       data-page-skeleton=""
-      className="absolute inset-0 z-10 mb-2 mr-2 flex flex-col gap-4 rounded-xl border border-white/[0.06] bg-[#131313] px-4 pt-5 xl:px-8"
+      className="absolute inset-0 z-10 flex flex-col gap-4 bg-[#0f0f10] px-4 pt-5 xl:px-8"
     >
       <Skeleton className="h-[23px] w-40" />
       <Skeleton className="h-8 w-full max-w-md" />

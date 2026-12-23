@@ -4,16 +4,16 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { DocTemplate } from "@repo/api/todex";
+import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui";
+
 import {
   Button,
   ConfirmDialog,
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui";
-
-import { EllipsisIcon } from "@components/icons";
+  DropdownMenuSeparator,
+} from "@components/ui";
+import { CopyIcon, EditIcon, EllipsisIcon, TrashIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
@@ -21,6 +21,7 @@ import { CreateKnowledgeItemDialog } from "../docs-header";
 import { useDocs } from "../docs-provider";
 import {
   TEMPLATES_QUERY_KEY,
+  useBuiltInTemplates,
   useCreateTemplate,
   type Template,
 } from "./use-templates";
@@ -37,7 +38,7 @@ export function UseTemplateButton({ template }: { template: Template }) {
     <>
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         className="h-7 px-2.5 text-xs"
         aria-label={`Use ${template.name}`}
         onClick={() => setIsPicking(true)}
@@ -58,15 +59,17 @@ export function UseTemplateButton({ template }: { template: Template }) {
   );
 }
 
-/** Duplicate for every template, Delete for the workspace's own. */
+/** Edit, duplicate and delete. A built-in template is edited as the workspace's own copy. */
 export function TemplateMenuButton({
   template,
   isOwn,
+  isEditorOpen = false,
   onDelete,
 }: TemplateMenuButtonProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const create = useCreateTemplate();
+  const { hide, isSaving } = useBuiltInTemplates();
   const [isDeleting, setIsDeleting] = useState(false);
   const remove = useMutation({
     mutationFn: () => todexClient.docTemplates.remove(template.id),
@@ -79,12 +82,13 @@ export function TemplateMenuButton({
     onError: () => toast.error("Could not delete the template"),
   });
 
-  async function duplicate() {
+  async function copyAs(name: string) {
     const copy = await create.mutateAsync({
-      name: `${template.name} copy`.slice(0, 200),
+      name,
       description: template.description,
       content: template.content,
     });
+    if (!isOwn && name === template.name) await hide(template.id);
     router.push(templateHref(copy.id));
   }
 
@@ -102,27 +106,53 @@ export function TemplateMenuButton({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
+          {isEditorOpen ? null : (
+            <DropdownMenuItem
+              disabled={create.isPending || (!isOwn && isSaving)}
+              onSelect={() => {
+                if (isOwn) router.push(templateHref(template.id));
+                else void copyAs(template.name).catch(() => undefined);
+              }}
+            >
+              <EditIcon size={15} />
+              Edit
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             disabled={create.isPending}
-            onSelect={() => void duplicate().catch(() => undefined)}
+            onSelect={() =>
+              void copyAs(`${template.name} copy`.slice(0, 200)).catch(
+                () => undefined,
+              )
+            }
           >
+            <CopyIcon size={15} />
             Duplicate
           </DropdownMenuItem>
-          {isOwn ? (
-            <DropdownMenuItem onSelect={() => setIsDeleting(true)}>
-              Delete template
-            </DropdownMenuItem>
-          ) : null}
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            danger
+            disabled={!isOwn && isSaving}
+            onSelect={() => setIsDeleting(true)}
+          >
+            <TrashIcon size={15} />
+            Delete
+          </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
       {isDeleting ? (
         <ConfirmDialog
           title="Delete template"
-          description={`Delete "${template.name}"? Docs made from it stay.`}
+          description={
+            isOwn
+              ? `Delete "${template.name}"? Docs made from it stay.`
+              : `Delete "${template.name}"? Docs made from it stay, and you can restore built-in templates later.`
+          }
           confirmLabel="Delete"
           onClose={() => setIsDeleting(false)}
           onConfirm={async () => {
-            await remove.mutateAsync();
+            if (isOwn) await remove.mutateAsync();
+            else await hide(template.id);
           }}
         />
       ) : null}
@@ -137,6 +167,8 @@ export function templateHref(templateId: string) {
 interface TemplateMenuButtonProps {
   template: Template;
   isOwn: boolean;
+  /** The menu stands in the editor itself. */
+  isEditorOpen?: boolean;
   /** Runs before the template is deleted. */
   onDelete?: () => void;
 }

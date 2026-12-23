@@ -4,22 +4,24 @@ import { useState, type ReactNode } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { TaskStatus } from "@repo/api/todex";
 import type { Task, TaskReference } from "@repo/api/todex";
+import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui";
+
 import {
   Button,
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-  cn,
-} from "@repo/ui";
-
+  DropdownMenuSeparator,
+} from "@components/ui";
 import {
   ChevronIcon,
   CloseIcon,
+  CopyIcon,
   EllipsisIcon,
   PlayIcon,
-  PlusIcon,
+  PlusSquareIcon,
+  TrashIcon,
 } from "@components/icons";
+import { SegmentedControl } from "@components/segmented-control";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import type { TaskViewMode } from "@/helpers/panel-layout";
@@ -50,28 +52,12 @@ export function TaskPageActions({
 
 export function TaskModeSwitch({ mode, onMode }: TaskModeSwitchProps) {
   return (
-    <div
-      role="group"
-      aria-label="Task view"
-      className="flex h-8 items-center gap-0.5 rounded-[9px] border border-[#1c1c1f] bg-[#0b0b0d] p-0.5"
-    >
-      {MODES.map((option) => (
-        <button
-          key={option.mode}
-          type="button"
-          aria-pressed={option.mode === mode}
-          className={cn(
-            "h-full rounded-[7px] px-2.5 text-[12.5px]",
-            option.mode === mode
-              ? "bg-[#232327] text-foreground"
-              : "text-muted-foreground hover:text-foreground",
-          )}
-          onClick={() => onMode(option.mode)}
-        >
-          {option.label}
-        </button>
-      ))}
-    </div>
+    <SegmentedControl
+      label="Task view"
+      options={MODES}
+      value={mode}
+      onChange={onMode}
+    />
   );
 }
 
@@ -84,8 +70,7 @@ export function TaskQueueButton({ taskId }: { taskId: string }) {
   return (
     <Button
       type="button"
-      variant="outline"
-      size="sm"
+      variant="secondary"
       disabled={isQueued}
       onClick={() => void enqueue(taskId)}
     >
@@ -93,7 +78,7 @@ export function TaskQueueButton({ taskId }: { taskId: string }) {
         "In queue ✓"
       ) : (
         <>
-          <PlusIcon size={13} />
+          <PlusSquareIcon size={14} />
           Add to queue
         </>
       )}
@@ -106,7 +91,6 @@ export function TaskExecuteButton({ taskId }: { taskId: string }) {
   return (
     <Button
       type="button"
-      size="sm"
       className="primary-noise"
       onClick={() => void execute([taskId])}
     >
@@ -116,7 +100,7 @@ export function TaskExecuteButton({ taskId }: { taskId: string }) {
   );
 }
 
-/** Previous and next task, the ⋯ menu and close. */
+/** The ⋯ menu, which also steps through the list, and close. */
 export function TaskNavigation({ task }: { task: Task }) {
   const {
     state: { tasks },
@@ -130,34 +114,18 @@ export function TaskNavigation({ task }: { task: Task }) {
 
   return (
     <div className="flex items-center gap-0.5">
-      {taskIndex >= 0 ? (
-        <>
-          <PagerButton
-            label="Previous task"
-            disabled={!previousTask}
-            onClick={() => {
-              if (previousTask) setSelectedTaskId(previousTask.id);
-            }}
-          >
-            <ChevronIcon size={14} className="rotate-180" />
-          </PagerButton>
-          <span className="min-w-8 text-center text-[11px] tabular-nums text-muted-foreground">
-            {taskIndex + 1}/{orderedTasks.length}
-          </span>
-          <PagerButton
-            label="Next task"
-            disabled={!nextTask}
-            onClick={() => {
-              if (nextTask) setSelectedTaskId(nextTask.id);
-            }}
-          >
-            <ChevronIcon size={14} />
-          </PagerButton>
-        </>
-      ) : null}
       <TaskMenu
+        title={
+          taskIndex < 0
+            ? task.taskKey
+            : `${task.taskKey} · ${taskIndex + 1} of ${orderedTasks.length}`
+        }
         summary={task.summary}
         repeats={Boolean(task.seriesId)}
+        onPrevious={
+          previousTask ? () => setSelectedTaskId(previousTask.id) : undefined
+        }
+        onNext={nextTask ? () => setSelectedTaskId(nextTask.id) : undefined}
         onDuplicate={() =>
           void duplicateTask(task, queryClient, setSelectedTaskId)
         }
@@ -194,7 +162,15 @@ export function PagerButton({
   );
 }
 
-function TaskMenu({ summary, repeats, onDuplicate, onDelete }: TaskMenuProps) {
+function TaskMenu({
+  title,
+  summary,
+  repeats,
+  onPrevious,
+  onNext,
+  onDuplicate,
+  onDelete,
+}: TaskMenuProps) {
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
 
   return (
@@ -209,9 +185,25 @@ function TaskMenu({ summary, repeats, onDuplicate, onDelete }: TaskMenuProps) {
             <EllipsisIcon size={14} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={onDuplicate}>Duplicate</DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setIsDeleteOpen(true)}>
+        <DropdownMenuContent align="end" title={title}>
+          <DropdownMenuItem
+            disabled={!onPrevious}
+            onSelect={() => onPrevious?.()}
+          >
+            <ChevronIcon className="rotate-180" />
+            Previous task
+          </DropdownMenuItem>
+          <DropdownMenuItem disabled={!onNext} onSelect={() => onNext?.()}>
+            <ChevronIcon />
+            Next task
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem onSelect={onDuplicate}>
+            <CopyIcon />
+            Duplicate
+          </DropdownMenuItem>
+          <DropdownMenuItem danger onSelect={() => setIsDeleteOpen(true)}>
+            <TrashIcon />
             Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
@@ -323,10 +315,10 @@ function rememberTask(queryClient: QueryClient, task: Task) {
   }
 }
 
-const MODES = [
-  { mode: "docked", label: "Short" },
-  { mode: "fullscreen", label: "Full" },
-] as const;
+const MODES: { value: TaskViewMode; label: string }[] = [
+  { value: "docked", label: "Short" },
+  { value: "fullscreen", label: "Full" },
+];
 
 interface TaskModeSwitchProps {
   mode: TaskViewMode;
@@ -334,8 +326,12 @@ interface TaskModeSwitchProps {
 }
 
 interface TaskMenuProps {
+  title: string;
   summary: string;
   repeats: boolean;
+  /** Left out at the ends of the list. */
+  onPrevious?: () => void;
+  onNext?: () => void;
   onDuplicate: () => void;
   onDelete: (scope: DeleteTaskScope) => void;
 }

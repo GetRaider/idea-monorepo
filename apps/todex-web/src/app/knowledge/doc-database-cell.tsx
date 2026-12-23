@@ -2,17 +2,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import {
-  Calendar,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  cn,
-} from "@repo/ui";
+import { Calendar, Popover, PopoverTrigger, cn } from "@repo/ui";
 import type {
   DocDatabaseCellValue,
   DocDatabaseProperty,
 } from "@repo/api/todex";
+
+import { PopoverContent } from "@components/ui";
 
 export function DocDatabaseCellEditor({
   value,
@@ -189,11 +185,7 @@ function OptionCell({
           ))}
         </button>
       </PopoverTrigger>
-      <PopoverContent
-        align="start"
-        className="w-56 bg-[#242424] p-1.5"
-        sideOffset={4}
-      >
+      <PopoverContent align="start" className="w-56" sideOffset={4}>
         <input
           autoFocus
           aria-label={`Search ${property.name} options`}
@@ -275,7 +267,7 @@ function DateCell({
           {selected ? DATE_FORMAT.format(selected) : null}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto bg-[#242424] p-0">
+      <PopoverContent align="start" className="w-auto" bodyClassName="p-0">
         <Calendar
           mode="single"
           selected={selected}

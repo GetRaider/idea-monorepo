@@ -3,21 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Skeleton,
-  cn,
-} from "@repo/ui";
+import { DropdownMenu, DropdownMenuTrigger, Skeleton, cn } from "@repo/ui";
 import { formatCounterRule } from "@repo/api/todex";
 import type { CounterDetail } from "@repo/api/todex";
 
+import { Button, DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import { usePageCrumbs } from "@/components/shell";
 import { EllipsisIcon } from "@components/icons";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
+import { useWeekStart } from "@lib/use-week-start";
 
 import { docsSectionClassName } from "../../../knowledge/doc-collection";
 import { MetaDot } from "../../goals/goal.ui";
@@ -35,7 +29,7 @@ export default function CounterPage() {
   const [month, setMonth] = useState(() => localToday().slice(0, 7));
   const { data, isPending, isError, isPlaceholderData } = useCounter(
     counterId,
-    endOfWeek(localToday()),
+    endOfWeek(localToday(), useWeekStart()),
     month,
   );
   usePageCrumbs(

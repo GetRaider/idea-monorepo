@@ -4,10 +4,6 @@ import { useRef, type ReactNode } from "react";
 import type { Counter, CounterDay, SetCounterDayBody } from "@repo/api/todex";
 import {
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
   Tooltip,
   TooltipContent,
@@ -15,6 +11,12 @@ import {
   cn,
 } from "@repo/ui";
 
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@components/ui";
 import { CheckIcon } from "@components/icons";
 
 import {

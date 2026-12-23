@@ -2,8 +2,9 @@
 
 import type { CSSProperties } from "react";
 import { TaskStatus } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 
+import { Checkbox } from "@components/ui";
 import { ChevronIcon } from "@components/icons";
 
 import type { BoardDropData } from "./task-board-dnd";

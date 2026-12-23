@@ -7,6 +7,7 @@ import type {
   Task,
 } from "@repo/api/todex";
 
+import { eventBlocks } from "../calendar/calendar-blocks";
 import { nextEvent } from "../calendar/next-event";
 import { groupGoals } from "../planning/goals/goal-periods";
 import {
@@ -60,15 +61,28 @@ export function nextBlock({
 }: NextBlockInput): NextBlock | null {
   const { now, until } = eventInput;
   const event = nextEvent(eventInput);
-  const slots = tasks.flatMap((task) =>
-    activeScheduleSlots(task)
-      .filter((slot) => !isMidnightSchedule(slot.startAt))
-      .map((slot) => ({ title: task.summary, start: new Date(slot.startAt) })),
-  );
-  const [next] = [...(event ? [event] : []), ...slots]
+  const [next] = [...(event ? [event] : []), ...scheduledTasks(tasks)]
     .filter(({ start }) => start > now && start < until)
     .sort((left, right) => left.start.getTime() - right.start.getTime());
   return next ? { title: next.title, start: next.start } : null;
+}
+
+/** Events and scheduled tasks that started after `from`, up to and including `now`. */
+export function blocksStartedBetween({
+  tasks,
+  events,
+  spaces,
+  from,
+  now,
+  timeZone,
+}: StartedBlocksInput): NextBlock[] {
+  const until = new Date(now.getTime() + 1);
+  const started = eventBlocks(events, spaces, from, until, timeZone)
+    .filter((block) => !block.allDay)
+    .map(({ title, start }) => ({ title, start }));
+  return [...started, ...scheduledTasks(tasks)].filter(
+    ({ start }) => start > from && start <= now,
+  );
 }
 
 /** Unfinished goals of this year and the next one, earliest first. */
@@ -86,6 +100,15 @@ export function goalsInWork(
 }
 
 const OVERVIEW_GOAL_LIMIT = 5;
+
+/** Tasks with a time of day, once per slot. */
+function scheduledTasks(tasks: Task[]): NextBlock[] {
+  return tasks.flatMap((task) =>
+    activeScheduleSlots(task)
+      .filter((slot) => !isMidnightSchedule(slot.startAt))
+      .map((slot) => ({ title: task.summary, start: new Date(slot.startAt) })),
+  );
+}
 
 function scheduleTime(task: Task): number {
   return Math.min(
@@ -114,6 +137,15 @@ interface NextBlockInput {
   spaces: Space[];
   now: Date;
   until: Date;
+  timeZone: string;
+}
+
+interface StartedBlocksInput {
+  tasks: Task[];
+  events: CalendarEvent[];
+  spaces: Space[];
+  from: Date;
+  now: Date;
   timeZone: string;
 }
 

@@ -3,15 +3,15 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { ExecutionSession } from "@repo/api/todex";
+import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui";
+
+import { EmptyState } from "@components/empty-state";
 import {
   ConfirmDialog,
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui";
-
-import { EllipsisIcon } from "@components/icons";
+} from "@components/ui";
+import { ClockIcon, EllipsisIcon } from "@components/icons";
 import { formatDayAndTime } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
 import { useTimeFormat } from "@lib/use-time-format";
@@ -40,7 +40,12 @@ export function SessionHistory({ sessions }: { sessions: ExecutionSession[] }) {
       }
     >
       {sessions.length === 0 ? (
-        <ColumnNote>No sessions yet.</ColumnNote>
+        <EmptyState
+          size="lg"
+          icon={ClockIcon}
+          title="No sessions yet"
+          text="Finish a session and it shows up here with its tasks and time."
+        />
       ) : (
         <ul>
           {sessions.map((session) => (

@@ -6,12 +6,17 @@ import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { PlusIcon } from "@components/icons";
+import { PlusSquareIcon } from "@components/icons";
 
 import { SearchPicker } from "./search-picker";
 import { StatusGlyph } from "./task-board.ui";
 import { isClosedStatus, type DependencyLabel } from "./task-helpers";
-import { TaskLine, TaskLineNote, TaskTextButton } from "./task-section.ui";
+import {
+  TaskLine,
+  TaskLineNote,
+  TaskLineRelation,
+  TaskTextButton,
+} from "./task-section.ui";
 import { allTasksQueryOptions, useTasks } from "./tasks-provider";
 import { useOpenTask } from "./use-open-task";
 import { DEPENDENCY_LABELS, useTaskRelations } from "./use-task-relations";
@@ -30,16 +35,11 @@ export function TaskDependencies({ taskId }: { taskId: string }) {
         key={dependency.id}
         lead={
           <>
-            <span
-              className={cn(
-                "w-[82px] text-xs",
-                dependency.label === "Is blocked by" &&
-                  !isClosed &&
-                  "text-[#f0a0a0]",
-              )}
+            <TaskLineRelation
+              blocking={dependency.label === "Is blocked by" && !isClosed}
             >
               {dependency.label}
-            </span>
+            </TaskLineRelation>
             <StatusGlyph status={dependency.status} />
           </>
         }
@@ -73,7 +73,7 @@ export function TaskDependencyActions({ task }: { task: Task }) {
     <SearchPicker
       trigger={
         <TaskTextButton>
-          <PlusIcon size={12} />
+          <PlusSquareIcon size={13} />
           Add dependency
         </TaskTextButton>
       }

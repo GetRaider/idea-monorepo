@@ -2,6 +2,7 @@
 
 import {
   createContext,
+  Fragment,
   use,
   useEffect,
   useRef,
@@ -12,26 +13,48 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
-import { DocType } from "@repo/api/todex";
-import type {
-  CalendarEvent,
-  DocSummary,
-  Epic,
-  Space,
-  Task,
-} from "@repo/api/todex";
+import type { Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
-import { usePresence } from "@repo/ui/lib/use-presence";
 
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
+import { useWeekStart } from "@lib/use-week-start";
 
-import { SearchIcon } from "./icons";
+import {
+  endOfWeek,
+  localToday,
+} from "../app/planning/counters/counter-helpers";
+import { useCounterList } from "../app/planning/counters/use-counters";
+import { StatusGlyph } from "../app/planning/task-board.ui";
+import { useCountersEnabled } from "../app/settings/use-counters-enabled";
+import { EmptyState } from "./empty-state";
+import {
+  BoardIcon,
+  CalendarIcon,
+  CounterIcon,
+  DocsIcon,
+  GoalIcon,
+  LayersIcon,
+  SearchIcon,
+  TaskIcon,
+} from "./icons";
+import {
+  Palette,
+  PaletteHint,
+  PaletteKey,
+  type PaletteCloseHandle,
+} from "./palette";
+import {
+  SEARCH_FILTERS,
+  searchHits,
+  type SearchFilter,
+  type SearchHitKind,
+} from "./search-hits";
+import { readRecents } from "./shell/recents";
 
 export function PlatformSearchProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
-  const closeRef = useRef<CloseHandle>({ requestClose: null });
+  const closeRef = useRef<PaletteCloseHandle>({ requestClose: null });
 
   function finishClose() {
     setQuery("");
@@ -128,14 +151,180 @@ function SearchPalette({
   onClose,
 }: {
   query: string;
-  closeRef: MutableRefObject<CloseHandle>;
+  closeRef: MutableRefObject<PaletteCloseHandle>;
   onQuery: (query: string) => void;
   onClose: () => void;
 }) {
   const router = useRouter();
-  const presence = usePresence({ onExited: onClose, exitMs: OVERLAY_EXIT_MS });
+  const [filter, setFilter] = useState<SearchFilter>("all");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [recents] = useState(readRecents);
   const debouncedQuery = useDebouncedValue(query, SEARCH_DEBOUNCE_MS);
+  const { catalog, isPending } = useSearchCatalog();
+  const listRef = useRef<HTMLDivElement>(null);
+  const rows = searchRows(debouncedQuery, filter);
+
+  useEffect(() => setActiveIndex(0), [debouncedQuery, filter]);
+
+  useEffect(() => {
+    listRef.current
+      ?.querySelector("[data-active]")
+      ?.scrollIntoView({ block: "nearest" });
+  }, [activeIndex]);
+
+  function searchRows(text: string, kind: SearchFilter): SearchRow[] {
+    const recentRows: SearchRow[] =
+      text.trim() || kind !== "all"
+        ? []
+        : recents.map((recent) => ({
+            group: "Recent",
+            kind: recent.kind,
+            id: recent.id,
+            title: recent.label,
+            detail: "",
+            href: recent.href,
+          }));
+    return [
+      ...recentRows,
+      ...searchHits({ ...catalog, query: text, filter: kind }).map((hit) => ({
+        ...hit,
+        group: KIND_GROUP[hit.kind],
+      })),
+    ];
+  }
+
+  function close() {
+    closeRef.current.requestClose?.();
+  }
+
+  function moveFilter(step: number) {
+    const index = SEARCH_FILTERS.indexOf(filter) + step;
+    setFilter(
+      SEARCH_FILTERS[(index + SEARCH_FILTERS.length) % SEARCH_FILTERS.length] ??
+        "all",
+    );
+  }
+
+  return (
+    <Palette
+      label="Search"
+      closeRef={closeRef}
+      onClose={onClose}
+      footer={
+        <>
+          <PaletteHint keys={["↑", "↓"]}>move</PaletteHint>
+          <PaletteHint keys={["Tab"]}>type</PaletteHint>
+          <PaletteHint keys={["↵"]}>open</PaletteHint>
+          <PaletteHint keys={["⌘K"]}>create new</PaletteHint>
+        </>
+      }
+      onSubmit={(event) => {
+        event.preventDefault();
+        const row =
+          query === debouncedQuery
+            ? rows[activeIndex]
+            : searchRows(query, filter)[0];
+        if (!row) return;
+        router.push(row.href);
+        close();
+      }}
+      onKeyDown={(event) => {
+        // The shortcut for Create opens it from the window; this one steps aside.
+        if (event.metaKey && event.key.toLowerCase() === "k") close();
+        if (event.key === "Tab") {
+          event.preventDefault();
+          moveFilter(event.shiftKey ? -1 : 1);
+        }
+        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+        event.preventDefault();
+        if (rows.length === 0) return;
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setActiveIndex((index) => (index + step + rows.length) % rows.length);
+      }}
+    >
+      <div className="flex min-h-[52px] shrink-0 items-center gap-2.5 px-3 text-[#8d8d93]">
+        <SearchIcon size={16} />
+        <input
+          autoFocus
+          value={query}
+          placeholder="Search tasks, docs, goals, Spaces, events…"
+          aria-label="Search"
+          className="min-w-0 flex-1 bg-transparent text-[15px] text-[#dedee2] outline-none placeholder:text-[#6f6f76]"
+          onChange={(event) => onQuery(event.target.value)}
+        />
+        <PaletteKey>esc</PaletteKey>
+      </div>
+      <div
+        role="tablist"
+        aria-label="Result type"
+        className="flex shrink-0 gap-1 overflow-x-auto px-1.5 pb-2"
+      >
+        {SEARCH_FILTERS.map((option) => (
+          <button
+            key={option}
+            type="button"
+            role="tab"
+            tabIndex={-1}
+            aria-selected={option === filter}
+            className="h-[26px] shrink-0 rounded-[7px] border border-transparent px-2.5 text-[12.5px] capitalize text-[#8d8d93] hover:text-[#dedee2] aria-selected:border-[#2e2e33] aria-selected:bg-[#1f1f23] aria-selected:text-[#dedee2]"
+            onClick={() => setFilter(option)}
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+      <div
+        ref={listRef}
+        className="max-h-[min(468px,60vh)] min-h-[132px] overflow-y-auto rounded-[11px] border border-[#222226] bg-[#141416] p-1"
+      >
+        {rows.length === 0 ? (
+          <EmptyState size="sm" icon={SearchIcon} title={emptyTitle()} />
+        ) : (
+          rows.map((row, index) => (
+            <Fragment key={`${row.group}-${row.kind}-${row.id}`}>
+              {row.group !== rows[index - 1]?.group ? (
+                <p className="px-2.5 pb-1 pt-2.5 text-[11px] font-semibold uppercase tracking-[0.04em] text-[#5b5b62]">
+                  {row.group}
+                </p>
+              ) : null}
+              <Link
+                href={row.href}
+                tabIndex={-1}
+                data-active={index === activeIndex || undefined}
+                className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[#8d8d93] data-[active]:bg-[#232328]"
+                onMouseMove={() => setActiveIndex(index)}
+                onClick={close}
+              >
+                <RowIcon row={row} />
+                <span className="min-w-0 flex-1 truncate text-[#dedee2]">
+                  {row.title}
+                </span>
+                <span className="max-w-[45%] shrink-0 truncate">
+                  {row.detail}
+                </span>
+              </Link>
+            </Fragment>
+          ))
+        )}
+      </div>
+    </Palette>
+  );
+
+  function emptyTitle() {
+    if (isPending) return "Searching…";
+    const text = debouncedQuery.trim();
+    return text ? `Nothing found for “${text}”` : "Nothing here yet";
+  }
+}
+
+function RowIcon({ row }: { row: SearchRow }) {
+  if (row.status) return <StatusGlyph status={row.status} />;
+  const Icon = KIND_ICON[row.kind];
+  return <Icon size={15} className="shrink-0" />;
+}
+
+function useSearchCatalog() {
+  const { enabled: countersEnabled } = useCountersEnabled();
   const spacesQuery = useQuery({
     queryKey: ["spaces"],
     queryFn: () => todexClient.spaces.list(),
@@ -169,222 +358,28 @@ function SearchPalette({
     queryKey: ["calendar", "search", SEARCH_WINDOW.from, SEARCH_WINDOW.to],
     queryFn: () => todexClient.calendar.events.list(SEARCH_WINDOW),
   });
-  const catalog = {
-    spaces: spacesQuery.data ?? [],
-    docs: docsQuery.data ?? [],
-    tasks: tasksQuery.data ?? [],
-    epics: epicsQuery.data ?? [],
-    events: eventsQuery.data ?? [],
-  };
-  const results = searchHits({ query: debouncedQuery, ...catalog });
-  const pending =
-    spacesQuery.isPending ||
-    docsQuery.isPending ||
-    eventsQuery.isPending ||
-    (spacesQuery.isSuccess && (tasksQuery.isPending || epicsQuery.isPending));
-
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [debouncedQuery]);
-
-  useEffect(() => {
-    const handle = closeRef.current;
-    handle.requestClose = presence.requestClose;
-    return () => {
-      handle.requestClose = null;
-    };
-  }, [closeRef, presence.requestClose]);
-
-  function openResult(hit: SearchHit) {
-    router.push(hit.href);
-    presence.requestClose();
-  }
-
-  return (
-    <div
-      data-state={presence.state}
-      className={cn(
-        "fixed inset-0 z-[4000] flex items-start justify-center bg-black/50 p-4 pt-[18vh]",
-        OVERLAY_MOTION,
-      )}
-      onMouseDown={presence.requestClose}
-    >
-      <form
-        ref={presence.ref}
-        data-state={presence.state}
-        role="dialog"
-        aria-label="Search"
-        className={cn(
-          "w-full max-w-xl overflow-hidden rounded-xl border border-border bg-popover text-popover-foreground shadow-2xl",
-          PANEL_MOTION,
-        )}
-        onMouseDown={(event) => event.stopPropagation()}
-        onSubmit={(event) => {
-          event.preventDefault();
-          const hits =
-            query === debouncedQuery
-              ? results
-              : searchHits({ query, ...catalog });
-          const hit = hits[query === debouncedQuery ? activeIndex : 0];
-          if (hit) openResult(hit);
-        }}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") presence.requestClose();
-          if (event.key === "ArrowDown") {
-            event.preventDefault();
-            setActiveIndex((index) =>
-              results.length === 0 ? 0 : (index + 1) % results.length,
-            );
-          }
-          if (event.key === "ArrowUp") {
-            event.preventDefault();
-            setActiveIndex((index) =>
-              results.length === 0
-                ? 0
-                : (index - 1 + results.length) % results.length,
-            );
-          }
-        }}
-      >
-        <input
-          autoFocus
-          value={query}
-          placeholder="Search"
-          aria-label="Search"
-          className="w-full bg-transparent px-4 py-4 text-lg text-foreground outline-none placeholder:text-muted-foreground"
-          onChange={(event) => onQuery(event.target.value)}
-        />
-        {debouncedQuery.trim() ? (
-          <div className="max-h-80 overflow-y-auto border-t border-border p-1">
-            {pending && results.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-muted-foreground">
-                Searching…
-              </p>
-            ) : results.length === 0 ? (
-              <p className="px-3 py-2 text-sm text-muted-foreground">
-                No matches.
-              </p>
-            ) : (
-              results.map((hit, index) => (
-                <Link
-                  key={`${hit.kind}-${hit.id}`}
-                  href={hit.href}
-                  className={cn(
-                    "flex items-center gap-3 rounded-lg px-3 py-2 text-sm",
-                    index === activeIndex ? "bg-white/10" : "hover:bg-white/5",
-                  )}
-                  onMouseMove={() => setActiveIndex(index)}
-                  onClick={presence.requestClose}
-                >
-                  <span className="w-14 shrink-0 text-xs text-muted-foreground">
-                    {hit.kind}
-                  </span>
-                  <span className="min-w-0 flex-1 truncate">{hit.title}</span>
-                  {hit.detail ? (
-                    <span className="shrink-0 text-xs text-muted-foreground">
-                      {hit.detail}
-                    </span>
-                  ) : null}
-                </Link>
-              ))
-            )}
-          </div>
-        ) : null}
-      </form>
-    </div>
+  const countersQuery = useCounterList(
+    "active",
+    endOfWeek(localToday(), useWeekStart()),
+    countersEnabled,
   );
-}
-
-function searchHits({
-  query,
-  spaces,
-  docs,
-  tasks,
-  epics,
-  events,
-}: {
-  query: string;
-  spaces: Space[];
-  docs: DocSummary[];
-  tasks: Task[];
-  epics: Epic[];
-  events: CalendarEvent[];
-}) {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  const spaceNameById = new Map(spaces.map((space) => [space.id, space.name]));
-  const hits: SearchHit[] = [
-    ...tasks.flatMap((task) => {
-      const spaceName = spaceNameById.get(task.spaceId);
-      if (!spaceName || !includesQuery(needle, task.summary, task.taskKey))
-        return [];
-      return [
-        {
-          id: task.id,
-          kind: "Task",
-          title: task.summary,
-          detail: task.taskKey,
-          href: tasksUrlHelper.routing.buildBoardUrl(
-            task.spaceId,
-            task.taskKey,
-          ),
-        },
-      ];
-    }),
-    ...docs.flatMap((doc) => {
-      if (!includesQuery(needle, doc.title, doc.docKey)) return [];
-      const goal = doc.type === DocType.GOAL;
-      return [
-        {
-          id: doc.id,
-          kind: goal ? "Goal" : "Doc",
-          title: doc.title,
-          detail: doc.docKey,
-          href: goal ? `/planning/goals/${doc.id}` : `/knowledge/${doc.id}`,
-        },
-      ];
-    }),
-    ...epics.flatMap((epic) => {
-      const spaceName = spaceNameById.get(epic.spaceId);
-      if (!spaceName || !includesQuery(needle, epic.name)) return [];
-      return [
-        {
-          id: epic.id,
-          kind: "Epic",
-          title: epic.name,
-          detail: spaceName,
-          href: tasksUrlHelper.routing.buildEpicUrl(epic.spaceId, epic.id),
-        },
-      ];
-    }),
-    ...events.flatMap((event) => {
-      if (!includesQuery(needle, event.title)) return [];
-      return [
-        {
-          id: event.id,
-          kind: "Event",
-          title: event.title,
-          detail: "",
-          href: `/calendar/events/${event.id}`,
-        },
-      ];
-    }),
-    ...spaces.flatMap((space) => {
-      if (!includesQuery(needle, space.name)) return [];
-      return [
-        {
-          id: space.id,
-          kind: "Space",
-          title: space.name,
-          detail: "",
-          href: tasksUrlHelper.routing.buildBoardUrl(space.id),
-        },
-      ];
-    }),
-  ];
-  return hits
-    .toSorted((left, right) => rank(needle, left) - rank(needle, right))
-    .slice(0, 20);
+  return {
+    catalog: {
+      spaces: spacesQuery.data ?? [],
+      docs: docsQuery.data ?? [],
+      tasks: tasksQuery.data ?? [],
+      epics: epicsQuery.data ?? [],
+      events: eventsQuery.data ?? [],
+      counters: countersQuery.data ?? [],
+    },
+    isPending: [
+      spacesQuery,
+      docsQuery,
+      tasksQuery,
+      epicsQuery,
+      eventsQuery,
+    ].some((item) => item.isLoading),
+  };
 }
 
 function useDebouncedValue<T>(value: T, delayMs: number) {
@@ -396,21 +391,25 @@ function useDebouncedValue<T>(value: T, delayMs: number) {
   return debounced;
 }
 
-function includesQuery(needle: string, ...fields: string[]) {
-  return fields.some((field) => field.toLowerCase().includes(needle));
-}
+const KIND_GROUP: Record<SearchHitKind, string> = {
+  task: "Tasks",
+  epic: "Epics",
+  doc: "Docs",
+  goal: "Goals",
+  counter: "Counters",
+  event: "Events",
+  space: "Spaces",
+};
 
-function rank(needle: string, hit: SearchHit) {
-  return hit.title.toLowerCase().startsWith(needle) ? 0 : 1;
-}
-
-const OVERLAY_EXIT_MS = 200;
-
-const OVERLAY_MOTION =
-  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none";
-
-const PANEL_MOTION =
-  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none";
+const KIND_ICON = {
+  task: TaskIcon,
+  epic: LayersIcon,
+  doc: DocsIcon,
+  goal: GoalIcon,
+  counter: CounterIcon,
+  event: CalendarIcon,
+  space: BoardIcon,
+};
 
 const SEARCH_DEBOUNCE_MS = 250;
 const SEARCH_WINDOW = searchWindow();
@@ -429,10 +428,6 @@ const PlatformSearchContext = createContext<PlatformSearchContextValue | null>(
   null,
 );
 
-interface CloseHandle {
-  requestClose: (() => void) | null;
-}
-
 interface PlatformSearchContextValue {
   query: string;
   setQuery: (query: string) => void;
@@ -440,10 +435,12 @@ interface PlatformSearchContextValue {
   close: () => void;
 }
 
-interface SearchHit {
+interface SearchRow {
+  group: string;
+  kind: SearchHitKind;
   id: string;
-  kind: string;
   title: string;
   detail: string;
   href: string;
+  status?: Task["status"];
 }

@@ -3,15 +3,13 @@
 import type { ReactElement } from "react";
 import { FolderInput, Pencil, Trash2 } from "lucide-react";
 import type { DocSummary } from "@repo/api/todex";
+import { ContextMenu, ContextMenuTrigger, cn } from "@repo/ui";
+
 import {
-  ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuSeparator,
-  ContextMenuTrigger,
-  cn,
-} from "@repo/ui";
-
+} from "@components/ui";
 import { OpenMenuItems } from "@/components/shell";
 import { SparkleIcon } from "@components/icons";
 

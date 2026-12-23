@@ -2,8 +2,9 @@
 
 import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, cn, ConfirmDialog, Switch } from "@repo/ui";
+import { cn } from "@repo/ui";
 
+import { Button, ConfirmDialog, Switch } from "@components/ui";
 import { authClient } from "@lib/auth-client";
 import { env } from "@lib/env";
 import { toast } from "@lib/toast";
@@ -122,7 +123,7 @@ export function McpAccessGroup() {
           >
             <Button
               size="sm"
-              variant="outline"
+              variant="secondary"
               aria-label={`Revoke ${token.name ?? "token"}`}
               onClick={() =>
                 setRevoking({ id: token.id, name: token.name ?? "this token" })
@@ -214,7 +215,7 @@ function CopyButton({ value, label }: { value: string; label: string }) {
   return (
     <Button
       size="sm"
-      variant="outline"
+      variant="secondary"
       aria-label={label}
       onClick={() =>
         navigator.clipboard.writeText(value).then(

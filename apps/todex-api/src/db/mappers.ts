@@ -51,6 +51,9 @@ export function mapWorkspace(row: WorkspaceRow): Workspace {
   return {
     id: row.id,
     name: row.name,
+    logo: row.logo,
+    goalYears: row.goalYears,
+    hiddenTemplates: row.hiddenTemplates,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

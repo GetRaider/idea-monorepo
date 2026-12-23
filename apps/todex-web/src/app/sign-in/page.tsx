@@ -3,8 +3,9 @@
 import { Suspense, useId, useState, type FormEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import { Lock, Mail } from "lucide-react";
-import { Button, Tooltip, TooltipContent, TooltipTrigger, cn } from "@repo/ui";
+import { Tooltip, TooltipContent, TooltipTrigger, cn } from "@repo/ui";
 
+import { Button } from "@components/ui";
 import {
   AuthError,
   AuthField,
@@ -81,7 +82,7 @@ function StartStep({ callbackPath, onStep }: StartStepProps) {
         <AuthError>Could not reach Google. Try again.</AuthError>
       ) : null}
       <Button
-        variant="outline"
+        variant="secondary"
         className={authButtonClassName}
         onClick={() => onStep("email")}
       >
@@ -96,7 +97,7 @@ function StartStep({ callbackPath, onStep }: StartStepProps) {
         </UnavailableAction>
       </p>
       <Button
-        variant="outline"
+        variant="secondary"
         className={authButtonClassName}
         onClick={() => onStep("waitlist")}
       >

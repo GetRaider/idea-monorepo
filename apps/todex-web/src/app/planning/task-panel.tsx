@@ -16,7 +16,7 @@ import { TaskLatestActivity } from "./task-activity";
 import { TaskBlockedNote } from "./task-blocked";
 import { TaskCriteria } from "./task-criteria";
 import { TaskDependencies, TaskDependencyActions } from "./task-dependencies";
-import { TaskFields, type TaskFieldName } from "./task-fields";
+import { TaskPanelFields } from "./task-fields";
 import { criteriaCount, isClosedStatus } from "./task-helpers";
 import {
   TaskReferenceActions,
@@ -24,6 +24,7 @@ import {
   useTaskReferences,
 } from "./task-references";
 import { TaskTitle } from "./task-title";
+import { CompactTaskLines, TaskTextButton } from "./task-section.ui";
 import { SpaceTile } from "./space-tile";
 import { TaskSubtaskActions, TaskSubtasks } from "./task-subtasks";
 import { useTasks } from "./tasks-provider";
@@ -40,30 +41,31 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
   const { dependencies } = useTaskRelations(task.id);
   const space = boards.find((board) => board.id === task.spaceId);
 
+  const canHaveSubtasks = task.parentTaskId == null;
+  const hasDependencies = Boolean(dependencies?.length);
+  const hasSubtasks = subtasks.length > 0 || editor.subtaskDraft !== null;
+
   return (
-    <>
-      <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-[#222226] pl-4 pr-2">
-        <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
+    <div className="flex min-h-0 flex-1 flex-col bg-[#0b0b0d] bg-[linear-gradient(rgba(255,255,255,0.027),transparent_140px)] px-1.5">
+      <header className="flex h-[46px] shrink-0 items-center gap-2 pl-3 pr-1">
+        <span className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted-foreground">
           {space ? <SpaceTile space={space} size={18} /> : null}
           <span className="truncate">{space?.name}</span>
           <span aria-hidden>›</span>
-          <span className="shrink-0 tabular-nums">{task.taskKey}</span>
+          <span className="shrink-0 font-mono text-[11.5px]">
+            {task.taskKey}
+          </span>
         </span>
         <TaskModeSwitch mode="docked" onMode={onMode} />
         <TaskNavigation task={task} />
       </header>
-      <div className="min-h-0 flex-1 overflow-y-auto px-[18px] pb-[18px]">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-[10px] border border-[#222226] bg-[#141416] px-[18px] pb-[18px] pt-1">
         <TaskTitle
           editor={editor}
-          className="mb-2 mt-3.5 text-[21px] font-semibold leading-[1.3] tracking-[-0.015em]"
+          className="mb-2 mt-2.5 text-[21px] font-[650] leading-[1.3] tracking-[-0.015em]"
         />
         <TaskBlockedNote taskId={task.id} />
-        <TaskFields
-          withIcons
-          editor={editor}
-          names={PANEL_FIELDS}
-          className="border-b border-[#222226] pb-2.5"
-        />
+        <TaskPanelFields editor={editor} />
         <PanelSection title="Outcome">
           <GrowingTextarea
             aria-label="Outcome"
@@ -82,48 +84,57 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
           title="Acceptance criteria"
           count={criteriaCount(task.acceptanceCriteria)}
         >
-          <TaskCriteria editor={editor} />
+          <TaskCriteria compact editor={editor} />
         </PanelSection>
-        <PanelSection
-          title="Dependencies"
-          count={dependencies?.length ?? 0}
-          actions={<TaskDependencyActions task={task} />}
-        >
-          <PanelList>
+        {hasDependencies ? (
+          <PanelSection
+            title="Dependencies"
+            count={dependencies?.length}
+            actions={<TaskDependencyActions task={task} />}
+          >
             <TaskDependencies taskId={task.id} />
-          </PanelList>
-        </PanelSection>
-        {task.parentTaskId == null ? (
+          </PanelSection>
+        ) : null}
+        {canHaveSubtasks && hasSubtasks ? (
           <PanelSection
             title="Subtasks"
             count={subtasks.length}
             actions={<TaskSubtaskActions editor={editor} />}
           >
-            <PanelList>
-              <TaskSubtasks editor={editor} />
-            </PanelList>
+            <TaskSubtasks editor={editor} />
           </PanelSection>
         ) : null}
         <PanelSection
           title="References"
-          count={references?.length ?? 0}
+          count={references?.length}
           actions={<TaskReferenceActions task={task} />}
         >
-          <PanelList>
-            <TaskReferences taskId={task.id} />
-          </PanelList>
+          <TaskReferences taskId={task.id} />
         </PanelSection>
-        <PanelSection title="Activity">
-          <PanelList>
-            <TaskLatestActivity taskId={task.id} />
-          </PanelList>
+        {!hasDependencies || (canHaveSubtasks && !hasSubtasks) ? (
+          <div className="flex flex-wrap gap-x-4 gap-y-2 border-b border-[#222226] py-3.5">
+            {hasDependencies ? null : <TaskDependencyActions task={task} />}
+            {canHaveSubtasks && !hasSubtasks ? (
+              <TaskSubtaskActions editor={editor} />
+            ) : null}
+          </div>
+        ) : null}
+        <PanelSection
+          title="Activity"
+          actions={
+            <TaskTextButton onClick={() => onMode("fullscreen")}>
+              All
+            </TaskTextButton>
+          }
+        >
+          <TaskLatestActivity taskId={task.id} />
         </PanelSection>
       </div>
-      <footer className="flex shrink-0 items-center justify-between gap-2 border-t border-[#222226] px-4 py-3">
+      <footer className="flex shrink-0 items-center justify-between gap-2 px-2.5 py-3">
         <TaskQueueButton taskId={task.id} />
         <TaskExecuteButton taskId={task.id} />
       </footer>
-    </>
+    </div>
   );
 }
 
@@ -146,35 +157,10 @@ function PanelSection({ title, count, actions, children }: PanelSectionProps) {
           <div className="ml-auto flex items-center gap-3">{actions}</div>
         ) : null}
       </div>
-      {children}
+      <CompactTaskLines>{children}</CompactTaskLines>
     </section>
   );
 }
-
-function PanelList({ children }: { children: ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-[10px] border border-[#222226] bg-[#141416]">
-      {children}
-    </div>
-  );
-}
-
-const PANEL_FIELDS: TaskFieldName[] = [
-  "status",
-  "stage",
-  "priority",
-  "estimate",
-  "due",
-  "schedule",
-  "space",
-  "section",
-  "epic",
-  "goal",
-  "parent",
-  "complexity",
-  "events",
-  "repeat",
-];
 
 interface TaskPanelProps {
   editor: TaskEditor;

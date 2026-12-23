@@ -2,8 +2,8 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { CircleCheck } from "lucide-react";
-import { Button } from "@repo/ui";
 
+import { Button } from "@components/ui";
 import { isValidEmail, sendWaitlistRequest } from "@lib/waitlist";
 
 import {
@@ -62,7 +62,7 @@ export function WaitlistCard({ onBack }: { onBack: () => void }) {
       >
         <Button
           autoFocus
-          variant="outline"
+          variant="secondary"
           className={authButtonClassName}
           onClick={onBack}
         >

@@ -27,8 +27,17 @@ import {
   type TaskRecurrence,
   DEFAULT_SLEEP_MIN_MINUTES,
   DEFAULT_TIME_FORMAT,
+  AGENT_MODES,
+  AGENT_TASK_TARGETS,
+  COUNTER_SKIP_MODES,
+  DEFAULT_USER_PREFERENCES,
+  EVENT_AUTOSCALE_MODES,
+  IMAGE_DATA_URL_MAX_LENGTH,
   SLEEP_MODES,
+  START_PAGES,
+  WEEK_STARTS,
   TIME_FORMATS,
+  type UserPreferences,
 } from "@repo/api/todex";
 import { sql } from "drizzle-orm";
 import {
@@ -169,12 +178,19 @@ export const workspaces = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
+    logo: text("logo"),
+    goalYears: integer("goal_years").array().notNull().default([]),
+    hiddenTemplates: text("hidden_templates").array().notNull().default([]),
     docSeq: integer("doc_seq").notNull().default(0),
     createdAt: createdAtColumn,
     updatedAt: updatedAtColumn,
   },
   (table) => [
     check("workspaces_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check(
+      "workspaces_logo_length",
+      maxLength(table.logo, IMAGE_DATA_URL_MAX_LENGTH),
+    ),
   ],
 );
 
@@ -222,6 +238,46 @@ export const userPreferences = pgTable("user_preferences", {
   timeFormat: text("time_format", { enum: TIME_FORMATS })
     .notNull()
     .default(DEFAULT_TIME_FORMAT),
+  weekStart: text("week_start", { enum: WEEK_STARTS })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.weekStart),
+  startPage: text("start_page", { enum: START_PAGES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.startPage),
+  notifyBlockStart: boolean("notify_block_start")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.notifyBlockStart),
+  notifyCounters: boolean("notify_counters")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.notifyCounters),
+  showBusy: boolean("show_busy")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.showBusy),
+  eventMinutes: integer("event_minutes")
+    .$type<UserPreferences["eventMinutes"]>()
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.eventMinutes),
+  eventAutoscale: text("event_autoscale", { enum: EVENT_AUTOSCALE_MODES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.eventAutoscale),
+  countersOnOverview: boolean("counters_on_overview")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.countersOnOverview),
+  counterSkip: text("counter_skip", { enum: COUNTER_SKIP_MODES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.counterSkip),
+  agentMode: text("agent_mode", { enum: AGENT_MODES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentMode),
+  agentAsksFirst: boolean("agent_asks_first")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentAsksFirst),
+  agentWebSearch: boolean("agent_web_search")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentWebSearch),
+  agentTaskTarget: text("agent_task_target", { enum: AGENT_TASK_TARGETS })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentTaskTarget),
 });
 
 export const spaceFolders = pgTable(

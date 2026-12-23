@@ -28,6 +28,24 @@ export function TaskLock({ taskId }: { taskId: string }) {
   );
 }
 
+/** "Blocked" at the end of the line under the title of the Full view. */
+export function TaskBlockedLabel({ taskId }: { taskId: string }) {
+  const blockers = useTaskBlockers(taskId);
+  if (blockers.length === 0) return null;
+
+  return (
+    <>
+      <span aria-hidden>·</span>
+      <span
+        className="text-[#f0a0a0]"
+        title={`Blocked by ${blockers.join(", ")}`}
+      >
+        Blocked
+      </span>
+    </>
+  );
+}
+
 export function TaskBlockedNote({ taskId }: { taskId: string }) {
   const blockers = useTaskBlockers(taskId);
   if (blockers.length === 0) return null;

@@ -1,11 +1,15 @@
+import type { WeekStart } from "@repo/api/todex";
+
+import { weekOffset } from "@lib/week";
+
 import type { CalendarBlock } from "./calendar-blocks";
 
 const MAX_DAY_DOTS = 3;
 
-/** Six Monday-first weeks that cover the month. */
-export function monthDays(month: Date) {
+/** Six weeks that cover the month. */
+export function monthDays(month: Date, weekStart: WeekStart) {
   const first = monthStart(month);
-  const offset = (first.getDay() + 6) % 7;
+  const offset = weekOffset(first.getDay(), weekStart);
   return Array.from(
     { length: 42 },
     (_, index) =>

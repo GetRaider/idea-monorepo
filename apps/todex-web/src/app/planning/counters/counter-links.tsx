@@ -1,19 +1,21 @@
 "use client";
 
 import {
-  Button,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   SpinnerRing,
-  Switch,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from "@repo/ui";
 import type { CounterDetail } from "@repo/api/todex";
 
+import {
+  Button,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  Switch,
+} from "@components/ui";
 import { CloseIcon, InfoIcon, PlusIcon, RepeatIcon } from "@components/icons";
 
 import { TaskCard } from "../task-section.ui";

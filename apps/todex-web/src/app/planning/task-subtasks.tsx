@@ -1,13 +1,13 @@
 "use client";
 
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
-import { Checkbox } from "@repo/ui";
 
-import { LinkIcon, PlusIcon } from "@components/icons";
+import { Checkbox } from "@components/ui";
+import { LinkIcon, PlusSquareIcon } from "@components/icons";
 
 import { SearchPicker } from "./search-picker";
-import { StatusGlyph, StatusMenu } from "./task-board.ui";
-import { PRIORITY_DOT } from "./task-chips";
+import { PRIORITY_DOT, StatusGlyph, StatusMenu } from "./task-board.ui";
+
 import {
   isClosedStatus,
   linkableSubtasks,
@@ -50,7 +50,10 @@ export function TaskSubtasks({ editor }: { editor: TaskEditor }) {
             addDraft();
           }}
         >
-          <PlusIcon size={14} className="shrink-0 text-muted-foreground" />
+          <PlusSquareIcon
+            size={14}
+            className="shrink-0 text-muted-foreground"
+          />
           <input
             autoFocus
             aria-label="New subtask"
@@ -124,7 +127,7 @@ export function TaskSubtaskActions({ editor }: { editor: TaskEditor }) {
   return (
     <>
       <TaskTextButton onClick={() => setSubtaskDraft("")}>
-        <PlusIcon size={12} />
+        <PlusSquareIcon size={13} />
         New subtask
       </TaskTextButton>
       <SearchPicker

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Button, Spinner } from "@repo/ui";
+import { Spinner } from "@repo/ui";
 
+import { Button } from "@components/ui";
 import {
   AuthError,
   AuthShell,

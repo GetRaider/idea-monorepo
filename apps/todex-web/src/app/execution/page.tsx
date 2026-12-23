@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import { buttonVariants, cn, Spinner } from "@repo/ui";
 
-import { BoltIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import { BoltIcon, RowsIcon } from "@components/icons";
 
 import { applyTaskSelection } from "../planning/task-selection";
 import { ColumnNote, ExecutionColumn } from "./execution.ui";
@@ -118,11 +119,12 @@ export default function ExecutionPage() {
             }
           >
             {visibleQueue.length === 0 ? (
-              <ColumnNote>
-                The queue is empty.
-                <br />
-                Add tasks from Suggestions or from Planning.
-              </ColumnNote>
+              <EmptyState
+                size="lg"
+                icon={RowsIcon}
+                title="The queue is empty"
+                text="Add tasks from Suggestions or from Planning to work on them today."
+              />
             ) : (
               <ExecutionQueueList
                 queue={visibleQueue}
@@ -141,7 +143,9 @@ export default function ExecutionPage() {
             className="md:col-span-2 min-[1181px]:col-span-1"
           >
             {session ? (
-              <SessionNote
+              <EmptyState
+                size="lg"
+                icon={BoltIcon}
                 title="A session is running"
                 text="Finish it before you start another one. Queued tasks of its Space can join it."
               >
@@ -151,7 +155,7 @@ export default function ExecutionPage() {
                 >
                   Open session
                 </Link>
-              </SessionNote>
+              </EmptyState>
             ) : selectedTasks.length > 0 ? (
               <SessionSetup
                 tasks={selectedTasks}
@@ -164,7 +168,9 @@ export default function ExecutionPage() {
                 onClear={() => setSelection(EMPTY_SELECTION)}
               />
             ) : (
-              <SessionNote
+              <EmptyState
+                size="lg"
+                icon={BoltIcon}
                 title="No tasks selected"
                 text="Pick tasks in the queue to start a session. A session runs tasks from one Space."
               />
@@ -173,27 +179,6 @@ export default function ExecutionPage() {
         </div>
       )}
     </ExecutionCanvas>
-  );
-}
-
-function SessionNote({
-  title,
-  text,
-  children,
-}: {
-  title: string;
-  text: string;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex h-full flex-col items-center justify-center px-6 py-16 text-center">
-      <BoltIcon size={22} className="mb-3 text-[#6f6f76]" />
-      <p className="text-sm font-semibold">{title}</p>
-      <p className="mt-1.5 max-w-[320px] text-[13px] leading-relaxed text-muted-foreground">
-        {text}
-      </p>
-      {children}
-    </div>
   );
 }
 

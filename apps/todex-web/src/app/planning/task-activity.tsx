@@ -20,7 +20,13 @@ import { useTimeFormat } from "@lib/use-time-format";
 
 import { formatDuration } from "../execution/execution-time";
 import { StatusGlyph } from "./task-board.ui";
-import { TaskCard, TaskLine, TaskLineNote, TaskTabs } from "./task-section.ui";
+import {
+  TaskCard,
+  TaskLine,
+  TaskLineIcon,
+  TaskLineNote,
+  TaskTabs,
+} from "./task-section.ui";
 import { useOpenTask } from "./use-open-task";
 import { useTaskRelations } from "./use-task-relations";
 
@@ -90,7 +96,13 @@ function ActivityLines({ items, empty }: ActivityLinesProps) {
     <TaskLine
       key={item.id}
       lead={
-        item.kind === "run" ? <BoltIcon size={14} /> : <PlayIcon size={14} />
+        <TaskLineIcon>
+          {item.kind === "run" ? (
+            <BoltIcon size={14} />
+          ) : (
+            <PlayIcon size={14} />
+          )}
+        </TaskLineIcon>
       }
       title={item.title}
       detail={`${item.detail} · ${formatDayAndTime(new Date(item.at), timeFormat)}`}

@@ -377,8 +377,17 @@ export {
   hasOpenInterval,
   sumIntervalSeconds,
 } from "./intervals.ts";
+export { IMAGE_DATA_URL_MAX_LENGTH, ImageDataUrlSchema } from "./images.ts";
 export {
   UpdateUserPreferencesBodySchema,
+  AGENT_MODES,
+  AGENT_TASK_TARGETS,
+  COUNTER_SKIP_MODES,
+  DEFAULT_USER_PREFERENCES,
+  EVENT_AUTOSCALE_MODES,
+  EVENT_LENGTHS,
+  START_PAGES,
+  WEEK_STARTS,
   UserPreferencesSchema,
   SLEEP_MODES,
   TIME_FORMATS,
@@ -388,15 +397,22 @@ export {
 export type {
   UpdateUserPreferencesBody,
   UserPreferences,
+  AgentTaskTarget,
+  CounterSkipMode,
+  EventAutoscaleMode,
   SleepMode,
+  StartPage,
+  WeekStart,
   TimeFormat,
 } from "./user-preferences.ts";
 export {
+  UpdateWorkspaceBodySchema,
   WorkspaceMemberProfileSchema,
   WorkspaceMemberSchema,
   WorkspaceSchema,
 } from "./workspace.ts";
 export type {
+  UpdateWorkspaceBody,
   Workspace,
   WorkspaceMember,
   WorkspaceMemberProfile,

@@ -4,12 +4,14 @@ import type { CounterDetail } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { staleContentClassName } from "@lib/stale-content";
+import { useWeekStart } from "@lib/use-week-start";
+import { orderWeek } from "@lib/week";
 
 import { TaskCard } from "../task-section.ui";
 import {
+  dateWeekOffset,
   formatMonth,
   localToday,
-  mondayOffset,
   shiftMonth,
   weekdayName,
 } from "./counter-helpers";
@@ -24,6 +26,7 @@ export function CounterMonth({
   isStale,
   onMonthChange,
 }: CounterMonthProps) {
+  const weekStart = useWeekStart();
   const firstDate = counter.month[0]?.date;
   const isCurrent = month >= localToday().slice(0, 7);
 
@@ -65,7 +68,7 @@ export function CounterMonth({
         aria-hidden
         className="grid grid-cols-7 gap-2 px-4 pt-4 text-center text-[11.5px] text-[#6f6f76]"
       >
-        {WEEK_OF_DATES.map((date) => (
+        {orderWeek(WEEK_OF_DATES, weekStart).map((date) => (
           <span key={date}>{weekdayName(date)}</span>
         ))}
       </div>
@@ -83,7 +86,9 @@ export function CounterMonth({
             className="grid min-w-0 col-start-[var(--weekday-column)]"
             style={{
               ["--weekday-column" as string]:
-                day.date === firstDate ? mondayOffset(day.date) + 1 : "auto",
+                day.date === firstDate
+                  ? dateWeekOffset(day.date, weekStart) + 1
+                  : "auto",
             }}
           >
             <DayButton counter={counter} day={day} className="h-10 w-full">

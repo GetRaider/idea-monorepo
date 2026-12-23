@@ -14,28 +14,21 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
+import { ContextMenu, ContextMenuTrigger, cn } from "@repo/ui";
 import {
   PROGRESS_STAGE_TEMPLATES,
   ProgressStageTemplate,
 } from "@repo/api/todex";
 import type { SpaceProgressStage } from "@repo/api/todex";
 
+import { ContextMenuContent, ContextMenuItem } from "@components/ui";
 import { toast } from "@lib/toast";
 import { PlusIcon } from "@components/icons";
 import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
+
+import { MenuOption, MenuTitle } from "./menu-option";
+import { useCreateSection } from "./use-create-section";
 
 const EMPTY_STAGE_NAMES = new Map<string, string>();
 const StageNameContext = createContext(EMPTY_STAGE_NAMES);
@@ -64,15 +57,7 @@ export function BoardAxes({
     void queryClient.invalidateQueries({ queryKey: ["board", spaceId] });
   };
 
-  const createSection = useMutation({
-    mutationFn: (name: string) =>
-      todexClient.spaces.createSection(spaceId, { name }),
-    onSuccess: (area) => {
-      invalidate();
-      onAreaId(area.id);
-    },
-    onError: () => toast.error("Could not add section"),
-  });
+  const createSection = useCreateSection(spaceId, onAreaId);
   const renameArea = useMutation({
     mutationFn: (input: { sectionId: string; name: string }) =>
       todexClient.spaces.updateSection(spaceId, input.sectionId, {
@@ -188,35 +173,18 @@ export function ProgressStageSettings({ spaceId }: { spaceId: string }) {
   }
 
   return (
-    <div
-      className={cn(
-        "px-2.5 py-2",
-        boardQuery.isPlaceholderData && staleContentClassName,
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1 text-sm text-foreground">
-          Progress Stages
-        </span>
-        <Select
-          value={mode}
-          onValueChange={(value) => selectMode(value as StageMode)}
-        >
-          <SelectTrigger
-            aria-label="Progress stages"
-            className="h-8 w-[8.25rem] rounded-md border-border bg-transparent px-2.5 text-sm shadow-none focus:ring-0"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent data-board-settings-select="" className="rounded-lg">
-            <SelectItem value="none">None</SelectItem>
-            <SelectItem value="founder">Founder</SelectItem>
-            <SelectItem value="custom">Custom</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
+    <div className={cn(boardQuery.isPlaceholderData && staleContentClassName)}>
+      <MenuTitle>Progress stage</MenuTitle>
+      {STAGE_MODES.map((option) => (
+        <MenuOption
+          key={option.value}
+          label={option.label}
+          selected={mode === option.value}
+          onSelect={() => selectMode(option.value)}
+        />
+      ))}
       {mode === "none" ? null : (
-        <div className="mt-2 flex flex-col gap-1">
+        <div className="flex flex-col gap-1 px-[9px] pb-2 pt-1">
           {stages.map((stage) => (
             <StageRow
               key={`${stage.id}:${stage.name}`}
@@ -488,6 +456,12 @@ function isFounderTemplate(stages: SpaceProgressStage[]) {
 }
 
 const SECTION_CHIP =
-  "inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-[11px] text-[12.5px]";
+  "inline-flex h-[30px] items-center gap-1.5 whitespace-nowrap rounded-lg border px-[11px] text-[12.5px] transition-colors";
+
+const STAGE_MODES: { value: StageMode; label: string }[] = [
+  { value: "none", label: "None" },
+  { value: "founder", label: "Founder" },
+  { value: "custom", label: "Custom" },
+];
 
 type StageMode = "none" | "founder" | "custom";

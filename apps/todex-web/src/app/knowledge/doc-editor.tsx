@@ -13,16 +13,18 @@ import type {
   Space,
 } from "@repo/api/todex";
 import {
-  Button,
-  ConfirmDialog,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   Spinner,
   SpinnerRing,
 } from "@repo/ui";
 
+import {
+  Button,
+  ConfirmDialog,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@components/ui";
 import { EllipsisIcon, FolderIcon, TemplateIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { applyDocsQueryData } from "@lib/optimistic-cache";
@@ -241,7 +243,7 @@ export function DocEditor({ docId }: { docId: string }) {
             label="Insert template"
             onPick={(template) => editorRef.current?.insertTemplate(template)}
           >
-            <Button size="sm" variant="outline">
+            <Button size="sm" variant="secondary">
               <TemplateIcon size={16} />
               Template
             </Button>

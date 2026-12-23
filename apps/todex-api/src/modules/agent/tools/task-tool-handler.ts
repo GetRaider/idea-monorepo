@@ -3,6 +3,7 @@ import { Injectable } from "@nestjs/common";
 import { TaskPriority, TaskStatus } from "@repo/api/todex";
 import { z } from "zod";
 
+import { PreferencesService } from "../../preferences/preferences.service";
 import { TasksService } from "../../tasks/tasks.service";
 import type { ToolHandler } from "./tool-handler";
 
@@ -24,7 +25,10 @@ const taskPrioritySchema = z.enum([
 
 @Injectable()
 export class TaskToolHandler {
-  constructor(private readonly tasks: TasksService) {}
+  constructor(
+    private readonly tasks: TasksService,
+    private readonly preferences: PreferencesService,
+  ) {}
 
   handlers(): ToolHandler[] {
     return [
@@ -71,14 +75,14 @@ export class TaskToolHandler {
           };
           return this.tasks.create(
             workspaceId,
-            {
+            await this.preferences.routeAgentTask(workspaceId, userId, {
               spaceId: body.spaceId,
               summary: body.summary,
               description: body.description ?? "",
               status: body.status,
               priority: body.priority,
               estimation: DEFAULT_TASK_ESTIMATION_MINUTES,
-            },
+            }),
             userId,
           );
         },

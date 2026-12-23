@@ -7,17 +7,11 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  cn,
-} from "@repo/ui";
+import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
 import { parseEstimation, TaskPriority, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 
+import { Button, DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import { PlusIcon } from "@components/icons";
 
 import { PriorityGlyph, StatusGlyph } from "./task-board.ui";

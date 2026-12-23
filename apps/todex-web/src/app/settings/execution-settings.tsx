@@ -1,19 +1,16 @@
 "use client";
 
 import { useId } from "react";
-import Link from "next/link";
 import { formatEstimation } from "@repo/api/todex";
+import { Select, SelectValue } from "@repo/ui";
+
 import {
-  buttonVariants,
-  cn,
-  Select,
+  ButtonLink,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
   Switch,
-} from "@repo/ui";
-
+} from "@components/ui";
 import { SegmentedControl } from "@components/segmented-control";
 
 import {
@@ -21,7 +18,11 @@ import {
   sessionSwitches,
   useSessionPreferences,
 } from "../execution/session-preferences";
-import { SettingsGroup, SettingsRow } from "./settings.ui";
+import {
+  SettingsGroup,
+  SettingsRow,
+  settingsControlClassName,
+} from "./settings.ui";
 
 export function ExecutionSettings() {
   const { preferences, setPreference } = useSessionPreferences();
@@ -50,7 +51,7 @@ export function ExecutionSettings() {
           >
             <SelectTrigger
               id={`${id}-goal`}
-              className="h-[34px] w-[200px] rounded-lg border-[#26262b] bg-[#0b0b0d] text-[13px]"
+              className={settingsControlClassName}
             >
               <SelectValue />
             </SelectTrigger>
@@ -84,12 +85,9 @@ export function ExecutionSettings() {
           label="Daily capacity"
           description="Hours per weekday, per Space. Execution and Overview compare plans against it."
         >
-          <Link
-            href="/calendar/distribution"
-            className={cn(buttonVariants({ size: "sm", variant: "outline" }))}
-          >
+          <ButtonLink href="/calendar/distribution">
             Time distribution
-          </Link>
+          </ButtonLink>
         </SettingsRow>
       </SettingsGroup>
     </>

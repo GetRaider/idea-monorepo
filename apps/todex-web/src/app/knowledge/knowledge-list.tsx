@@ -4,10 +4,13 @@ import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import type { Space } from "@repo/api/todex";
 
+import { Button } from "@components/ui";
+import { EmptyCard } from "@components/empty-state";
 import {
   ChevronIcon,
   FileTextIcon,
   FolderIcon,
+  KnowledgeIcon,
   PlusIcon,
 } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -132,11 +135,22 @@ function FolderCards({ space, folderId, onAction }: FolderCardsProps) {
 
   if (groups.length === 0) {
     return (
-      <TaskCard label="Docs">
-        <TaskLineNote>
-          {folderId ? "Nothing in this folder" : "No docs yet"}
-        </TaskLineNote>
-      </TaskCard>
+      <EmptyCard
+        icon={folderId ? FolderIcon : KnowledgeIcon}
+        title={folderId ? "This folder is empty" : "No docs yet"}
+        text={
+          folderId
+            ? "Add a doc here, or move one in from the tree."
+            : "Keep briefs, notes and research next to the tasks they belong to."
+        }
+      >
+        <Button
+          loading={creatingDoc}
+          onClick={() => void createDoc({ spaceId: space.id, folderId })}
+        >
+          New doc
+        </Button>
+      </EmptyCard>
     );
   }
 

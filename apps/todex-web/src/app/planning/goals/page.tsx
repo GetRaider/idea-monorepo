@@ -5,11 +5,10 @@ import { DocType } from "@repo/api/todex";
 import { Spinner } from "@repo/ui";
 
 import { PageHeader } from "@/components/shell";
-import { NewButton } from "@components/new-button";
 import { todexClient } from "@lib/todex-client";
 import { docsSectionClassName } from "../../knowledge/doc-collection";
+import { GoalPageActions } from "./goal-page-actions";
 import { GoalRows } from "./goal-rows";
-import { useCreateGoal } from "./use-create-goal";
 
 export default function GoalsPage() {
   const goalsQuery = useQuery({
@@ -21,19 +20,16 @@ export default function GoalsPage() {
     queryFn: () => todexClient.spaces.list(),
   });
   const inboxSpaceId = spacesQuery.data?.find((space) => space.isInbox)?.id;
-  const createGoal = useCreateGoal();
 
   return (
     <section className={docsSectionClassName()}>
       <PageHeader
         title="Goals"
         actions={
-          <NewButton
-            onClick={() => createGoal.mutate(inboxSpaceId)}
-            loading={createGoal.isPending}
-          >
-            New goal
-          </NewButton>
+          <GoalPageActions
+            goals={goalsQuery.data ?? []}
+            spaceId={inboxSpaceId}
+          />
         }
       />
       {goalsQuery.isPending ? (
@@ -41,7 +37,11 @@ export default function GoalsPage() {
       ) : goalsQuery.isError ? (
         <p className="text-sm text-muted-foreground">Goals are unavailable.</p>
       ) : (
-        <GoalRows goals={goalsQuery.data} showSpace />
+        <GoalRows
+          goals={goalsQuery.data}
+          newGoalSpaceId={inboxSpaceId}
+          showSpace
+        />
       )}
     </section>
   );

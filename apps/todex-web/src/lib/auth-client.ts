@@ -23,3 +23,27 @@ export async function leaveTodex() {
   await authClient.signOut();
   window.location.replace("/sign-in");
 }
+
+export async function updateProfile(profile: ProfileChange) {
+  const result = await authClient.updateUser(profile);
+  if (result.error) {
+    throw new Error(result.error.message ?? "Could not save the profile");
+  }
+}
+
+/** The server only accepts this soon after a sign-in. */
+export async function deleteAccount() {
+  const result = await authClient.deleteUser();
+  if (result.error?.code === "SESSION_EXPIRED") {
+    throw new Error("Sign out and in again, then delete the account.");
+  }
+  if (result.error) {
+    throw new Error(result.error.message ?? "Could not delete the account");
+  }
+  window.location.replace("/sign-in");
+}
+
+interface ProfileChange {
+  name?: string;
+  image?: string | null;
+}

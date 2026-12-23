@@ -87,10 +87,10 @@ export function TaskScheduleField({ editor }: { editor: TaskEditor }) {
   }
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-1">
       <DatePicker
         appearance="plain"
-        emptyLabel="None"
+        emptyLabel="Empty"
         triggerClassName="h-7 whitespace-nowrap rounded-md text-[13px]"
         value={isoToDateInput(activeSlot?.startAt ?? null)}
         onChange={changeDate}

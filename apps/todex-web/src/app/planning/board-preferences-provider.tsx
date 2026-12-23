@@ -52,10 +52,12 @@ interface BoardPreferences {
   groupBy: TaskGroupBy;
   listSort: ListSortState;
   filters: TaskFilters;
+  showEpics: boolean;
   collapsedColumns: Task["status"][];
   setViewMode: (next: BoardViewMode) => void;
   setGroupBy: (next: TaskGroupBy) => void;
   setListSort: (next: ListSortState) => void;
   setFilters: (next: TaskFilters) => void;
+  setShowEpics: (next: boolean) => void;
   toggleColumnCollapsed: (status: Task["status"]) => void;
 }

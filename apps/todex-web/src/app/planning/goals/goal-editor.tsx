@@ -10,16 +10,18 @@ import {
 } from "@tanstack/react-query";
 import type { AcceptanceCriterion, ProseDoc, Space } from "@repo/api/todex";
 import {
-  Button,
-  ConfirmDialog,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   Spinner,
   SpinnerRing,
 } from "@repo/ui";
 
+import {
+  Button,
+  ConfirmDialog,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@components/ui";
 import { EllipsisIcon, PlusIcon } from "@components/icons";
 import { usePageCrumbs } from "@/components/shell";
 import { toast } from "@lib/toast";

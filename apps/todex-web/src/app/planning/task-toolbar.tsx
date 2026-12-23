@@ -1,19 +1,14 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import {
-  Checkbox,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  cn,
-} from "@repo/ui";
+import { Popover, PopoverTrigger, cn } from "@repo/ui";
 
+import { PopoverContent } from "@components/ui";
 import {
   CalendarIcon,
   CloseIcon,
   LayersIcon,
-  SlidersIcon,
+  FilterIcon,
   SortIcon,
 } from "@components/icons";
 import { SegmentedControl } from "@/components/segmented-control";
@@ -23,15 +18,17 @@ import {
   toolbarButtonActiveClassName,
   toolbarButtonClassName,
 } from "../calendar/calendar-toolbar-button";
+import { ProgressStageSettings } from "./board-axes";
 import { useBoardPreferences } from "./board-preferences-provider";
 import {
+  MenuCheckOption,
   MenuDateField,
   MenuOption,
   MenuSeparator,
   MenuTitle,
 } from "./menu-option";
 import type { TaskGroupBy } from "./task-board-preferences";
-import { PRIORITY_DOT } from "./task-chips";
+import { PRIORITY_DOT } from "./task-board.ui";
 import {
   DEFAULT_TASK_FILTERS,
   countTaskFilters,
@@ -52,6 +49,7 @@ import {
 export function TaskToolbar({
   sections,
   showSchedule = true,
+  ...filterMenu
 }: TaskToolbarProps) {
   const { viewMode, filters } = useBoardPreferences();
   return (
@@ -60,7 +58,7 @@ export function TaskToolbar({
         {sections}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
           {showSchedule ? <ScheduleFilterMenu /> : null}
-          <TaskFilterMenu />
+          <TaskFilterMenu {...filterMenu} />
           <TaskSortMenu />
           {viewMode === "list" ? <TaskGroupMenu /> : null}
         </div>
@@ -112,22 +110,30 @@ function ScheduleFilterMenu() {
   );
 }
 
-function TaskFilterMenu() {
-  const { filters, setFilters } = useBoardPreferences();
-  const activeCount = countTaskFilters(filters);
+function TaskFilterMenu({
+  spaceId,
+  counters = [],
+  onToggleCounter,
+}: TaskFilterMenuProps) {
+  const { filters, setFilters, showEpics, setShowEpics } =
+    useBoardPreferences();
+  const activeCount =
+    countTaskFilters(filters) +
+    (spaceId && !showEpics ? 1 : 0) +
+    counters.filter((counter) => !counter.visible).length;
 
   return (
     <ToolbarMenu
       title="Filter tasks"
       label="Filter"
-      icon={<SlidersIcon size={13} />}
+      icon={<FilterIcon size={13} />}
       active={activeCount > 0}
       badge={activeCount}
     >
       <div role="group" aria-label="Priority">
-        <p className="px-2 pb-1 text-xs text-muted-foreground">Priority</p>
+        <MenuTitle>Priority</MenuTitle>
         {PRIORITY_ORDER.map((priority) => (
-          <FilterOption
+          <MenuCheckOption
             key={priority}
             checked={filters.priorities.includes(priority)}
             onToggle={() => setFilters(togglePriorityFilter(filters, priority))}
@@ -137,18 +143,47 @@ function TaskFilterMenu() {
               className={cn("size-2 rounded-full", PRIORITY_DOT[priority])}
             />
             {PRIORITY_LABEL[priority]}
-          </FilterOption>
+          </MenuCheckOption>
         ))}
       </div>
       <MenuSeparator />
-      <FilterOption
+      <MenuCheckOption
         checked={filters.hasDueDate}
         onToggle={() =>
           setFilters({ ...filters, hasDueDate: !filters.hasDueDate })
         }
       >
         Has due date
-      </FilterOption>
+      </MenuCheckOption>
+      {spaceId ? (
+        <>
+          <MenuCheckOption
+            checked={showEpics}
+            onToggle={() => setShowEpics(!showEpics)}
+          >
+            Show epics
+          </MenuCheckOption>
+          <MenuSeparator />
+          <ProgressStageSettings spaceId={spaceId} />
+        </>
+      ) : null}
+      {counters.length > 0 ? (
+        <>
+          <MenuSeparator />
+          <div role="group" aria-label="Counters">
+            <MenuTitle>Counters</MenuTitle>
+            {counters.map((counter) => (
+              <MenuCheckOption
+                key={counter.id}
+                checked={counter.visible}
+                onToggle={() => onToggleCounter?.(counter.id)}
+              >
+                <span className="min-w-0 truncate">{counter.name}</span>
+              </MenuCheckOption>
+            ))}
+          </div>
+        </>
+      ) : null}
     </ToolbarMenu>
   );
 }
@@ -302,20 +337,14 @@ function ToolbarMenu({
           ) : null}
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" aria-label={title} className="w-60 p-1">
-        <MenuTitle>{title}</MenuTitle>
+      <PopoverContent
+        align="end"
+        title={title}
+        className="max-h-[var(--radix-popover-content-available-height)] w-60"
+      >
         {children}
       </PopoverContent>
     </Popover>
-  );
-}
-
-function FilterOption({ checked, onToggle, children }: FilterOptionProps) {
-  return (
-    <label className="flex h-8 cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-accent">
-      <Checkbox checked={checked} onCheckedChange={onToggle} />
-      {children}
-    </label>
   );
 }
 
@@ -373,7 +402,15 @@ const GROUP_OPTIONS: { value: TaskGroupBy; label: string }[] = [
   { value: "openClosed", label: "Open · Done & Cancelled" },
 ];
 
-interface TaskToolbarProps {
+interface TaskFilterMenuProps {
+  /** Adds what belongs to one Space: its epics and progress stages. */
+  spaceId?: string;
+  /** Counters of the day, which can be hidden one by one. */
+  counters?: { id: string; name: string; visible: boolean }[];
+  onToggleCounter?: (counterId: string) => void;
+}
+
+interface TaskToolbarProps extends TaskFilterMenuProps {
   sections?: ReactNode;
   /** Off where the view itself is one day. */
   showSchedule?: boolean;
@@ -392,11 +429,5 @@ interface ToolbarMenuProps {
   badge?: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
-  children: ReactNode;
-}
-
-interface FilterOptionProps {
-  checked: boolean;
-  onToggle: () => void;
   children: ReactNode;
 }

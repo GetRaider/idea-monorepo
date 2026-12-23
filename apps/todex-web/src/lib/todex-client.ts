@@ -95,6 +95,8 @@ import {
   RescaleUndoRequestSchema,
   WorkspaceMemberProfileSchema,
   WorkspaceSchema,
+  UpdateWorkspaceBodySchema,
+  type UpdateWorkspaceBody,
 } from "@repo/api/todex";
 import type { UpdateDocTemplateBody, CounterStatus } from "@repo/api/todex";
 import { z } from "zod";
@@ -199,6 +201,8 @@ const WorkspaceListSchema = z.object({
   members: z.array(z.unknown()),
 });
 
+const OkSchema = z.object({ ok: z.boolean() });
+
 async function call<T>(
   method: "get" | "post" | "patch" | "put" | "delete",
   path: string,
@@ -243,6 +247,14 @@ export const todexClient = {
   },
   workspaces: {
     list: () => call("get", "/v1/workspaces", WorkspaceListSchema),
+    update: (body: UpdateWorkspaceBody) =>
+      call(
+        "patch",
+        "/v1/workspaces",
+        WorkspaceSchema,
+        UpdateWorkspaceBodySchema.parse(body),
+      ),
+    delete: () => call("delete", "/v1/workspaces", OkSchema),
     members: () =>
       call(
         "get",
@@ -267,11 +279,7 @@ export const todexClient = {
         UpdateSpaceFolderBodySchema.parse(body),
       ),
     remove: (folderId: string) =>
-      call(
-        "delete",
-        `/v1/space-folders/${folderId}`,
-        z.object({ ok: z.boolean() }),
-      ),
+      call("delete", `/v1/space-folders/${folderId}`, OkSchema),
   },
   docFolders: {
     list: (spaceId?: string) =>
@@ -303,11 +311,7 @@ export const todexClient = {
         DeleteDocFolderPreviewSchema,
       ),
     remove: (folderId: string) =>
-      call(
-        "delete",
-        `/v1/doc-folders/${folderId}`,
-        z.object({ ok: z.boolean() }),
-      ),
+      call("delete", `/v1/doc-folders/${folderId}`, OkSchema),
   },
   docTemplates: {
     list: () => call("get", "/v1/doc-templates", z.array(DocTemplateSchema)),
@@ -326,11 +330,7 @@ export const todexClient = {
         UpdateDocTemplateBodySchema.parse(body),
       ),
     remove: (templateId: string) =>
-      call(
-        "delete",
-        `/v1/doc-templates/${templateId}`,
-        z.object({ ok: z.boolean() }),
-      ),
+      call("delete", `/v1/doc-templates/${templateId}`, OkSchema),
   },
   relations: {
     blockedTasks: () =>
@@ -349,11 +349,7 @@ export const todexClient = {
         CreateRelationBodySchema.parse(body),
       ),
     remove: (relationId: string) =>
-      call(
-        "delete",
-        `/v1/relations/${relationId}`,
-        z.object({ ok: z.boolean() }),
-      ),
+      call("delete", `/v1/relations/${relationId}`, OkSchema),
   },
   spaces: {
     list: () => call("get", "/v1/spaces", z.array(SpaceSchema)),
@@ -397,11 +393,7 @@ export const todexClient = {
         UpdateSpaceSectionBodySchema.parse(body),
       ),
     removeSection: (spaceId: string, sectionId: string) =>
-      call(
-        "delete",
-        `/v1/spaces/${spaceId}/sections/${sectionId}`,
-        z.object({ ok: z.boolean() }),
-      ),
+      call("delete", `/v1/spaces/${spaceId}/sections/${sectionId}`, OkSchema),
     replaceProgressStages: (spaceId: string, body: unknown) =>
       call(
         "put",
@@ -489,7 +481,7 @@ export const todexClient = {
       call(
         "delete",
         `/v1/tasks/${taskId}`,
-        z.object({ ok: z.boolean() }),
+        OkSchema,
         DeleteTaskBodySchema.parse(body),
       ),
     references: {
@@ -510,7 +502,7 @@ export const todexClient = {
         call(
           "delete",
           `/v1/tasks/${taskId}/references/${referenceId}`,
-          z.object({ ok: z.boolean() }),
+          OkSchema,
         ),
     },
   },
@@ -590,11 +582,7 @@ export const todexClient = {
         UpdateCounterSectionBodySchema.parse(body),
       ),
     remove: (sectionId: string) =>
-      call(
-        "delete",
-        `/v1/counter-sections/${sectionId}`,
-        z.object({ ok: z.boolean() }),
-      ),
+      call("delete", `/v1/counter-sections/${sectionId}`, OkSchema),
   },
   execution: {
     state: () => call("get", "/v1/execution", ExecutionStateSchema),
@@ -805,11 +793,7 @@ export const todexClient = {
         CreateGoalCommentBodySchema.parse({ text }),
       ),
     removeComment: (goalId: string, commentId: string) =>
-      call(
-        "delete",
-        `/v1/docs/${goalId}/comments/${commentId}`,
-        z.object({ ok: z.boolean() }),
-      ),
+      call("delete", `/v1/docs/${goalId}/comments/${commentId}`, OkSchema),
   },
   agent: {
     conversations: {
@@ -828,11 +812,7 @@ export const todexClient = {
           AgentConversationSchema,
         ),
       remove: (conversationId: string) =>
-        call(
-          "delete",
-          `/v1/agent/conversations/${conversationId}`,
-          z.object({ ok: z.boolean() }),
-        ),
+        call("delete", `/v1/agent/conversations/${conversationId}`, OkSchema),
       postMessage: (
         conversationId: string,
         message: string,
@@ -877,11 +857,7 @@ export const todexClient = {
           CreateAutoscaleLockBodySchema.parse(body),
         ),
       remove: (lockId: string) =>
-        call(
-          "delete",
-          `/v1/calendar/autoscale-locks/${lockId}`,
-          z.object({ ok: z.boolean() }),
-        ),
+        call("delete", `/v1/calendar/autoscale-locks/${lockId}`, OkSchema),
     },
     days: {
       get: (date: string, timeZone?: string) =>
@@ -898,6 +874,9 @@ export const todexClient = {
           DayForDateSchema,
           UpdateDayOverrideBodySchema.parse(body),
         ),
+      /** Back to the weekday default. */
+      remove: (date: string) =>
+        call("delete", `/v1/calendar/days/${date}`, DayForDateSchema),
     },
     autoscale: {
       preview: (body: unknown) =>
@@ -993,7 +972,7 @@ export const todexClient = {
         return call(
           "delete",
           `/v1/calendar/events/${eventId}${suffix}`,
-          z.object({ ok: z.boolean() }),
+          OkSchema,
         );
       },
     },
@@ -1019,11 +998,7 @@ export const todexClient = {
           UpdateCalendarEventTemplateBodySchema.parse(body),
         ),
       remove: (templateId: string) =>
-        call(
-          "delete",
-          `/v1/calendar/templates/${templateId}`,
-          z.object({ ok: z.boolean() }),
-        ),
+        call("delete", `/v1/calendar/templates/${templateId}`, OkSchema),
     },
     google: {
       status: () =>

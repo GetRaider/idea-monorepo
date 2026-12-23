@@ -86,7 +86,11 @@ export function stampHarnessEvent(element: HTMLElement, eventId: string) {
 
 export function overlapStamp(block: CalendarBlock): Record<string, string> {
   // Chips dragged in from the backlog carry only their drop payload.
-  if (block.allDay || !(block.start instanceof Date) || !(block.end instanceof Date))
+  if (
+    block.allDay ||
+    !(block.start instanceof Date) ||
+    !(block.end instanceof Date)
+  )
     return {};
   return {
     [EVENT_ID_ATTR]: block.key,
@@ -153,7 +157,10 @@ export function ensureTimegridOverlapLayoutObserver(
   };
   overlapObserver = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      if (mutation.type !== "attributes" || mutation.attributeName !== "style") {
+      if (
+        mutation.type !== "attributes" ||
+        mutation.attributeName !== "style"
+      ) {
         continue;
       }
       const target = mutation.target;
@@ -200,8 +207,12 @@ function packLane(blocks: readonly CalendarBlock[]) {
   }
   const sorted = [...items].sort((left, right) => left.start - right.start);
   const columnEnds: number[] = [];
-  const placed: { keys: string[]; column: number; start: number; end: number }[] =
-    [];
+  const placed: {
+    keys: string[];
+    column: number;
+    start: number;
+    end: number;
+  }[] = [];
   for (const item of sorted) {
     let column = columnEnds.findIndex((end) => end <= item.start);
     if (column < 0) {
@@ -231,7 +242,9 @@ function applyHarnessLayout(harness: HTMLElement, left: string, width: string) {
 function readEventId(eventElement: HTMLElement) {
   return (
     eventElement.getAttribute(EVENT_ID_ATTR) ??
-    eventElement.querySelector(`[${EVENT_ID_ATTR}]`)?.getAttribute(EVENT_ID_ATTR) ??
+    eventElement
+      .querySelector(`[${EVENT_ID_ATTR}]`)
+      ?.getAttribute(EVENT_ID_ATTR) ??
     null
   );
 }

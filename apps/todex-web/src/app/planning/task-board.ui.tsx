@@ -3,16 +3,11 @@
 import { useState, type MutableRefObject, type ReactNode } from "react";
 import Link from "next/link";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  cn,
-} from "@repo/ui";
+import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
 import { TaskPriority, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 
+import { DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import {
   boardDropId,
   type BoardDropData,
@@ -73,10 +68,12 @@ export function BoardDropZone({
       className={cn(
         kind === "gap" &&
           "pointer-events-none relative w-full shrink-0 transition-[height,margin] duration-150",
-        kind === "gap" && (compact ? "h-0" : "h-3"),
-        kind === "empty" && (compact ? "relative" : "relative min-h-16 flex-1"),
+        kind === "gap" && (compact ? "h-0" : "h-1.5"),
+        kind === "empty" && (compact ? "relative" : "relative min-h-9 flex-1"),
         kind === "fill" &&
-          (compact ? "relative h-0 shrink-0" : "relative mt-1 min-h-16 flex-1"),
+          (compact
+            ? "relative h-0 shrink-0"
+            : cn("relative flex-1", active && "mt-1 min-h-16")),
         kind === "column" && "relative",
         showIndicator && kind === "gap" && "my-1 h-14",
         showIndicator &&
@@ -308,7 +305,7 @@ export function TaskProgressBar({
       <span className="shrink-0 tabular-nums">{percent}%</span>
       <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface">
         <div
-          className="h-full rounded-full bg-emerald-500"
+          className="h-full rounded-full bg-[#8fe0a8]"
           style={{ width: `${percent}%` }}
         />
       </div>
@@ -416,9 +413,13 @@ export function StatusGlyph({
 
 export function PriorityGlyph({ priority }: { priority: Task["priority"] }) {
   return (
-    <span aria-hidden className="inline-flex text-xs leading-none">
-      {PRIORITY_ICON[priority]}
-    </span>
+    <span
+      aria-hidden
+      className={cn(
+        "inline-block size-2 shrink-0 rounded-full",
+        PRIORITY_DOT[priority],
+      )}
+    />
   );
 }
 
@@ -548,11 +549,11 @@ const STATUS_GLYPH: Record<Task["status"], ReactNode> = {
   ),
 };
 
-export const PRIORITY_ICON: Record<Task["priority"], string> = {
-  [TaskPriority.LOW]: "🔵",
-  [TaskPriority.MEDIUM]: "🟡",
-  [TaskPriority.HIGH]: "🔴",
-  [TaskPriority.CRITICAL]: "🟣",
+export const PRIORITY_DOT: Record<Task["priority"], string> = {
+  [TaskPriority.LOW]: "bg-[#0a84ff]",
+  [TaskPriority.MEDIUM]: "bg-[#ffd60a]",
+  [TaskPriority.HIGH]: "bg-[#ff453a]",
+  [TaskPriority.CRITICAL]: "bg-[#bf5af2]",
 };
 
 const PRIORITY_MENU_OPTIONS = (

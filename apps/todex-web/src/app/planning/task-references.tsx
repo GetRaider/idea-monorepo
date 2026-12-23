@@ -9,14 +9,15 @@ import type {
   Task,
   TaskReference,
 } from "@repo/api/todex";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
+import { Popover, PopoverTrigger } from "@repo/ui";
 
+import { Button, PopoverContent } from "@components/ui";
 import {
   ExternalLinkIcon,
   FileTextIcon,
   LinkIcon,
   MessageSquareIcon,
-  PlusIcon,
+  PlusSquareIcon,
 } from "@components/icons";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
@@ -157,11 +158,11 @@ function UrlReferenceForm({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <TaskTextButton>
-          <PlusIcon size={12} />
+          <PlusSquareIcon size={13} />
           Add link
         </TaskTextButton>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-80 rounded-xl p-3">
+      <PopoverContent align="end" className="w-80" bodyClassName="p-3">
         <form
           className="flex flex-col gap-2"
           onSubmit={(event) => {

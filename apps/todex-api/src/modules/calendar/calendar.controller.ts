@@ -272,6 +272,15 @@ export class DayOverridesController {
     return this.days.get(request.workspaceId, date, query.timeZone);
   }
 
+  @Delete(":date")
+  remove(
+    @Req() request: WorkspaceRequest,
+    @Param("date", DateParamPipe) date: string,
+    @Query(zodPipe(DayQuerySchema)) query: DayQuery,
+  ) {
+    return this.days.remove(request.workspaceId, date, query.timeZone);
+  }
+
   /** Saves the date's start and end (moving its anchor events, given a time zone); it doesn't rescale. */
   @Put(":date")
   update(

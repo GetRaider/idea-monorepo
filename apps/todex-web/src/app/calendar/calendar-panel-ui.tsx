@@ -20,17 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
+import { Popover, PopoverTrigger, Select, SelectValue, cn } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 import {
   formatTaskRecurrence,
@@ -39,6 +29,12 @@ import {
   type TaskRecurrence,
 } from "@repo/api/todex";
 
+import {
+  PopoverContent,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@components/ui";
 import { formatMinuteOfDay, minuteOfDay } from "@lib/time-format";
 
 import { DatePicker } from "../planning/task-pickers";
@@ -470,41 +466,6 @@ export function RepeatValue({
       />
       <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
     </span>
-  );
-}
-
-/** On/off switch, e.g. All day. */
-export function Switch({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={label}
-      aria-checked={checked}
-      disabled={disabled}
-      className={cn(
-        "relative mx-1.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
-        checked ? "bg-foreground" : "bg-accent",
-      )}
-      onClick={() => onChange(!checked)}
-    >
-      <span
-        className={cn(
-          "absolute h-4 w-4 rounded-full bg-background shadow transition-transform",
-          checked ? "translate-x-[1.125rem]" : "translate-x-0.5",
-        )}
-      />
-    </button>
   );
 }
 
@@ -940,7 +901,11 @@ export function DeleteEventButton({
           <Trash2 size={16} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-52 flex-col gap-1 p-1">
+      <PopoverContent
+        align="end"
+        className="w-52"
+        bodyClassName="flex flex-col gap-1"
+      >
         {canDeleteOne ? (
           <button
             type="button"

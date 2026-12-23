@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, ConfirmDialog, Dialog } from "@repo/ui";
+import { Button, ConfirmDialog, Dialog } from "@components/ui";
 
 /** Confirms a delete; a repeating task also offers ending its whole series. */
 export function DeleteTaskDialog({
@@ -43,7 +43,7 @@ export function DeleteTaskDialog({
         </Button>
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           onClick={() => choose("series")}
         >
           All open tasks · stop repeating

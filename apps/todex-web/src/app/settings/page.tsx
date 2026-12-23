@@ -10,10 +10,11 @@ import {
   CalendarIcon,
   ClockIcon,
   CounterIcon,
+  KeyboardIcon,
   LayersIcon,
+  LinkIcon,
   OrbitIcon,
   PersonIcon,
-  RowsIcon,
   SettingsIcon,
   SparkleIcon,
 } from "@components/icons";
@@ -25,6 +26,7 @@ import { AiSettings } from "./ai-settings";
 import { CalendarSettings } from "./calendar-settings";
 import { CountersSettings } from "./counters-settings";
 import { ExecutionSettings } from "./execution-settings";
+import { IntegrationsSettings } from "./integrations-settings";
 import { PreferencesSettings } from "./preferences-settings";
 import {
   SETTINGS_SECTIONS,
@@ -115,7 +117,8 @@ const SECTION_VIEWS: Record<SettingsSectionId, SectionView> = {
   execution: { icon: OrbitIcon, content: ExecutionSettings },
   counters: { icon: CounterIcon, content: CountersSettings },
   ai: { icon: SparkleIcon, content: AiSettings },
-  shortcuts: { icon: RowsIcon, content: ShortcutsSettings },
+  integrations: { icon: LinkIcon, content: IntegrationsSettings },
+  shortcuts: { icon: KeyboardIcon, content: ShortcutsSettings },
 };
 
 interface SectionView {

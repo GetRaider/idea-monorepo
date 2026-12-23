@@ -2,14 +2,23 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import { useQuery } from "@tanstack/react-query";
+import { Popover, PopoverTrigger, cn } from "@repo/ui";
 
+import {
+  menuItemClassName,
+  menuLabelClassName,
+  menuSeparatorClassName,
+  PopoverContent,
+} from "@components/ui";
 import {
   ClockIcon,
   EllipsisIcon,
   SettingsIcon,
-  SlidersIcon,
+  LayersIcon,
 } from "@components/icons";
+
+import { todexClient } from "@lib/todex-client";
 
 import { TimeFormatControl } from "../settings/time-format-control";
 import {
@@ -39,14 +48,11 @@ export function CalendarOptionsMenu() {
         </button>
       </PopoverTrigger>
       {view === "hours" ? (
-        <PopoverContent
-          align="end"
-          className="w-[22rem] overflow-hidden rounded-2xl bg-popover p-0 shadow-2xl"
-        >
+        <PopoverContent align="end" className="w-[362px]">
           <PlannableHoursForm onClose={() => setView("closed")} />
         </PopoverContent>
       ) : (
-        <PopoverContent align="end" className="w-64 p-1">
+        <PopoverContent align="end" title="Calendar" className="w-[262px]">
           <OptionsList onHours={() => setView("hours")} />
         </PopoverContent>
       )}
@@ -58,32 +64,41 @@ function OptionsList({ onHours }: OptionsListProps) {
   const hours = usePlannableHoursLabel();
   return (
     <>
-      <button type="button" className={optionClassName} onClick={onHours}>
+      <button type="button" className={menuItemClassName} onClick={onHours}>
         <ClockIcon size={14} />
         Plannable hours
-        <span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+        <span className="ml-auto whitespace-nowrap text-[13px] tabular-nums text-[#8d8d93]">
           {hours}
         </span>
       </button>
-      <Link href="/calendar/distribution" className={optionClassName}>
-        <SlidersIcon size={14} />
+      <Link href="/calendar/distribution" className={menuItemClassName}>
+        <LayersIcon size={14} />
         Time distribution
       </Link>
-      <Link href="/settings?section=calendar" className={optionClassName}>
+      <Link href="/settings?section=calendar" className={menuItemClassName}>
         <SettingsIcon size={14} />
         Calendar settings
       </Link>
-      <div className="-mx-1 my-1 h-px bg-border" />
-      <p className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">
-        Time format
-      </p>
-      <TimeFormatControl className="mx-1 mb-1 flex" />
+      <div className={menuSeparatorClassName} />
+      <p className={menuLabelClassName}>Time format</p>
+      <TimeFormatControl className="mx-0.5 mb-1 flex" />
+      <div className={menuSeparatorClassName} />
+      <GoogleStatus />
     </>
   );
 }
 
-const optionClassName =
-  "flex h-8 w-full items-center gap-2 rounded-md px-2 text-left text-sm hover:bg-accent";
+function GoogleStatus() {
+  const { data: google } = useQuery({
+    queryKey: ["calendar-google"],
+    queryFn: () => todexClient.calendar.google.status(),
+  });
+  return (
+    <p className={menuLabelClassName}>
+      Google Calendar · {google?.enabled ? "connected" : "not connected"}
+    </p>
+  );
+}
 
 type OptionsView = "closed" | "menu" | "hours";
 

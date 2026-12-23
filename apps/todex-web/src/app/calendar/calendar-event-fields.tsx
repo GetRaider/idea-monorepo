@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import type { AutoscaleMode, TaskRecurrence } from "@repo/api/todex";
 
+import { Switch } from "@components/ui";
+
 import { withAllDay } from "./calendar-datetime";
 import {
   DateTimeValue,
@@ -19,7 +21,6 @@ import {
   LabelRow,
   RepeatValue,
   SpaceSelect,
-  Switch,
 } from "./calendar-panel-ui";
 import { CalendarWhenFields } from "./calendar-when";
 import { EventDescription } from "./event-description";
@@ -120,10 +121,11 @@ function TimeRows({
     expanded && allowAllDay ? (
       <LabelRow icon={Sun} label="All day">
         <Switch
-          label="All day"
+          aria-label="All day"
+          className="mx-1.5"
           checked={fields.allDay}
           disabled={locked}
-          onChange={(allDay) =>
+          onCheckedChange={(allDay) =>
             onChange({
               allDay,
               ...withAllDay(fields.start, fields.end, allDay),

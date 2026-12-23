@@ -3,7 +3,8 @@
 import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@repo/ui";
 
-import { PlusIcon } from "@components/icons";
+import { AddIcon } from "@components/icons";
+import { TextField } from "@components/ui";
 
 /** A titled card of setting rows. */
 export function SettingsGroup({ title, note, children }: SettingsGroupProps) {
@@ -69,7 +70,7 @@ export function SettingsAddRow({
         className="inline-flex items-center gap-1.5 text-[13px] text-muted-foreground hover:text-foreground"
         {...props}
       >
-        <PlusIcon size={14} />
+        <AddIcon size={14} />
         {children}
       </button>
     </div>
@@ -89,15 +90,11 @@ export function SettingsInput({
   ...props
 }: ComponentProps<"input">) {
   return (
-    <input
-      className={cn(
-        "h-[34px] w-[200px] max-w-full rounded-lg border border-[#26262b] bg-[#0b0b0d] px-2.5 text-[13px] outline-none focus:border-white/30 focus:ring-[3px] focus:ring-white/[0.07] disabled:opacity-50",
-        className,
-      )}
-      {...props}
-    />
+    <TextField className={cn(settingsControlClassName, className)} {...props} />
   );
 }
+
+export const settingsControlClassName = "w-[200px] max-w-full";
 
 export const settingsValueClassName = "text-[13px] text-muted-foreground";
 

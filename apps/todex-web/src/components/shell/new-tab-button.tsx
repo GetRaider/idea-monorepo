@@ -6,8 +6,10 @@ import {
   type CSSProperties,
   type KeyboardEvent,
 } from "react";
-import { Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
+import { Popover, PopoverTrigger } from "@repo/ui";
 
+import { EmptyState } from "@components/empty-state";
+import { PopoverContent } from "@components/ui";
 import { useTasks } from "@/app/planning/tasks-provider";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
@@ -40,7 +42,8 @@ export function NewTabButton() {
         align="start"
         sideOffset={6}
         collisionPadding={12}
-        className="w-[300px] p-0"
+        className="w-[300px]"
+        bodyClassName="p-0"
       >
         {open ? <NewTabMenu onDone={() => setOpen(false)} /> : null}
       </PopoverContent>
@@ -87,9 +90,12 @@ function NewTabMenu({ onDone }: { onDone: () => void }) {
       </label>
       <div className="min-h-0 overflow-y-auto p-1">
         {visible.length === 0 ? (
-          <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-            Nothing found
-          </p>
+          <EmptyState
+            size="sm"
+            icon={SearchIcon}
+            title="Nothing found"
+            text="Try the name of a page, a Space or a task."
+          />
         ) : (
           visible.map((section) => (
             <section key={section.title} aria-label={section.title}>

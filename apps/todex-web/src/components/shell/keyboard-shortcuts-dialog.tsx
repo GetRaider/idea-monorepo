@@ -1,7 +1,6 @@
 "use client";
 
-import { Dialog } from "@repo/ui";
-
+import { Dialog } from "@components/ui";
 import { KeyboardKeys, SHORTCUT_GROUPS } from "./shortcuts";
 
 export function KeyboardShortcutsDialog({ onClose }: { onClose: () => void }) {

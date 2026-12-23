@@ -8,20 +8,23 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
+import { Select, SelectValue, Spinner, cn } from "@repo/ui";
+
+import { EmptyState } from "@components/empty-state";
 import {
   Checkbox,
-  Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  Spinner,
-  cn,
-} from "@repo/ui";
-
+} from "@components/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
-import { PlusIcon, SlidersIcon } from "@components/icons";
+import {
+  FilterIcon,
+  PlusIcon,
+  SlidersIcon,
+  SparkleIcon,
+} from "@components/icons";
 
 import {
   ColumnNote,
@@ -240,17 +243,21 @@ export function ExecutionSuggestionsPanel({
       ) : suggestions.isError ? (
         <ColumnNote>Could not load suggestions.</ColumnNote>
       ) : visible.length === 0 ? (
-        <ColumnNote>
-          {changedCount > 0 ? (
-            "No tasks match these filters."
-          ) : (
-            <>
-              Nothing to suggest.
-              <br />
-              Everything planned for today is in the queue.
-            </>
-          )}
-        </ColumnNote>
+        changedCount > 0 ? (
+          <EmptyState
+            size="lg"
+            icon={FilterIcon}
+            title="No matching tasks"
+            text="No tasks match these filters."
+          />
+        ) : (
+          <EmptyState
+            size="lg"
+            icon={SparkleIcon}
+            title="Nothing to suggest"
+            text="Everything planned for today is already in the queue."
+          />
+        )
       ) : (
         <ol>
           {visible.map((task) => (

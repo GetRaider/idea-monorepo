@@ -23,6 +23,7 @@ export const SETTINGS_SECTIONS = [
   { id: "execution", label: "Execution" },
   { id: "counters", label: "Counters" },
   { id: "ai", label: "Todex AI & MCP" },
+  { id: "integrations", label: "Integrations" },
   { id: "shortcuts", label: "Keyboard shortcuts" },
 ] as const;
 

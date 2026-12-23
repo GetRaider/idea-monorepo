@@ -168,8 +168,18 @@ describe("taskEventLabel", () => {
       taskEventLabel(
         "t",
         [
-          { ...base, title: "Old", start: "2026-12-01T10:00:00.000Z", recurring: false },
-          { ...base, title: "Review", start: "2026-12-08T10:00:00.000Z", recurring: false },
+          {
+            ...base,
+            title: "Old",
+            start: "2026-12-01T10:00:00.000Z",
+            recurring: false,
+          },
+          {
+            ...base,
+            title: "Review",
+            start: "2026-12-08T10:00:00.000Z",
+            recurring: false,
+          },
         ],
         now,
         "UTC",
@@ -182,7 +192,14 @@ describe("taskEventLabel", () => {
     expect(
       taskEventLabel(
         "t",
-        [{ ...base, title: "Job Search", start: "2026-12-01T10:00:00.000Z", recurring: true }],
+        [
+          {
+            ...base,
+            title: "Job Search",
+            start: "2026-12-01T10:00:00.000Z",
+            recurring: true,
+          },
+        ],
         now,
         "UTC",
         "24h",

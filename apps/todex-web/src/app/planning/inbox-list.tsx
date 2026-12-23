@@ -4,10 +4,7 @@ import { useRef } from "react";
 import { TaskStatus } from "@repo/api/todex";
 import type { Space } from "@repo/api/todex";
 import {
-  Checkbox,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   Tooltip,
   TooltipContent,
@@ -15,7 +12,13 @@ import {
   cn,
 } from "@repo/ui";
 
-import { LayersIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import {
+  Checkbox,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@components/ui";
+import { InboxIcon, LayersIcon, SearchIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 import { SpaceSwatch } from "@components/space-swatch";
 import { staleContentClassName } from "@lib/stale-content";
@@ -107,9 +110,16 @@ export function InboxList({ space }: InboxListProps) {
             <InboxRow key={task.id} task={task} targetSpaces={targetSpaces} />
           ))}
           {inboxTasks.length === 0 ? (
-            <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-              {query ? `No tasks match “${query}”.` : "Inbox is empty. Nice."}
-            </p>
+            <EmptyState
+              size="lg"
+              icon={query ? SearchIcon : InboxIcon}
+              title={query ? "No matching tasks" : "Inbox is empty"}
+              text={
+                query
+                  ? `No tasks match “${query}”.`
+                  : "Tasks without a Space land here until you sort them."
+              }
+            />
           ) : null}
         </div>
         <TaskBulkBarSpacer />
@@ -240,10 +250,7 @@ function MoveToSpace({ taskKey, targetSpaces, onMove }: MoveToSpaceProps) {
             <LayersIcon size={14} />
           </button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent
-          align="end"
-          className="max-h-80 w-52 overflow-y-auto"
-        >
+        <DropdownMenuContent align="end" className="max-h-80 w-52">
           {targetSpaces.map((target) => (
             <DropdownMenuItem key={target.id} onSelect={() => onMove(target)}>
               <SpaceSwatch color={target.color} />

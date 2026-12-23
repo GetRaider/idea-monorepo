@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 import { GoalStatus, TaskPriority, TaskStatus } from "@repo/api/todex";
 import type { CalendarEvent, DocSummary, Space, Task } from "@repo/api/todex";
 
-import { goalsInWork, nextBlock, planDay, plannedTasks } from "./overview-day";
+import {
+  blocksStartedBetween,
+  goalsInWork,
+  nextBlock,
+  planDay,
+  plannedTasks,
+} from "./overview-day";
 
 describe("planDay", () => {
   it("sums the plan per Space", () => {
@@ -75,6 +81,39 @@ describe("nextBlock", () => {
       })?.title,
     ).toBe("Dinner");
     expect(nextBlock({ ...input, events: [], tasks: [] })).toBeNull();
+  });
+});
+
+describe("blocksStartedBetween", () => {
+  it("finds what started since the last check, once", () => {
+    const input = {
+      spaces: [],
+      timeZone: "UTC",
+      events: [
+        event({ title: "Running", start: "2026-10-08T09:59:00.000Z" }),
+        event({ title: "Standup", start: "2026-10-08T10:00:00.000Z" }),
+        event({
+          title: "Off",
+          start: "2026-10-08T10:00:00.000Z",
+          allDay: true,
+        }),
+      ],
+      tasks: [
+        task({
+          summary: "Call",
+          scheduleSlots: [slot("2026-10-08T10:00:30.000Z")],
+        }),
+      ],
+    };
+    const at = (time: string) => new Date(`2026-10-08T${time}.000Z`);
+    const titles = (from: string, now: string) =>
+      blocksStartedBetween({ ...input, from: at(from), now: at(now) }).map(
+        ({ title }) => title,
+      );
+
+    expect(titles("09:59:10", "10:00:10")).toEqual(["Standup"]);
+    expect(titles("10:00:10", "10:01:10")).toEqual(["Call"]);
+    expect(titles("10:01:10", "10:02:10")).toEqual([]);
   });
 });
 

@@ -12,6 +12,7 @@ export const DENSE_DAY_COUNT = 8;
 export const DEFAULT_FILTERS: CalendarFilters = {
   events: true,
   tasks: true,
+  busy: true,
   taskScope: false,
   hiddenSpaceIds: [],
 };
@@ -206,6 +207,8 @@ function readFilters(text: string | null): CalendarFilters {
     events: readSwitch("events"),
     tasks: readSwitch("tasks"),
     taskScope: readSwitch("taskScope"),
+    // The account keeps this one.
+    busy: DEFAULT_FILTERS.busy,
     hiddenSpaceIds: Array.isArray(stored.hiddenSpaceIds)
       ? stored.hiddenSpaceIds.filter((id) => typeof id === "string")
       : [],
@@ -238,7 +241,7 @@ function isCalendarMode(value: string | null): value is CalendarMode {
   return value === "planned" || value === "actual" || value === "both";
 }
 
-const FILTER_SWITCHES = ["events", "tasks", "taskScope"] as const;
+const FILTER_SWITCHES = ["events", "tasks", "taskScope", "busy"] as const;
 
 type FilterSwitch = (typeof FILTER_SWITCHES)[number];
 
@@ -247,6 +250,8 @@ export interface CalendarFilters {
   tasks: boolean;
   /** Lists an event's tasks inside its block. */
   taskScope: boolean;
+  /** Events that others organize in Google Calendar. */
+  busy: boolean;
   hiddenSpaceIds: string[];
 }
 

@@ -94,10 +94,10 @@ describe("reusableBlock", () => {
 
 describe("newSlotAt", () => {
   it("is an hour long, cut at midnight", () => {
-    expect(newSlotAt(new Date(2030, 0, 7, 9, 15)).end).toEqual(
+    expect(newSlotAt(new Date(2030, 0, 7, 9, 15), 60).end).toEqual(
       new Date(2030, 0, 7, 10, 15),
     );
-    expect(newSlotAt(new Date(2030, 0, 7, 23, 30)).end).toEqual(
+    expect(newSlotAt(new Date(2030, 0, 7, 23, 30), 60).end).toEqual(
       new Date(2030, 0, 8),
     );
   });

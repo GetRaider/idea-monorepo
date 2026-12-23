@@ -1,8 +1,9 @@
 "use client";
 
 import { TaskStatus } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 
+import { Checkbox } from "@components/ui";
 import {
   DraggableTask,
   StatusMenu,

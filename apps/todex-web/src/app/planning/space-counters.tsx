@@ -4,6 +4,9 @@ import { useState } from "react";
 import type { Space } from "@repo/api/todex";
 import { Spinner } from "@repo/ui";
 
+import { Button } from "@components/ui";
+import { CounterIcon } from "@components/icons";
+import { EmptyCard } from "@components/empty-state";
 import { NewButton } from "@components/new-button";
 
 import { docsSectionClassName } from "../knowledge/doc-collection";
@@ -31,7 +34,10 @@ export function SpaceCounters({ space }: { space: Space }) {
             </NewButton>
           }
         />
-        <SpaceCounterList spaceId={space.id} />
+        <SpaceCounterList
+          spaceId={space.id}
+          onCreate={() => setIsCreating(true)}
+        />
         {isCreating ? (
           <CreateCounterDialog
             spaceId={space.id}
@@ -43,7 +49,13 @@ export function SpaceCounters({ space }: { space: Space }) {
   );
 }
 
-function SpaceCounterList({ spaceId }: { spaceId: string }) {
+function SpaceCounterList({
+  spaceId,
+  onCreate,
+}: {
+  spaceId: string;
+  onCreate: () => void;
+}) {
   const { counters, isError } = useSpaceCounters(spaceId);
   const sectionsQuery = useCounterSections();
 
@@ -56,9 +68,13 @@ function SpaceCounterList({ spaceId }: { spaceId: string }) {
         arrangeable={false}
       />
     ) : (
-      <p className="px-2 py-2 text-sm text-muted-foreground">
-        No counters yet.
-      </p>
+      <EmptyCard
+        icon={CounterIcon}
+        title="No counters yet"
+        text="Track how regularly you do something in this Space, or link a counter to its tasks."
+      >
+        <Button onClick={onCreate}>New counter</Button>
+      </EmptyCard>
     );
   }
   if (isError || sectionsQuery.isError) {

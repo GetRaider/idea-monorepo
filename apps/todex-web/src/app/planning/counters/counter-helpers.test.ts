@@ -14,7 +14,7 @@ import {
   groupBySection,
   joinNames,
   linkCandidates,
-  mondayOffset,
+  dateWeekOffset,
   placeCounter,
   scheduleDraft,
   scheduleFromDraft,
@@ -161,9 +161,10 @@ describe("months", () => {
     expect(formatMonth("2025-12", "2026", "en-US")).toBe("December 2025");
   });
 
-  it("starts weeks on Monday", () => {
-    expect(mondayOffset("2026-11-30")).toBe(0);
-    expect(mondayOffset("2026-11-29")).toBe(6);
+  it("counts days from the start of the week", () => {
+    expect(dateWeekOffset("2026-11-30", "monday")).toBe(0);
+    expect(dateWeekOffset("2026-11-29", "monday")).toBe(6);
+    expect(dateWeekOffset("2026-11-29", "sunday")).toBe(0);
   });
 });
 
@@ -180,11 +181,11 @@ describe("averageProgress", () => {
     const full = counter({
       week: [day({ date: "2026-11-27", fill: "filled", completed: 1 })],
     });
-    expect(averageProgress([half])).toBe(50);
-    expect(averageProgress([half, full])).toBe(75);
+    expect(averageProgress([half], "neutral")).toBe(50);
+    expect(averageProgress([half, full], "neutral")).toBe(75);
   });
 
-  it("counts a skipped day as done and a part-done day by its share", () => {
+  it("counts a part-done day by its share and a skipped day as the account asks", () => {
     const mixed = counter({
       week: [
         day({ date: "2026-11-25", skipped: 1 }),
@@ -192,22 +193,27 @@ describe("averageProgress", () => {
         day({ date: "2026-11-27", fill: "partial", completed: 1, capacity: 2 }),
       ],
     });
-    expect(averageProgress([mixed])).toBe(50);
+    expect(averageProgress([mixed], "neutral")).toBe(25);
+    expect(averageProgress([mixed], "failed")).toBe(17);
   });
 
   it("is null while nothing was scheduled", () => {
-    expect(averageProgress([])).toBeNull();
+    expect(averageProgress([], "neutral")).toBeNull();
     expect(
-      averageProgress([counter({ week: [day({ date: "2026-11-28" })] })]),
+      averageProgress(
+        [counter({ week: [day({ date: "2026-11-28" })] })],
+        "neutral",
+      ),
     ).toBeNull();
   });
 });
 
 describe("weeks", () => {
-  it("ends the week on Sunday", () => {
-    expect(endOfWeek("2026-11-27")).toBe("2026-11-29");
-    expect(endOfWeek("2026-11-29")).toBe("2026-11-29");
-    expect(endOfWeek("2026-11-30")).toBe("2026-12-06");
+  it("ends the week the day before it starts", () => {
+    expect(endOfWeek("2026-11-27", "monday")).toBe("2026-11-29");
+    expect(endOfWeek("2026-11-29", "monday")).toBe("2026-11-29");
+    expect(endOfWeek("2026-11-30", "monday")).toBe("2026-12-06");
+    expect(endOfWeek("2026-11-29", "sunday")).toBe("2026-12-05");
   });
 
   it("names a week by its first and last day", () => {

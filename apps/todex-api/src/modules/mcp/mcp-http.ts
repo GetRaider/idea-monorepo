@@ -11,6 +11,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { auth } from "../../auth";
 import { env } from "../../env/env";
 import { DocsService } from "../docs/docs.service";
+import { PreferencesService } from "../preferences/preferences.service";
 import { RelationsService } from "../relations/relations.service";
 import { SpacesService } from "../spaces/spaces.service";
 import { TasksService } from "../tasks/tasks.service";
@@ -58,6 +59,7 @@ export class McpHttp {
     private readonly knowledge: KnowledgeSearch,
     private readonly context: TaskContextService,
     private readonly results: TaskAgentReportsService,
+    private readonly preferences: PreferencesService,
     private readonly knowledgeTools: KnowledgeToolHandler,
   ) {}
 
@@ -120,6 +122,7 @@ export class McpHttp {
               knowledgeTools,
               docs: this.docs,
               relations: this.relations,
+              preferences: this.preferences,
               tasks: this.tasks,
               spaces: this.spaces,
               knowledge: this.knowledge,

@@ -12,7 +12,13 @@ import Link from "next/link";
 import type { Space } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { ChevronIcon, FileTextIcon, FolderIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import {
+  ChevronIcon,
+  FileTextIcon,
+  FolderIcon,
+  KnowledgeIcon,
+} from "@components/icons";
 
 import { SpaceTile } from "../planning/space-tile";
 import { TaskCard } from "../planning/task-section.ui";
@@ -261,9 +267,12 @@ export function KnowledgeTree({
         {rows.length > 0 ? (
           rows.map(renderRow)
         ) : (
-          <p className="px-2.5 py-2 text-[13px] text-muted-foreground">
-            {folderId ? "Nothing in this folder" : "No docs yet"}
-          </p>
+          <EmptyState
+            size="lg"
+            icon={folderId ? FolderIcon : KnowledgeIcon}
+            title={folderId ? "This folder is empty" : "No docs yet"}
+            text="Create a doc or a folder with the buttons above."
+          />
         )}
       </div>
     </TaskCard>

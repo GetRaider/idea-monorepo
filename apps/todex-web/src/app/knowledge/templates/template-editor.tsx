@@ -59,6 +59,7 @@ export function TemplateEditor({ template }: { template: DocTemplate }) {
           <TemplateMenuButton
             template={{ ...draft, name }}
             isOwn
+            isEditorOpen
             onDelete={() => {
               discard();
               router.push(TEMPLATES_PATH);

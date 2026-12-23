@@ -2,16 +2,14 @@
 
 import { useRef, type ReactElement, type RefObject } from "react";
 import { useRouter } from "next/navigation";
+import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
+
 import {
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
-  cn,
-} from "@repo/ui";
-
+} from "@components/ui";
 import { SettingsIcon, TemplateIcon } from "@components/icons";
 
 import { useTemplates, type Template } from "./use-templates";
@@ -29,7 +27,7 @@ export function TemplateMenu({ label, onPick, children }: TemplateMenuProps) {
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
-        className="max-h-[min(480px,var(--radix-dropdown-menu-content-available-height))] w-[300px] overflow-y-auto"
+        className="max-h-[min(480px,var(--radix-dropdown-menu-content-available-height))] w-[300px]"
         onCloseAutoFocus={(event) => {
           const picked = pickedRef.current;
           if (!picked) return;
@@ -91,14 +89,14 @@ export function EditorTemplateButton({
     >
       <button
         type="button"
-        aria-label="Insert template"
         title="Insert template"
         className={cn(
-          "-my-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-white/[0.06] hover:text-foreground data-[state=open]:bg-white/[0.06] data-[state=open]:text-foreground",
+          "inline-flex shrink-0 items-center gap-[5px] text-xs text-muted-foreground hover:text-foreground data-[state=open]:text-foreground",
           className,
         )}
       >
-        <TemplateIcon size={14} />
+        <TemplateIcon size={13} />
+        Template
       </button>
     </TemplateMenu>
   );

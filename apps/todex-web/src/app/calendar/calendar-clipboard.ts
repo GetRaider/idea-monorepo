@@ -20,18 +20,33 @@ export function pasteTargets<T extends { start: Date; end: Date }>(
 export function dateFromSlot(date: string, time: string, fraction: number) {
   const [year = 0, month = 1, day = 1] = date.split("-").map(Number);
   const [hour = 0, minute = 0] = time.split(":").map(Number);
-  return new Date(year, month - 1, day, hour, minute + (fraction >= 0.5 ? 15 : 0));
+  return new Date(
+    year,
+    month - 1,
+    day,
+    hour,
+    minute + (fraction >= 0.5 ? 15 : 0),
+  );
 }
 
 /** The time under a screen point in a time grid, or null off the hour slots. */
 export function dateAtPoint(x: number, y: number) {
   const elements = document.elementsFromPoint(x, y);
-  const column = elements.find((el) => el.matches(".fc-timegrid-col[data-date]"));
-  const lane = elements.find((el) => el.matches(".fc-timegrid-slot-lane[data-time]"));
-  if (!(column instanceof HTMLElement) || !(lane instanceof HTMLElement)) return null;
+  const column = elements.find((el) =>
+    el.matches(".fc-timegrid-col[data-date]"),
+  );
+  const lane = elements.find((el) =>
+    el.matches(".fc-timegrid-slot-lane[data-time]"),
+  );
+  if (!(column instanceof HTMLElement) || !(lane instanceof HTMLElement))
+    return null;
   const rect = lane.getBoundingClientRect();
   const fraction = rect.height > 0 ? (y - rect.top) / rect.height : 0;
-  return dateFromSlot(column.dataset.date ?? "", lane.dataset.time ?? "", fraction);
+  return dateFromSlot(
+    column.dataset.date ?? "",
+    lane.dataset.time ?? "",
+    fraction,
+  );
 }
 
 /**

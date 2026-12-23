@@ -2,13 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
-import { useRouter } from "next/navigation";
-import {
-  keepPreviousData,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   DndContext,
   DragOverlay,
@@ -20,7 +14,6 @@ import {
   type DragStartEvent,
 } from "@dnd-kit/core";
 import {
-  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
@@ -29,11 +22,20 @@ import {
 import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 
-import { toast } from "@lib/toast";
-import { BoardIcon, ChevronIcon, PlayIcon, RowsIcon } from "@components/icons";
+import { EmptyCard } from "@components/empty-state";
+import { Button } from "@components/ui";
+import {
+  KanbanIcon,
+  ChevronIcon,
+  FilterIcon,
+  LayersIcon,
+  PlayIcon,
+  RowsIcon,
+  SearchIcon,
+  SunIcon,
+} from "@components/icons";
 import { NewButton } from "@components/new-button";
 
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@/lib/todex-client";
 
@@ -84,11 +86,11 @@ import {
   type NestedTask,
 } from "./task-helpers";
 import { SpaceHeader } from "./space-header";
+import { SpaceNewMenu } from "./space-new-menu";
 import { useSpaceDialogs } from "./space-dialogs";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
 import { useTaskShortcuts } from "./use-task-shortcuts";
-import { ViewSettingsMenu } from "./view-settings-menu";
 import { PageHeader, pageCanvasClassName } from "@/components/shell";
 import { SegmentedControl } from "@/components/segmented-control";
 
@@ -108,8 +110,6 @@ export function TaskList() {
   } = useTasks();
   const { openCreateSpace } = useSpaceDialogs();
   const updateEpic = useUpdateEpic();
-  const [showEpics, setShowEpics] = useState(true);
-  const [showTasks, setShowTasks] = useState(true);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
   const [areaFilter, setAreaFilter] = useState<string | null>(null);
   const boardDetail = useBoardAxes(
@@ -120,8 +120,15 @@ export function TaskList() {
     spaceSections.find((area) => area.id === areaFilter)?.id ??
     spaceSections.find((area) => area.isDefault)?.id ??
     null;
-  const { viewMode, groupBy, listSort, filters, setViewMode, setFilters } =
-    useBoardPreferences();
+  const {
+    viewMode,
+    groupBy,
+    listSort,
+    filters,
+    showEpics,
+    setViewMode,
+    setFilters,
+  } = useBoardPreferences();
   const surfaceRef = useRef<HTMLElement>(null);
   useTaskShortcuts(surfaceRef);
   const sensors = useSensors(
@@ -165,21 +172,7 @@ export function TaskList() {
       ),
     [filters, listSort, visibleGroups],
   );
-  const router = useRouter();
-  const queryClient = useQueryClient();
   const spaceId = view.kind === "board" ? selectedBoard?.id : undefined;
-  const createEpic = useMutation({
-    mutationFn: () => {
-      if (!spaceId) throw new Error("Choose a space");
-      return todexClient.epics.create(spaceId, { name: "Untitled" });
-    },
-    onSuccess: async (epic) => {
-      await queryClient.invalidateQueries({ queryKey: ["epics", spaceId] });
-      if (!spaceId) return;
-      router.push(tasksUrlHelper.routing.buildEpicUrl(spaceId, epic.id));
-    },
-    onError: () => toast.error("Could not create the epic"),
-  });
   const epicsQuery = useQuery({
     queryKey: ["epics", spaceId],
     queryFn: () => todexClient.epics.list(spaceId ?? ""),
@@ -194,20 +187,13 @@ export function TaskList() {
         epic.sectionId === selectedAreaId &&
         (!filtersActive || roots.some((task) => task.epicId === epic.id)),
     );
-    return columnsWithEpics(
-      roots,
-      sectionEpics,
-      showEpics,
-      showTasks,
-      listSort,
-    );
+    return columnsWithEpics(roots, sectionEpics, showEpics, listSort);
   }, [
     epicsQuery.data,
     filtersActive,
     listSort,
     selectedAreaId,
     showEpics,
-    showTasks,
     sortedGroups,
     spaceId,
   ]);
@@ -394,7 +380,6 @@ export function TaskList() {
           epicColumns={epicColumns}
           spaceName={selectedBoard?.name}
           spaceId={selectedBoard?.id}
-          allowEpicTasks={showTasks}
           spaceNameById={spaceNameById}
           showBoardName={false}
           reorderEnabled={reorderEnabled}
@@ -410,7 +395,6 @@ export function TaskList() {
           groups={sortedGroups}
           epicColumns={epicColumns}
           spaceName={selectedBoard?.name}
-          allowEpicTasks={showTasks}
           listSort={listSort}
           spaceNameById={spaceNameById}
           showBoardName={false}
@@ -429,32 +413,8 @@ export function TaskList() {
     () => [...new Set(tasks.map((task) => task.spaceId))],
     [tasks],
   );
-  const creatingEpic = createEpic.isPending;
-  const viewControls = (
-    <>
-      <ViewModeSwitch viewMode={viewMode} onViewModeChange={setViewMode} />
-      {isBoard || scheduledCounters.counters.length > 0 ? (
-        <ViewSettingsMenu
-          spaceId={isBoard ? selectedBoard?.id : null}
-          showEpics={spaceId ? showEpics : undefined}
-          showTasks={spaceId ? showTasks : undefined}
-          onShowEpicsChange={setShowEpics}
-          onShowTasksChange={setShowTasks}
-          scheduleCounters={
-            scheduledCounters.enabled
-              ? scheduledCounters.counters.map((counter) => ({
-                  id: counter.id,
-                  name: counter.name,
-                  visible: !hiddenCounterIds.has(counter.id),
-                }))
-              : undefined
-          }
-          onToggleScheduleCounter={toggleCounterVisible}
-          onCreateEpic={space ? () => createEpic.mutate() : undefined}
-          creatingEpic={creatingEpic}
-        />
-      ) : null}
-    </>
+  const viewSwitch = (
+    <ViewModeSwitch viewMode={viewMode} onViewModeChange={setViewMode} />
   );
 
   return (
@@ -474,14 +434,17 @@ export function TaskList() {
               space={space}
               actions={
                 <>
-                  {viewControls}
-                  <NewButton onClick={focusQuickAdd} disabled={!createBoardId}>
-                    New task
-                  </NewButton>
+                  {viewSwitch}
+                  <SpaceNewMenu
+                    spaceId={space.id}
+                    sectionId={selectedAreaId}
+                    onSectionCreated={setAreaFilter}
+                  />
                 </>
               }
             >
               <TaskToolbar
+                spaceId={space.id}
                 sections={
                   <BoardAxes
                     spaceId={space.id}
@@ -497,7 +460,7 @@ export function TaskList() {
               title={title}
               actions={
                 <>
-                  {viewControls}
+                  {viewSwitch}
                   <NewButton
                     onClick={() => {
                       const nextSpaceId = scheduleSections[0]?.board.id;
@@ -512,37 +475,54 @@ export function TaskList() {
                 </>
               }
             >
-              <TaskToolbar showSchedule={isBoard} />
+              <TaskToolbar
+                showSchedule={isBoard}
+                counters={
+                  scheduledCounters.enabled
+                    ? scheduledCounters.counters.map((counter) => ({
+                        id: counter.id,
+                        name: counter.name,
+                        visible: !hiddenCounterIds.has(counter.id),
+                      }))
+                    : []
+                }
+                onToggleCounter={toggleCounterVisible}
+              />
             </PageHeader>
           )}
           {view.kind === "schedule" && boards.length === 0 ? (
-            <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
-              <span>Create a space to schedule tasks.</span>
-              <Button size="sm" onClick={() => openCreateSpace()}>
-                Create space
-              </Button>
-            </div>
-          ) : null}
-          {filtersActive && !hasVisibleTasks && !showEmptySchedule ? (
-            <p className="mb-3 text-sm text-muted-foreground">
-              No tasks match these filters.{" "}
-              <button
-                type="button"
-                className="text-foreground underline underline-offset-2"
+            <EmptyCard
+              icon={LayersIcon}
+              title="No Spaces yet"
+              text="Tasks live in Spaces. Create the first one to plan your day."
+            >
+              <Button onClick={() => openCreateSpace()}>New Space</Button>
+            </EmptyCard>
+          ) : filtersActive && !hasVisibleTasks && !showEmptySchedule ? (
+            <EmptyCard
+              icon={FilterIcon}
+              title="No matching tasks"
+              text="No tasks match these filters."
+            >
+              <Button
+                variant="secondary"
                 onClick={() => setFilters(DEFAULT_TASK_FILTERS)}
               >
                 Clear filters
-              </button>
-            </p>
+              </Button>
+            </EmptyCard>
           ) : search.trim() && !hasVisibleTasks && !showEmptySchedule ? (
-            <p className="mb-3 text-sm text-muted-foreground">
-              No tasks match “{search.trim()}”.
-            </p>
-          ) : null}
-          {showEmptySchedule ? (
-            <p className="px-2 py-8 text-center text-sm text-muted-foreground">
-              Nothing scheduled
-            </p>
+            <EmptyCard
+              icon={SearchIcon}
+              title="No matching tasks"
+              text={`No tasks match “${search.trim()}”.`}
+            />
+          ) : showEmptySchedule ? (
+            <EmptyCard
+              icon={SunIcon}
+              title="Nothing scheduled"
+              text="Give a task this date and it shows up here."
+            />
           ) : (
             <DndContext
               sensors={sensors}
@@ -596,7 +576,6 @@ function ListSections({
   groups,
   epicColumns,
   spaceName,
-  allowEpicTasks = true,
   listSort,
   spaceNameById,
   showBoardName,
@@ -614,7 +593,6 @@ function ListSections({
     { epics: EpicColumn[]; tasks: NestedTask[] }
   > | null;
   spaceName?: string;
-  allowEpicTasks?: boolean;
   listSort: ListSortState;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
@@ -668,7 +646,6 @@ function ListSections({
           nodes={section.nodes}
           epics={section.epics}
           spaceName={spaceName}
-          allowEpicTasks={allowEpicTasks}
           defaultOpen={
             section.status !== TaskStatus.DONE &&
             section.status !== TaskStatus.CANCELLED
@@ -694,7 +671,6 @@ function ListSection({
   nodes,
   epics = [],
   spaceName,
-  allowEpicTasks = true,
   defaultOpen,
   spaceNameById,
   showBoardName,
@@ -711,7 +687,6 @@ function ListSection({
   nodes: NestedTask[];
   epics?: EpicColumn[];
   spaceName?: string;
-  allowEpicTasks?: boolean;
   defaultOpen: boolean;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
@@ -773,12 +748,7 @@ function ListSection({
         {quickAdd}
         <CollapsibleContent>
           {spaceId && spaceName && epics.length > 0 ? (
-            <EpicRows
-              rows={epics}
-              spaceName={spaceName}
-              spaceId={spaceId}
-              allowTasks={allowEpicTasks}
-            />
+            <EpicRows rows={epics} spaceName={spaceName} spaceId={spaceId} />
           ) : null}
           {reorderEnabled ? (
             nodes.length === 0 && epics.length === 0 ? (
@@ -939,7 +909,7 @@ function ViewModeSwitch({
       value={viewMode}
       onChange={onViewModeChange}
       options={[
-        { value: "kanban", label: "Board", icon: <BoardIcon size={14} /> },
+        { value: "kanban", label: "Board", icon: <KanbanIcon size={14} /> },
         { value: "list", label: "List", icon: <RowsIcon size={14} /> },
       ]}
     />

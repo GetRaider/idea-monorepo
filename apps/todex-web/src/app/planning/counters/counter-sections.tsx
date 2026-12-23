@@ -10,18 +10,14 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  SpinnerRing,
-} from "@repo/ui";
+import { DropdownMenu, DropdownMenuTrigger, SpinnerRing } from "@repo/ui";
+import { DEFAULT_USER_PREFERENCES } from "@repo/api/todex";
 import type { Counter, CounterSection } from "@repo/api/todex";
 
+import { Button, DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import { EllipsisIcon, PlusIcon } from "@components/icons";
 
+import { useUserPreferences } from "../../settings/use-calendar-enabled";
 import { CollapsibleCard, TaskTextButton } from "../task-section.ui";
 import {
   DraggableCounterRow,
@@ -63,6 +59,9 @@ export function CounterSections({
   const groups = groupBySection(counters, sections);
   const isIdleVisible = (group: CounterGroup) =>
     group.counters.length > 0 || (arrangeable && group.sectionId !== null);
+  const counterSkip =
+    useUserPreferences().data?.counterSkip ??
+    DEFAULT_USER_PREFERENCES.counterSkip;
   const visible = groups.filter(isIdleVisible);
   // Hidden sections join at the bottom, so starting a drag moves nothing.
   if (drag) visible.push(...groups.filter((group) => !isIdleVisible(group)));
@@ -192,7 +191,7 @@ export function CounterSections({
     >
       <div className="-mb-4">
         {visible.map((group) => {
-          const average = averageProgress(group.counters);
+          const average = averageProgress(group.counters, counterSkip);
           const isOpen = !collapsed.has(group.id);
           return (
             <SectionDropArea

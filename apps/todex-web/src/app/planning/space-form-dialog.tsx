@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,20 +10,19 @@ import {
   SPACE_ICONS,
 } from "@repo/api/todex";
 import type { Space, SpaceIcon } from "@repo/api/todex";
+import { cn, Select, SelectValue, useDialogClose } from "@repo/ui";
+
 import {
   Button,
-  cn,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Select,
+  Field,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  useDialogClose,
-} from "@repo/ui";
-
+  TextField,
+} from "@components/ui";
 import { SpaceColorPicker } from "@components/space-color-picker";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
@@ -71,7 +70,7 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
   const [folder, setFolder] = useState(
     (space ? space.folderId : folderId) ?? NO_FOLDER,
   );
-  const [sections, setSections] = useState("General");
+  const [sections, setSections] = useState("Regular");
   const [dailyText, setDailyText] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const preview = { color, icon, isInbox: false };
@@ -123,20 +122,24 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
           onChange={(event) => setName(event.target.value)}
         />
       </div>
-      <SpaceField label="Icon">
-        <div role="listbox" aria-label="Icon" className="flex flex-wrap gap-1">
+      <Field label="Icon">
+        <div
+          role="listbox"
+          aria-label="Icon"
+          className="grid max-h-[182px] grid-cols-[repeat(auto-fill,34px)] justify-between gap-1 overflow-y-auto rounded-[10px] border border-[#222226] bg-[#0b0b0d] p-1.5"
+        >
           {SPACE_ICONS.map((option) => (
             <button
               key={option}
               type="button"
               role="option"
-              aria-label={ICON_LABEL[option]}
-              title={ICON_LABEL[option]}
+              aria-label={iconLabel(option)}
+              title={iconLabel(option)}
               aria-selected={icon === option}
               className={cn(
-                "flex size-[34px] items-center justify-center rounded-[9px] border border-[#26262b] text-muted-foreground hover:text-foreground",
+                "flex size-[34px] items-center justify-center rounded-[9px] border border-transparent text-[#8d8d93] outline-none hover:bg-white/[0.05] hover:text-foreground focus-visible:border-white/35",
                 icon === option &&
-                  "border-[#e6e6e9] bg-white/5 text-foreground",
+                  "border-[#e6e6e9] bg-white/[0.06] text-foreground",
               )}
               onClick={() => setIcon(option)}
             >
@@ -144,16 +147,16 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
             </button>
           ))}
         </div>
-      </SpaceField>
-      <SpaceField label="Color">
+      </Field>
+      <Field label="Color">
         <SpaceColorPicker value={color} onChange={setColor} />
-      </SpaceField>
-      <SpaceField label="Folder">
+      </Field>
+      <Field label="Folder">
         <Select value={folder} onValueChange={setFolder}>
-          <SelectTrigger aria-label="Folder" className={spaceInputClassName}>
+          <SelectTrigger aria-label="Folder">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent className="z-[5000]">
+          <SelectContent>
             <SelectItem value={NO_FOLDER}>No folder</SelectItem>
             {folders.map((item) => (
               <SelectItem key={item.id} value={item.id}>
@@ -162,32 +165,33 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
             ))}
           </SelectContent>
         </Select>
-      </SpaceField>
+      </Field>
       {space ? null : (
-        <SpaceField label="Planning sections">
-          <input
+        <Field
+          label="Planning sections"
+          note={
+            sectionNames.length > MAX_INITIAL_SECTIONS
+              ? `At most ${MAX_INITIAL_SECTIONS} sections to start with.`
+              : "Comma-separated. You can add more later."
+          }
+        >
+          <TextField
             aria-label="Planning sections"
             placeholder="Engineering, Product, Marketing"
             value={sections}
-            className={spaceInputClassName}
             onChange={(event) => setSections(event.target.value)}
           />
-          <p className="text-[11.5px] text-[#6f6f76]">
-            {sectionNames.length > MAX_INITIAL_SECTIONS
-              ? `At most ${MAX_INITIAL_SECTIONS} sections to start with.`
-              : "Comma-separated. You can add more later."}
-          </p>
-        </SpaceField>
+        </Field>
       )}
       {dailyTime.enabled ? (
-        <SpaceField label="Daily time">
+        <Field label="Daily time">
           {dailyTime.minutes === null ? (
             <p className="text-xs text-muted-foreground">
               Differs per weekday. Change it in <DistributionLink />.
             </p>
           ) : (
             <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-              <input
+              <TextField
                 aria-label="Hours per day"
                 aria-invalid={
                   dailyText !== null && parseDailyHours(dailyText) === null
@@ -195,10 +199,7 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
                 inputMode="decimal"
                 disabled={dailyTime.isPending}
                 value={dailyText ?? formatDuration(dailyTime.minutes)}
-                className={cn(
-                  spaceInputClassName,
-                  "w-16 shrink-0 tabular-nums aria-[invalid=true]:border-destructive",
-                )}
+                className="w-16 shrink-0 tabular-nums"
                 onChange={(event) => setDailyText(event.target.value)}
               />
               <span>
@@ -207,11 +208,11 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
               </span>
             </div>
           )}
-        </SpaceField>
+        </Field>
       ) : null}
-      <DialogActions className="mt-2">
+      <DialogActions>
         <DialogCancelButton />
-        <Button type="submit" loading={isSaving} disabled={!isValid}>
+        <Button type="submit" size="lg" loading={isSaving} disabled={!isValid}>
           {space ? "Save" : "Create Space"}
         </Button>
       </DialogActions>
@@ -219,13 +220,10 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
   );
 }
 
-function SpaceField({ label, children }: SpaceFieldProps) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
-      {children}
-    </div>
-  );
+/** "piggyBank" reads "Piggy bank". */
+function iconLabel(icon: SpaceIcon): string {
+  const words = icon.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
+  return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
 function DistributionLink() {
@@ -278,21 +276,7 @@ function useDailyTime(space: Space | undefined) {
   };
 }
 
-export const spaceInputClassName =
-  "h-[34px] rounded-lg border border-[#26262b] bg-[#0b0b0d] px-2.5 text-[13px] text-foreground shadow-none outline-none placeholder:text-[#5b5b62] focus-visible:border-[#55555b]";
-
 const NO_FOLDER = "none";
-
-const ICON_LABEL: Record<SpaceIcon, string> = {
-  briefcase: "Briefcase",
-  spark: "Spark",
-  heart: "Heart",
-  book: "Book",
-  target: "Target",
-  calendar: "Calendar",
-  knowledge: "Open book",
-  bolt: "Bolt",
-};
 
 interface SpaceFormDialogProps {
   space?: Space;
@@ -304,9 +288,4 @@ interface SpaceFormDialogProps {
 interface SpaceFormProps {
   space: Space | undefined;
   folderId: string | null;
-}
-
-interface SpaceFieldProps {
-  label: string;
-  children: ReactNode;
 }

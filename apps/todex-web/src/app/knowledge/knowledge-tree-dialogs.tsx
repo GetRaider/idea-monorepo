@@ -2,16 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "@repo/ui";
+
 import {
   Button,
   ConfirmDialog,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Input,
-  cn,
-} from "@repo/ui";
-
+  TextField,
+} from "@components/ui";
 import { todexClient } from "@lib/todex-client";
 
 import { useDocs } from "./docs-provider";
@@ -43,8 +43,8 @@ export function RenameDialog({ item, onClose }: TreeItemDialogProps) {
 
   return (
     <Dialog title="Rename" onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <Input
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
+        <TextField
           autoFocus
           aria-label="Name"
           value={name}
@@ -52,7 +52,12 @@ export function RenameDialog({ item, onClose }: TreeItemDialogProps) {
         />
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" loading={pending} disabled={!name.trim()}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={pending}
+            disabled={!name.trim()}
+          >
             Rename
           </Button>
         </DialogActions>

@@ -28,6 +28,7 @@ import { DocDatabasesService } from "../src/modules/doc-databases/doc-databases.
 import { McpAuthService } from "../src/modules/mcp/mcp-auth";
 import { McpHttp } from "../src/modules/mcp/mcp-http";
 import { TaskContextService } from "../src/modules/mcp/task-context.service";
+import { PreferencesService } from "../src/modules/preferences/preferences.service";
 import { RelationsService } from "../src/modules/relations/relations.service";
 import { SpaceFoldersService } from "../src/modules/folders/space-folders.service";
 import { SpacesService } from "../src/modules/spaces/spaces.service";
@@ -100,6 +101,7 @@ describe("MCP server (e2e)", () => {
         embeddings,
       ),
       results,
+      new PreferencesService(database),
       knowledgeTools,
     );
     const app = express();

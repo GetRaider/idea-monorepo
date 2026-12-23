@@ -18,6 +18,8 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import type { CalendarRsvpStatus, Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
+import { EmptyState } from "@components/empty-state";
+import { CalendarIcon, ClockIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { staleContentClassName } from "@lib/stale-content";
 import {
@@ -51,6 +53,7 @@ import {
   nextFreeSlot,
   taskPopoverBlock,
 } from "./calendar-popover";
+import { usePreference } from "../settings/use-preference";
 import { usePlannableShading } from "./calendar-day-bounds";
 import { deviceTimeZone, fullCalendarEventBounds } from "./calendar-datetime";
 import {
@@ -90,6 +93,7 @@ import { CalendarSideSlot } from "./calendar-side-column";
 import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
 import { useCalendarBlocks } from "./use-calendar-blocks";
 import { useCalendarLink } from "./use-calendar-link";
+import type { CalendarMode } from "./calendar-blocks";
 import "./calendar.css";
 
 export function CalendarGrid() {
@@ -185,9 +189,11 @@ export function CalendarGrid() {
       allDayCollapsed,
       preferencesReady,
       rescale,
+      isRangeLoaded,
       showingPrevious,
     },
     actions: {
+      setDayCount,
       setRange,
       setHourHeight,
       setAllDayCollapsed,
@@ -204,6 +210,7 @@ export function CalendarGrid() {
       removeTask,
     },
   } = useCalendar();
+  const { value: eventMinutes } = usePreference("eventMinutes");
   const timeZone = deviceTimeZone();
   const distribution = useQuery({
     queryKey: DISTRIBUTION_QUERY_KEY,
@@ -357,7 +364,7 @@ export function CalendarGrid() {
       new Date(),
       timeZone,
     );
-    const slot = nextFreeSlot(planned, from, NEW_EVENT_MINUTES);
+    const slot = nextFreeSlot(planned, from, eventMinutes);
     scrollToHourBefore(slot.start);
     calendar.select({ ...slot, allDay: false });
   }
@@ -371,7 +378,7 @@ export function CalendarGrid() {
     draftKindRef.current = kind;
     calendarRef.current
       ?.getApi()
-      .select({ ...newSlotAt(anchor), allDay: false });
+      .select({ ...newSlotAt(anchor, eventMinutes), allDay: false });
     draftKindRef.current = "event";
   }
 
@@ -665,6 +672,10 @@ export function CalendarGrid() {
       return;
     }
     const command = event.metaKey || event.ctrlKey;
+    if (!command && !event.altKey && /^[1-7]$/.test(event.key)) {
+      setDayCount(Number(event.key));
+      return;
+    }
     if (!command && event.shiftKey && event.key.toLowerCase() === "n") {
       event.preventDefault();
       if (!blockedByChanges()) selectPrevious();
@@ -1047,6 +1058,12 @@ export function CalendarGrid() {
               />
             </div>
           </div>
+          {blocks.length === 0 &&
+          isRangeLoaded &&
+          !showingPrevious &&
+          !draft ? (
+            <EmptyRange mode={mode} />
+          ) : null}
           {menu ? (
             <PopupExit
               key={menu.id}
@@ -1299,6 +1316,25 @@ async function resizeBlock(
   }
 }
 
+/** Floats over the empty hours; clicks go through to the grid. */
+function EmptyRange({ mode }: { mode: CalendarMode }) {
+  const isTracked = mode === "actual";
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[2] grid place-items-center pl-14">
+      <EmptyState
+        icon={isTracked ? ClockIcon : CalendarIcon}
+        title={isTracked ? "Nothing tracked yet" : "Nothing on these days"}
+        text={
+          isTracked
+            ? "Run a session in Execution and the time you spent shows up here."
+            : "Drag over the hours to add a block, or pull in a task from To schedule."
+        }
+        className="flex-none rounded-2xl border border-[#222226] bg-[#0b0b0d]/90 px-8 py-6"
+      />
+    </div>
+  );
+}
+
 function afterCommit(call: () => void): () => void {
   let cancelled = false;
   queueMicrotask(() => {
@@ -1394,7 +1430,6 @@ function timeScroller(root: HTMLElement | null) {
 const MENU_GAP = 8;
 const DRAFT_MENU_WIDTH = 360;
 const DRAFT_MENU_HEIGHT = 280;
-const NEW_EVENT_MINUTES = 30;
 
 interface OpenPreview extends EventPreview {
   /** Opened from the address, so leaving that address closes it. */

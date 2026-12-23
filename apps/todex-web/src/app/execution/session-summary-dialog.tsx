@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { formatEstimation } from "@repo/api/todex";
-import { Button, cn, Dialog, useDialogClose } from "@repo/ui";
+import { cn, useDialogClose } from "@repo/ui";
 
+import { Button, Dialog } from "@components/ui";
 import { StatusDoneIcon, StatusTodoIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
@@ -168,7 +169,7 @@ function SessionSummary({ finished }: { finished: FinishedSession }) {
       <div className="flex justify-end gap-2">
         <Button
           type="button"
-          variant="outline"
+          variant="secondary"
           disabled={isSaving}
           onClick={requestClose}
         >

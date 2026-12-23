@@ -1,12 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Trash2 } from "lucide-react";
-import { Button } from "@repo/ui";
 import { formatEstimation } from "@repo/api/todex";
 import type { Space, SpaceFolder } from "@repo/api/todex";
 
-import { FolderIcon } from "@components/icons";
+import { Button } from "@components/ui";
+import { FolderIcon, TrashIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import {
@@ -105,7 +104,7 @@ function EditAndDelete({ name, onEdit, onDelete }: EditAndDeleteProps) {
     <>
       <Button
         size="sm"
-        variant="outline"
+        variant="secondary"
         aria-label={`Edit ${name}`}
         onClick={onEdit}
       >
@@ -114,10 +113,10 @@ function EditAndDelete({ name, onEdit, onDelete }: EditAndDeleteProps) {
       <button
         type="button"
         aria-label={`Delete ${name}`}
-        className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-white/5 hover:text-foreground"
+        className="grid size-7 place-items-center rounded-lg text-muted-foreground hover:bg-white/5 hover:text-[#f0a0a0]"
         onClick={onDelete}
       >
-        <Trash2 className="size-[15px]" aria-hidden />
+        <TrashIcon size={14} />
       </button>
     </>
   );

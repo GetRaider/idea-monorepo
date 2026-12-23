@@ -24,7 +24,7 @@ CREATE TYPE "public"."relation_kind" AS ENUM('references', 'related_to', 'depend
 CREATE TYPE "public"."relation_origin" AS ENUM('mention', 'explicit');--> statement-breakpoint
 CREATE TYPE "public"."series_exception_kind" AS ENUM('skipped', 'deleted');--> statement-breakpoint
 CREATE TYPE "public"."sleep_mode" AS ENUM('derived', 'blocks');--> statement-breakpoint
-CREATE TYPE "public"."space_icon" AS ENUM('briefcase', 'spark', 'heart', 'book', 'target', 'calendar', 'knowledge', 'bolt');--> statement-breakpoint
+CREATE TYPE "public"."space_icon" AS ENUM('briefcase', 'building', 'store', 'handshake', 'users', 'megaphone', 'presentation', 'chart', 'wallet', 'coins', 'piggyBank', 'cart', 'rocket', 'code', 'terminal', 'cpu', 'database', 'server', 'bug', 'wrench', 'hammer', 'palette', 'brush', 'camera', 'film', 'music', 'headphones', 'mic', 'gamepad', 'puzzle', 'graduation', 'flask', 'atom', 'microscope', 'lightbulb', 'newspaper', 'languages', 'heart', 'dumbbell', 'bike', 'stethoscope', 'apple', 'utensils', 'coffee', 'baby', 'dog', 'cat', 'leaf', 'tree', 'flower', 'mountain', 'plane', 'car', 'ship', 'compass', 'anchor', 'crown', 'trophy', 'gem', 'gift', 'shield', 'key', 'umbrella');--> statement-breakpoint
 CREATE TYPE "public"."task_complexity" AS ENUM('low', 'medium', 'high');--> statement-breakpoint
 CREATE TYPE "public"."task_priority" AS ENUM('low', 'medium', 'high', 'critical');--> statement-breakpoint
 CREATE TYPE "public"."task_status" AS ENUM('todo', 'in_progress', 'done', 'cancelled');--> statement-breakpoint
@@ -913,7 +913,20 @@ CREATE TABLE "user_preferences" (
 	"sleep_mode" "sleep_mode" DEFAULT 'derived' NOT NULL,
 	"sleep_min_minutes" integer DEFAULT 480 NOT NULL,
 	"time_zone" text DEFAULT 'UTC' NOT NULL,
-	"time_format" text DEFAULT '24h' NOT NULL
+	"time_format" text DEFAULT '24h' NOT NULL,
+	"week_start" text DEFAULT 'monday' NOT NULL,
+	"start_page" text DEFAULT 'overview' NOT NULL,
+	"notify_block_start" boolean DEFAULT false NOT NULL,
+	"notify_counters" boolean DEFAULT false NOT NULL,
+	"show_busy" boolean DEFAULT true NOT NULL,
+	"event_minutes" integer DEFAULT 30 NOT NULL,
+	"event_autoscale" text DEFAULT 'flexible' NOT NULL,
+	"counters_on_overview" boolean DEFAULT true NOT NULL,
+	"counter_skip" text DEFAULT 'neutral' NOT NULL,
+	"agent_mode" text DEFAULT 'execute' NOT NULL,
+	"agent_asks_first" boolean DEFAULT true NOT NULL,
+	"agent_web_search" boolean DEFAULT false NOT NULL,
+	"agent_task_target" text DEFAULT 'named' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "workspace_members" (
@@ -927,10 +940,14 @@ CREATE TABLE "workspace_members" (
 CREATE TABLE "workspaces" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
+	"logo" text,
+	"goal_years" integer[] DEFAULT '{}' NOT NULL,
+	"hidden_templates" text[] DEFAULT '{}' NOT NULL,
 	"doc_seq" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "workspaces_name_length" CHECK (length("workspaces"."name") <= 200)
+	CONSTRAINT "workspaces_name_length" CHECK (length("workspaces"."name") <= 200),
+	CONSTRAINT "workspaces_logo_length" CHECK (length("workspaces"."logo") <= 80000)
 );
 --> statement-breakpoint
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint

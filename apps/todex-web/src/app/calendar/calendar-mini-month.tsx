@@ -5,6 +5,8 @@ import { cn } from "@repo/ui";
 
 import { ChevronIcon } from "@components/icons";
 
+import { useWeekStart } from "@lib/use-week-start";
+import { orderWeek } from "@lib/week";
 import {
   addMonths,
   dayAndMonth,
@@ -117,12 +119,13 @@ export function MonthGrid({
   dots,
   onSelect,
 }: MonthGridProps) {
+  const weekStart = useWeekStart();
   const today = dayKey(new Date());
   const from = new Date(rangeFrom);
   const to = new Date(rangeTo);
   return (
     <div className="grid grid-cols-7 gap-0.5 tabular-nums">
-      {WEEK_LETTERS.map((letter, index) => (
+      {orderWeek(WEEK_LETTERS, weekStart).map((letter, index) => (
         <span
           key={index}
           aria-hidden
@@ -131,7 +134,7 @@ export function MonthGrid({
           {letter}
         </span>
       ))}
-      {monthDays(month).map((day) => {
+      {monthDays(month, weekStart).map((day) => {
         const key = dayKey(day);
         const shown = day >= from && day < to;
         return (

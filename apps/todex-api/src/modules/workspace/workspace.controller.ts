@@ -1,9 +1,24 @@
-import { Controller, Delete, Get, Param, Req, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Delete,
+  ForbiddenException,
+  Get,
+  Param,
+  Patch,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
+import {
+  UpdateWorkspaceBodySchema,
+  type UpdateWorkspaceBody,
+} from "@repo/api/todex";
 
 import {
   WorkspaceGuard,
   type WorkspaceRequest,
 } from "../../guards/workspace.guard";
+import { ZodValidationPipe } from "../../pipes/zod-validation.pipe";
 import { WorkspaceService } from "./workspace.service";
 
 @Controller("workspaces")
@@ -17,6 +32,25 @@ export class WorkspaceController {
       request.userId,
       request.workspaceId,
     );
+  }
+
+  @Patch()
+  async update(
+    @Req() request: WorkspaceRequest,
+    @Body(new ZodValidationPipe(UpdateWorkspaceBodySchema))
+    body: UpdateWorkspaceBody,
+  ) {
+    return this.workspaceService.update(request.workspaceId, body);
+  }
+
+  /** The next request of the owner starts a new, empty workspace. */
+  @Delete()
+  async remove(@Req() request: WorkspaceRequest) {
+    if (request.workspaceRole !== "owner") {
+      throw new ForbiddenException("Only the owner can delete the workspace");
+    }
+    await this.workspaceService.remove(request.workspaceId);
+    return { ok: true };
   }
 
   @Get("members")

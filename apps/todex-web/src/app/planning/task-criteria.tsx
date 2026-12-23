@@ -1,21 +1,41 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { AcceptanceCriterion } from "@repo/api/todex";
 
-import { PlusIcon } from "@components/icons";
+import { PlusSquareIcon } from "@components/icons";
 
 import { CriteriaList } from "./criteria-list";
 import { TaskTextButton } from "./task-section.ui";
 import type { TaskEditor } from "./use-task-editor";
 
-export function TaskCriteria({ editor }: { editor: TaskEditor }) {
+/** `compact` is the Short view: a progress bar and round checks. */
+export function TaskCriteria({
+  editor,
+  compact = false,
+}: {
+  editor: TaskEditor;
+  compact?: boolean;
+}) {
   const { criterionDraft, setCriterionDraft } = editor;
   const { items, commit } = useCriteria(editor);
 
   return (
     <div className="flex flex-col">
+      {compact && items.length > 0 ? (
+        <div className="mb-2 h-[3px] overflow-hidden rounded-sm bg-[#232327]">
+          <div
+            className="h-full w-[var(--criteria-done)] bg-[#8fe0a8]"
+            style={
+              {
+                "--criteria-done": `${(items.filter((item) => item.done).length / items.length) * 100}%`,
+              } as CSSProperties
+            }
+          />
+        </div>
+      ) : null}
       <CriteriaList
+        round={compact}
         className="-mx-2"
         items={items}
         onChange={commit}
@@ -28,7 +48,7 @@ export function TaskCriteria({ editor }: { editor: TaskEditor }) {
           className="mt-1.5 self-start"
           onClick={() => setCriterionDraft("")}
         >
-          <PlusIcon size={12} />
+          <PlusSquareIcon size={14} />
           Add criterion
         </TaskTextButton>
       ) : null}

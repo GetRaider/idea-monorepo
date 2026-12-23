@@ -1,9 +1,10 @@
 "use client";
 
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
-import { Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import { Popover, PopoverTrigger, cn } from "@repo/ui";
 
-import { CalendarIcon, PlusIcon } from "@components/icons";
+import { PopoverContent } from "@components/ui";
+import { CalendarIcon, PlusSquareIcon } from "@components/icons";
 
 import {
   MenuDateField,
@@ -80,7 +81,7 @@ export function TaskQuickAdd({
       )}
     >
       <div className="flex min-h-[22px] min-w-40 flex-1 items-center gap-2 text-[#6f6f76]">
-        <PlusIcon size={13} className="shrink-0" />
+        <PlusSquareIcon size={13} className="shrink-0" />
         <input
           ref={titleRef}
           aria-label={`Quick add task to ${target}`}
@@ -141,7 +142,7 @@ function WhenChip({ when, onSelect, onCloseAutoFocus }: WhenChipProps) {
       <PopoverContent
         align="start"
         aria-label="Schedule or due date"
-        className="w-56 p-1"
+        className="w-56"
         onCloseAutoFocus={onCloseAutoFocus}
       >
         <MenuTitle>Schedule</MenuTitle>

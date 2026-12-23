@@ -172,32 +172,23 @@ export function columnsWithEpics(
   roots: NestedTask[],
   epics: Epic[],
   showEpics: boolean,
-  showTasks: boolean,
   sort: ListSortState = DEFAULT_LIST_SORT,
 ): Record<Task["status"], StatusColumn> {
   const columns = emptyStatusColumns();
-  if (!showEpics && !showTasks) return columns;
-  const epicIds = new Set(epics.map((epic) => epic.id));
-  if (showEpics) {
-    for (const epic of epics) {
-      columns[epic.status].epics.push({
-        epic,
-        tasks: showTasks
-          ? sortNestedTasks(
-              roots
-                .filter((task) => task.epicId === epic.id)
-                .sort(compareTaskOrder),
-              sort,
-            )
-          : [],
-      });
-    }
+  const shownEpics = showEpics ? epics : [];
+  const epicIds = new Set(shownEpics.map((epic) => epic.id));
+  for (const epic of shownEpics) {
+    columns[epic.status].epics.push({
+      epic,
+      tasks: sortNestedTasks(
+        roots.filter((task) => task.epicId === epic.id).sort(compareTaskOrder),
+        sort,
+      ),
+    });
   }
-  if (showTasks) {
-    for (const root of roots) {
-      const nestedUnderEpic =
-        showEpics && root.epicId != null && epicIds.has(root.epicId);
-      if (!nestedUnderEpic) columns[root.status].tasks.push(root);
+  for (const root of roots) {
+    if (root.epicId === null || !epicIds.has(root.epicId)) {
+      columns[root.status].tasks.push(root);
     }
   }
   return columns;

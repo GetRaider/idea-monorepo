@@ -3,15 +3,15 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SpaceFolder } from "@repo/api/todex";
+import { useDialogClose } from "@repo/ui";
+
 import {
   Button,
   Checkbox,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  useDialogClose,
-} from "@repo/ui";
-
+} from "@components/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 

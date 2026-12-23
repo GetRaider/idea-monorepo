@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import type { AcceptanceCriterion } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 
+import { Checkbox } from "@components/ui";
 import { CloseIcon } from "@components/icons";
 
 import { GrowingTextarea } from "./growing-textarea";
@@ -15,6 +16,7 @@ export function CriteriaList({
   draft,
   onDraft,
   emptyLabel,
+  round = false,
   className,
 }: CriteriaListProps) {
   function addDraft() {
@@ -33,6 +35,7 @@ export function CriteriaList({
         <CriterionRow
           key={criterion.id}
           criterion={criterion}
+          round={round}
           onChange={(change) =>
             onChange((current) =>
               current.map((item) =>
@@ -60,7 +63,11 @@ export function CriteriaList({
             addDraft();
           }}
         >
-          <Checkbox disabled aria-hidden className="opacity-50" />
+          <Checkbox
+            disabled
+            aria-hidden
+            className={cn("opacity-50", round && "rounded-full")}
+          />
           <input
             autoFocus
             aria-label="New criterion"
@@ -83,7 +90,12 @@ export function CriteriaList({
   );
 }
 
-function CriterionRow({ criterion, onChange, onRemove }: CriterionRowProps) {
+function CriterionRow({
+  criterion,
+  round,
+  onChange,
+  onRemove,
+}: CriterionRowProps) {
   const [text, setText] = useState(criterion.text);
   useEffect(() => setText(criterion.text), [criterion.text]);
 
@@ -92,7 +104,7 @@ function CriterionRow({ criterion, onChange, onRemove }: CriterionRowProps) {
       <Checkbox
         checked={criterion.done}
         aria-label={`Mark "${criterion.text}" done`}
-        className="mt-0.5"
+        className={cn("mt-0.5", round && "rounded-full")}
         onCheckedChange={(checked) => onChange({ done: checked === true })}
       />
       <GrowingTextarea
@@ -134,11 +146,14 @@ interface CriteriaListProps {
   draft: string | null;
   onDraft: (draft: string | null) => void;
   emptyLabel: string;
+  /** Round checks, as the Short view shows them. */
+  round?: boolean;
   className?: string;
 }
 
 interface CriterionRowProps {
   criterion: AcceptanceCriterion;
+  round: boolean;
   onChange: (change: Partial<AcceptanceCriterion>) => void;
   onRemove: () => void;
 }

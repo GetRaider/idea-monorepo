@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { Hourglass, LockKeyhole, MoveHorizontal } from "lucide-react";
-import { Button, Input } from "@repo/ui";
+import { Input } from "@repo/ui";
 import type { CalendarEvent } from "@repo/api/todex";
 
+import { Button } from "@components/ui";
 import {
   AUTOSCALE_MODE_LABELS,
   describeLock,
@@ -115,7 +116,7 @@ export function CalendarAutoscaleRows({
             <Button
               type="button"
               size="sm"
-              variant="soft"
+              variant="secondary"
               loading={pending}
               onClick={() =>
                 run(() =>

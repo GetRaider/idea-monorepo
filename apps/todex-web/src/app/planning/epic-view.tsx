@@ -5,24 +5,28 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { TaskPriority, TaskStatus } from "@repo/api/todex";
 import type { Epic, Task, UpdateEpicBody } from "@repo/api/todex";
 import {
-  ConfirmDialog,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
   SelectValue,
   cn,
 } from "@repo/ui";
 
+import { EmptyState } from "@components/empty-state";
+import {
+  ConfirmDialog,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@components/ui";
 import {
   CloseIcon,
   DockRightIcon,
   EllipsisIcon,
   ExpandIcon,
+  TaskIcon,
 } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 import type { TaskViewMode } from "@/helpers/panel-layout";
@@ -287,7 +291,11 @@ function OpenedEpicBody({
             </span>
           </div>
           {epicTasks.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No tasks yet.</p>
+            <EmptyState
+              icon={TaskIcon}
+              title="No tasks yet"
+              text="Set this epic on a task and it is counted here."
+            />
           ) : (
             <div className="flex flex-col gap-2">
               {epicTasks.map((task) => (

@@ -3,18 +3,16 @@
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { formatEstimation } from "@repo/api/todex";
+import { cn, DropdownMenu, DropdownMenuTrigger } from "@repo/ui";
+import { usePresence } from "@repo/ui/lib/use-presence";
+
 import {
-  cn,
-  DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from "@repo/ui";
-import { usePresence } from "@repo/ui/lib/use-presence";
-
+} from "@components/ui";
 import { useExecution } from "@/app/execution/execution-provider";
 import {
   formatGoalClock,

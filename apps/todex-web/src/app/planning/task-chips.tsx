@@ -5,7 +5,6 @@ import {
   formatEstimation,
   formatTaskRecurrence,
   parseEstimation,
-  TaskPriority,
   TaskStatus,
 } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
@@ -14,7 +13,7 @@ import { cn } from "@repo/ui";
 import { CalendarIcon, ClockIcon, RepeatIcon } from "@components/icons";
 
 import { useStageName } from "./board-axes";
-import { PriorityMenu } from "./task-board.ui";
+import { PRIORITY_DOT, PriorityMenu } from "./task-board.ui";
 import {
   dueChip,
   formatTaskDay,
@@ -158,10 +157,3 @@ function stopPropagation(event: SyntheticEvent) {
 
 const CHIP =
   "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-[7px] text-[11.5px] tabular-nums";
-
-export const PRIORITY_DOT: Record<Task["priority"], string> = {
-  [TaskPriority.LOW]: "bg-[#0a84ff]",
-  [TaskPriority.MEDIUM]: "bg-[#ffd60a]",
-  [TaskPriority.HIGH]: "bg-[#ff453a]",
-  [TaskPriority.CRITICAL]: "bg-[#bf5af2]",
-};

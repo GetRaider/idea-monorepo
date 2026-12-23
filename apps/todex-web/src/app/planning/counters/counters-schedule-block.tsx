@@ -5,6 +5,8 @@ import Link from "next/link";
 import { addDaysToDate } from "@repo/api/todex";
 import type { Counter } from "@repo/api/todex";
 
+import { useWeekStart } from "@lib/use-week-start";
+
 import { useCountersEnabled } from "../../settings/use-counters-enabled";
 import { CollapsibleCard } from "../task-section.ui";
 import { endOfWeek, groupBySection, localToday } from "./counter-helpers";
@@ -21,7 +23,11 @@ export function useScheduledCounters(schedule: "today" | "tomorrow" | null) {
   const sections = useCounterSections(active);
   const today = localToday();
   const date = schedule === "tomorrow" ? addDaysToDate(today, 1) : today;
-  const list = useCounterList("active", endOfWeek(date), active);
+  const list = useCounterList(
+    "active",
+    endOfWeek(date, useWeekStart()),
+    active,
+  );
   const counters = useMemo(() => {
     if (!active || list.isPlaceholderData || sections.isLoading) return [];
     return groupBySection(list.data ?? [], sections.data ?? [])

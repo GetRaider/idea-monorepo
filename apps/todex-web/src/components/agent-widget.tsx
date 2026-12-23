@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -10,10 +11,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { DEFAULT_USER_PREFERENCES } from "@repo/api/todex";
 import type { TimeFormat } from "@repo/api/todex";
 
 import {
-  Button,
   cn,
   Spinner,
   SpinnerRing,
@@ -23,13 +24,19 @@ import {
 } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 
+import { EmptyState } from "@components/empty-state";
+import { MessageSquareIcon } from "@components/icons";
+import { Button } from "@components/ui";
 import { formatDayAndTime } from "@lib/time-format";
 import { toast } from "@lib/toast";
 import { env } from "@lib/env";
 import { todexClient } from "@lib/todex-client";
 import { useTimeFormat } from "@lib/use-time-format";
 
-import { useAiEnabled } from "../app/settings/use-calendar-enabled";
+import {
+  useAiEnabled,
+  useUserPreferences,
+} from "../app/settings/use-calendar-enabled";
 
 export function AgentWidget() {
   const aiEnabled = useAiEnabled();
@@ -41,6 +48,24 @@ export function AgentWidget() {
   useEffect(() => {
     if (!aiEnabled) setOpen(false);
   }, [aiEnabled]);
+
+  const toggle = useCallback(() => {
+    if (closeRef.current.requestClose) closeRef.current.requestClose();
+    else setOpen(true);
+  }, []);
+
+  useEffect(() => {
+    if (!aiEnabled) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key.toLowerCase() !== "j" || !event.metaKey || event.repeat) {
+        return;
+      }
+      event.preventDefault();
+      toggle();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [aiEnabled, toggle]);
 
   if (!aiEnabled) return null;
 
@@ -73,24 +98,13 @@ export function AgentWidget() {
             type="button"
             aria-label={open ? "Close agent" : "Open agent"}
             aria-expanded={open}
-            onClick={() => {
-              if (closeRef.current.requestClose)
-                closeRef.current.requestClose();
-              else setOpen(true);
-            }}
+            onClick={toggle}
             className="flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-[7px] border border-[#26262b] bg-[linear-gradient(#1f1f23,#17171a)] text-[#8d8d93] shadow-[inset_0_1px_0_rgba(255,255,255,0.043)] transition-colors hover:border-[#34343a] hover:text-[#dedee2]"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- static agent mark */}
-            <img
-              src="/todex-ai-agent.svg"
-              alt=""
-              width={28}
-              height={28}
-              className="size-7 origin-center scale-[2.02] object-cover"
-            />
+            <span aria-hidden className="ai-orb" />
           </button>
         </TooltipTrigger>
-        <TooltipContent side="bottom">AI Agent</TooltipContent>
+        <TooltipContent side="bottom">Todex AI · ⌘J</TooltipContent>
       </Tooltip>
     </>
   );
@@ -182,9 +196,11 @@ function AgentConversationList({
           </p>
         ) : null}
         {conversations.data?.length === 0 ? (
-          <p className="px-2 py-6 text-center text-sm text-muted-foreground">
-            No chats yet. Start one and ask about your tasks.
-          </p>
+          <EmptyState
+            icon={MessageSquareIcon}
+            title="No chats yet"
+            text="Start one and ask about your tasks, docs or calendar."
+          />
         ) : null}
         <ul className="flex flex-col gap-1">
           {conversations.data?.map((conversation) => (
@@ -255,9 +271,10 @@ function AgentThread({
   onNew: () => void;
 }) {
   const queryClient = useQueryClient();
+  const preferences = useUserPreferences().data ?? DEFAULT_USER_PREFERENCES;
   const [draft, setDraft] = useState("");
-  const [mode, setMode] = useState<"execute" | "ask">("execute");
-  const [webResearch, setWebResearch] = useState(false);
+  const [mode, setMode] = useState(preferences.agentMode);
+  const [webResearch, setWebResearch] = useState(preferences.agentWebSearch);
   const [jobId, setJobId] = useState<string | null>(null);
   const lastSeq = useRef(0);
   const [liveText, setLiveText] = useState("");

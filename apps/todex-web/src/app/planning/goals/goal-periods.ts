@@ -1,11 +1,17 @@
 import { goalPeriodName, goalPeriodOf } from "@repo/api/todex";
 import type { DocSummary } from "@repo/api/todex";
 
-/** Goals under the year and quarter they are planned for, earliest first. */
-export function groupGoals(goals: readonly DocSummary[]): GoalGroups {
+/** Goals under the year and quarter they are planned for, earliest first. `goalYears` show even when empty. */
+export function groupGoals(
+  goals: readonly DocSummary[],
+  goalYears: readonly number[] = [],
+): GoalGroups {
   const sorted = goals.toSorted(compareGoals);
   const years = [
-    ...new Set(sorted.flatMap((goal) => (goal.goalYear ? goal.goalYear : []))),
+    ...new Set([
+      ...goalYears,
+      ...sorted.flatMap((goal) => (goal.goalYear ? goal.goalYear : [])),
+    ]),
   ].sort((left, right) => left - right);
   return {
     years: years.map((year) => {
@@ -53,12 +59,20 @@ export function yearChoices(currentYear: number, year: number | null) {
   return years.sort((left, right) => left - right);
 }
 
+/** Years that can be added to the page: last year and the next five, without the shown ones. */
+export function addableYears(currentYear: number, shown: readonly number[]) {
+  return Array.from(
+    { length: 7 },
+    (_, index) => currentYear - 1 + index,
+  ).filter((year) => !shown.includes(year));
+}
+
 function averageProgress(goals: readonly DocSummary[]): number {
   const total = goals.reduce(
     (sum, goal) => sum + (goal.progressPercent ?? 0),
     0,
   );
-  return Math.round(total / goals.length);
+  return goals.length === 0 ? 0 : Math.round(total / goals.length);
 }
 
 function compareGoals(left: DocSummary, right: DocSummary): number {

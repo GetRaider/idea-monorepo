@@ -87,13 +87,21 @@ describe("event task scope", () => {
         task({
           id: "scoped",
           scheduleSlots: [
-            slot("scoped-slot", "2026-10-07T10:00:00.000Z", "2026-10-07T11:00:00.000Z"),
+            slot(
+              "scoped-slot",
+              "2026-10-07T10:00:00.000Z",
+              "2026-10-07T11:00:00.000Z",
+            ),
           ],
         }),
         task({
           id: "loose",
           scheduleSlots: [
-            slot("loose-slot", "2026-10-07T12:00:00.000Z", "2026-10-07T13:00:00.000Z"),
+            slot(
+              "loose-slot",
+              "2026-10-07T12:00:00.000Z",
+              "2026-10-07T13:00:00.000Z",
+            ),
           ],
         }),
       ],
@@ -104,9 +112,9 @@ describe("event task scope", () => {
       rangeEnd,
       "UTC",
     );
-    expect(blocks.flatMap((block) => (block.taskId ? [block.taskId] : []))).toEqual([
-      "loose",
-    ]);
+    expect(
+      blocks.flatMap((block) => (block.taskId ? [block.taskId] : [])),
+    ).toEqual(["loose"]);
   });
 });
 
@@ -120,7 +128,12 @@ describe("all-day row", () => {
 
   it("adds due tasks to the all-day row", () => {
     const blocks = dueTaskBlocks(
-      [dueOn("before", 6), dueOn("today", 7), dueOn("last", 9), dueOn("after", 10)],
+      [
+        dueOn("before", 6),
+        dueOn("today", 7),
+        dueOn("last", 9),
+        dueOn("after", 10),
+      ],
       [],
       rangeStart,
       rangeEnd,
@@ -177,7 +190,11 @@ describe("all-day row", () => {
       end: new Date(2026, 9, 9),
     });
     const due = dueTaskBlocks([dueOn("today", 7)], [], rangeStart, rangeEnd);
-    const collapsed = collapseAllDay([timed, trip, ...due], rangeStart, rangeEnd);
+    const collapsed = collapseAllDay(
+      [timed, trip, ...due],
+      rangeStart,
+      rangeEnd,
+    );
     expect(
       collapsed.map((item) => [item.kind, item.title, item.start.getDate()]),
     ).toEqual([
@@ -216,8 +233,20 @@ describe("bufferBlocks", () => {
         block.readOnly,
       ]),
     ).toEqual([
-      ["buffer:gym:before", "buffer", "2026-12-03T16:30:00.000Z", "2026-12-03T17:00:00.000Z", true],
-      ["buffer:gym:after", "buffer", "2026-12-03T18:00:00.000Z", "2026-12-03T18:15:00.000Z", true],
+      [
+        "buffer:gym:before",
+        "buffer",
+        "2026-12-03T16:30:00.000Z",
+        "2026-12-03T17:00:00.000Z",
+        true,
+      ],
+      [
+        "buffer:gym:after",
+        "buffer",
+        "2026-12-03T18:00:00.000Z",
+        "2026-12-03T18:15:00.000Z",
+        true,
+      ],
     ]);
   });
 });
@@ -488,13 +517,18 @@ describe("block hover text", () => {
   it("explains a forced lock and skips anything but events", () => {
     expect(
       blockHint(
-        block({ spaceId: null, autoscale: { mode: "locked", reason: "no_space" } }),
+        block({
+          spaceId: null,
+          autoscale: { mode: "locked", reason: "no_space" },
+        }),
         spaces,
         allocations,
         "UTC",
       ),
     ).toBe("No Space · Locked");
-    expect(blockHint(block({ kind: "task" }), spaces, allocations, "UTC")).toBeNull();
+    expect(
+      blockHint(block({ kind: "task" }), spaces, allocations, "UTC"),
+    ).toBeNull();
   });
 });
 
@@ -543,8 +577,12 @@ describe("server and grid expansion", () => {
       end: item.end.toISOString(),
     });
 
-    const grid = eventBlocks(events, [], rangeStart, rangeEnd, "UTC").map(shape);
-    const server = expandEventOccurrences(events, rangeStart, rangeEnd).map(shape);
+    const grid = eventBlocks(events, [], rangeStart, rangeEnd, "UTC").map(
+      shape,
+    );
+    const server = expandEventOccurrences(events, rangeStart, rangeEnd).map(
+      shape,
+    );
 
     expect(grid).toHaveLength(4);
     expect(server).toEqual(grid);

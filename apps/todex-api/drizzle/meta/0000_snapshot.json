@@ -8859,6 +8859,97 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'24h'"
+        },
+        "week_start": {
+          "name": "week_start",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'monday'"
+        },
+        "start_page": {
+          "name": "start_page",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'overview'"
+        },
+        "notify_block_start": {
+          "name": "notify_block_start",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "notify_counters": {
+          "name": "notify_counters",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "show_busy": {
+          "name": "show_busy",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "event_minutes": {
+          "name": "event_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 30
+        },
+        "event_autoscale": {
+          "name": "event_autoscale",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'flexible'"
+        },
+        "counters_on_overview": {
+          "name": "counters_on_overview",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "counter_skip": {
+          "name": "counter_skip",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'neutral'"
+        },
+        "agent_mode": {
+          "name": "agent_mode",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'execute'"
+        },
+        "agent_asks_first": {
+          "name": "agent_asks_first",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "agent_web_search": {
+          "name": "agent_web_search",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "agent_task_target": {
+          "name": "agent_task_target",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'named'"
         }
       },
       "indexes": {},
@@ -9008,6 +9099,26 @@
           "primaryKey": false,
           "notNull": true
         },
+        "logo": {
+          "name": "logo",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "goal_years": {
+          "name": "goal_years",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
+        "hidden_templates": {
+          "name": "hidden_templates",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'"
+        },
         "doc_seq": {
           "name": "doc_seq",
           "type": "integer",
@@ -9039,6 +9150,10 @@
         "workspaces_name_length": {
           "name": "workspaces_name_length",
           "value": "length(\"workspaces\".\"name\") <= 200"
+        },
+        "workspaces_logo_length": {
+          "name": "workspaces_logo_length",
+          "value": "length(\"workspaces\".\"logo\") <= 80000"
         }
       },
       "isRLSEnabled": false
@@ -9273,13 +9388,68 @@
       "schema": "public",
       "values": [
         "briefcase",
-        "spark",
+        "building",
+        "store",
+        "handshake",
+        "users",
+        "megaphone",
+        "presentation",
+        "chart",
+        "wallet",
+        "coins",
+        "piggyBank",
+        "cart",
+        "rocket",
+        "code",
+        "terminal",
+        "cpu",
+        "database",
+        "server",
+        "bug",
+        "wrench",
+        "hammer",
+        "palette",
+        "brush",
+        "camera",
+        "film",
+        "music",
+        "headphones",
+        "mic",
+        "gamepad",
+        "puzzle",
+        "graduation",
+        "flask",
+        "atom",
+        "microscope",
+        "lightbulb",
+        "newspaper",
+        "languages",
         "heart",
-        "book",
-        "target",
-        "calendar",
-        "knowledge",
-        "bolt"
+        "dumbbell",
+        "bike",
+        "stethoscope",
+        "apple",
+        "utensils",
+        "coffee",
+        "baby",
+        "dog",
+        "cat",
+        "leaf",
+        "tree",
+        "flower",
+        "mountain",
+        "plane",
+        "car",
+        "ship",
+        "compass",
+        "anchor",
+        "crown",
+        "trophy",
+        "gem",
+        "gift",
+        "shield",
+        "key",
+        "umbrella"
       ]
     },
     "public.task_complexity": {

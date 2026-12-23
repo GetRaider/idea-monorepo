@@ -1,12 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { BUILT_IN_TEMPLATES } from "@repo/api/todex";
 import type { Space } from "@repo/api/todex";
 
 import { PageHeader } from "@/components/shell";
+import { EmptyState } from "@components/empty-state";
 import { PlusIcon, TemplateIcon } from "@components/icons";
+import { Button } from "@components/ui";
 
 import { MetaDot } from "../../planning/goals/goal.ui";
 import {
@@ -15,31 +16,35 @@ import {
   TaskTextButton,
 } from "../../planning/task-section.ui";
 import { docsSectionClassName } from "../doc-collection";
+import { KnowledgeActions } from "../docs-header";
 import { useDocs } from "../docs-provider";
 import { KnowledgeTabs } from "../knowledge-tabs";
+import { NewTemplateDialog } from "./new-template-dialog";
 import {
   TemplateMenuButton,
   UseTemplateButton,
   templateHref,
 } from "./template-actions";
 import {
-  useCreateTemplate,
+  useBuiltInTemplates,
   useOwnTemplates,
   type Template,
 } from "./use-templates";
 
 export default function TemplatesPage() {
-  const router = useRouter();
   const {
     state: { spaces },
   } = useDocs();
   const ownQuery = useOwnTemplates();
-  const create = useCreateTemplate();
+  const { builtInTemplates, hiddenCount, isSaving, restoreAll } =
+    useBuiltInTemplates();
+  const [isCreating, setIsCreating] = useState(false);
   const ownTemplates = ownQuery.data ?? [];
+  const count = builtInTemplates.length + ownTemplates.length;
 
   return (
     <section className={docsSectionClassName()}>
-      <PageHeader title="Knowledge">
+      <PageHeader title="Knowledge" actions={<KnowledgeActions hideView />}>
         <KnowledgeTabs />
       </PageHeader>
       <TaskCard
@@ -47,29 +52,24 @@ export default function TemplatesPage() {
         header={
           <>
             <span className="ml-2 text-[13px] tabular-nums text-[#6f6f76]">
-              {BUILT_IN_TEMPLATES.length + ownTemplates.length}
+              {count}
             </span>
-            <TaskTextButton
-              className="ml-auto"
-              disabled={create.isPending}
-              onClick={() =>
-                create.mutate(
-                  { name: "Untitled" },
-                  {
-                    onSuccess: (template) =>
-                      router.push(templateHref(template.id)),
-                  },
-                )
-              }
-            >
-              <PlusIcon size={12} />
-              New template
-            </TaskTextButton>
+            <span className="ml-auto flex items-center gap-4">
+              {hiddenCount > 0 ? (
+                <TaskTextButton disabled={isSaving} onClick={restoreAll}>
+                  Restore built-in
+                </TaskTextButton>
+              ) : null}
+              <TaskTextButton onClick={() => setIsCreating(true)}>
+                <PlusIcon size={12} />
+                New template
+              </TaskTextButton>
+            </span>
           </>
         }
       >
         <ul className="divide-y divide-[#222226]">
-          {BUILT_IN_TEMPLATES.map((template) => (
+          {builtInTemplates.map((template) => (
             <TemplateRow key={template.id} template={template} />
           ))}
           {ownTemplates.map((template) => (
@@ -83,8 +83,19 @@ export default function TemplatesPage() {
         </ul>
         {ownQuery.isError ? (
           <TaskLineNote>Your own templates are unavailable</TaskLineNote>
+        ) : count === 0 && ownQuery.data ? (
+          <EmptyState
+            icon={TemplateIcon}
+            title="No templates"
+            text="A template is a doc structure you reuse: a brief, a review, meeting notes."
+          >
+            <Button onClick={() => setIsCreating(true)}>New template</Button>
+          </EmptyState>
         ) : null}
       </TaskCard>
+      {isCreating ? (
+        <NewTemplateDialog onClose={() => setIsCreating(false)} />
+      ) : null}
     </section>
   );
 }

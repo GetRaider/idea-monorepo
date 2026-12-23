@@ -2,8 +2,9 @@
 
 import { formatEstimation, sumIntervalSeconds } from "@repo/api/todex";
 import type { ExecutionSession } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 
+import { Checkbox } from "@components/ui";
 import { PlusIcon } from "@components/icons";
 
 import { TaskCard } from "../planning/task-section.ui";

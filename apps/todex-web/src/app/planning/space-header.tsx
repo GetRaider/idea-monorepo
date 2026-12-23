@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { formatEstimation, type Space } from "@repo/api/todex";
 
-import { ClockIcon, FolderIcon } from "@components/icons";
+import { EstimateIcon, FolderIcon } from "@components/icons";
 import {
   SPACE_TAB_LABELS,
   SectionTabs,
@@ -55,7 +55,7 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
           {openCount != null ? <SpacePill>{openCount} open</SpacePill> : null}
           {areTasksReady && allocatedMinutes > 0 ? (
             <SpacePill title="Planned / allocated time today">
-              <ClockIcon size={12} />
+              <EstimateIcon size={12} />
               {formatEstimation(plannedMinutesToday(tasks, space.id, now)) ||
                 "0m"}{" "}
               / {formatEstimation(allocatedMinutes)} today

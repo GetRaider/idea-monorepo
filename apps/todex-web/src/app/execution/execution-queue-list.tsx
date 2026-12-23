@@ -13,8 +13,9 @@ import {
 } from "@dnd-kit/core";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { ExecutionQueueItem } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 
+import { Checkbox } from "@components/ui";
 import { CloseIcon } from "@components/icons";
 
 import { ExecutionSpaceTile } from "./execution.ui";

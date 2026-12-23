@@ -10,7 +10,7 @@ import {
   type ProseNode,
 } from "./prose.ts";
 
-/** Templates every workspace has. They are code: nobody can edit or delete them. */
+/** Templates every workspace starts with. They are code: an edited one is the workspace's own copy, and the original is hidden. */
 export const BUILT_IN_TEMPLATES: BuiltInTemplate[] = [
   {
     id: "case-study",

@@ -5,22 +5,24 @@ import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   ContextMenu,
+  ContextMenuSub,
+  ContextMenuTrigger,
+  DropdownMenu,
+  DropdownMenuTrigger,
+} from "@repo/ui";
+import type { Space, SpaceFolder } from "@repo/api/todex";
+
+import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuRadioGroup,
   ContextMenuRadioItem,
   ContextMenuSeparator,
-  ContextMenuSub,
   ContextMenuSubContent,
   ContextMenuSubTrigger,
-  ContextMenuTrigger,
-  DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@repo/ui";
-import type { Space, SpaceFolder } from "@repo/api/todex";
-
+} from "@components/ui";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { useSpaceDialogs } from "@/app/planning/space-dialogs";
 import { SpaceGlyph } from "@/app/planning/space-tile";
@@ -34,7 +36,7 @@ import { useAfterMenuClose } from "@lib/use-after-menu-close";
 import { useExecution } from "@/app/execution/execution-provider";
 import { isFinishedTask } from "@/app/execution/execution-time";
 
-import { FolderIcon, InboxIcon, PlusIcon, SparkleIcon } from "../icons";
+import { FolderIcon, InboxIcon, SparkleIcon } from "../icons";
 import { SpacesSidebarList } from "../spaces-sidebar";
 import { AccountMenu } from "./account-menu";
 import {
@@ -155,21 +157,23 @@ function SpacesSection({
               type="button"
               title="New Space or folder"
               aria-label="New Space or folder"
-              className="flex size-6 items-center justify-center rounded-md hover:bg-white/[0.05] hover:text-white group-data-[collapsed]/sidebar:h-7 group-data-[collapsed]/sidebar:w-8"
+              className="flex size-6 items-center justify-center rounded-md text-base font-medium leading-none outline-none hover:text-[#ececee] focus-visible:ring-2 focus-visible:ring-white/30 data-[state=open]:text-[#ececee] group-data-[collapsed]/sidebar:h-7 group-data-[collapsed]/sidebar:w-8"
             >
-              <PlusIcon size={14} />
+              +
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="start"
+            title="Create"
+            className="w-[220px]"
             onCloseAutoFocus={onCloseAutoFocus}
           >
             <DropdownMenuItem onSelect={afterClose(() => openCreateSpace())}>
-              <SparkleIcon size={14} />
+              <SparkleIcon size={15} />
               New Space
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={afterClose(openCreateFolder)}>
-              <FolderIcon size={14} />
+              <FolderIcon size={15} />
               New folder
             </DropdownMenuItem>
           </DropdownMenuContent>
@@ -319,7 +323,7 @@ function SpaceMenu({ space }: { space: Space }) {
           </ContextMenuSub>
           <ContextMenuSeparator />
           <ContextMenuItem
-            className="text-destructive"
+            danger
             onSelect={afterClose(() => actions.openDeleteSpace(space))}
           >
             Delete Space…
@@ -347,7 +351,7 @@ function FolderMenu({ folder }: { folder: SpaceFolder }) {
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem
-        className="text-destructive"
+        danger
         onSelect={afterClose(() => actions.openDeleteFolder(folder))}
       >
         Delete folder…

@@ -3,17 +3,8 @@
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
 import {
   Calendar,
-  Checkbox,
   ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuRadioGroup,
-  ContextMenuRadioItem,
-  ContextMenuSeparator,
   ContextMenuSub,
-  ContextMenuSubContent,
-  ContextMenuSubTrigger,
   ContextMenuTrigger,
   cn,
 } from "@repo/ui";
@@ -29,6 +20,17 @@ import type {
   UpdateTaskBody,
 } from "@repo/api/todex";
 
+import {
+  Checkbox,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
+  ContextMenuSeparator,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
+} from "@components/ui";
 import {
   CalendarIcon,
   ClockIcon,
@@ -347,7 +349,8 @@ function TaskContextMenuItems({
             Repeat
           </ContextMenuSubTrigger>
           <ContextMenuSubContent
-            className="w-80 p-3"
+            className="w-80"
+            bodyClassName="p-3"
             onInteractOutside={keepNestedPopup}
             onPointerDownOutside={keepNestedPopup}
             onKeyDown={(event) => event.stopPropagation()}
@@ -415,7 +418,8 @@ function TaskContextMenuItems({
             Acceptance criteria
           </ContextMenuSubTrigger>
           <ContextMenuSubContent
-            className="w-72 p-2"
+            className="w-72"
+            bodyClassName="p-2"
             onKeyDown={(event) => event.stopPropagation()}
           >
             {single ? (
@@ -440,7 +444,8 @@ function TaskContextMenuItems({
             Add subtask
           </ContextMenuSubTrigger>
           <ContextMenuSubContent
-            className="w-64 p-2"
+            className="w-64"
+            bodyClassName="p-2"
             onKeyDown={(event) => event.stopPropagation()}
           >
             {single ? (
@@ -535,7 +540,7 @@ function RadioSubmenu({
         {icon}
         {label}
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="max-h-72 w-56 overflow-y-auto">
+      <ContextMenuSubContent className="max-h-72 w-56">
         <ContextMenuRadioGroup value={value ?? ""}>
           {children}
         </ContextMenuRadioGroup>
@@ -564,7 +569,7 @@ function DateSubmenu({
         {icon}
         {label}
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="w-auto p-0">
+      <ContextMenuSubContent className="w-auto" bodyClassName="p-0">
         <Calendar
           mode="single"
           selected={selected}
@@ -854,7 +859,7 @@ function ScheduleSubmenu({
         <CalendarIcon size={16} />
         Schedule
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="w-auto p-0">
+      <ContextMenuSubContent className="w-auto" bodyClassName="p-0">
         <Calendar
           mode="single"
           selected={dateFromInput(date)}

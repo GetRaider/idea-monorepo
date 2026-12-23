@@ -2,9 +2,10 @@
 
 import { useEffect, useState, type Ref } from "react";
 import { Hourglass, MoveHorizontal } from "lucide-react";
-import { Button } from "@repo/ui";
+
 import type { Space } from "@repo/api/todex";
 
+import { Button } from "@components/ui";
 import { deviceTimeZone } from "./calendar-datetime";
 import {
   EventFieldRows,
@@ -23,6 +24,7 @@ import {
 } from "./calendar-panel-ui";
 import { useCalendar, type CalendarTaskCreate } from "./calendar-provider";
 import { TaskScopeSection } from "./calendar-task-scope";
+import { useNewEventAutoscale } from "./use-new-event-autoscale";
 
 /** New task or event on a selected slot; same frame as the existing-event card. */
 export function CalendarDraft({
@@ -37,8 +39,10 @@ export function CalendarDraft({
   const {
     state: { boards, tasks },
   } = useCalendar();
+  const newEventAutoscale = useNewEventAutoscale();
   const [initial] = useState<EventFields>(() => ({
     ...EMPTY_FIELDS,
+    ...newEventAutoscale,
     ...draftRange(draft),
   }));
   const [initialTaskSpaceId] = useState(() => defaultTaskSpace(boards));
@@ -124,7 +128,7 @@ export function CalendarDraft({
         <Button
           type="submit"
           size="sm"
-          variant="solid"
+          variant="primary"
           loading={pending}
           disabled={!canCreate}
         >

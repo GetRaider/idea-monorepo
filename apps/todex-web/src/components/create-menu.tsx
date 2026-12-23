@@ -20,10 +20,7 @@ import {
 } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 import {
-  Button,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
   DropdownMenuTrigger,
   Input,
   Tooltip,
@@ -31,8 +28,8 @@ import {
   TooltipTrigger,
   cn,
 } from "@repo/ui";
-import { usePresence } from "@repo/ui/lib/use-presence";
 
+import { Button, DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import { toast } from "@lib/toast";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
@@ -42,6 +39,8 @@ import {
   fromInputValue,
   toInputValue,
 } from "../app/calendar/calendar-datetime";
+import { useNewEventAutoscale } from "../app/calendar/use-new-event-autoscale";
+import { SpaceTile } from "../app/planning/space-tile";
 import { PriorityGlyph, StatusGlyph } from "../app/planning/task-board.ui";
 import { DatePicker, EstimatePicker } from "../app/planning/task-pickers";
 import {
@@ -50,6 +49,7 @@ import {
   STATUS_ORDER,
 } from "../app/planning/task-helpers";
 
+import { usePreference } from "../app/settings/use-preference";
 import { createTaskBody } from "./create-task-body";
 import {
   CalendarIcon,
@@ -57,14 +57,14 @@ import {
   LayersIcon,
   GoalIcon,
   KnowledgeIcon,
-  PlusIcon,
+  AddIcon,
   TasksIcon,
 } from "./icons";
-import { SpaceSwatch } from "./space-swatch";
+import { Palette, PaletteHint, type PaletteCloseHandle } from "./palette";
 
 export function CreateMenuProvider({ children }: { children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const closeRef = useRef<CloseHandle>({ requestClose: null });
+  const [preset, setPreset] = useState<CreatePreset | null>(null);
+  const closeRef = useRef<PaletteCloseHandle>({ requestClose: null });
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
@@ -75,22 +75,27 @@ export function CreateMenuProvider({ children }: { children: ReactNode }) {
         closeRef.current.requestClose();
         return;
       }
-      setOpen(true);
+      setPreset({});
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
   return (
-    <CreateMenuContext.Provider value={() => setOpen(true)}>
+    <CreateMenuContext.Provider value={setPreset}>
       {children}
-      {open ? (
-        <CreatePalette closeRef={closeRef} onClose={() => setOpen(false)} />
+      {preset ? (
+        <CreatePalette
+          preset={preset}
+          closeRef={closeRef}
+          onClose={() => setPreset(null)}
+        />
       ) : null}
     </CreateMenuContext.Provider>
   );
 }
 
+/** Opens the popup, on a type and in a Space when they are given. */
 export function useOpenCreateMenu() {
   const openMenu = use(CreateMenuContext);
   if (!openMenu) {
@@ -108,10 +113,10 @@ export function CreateMenu() {
         <button
           type="button"
           aria-label="Create"
-          onClick={openMenu}
-          className="primary-noise ml-1.5 flex size-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[#e9e9ea] text-[#0b0b0c] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.55),inset_0_-1px_0_rgba(0,0,0,0.08)] transition-colors hover:bg-[#f3f3f4]"
+          onClick={() => openMenu({})}
+          className="primary-noise ml-1.5 flex size-[30px] shrink-0 items-center justify-center rounded-[10px]"
         >
-          <PlusIcon size={20} />
+          <AddIcon size={16} strokeWidth="2" />
         </button>
       </TooltipTrigger>
       <TooltipContent side="bottom" className="flex items-center gap-1.5">
@@ -125,16 +130,18 @@ export function CreateMenu() {
 }
 
 function CreatePalette({
+  preset,
   closeRef,
   onClose,
 }: {
-  closeRef: MutableRefObject<CloseHandle>;
+  preset: CreatePreset;
+  closeRef: MutableRefObject<PaletteCloseHandle>;
   onClose: () => void;
 }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const nameRef = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState<CreateKind>("task");
+  const [kind, setKind] = useState<CreateKind>(preset.kind ?? "task");
   const [name, setName] = useState("");
   const [estimationText, setEstimationText] = useState("");
   const [estimationError, setEstimationError] = useState<string | null>(null);
@@ -143,11 +150,13 @@ function CreatePalette({
     TaskPriority.MEDIUM,
   );
   const [scheduleDate, setScheduleDate] = useState("");
-  const [spaceId, setBoardId] = useState("");
-  const [sectionId, setAreaId] = useState("");
+  const [spaceId, setBoardId] = useState(preset.spaceId ?? "");
+  const [sectionId, setAreaId] = useState(preset.sectionId ?? "");
   const [epicId, setEpicId] = useState("");
-  const [eventStart, setEventStart] = useState(defaultEventRange().start);
-  const [eventEnd, setEventEnd] = useState(defaultEventRange().end);
+  const { value: eventMinutes } = usePreference("eventMinutes");
+  const [defaultRange] = useState(() => defaultEventRange(eventMinutes));
+  const [eventStart, setEventStart] = useState(defaultRange.start);
+  const [eventEnd, setEventEnd] = useState(defaultRange.end);
   const boardsQuery = useQuery({
     queryKey: ["boards"],
     queryFn: () => todexClient.spaces.list(),
@@ -169,7 +178,6 @@ function CreatePalette({
   });
   const epics = epicsQuery.data ?? [];
   const selectedArea = areas.find((area) => area.id === sectionId) ?? null;
-  const presence = usePresence({ onExited: onClose, exitMs: OVERLAY_EXIT_MS });
   const kindLabel = KINDS.find((option) => option.id === kind)?.label ?? "Task";
   const KindIcon =
     KINDS.find((option) => option.id === kind)?.icon ?? TasksIcon;
@@ -179,19 +187,6 @@ function CreatePalette({
   useEffect(() => {
     nameRef.current?.focus();
   }, []);
-
-  useEffect(() => {
-    const handle = closeRef.current;
-    handle.requestClose = presence.requestClose;
-    return () => {
-      handle.requestClose = null;
-    };
-  }, [closeRef, presence.requestClose]);
-
-  useEffect(() => {
-    setAreaId("");
-    setEpicId("");
-  }, [resolvedBoardId]);
 
   useEffect(() => {
     if (kind !== "epic" || sectionId || areas.length === 0) return;
@@ -222,7 +217,7 @@ function CreatePalette({
           ? tasksUrlHelper.routing.buildBoardUrl(board.id, task.taskKey)
           : "/overview",
       );
-      presence.requestClose();
+      closeRef.current.requestClose?.();
     },
     onError: () => toast.error("Could not create the task"),
   });
@@ -238,7 +233,7 @@ function CreatePalette({
     onSuccess: async (goal) => {
       await queryClient.invalidateQueries({ queryKey: ["docs"] });
       router.push(`/planning/goals/${goal.id}`);
-      presence.requestClose();
+      closeRef.current.requestClose?.();
     },
     onError: () => toast.error("Could not create the goal"),
   });
@@ -255,16 +250,18 @@ function CreatePalette({
     onSuccess: async (doc) => {
       await queryClient.invalidateQueries({ queryKey: ["docs"] });
       router.push(`/knowledge/${doc.id}`);
-      presence.requestClose();
+      closeRef.current.requestClose?.();
     },
     onError: () => toast.error("Could not create the doc"),
   });
+  const newEventAutoscale = useNewEventAutoscale();
   const createEvent = useMutation({
     mutationFn: () => {
       const start = fromInputValue(eventStart, false);
       const end = fromInputValue(eventEnd, false);
       if (!start || !end) throw new Error("Invalid time");
       return todexClient.calendar.events.create({
+        ...newEventAutoscale,
         title: name.trim(),
         start,
         end,
@@ -275,7 +272,7 @@ function CreatePalette({
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["calendar-events"] });
       router.push("/calendar");
-      presence.requestClose();
+      closeRef.current.requestClose?.();
     },
     onError: () => toast.error("Could not create the event"),
   });
@@ -293,7 +290,7 @@ function CreatePalette({
       if (space) {
         router.push(tasksUrlHelper.routing.buildEpicUrl(space.id, epic.id));
       }
-      presence.requestClose();
+      closeRef.current.requestClose?.();
     },
     onError: () => toast.error("Could not create the epic"),
   });
@@ -357,248 +354,237 @@ function CreatePalette({
   });
 
   return (
-    <div
-      data-state={presence.state}
-      className={cn(
-        "fixed inset-0 z-[4000] flex items-start justify-center bg-black/50 px-3 pb-3 pt-[16vh]",
-        OVERLAY_MOTION,
-      )}
-      onMouseDown={presence.requestClose}
+    <Palette
+      label="Create"
+      size="lg"
+      closeRef={closeRef}
+      onClose={onClose}
+      footer={
+        <>
+          <PaletteHint keys={["↵"]}>create</PaletteHint>
+          <PaletteHint keys={["Tab"]}>next type</PaletteHint>
+          <PaletteHint keys={["esc"]}>close</PaletteHint>
+        </>
+      }
+      onSubmit={submit}
     >
-      <form
-        ref={presence.ref}
-        data-state={presence.state}
-        role="dialog"
-        aria-label="Create"
-        className={cn(
-          "w-full max-w-[780px] rounded-2xl border border-[#26262b] bg-[#0b0b0d] px-1.5 pb-1.5 text-[13px] text-popover-foreground shadow-[0_30px_80px_rgba(0,0,0,0.8)]",
-          PANEL_MOTION,
-        )}
-        onMouseDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") presence.requestClose();
-        }}
-        onSubmit={submit}
-      >
-        <div className="flex items-center gap-2.5 px-1.5 py-2.5">
-          <DropdownMenu>
-            <DropdownMenuTrigger className="inline-flex h-8 shrink-0 items-center gap-[7px] rounded-[9px] border border-white/[0.07] bg-white/[0.03] px-2.5 text-[13px] outline-none hover:border-[#3a3a40] focus-visible:border-[#3a3a40]">
-              <KindIcon size={14} className="text-muted-foreground" />
-              {kindLabel}
-              <ChevronIcon
-                size={12}
-                className="rotate-90 text-muted-foreground"
-              />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="z-[6000]">
-              {KINDS.map((option) => (
-                <DropdownMenuItem
-                  key={option.id}
-                  onSelect={() => setKind(option.id)}
-                >
-                  <option.icon size={14} />
-                  {option.label}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <input
-            ref={nameRef}
-            value={name}
-            aria-label={PLACEHOLDERS[kind]}
-            placeholder={PLACEHOLDERS[kind]}
-            className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-foreground outline-none placeholder:text-[#5b5b62]"
-            onChange={(event) => setName(event.target.value)}
-          />
-          <Button
-            type="submit"
-            size="sm"
-            className="h-8 px-3.5"
-            loading={pending}
-            disabled={!canSubmit}
+      <div className="flex items-center gap-2.5 px-1.5 py-2.5">
+        <DropdownMenu>
+          <DropdownMenuTrigger className="inline-flex h-8 shrink-0 items-center gap-[7px] rounded-[9px] border border-white/[0.07] bg-white/[0.03] px-2.5 text-[13px] outline-none hover:border-[#3a3a40] focus-visible:border-[#3a3a40]">
+            <KindIcon size={14} className="text-muted-foreground" />
+            {kindLabel}
+            <ChevronIcon
+              size={12}
+              className="rotate-90 text-muted-foreground"
+            />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="start">
+            {KINDS.map((option) => (
+              <DropdownMenuItem
+                key={option.id}
+                onSelect={() => setKind(option.id)}
+              >
+                <option.icon size={14} />
+                {option.label}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <input
+          ref={nameRef}
+          value={name}
+          aria-label={PLACEHOLDERS[kind]}
+          placeholder={PLACEHOLDERS[kind]}
+          className="min-w-0 flex-1 bg-transparent text-[17px] font-medium text-foreground outline-none placeholder:text-[#5b5b62]"
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Tab") return;
+            event.preventDefault();
+            const index = KINDS.findIndex((option) => option.id === kind);
+            const step = event.shiftKey ? KINDS.length - 1 : 1;
+            setKind(KINDS[(index + step) % KINDS.length]?.id ?? "task");
+          }}
+        />
+        <Button
+          type="submit"
+          size="lg"
+          className="px-3.5 font-semibold"
+          loading={pending}
+          disabled={!canSubmit}
+        >
+          Create
+        </Button>
+      </div>
+      <div className="flex min-h-[54px] flex-wrap items-center gap-1.5 rounded-[11px] border border-[#222226] bg-[#141416] px-2.5 py-3">
+        {kind !== "event" ? (
+          <PropertyMenu
+            label={
+              <>
+                <SpaceTile space={selectedBoard} size={16} />
+                {boardLabel}
+              </>
+            }
+            menuLabel="Space"
+            isSet
           >
-            Create
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 px-1.5 pb-1.5">
-          {kind !== "event" ? (
+            {boards.map((board) => (
+              <DropdownMenuItem
+                key={board.id}
+                onSelect={() => {
+                  setBoardId(board.id);
+                  setAreaId("");
+                  setEpicId("");
+                }}
+              >
+                <SpaceTile space={board} size={18} />
+                {board.name}
+              </DropdownMenuItem>
+            ))}
+          </PropertyMenu>
+        ) : null}
+        {kind === "epic" && areas.length > 0 ? (
+          <PropertyMenu
+            label={selectedArea?.name ?? "Section"}
+            menuLabel="Section"
+            isSet
+          >
+            {areas.map((area) => (
+              <DropdownMenuItem
+                key={area.id}
+                onSelect={() => setAreaId(area.id)}
+              >
+                {area.name}
+              </DropdownMenuItem>
+            ))}
+          </PropertyMenu>
+        ) : null}
+        {kind === "task" ? (
+          <>
             <PropertyMenu
               label={
                 <>
-                  {selectedBoard ? (
-                    <SpaceSwatch color={selectedBoard.color} />
-                  ) : null}
-                  {boardLabel}
+                  <StatusGlyph status={status} />
+                  {STATUS_LABEL[status]}
                 </>
               }
-              menuLabel="Space"
+              menuLabel="Status"
               isSet
             >
-              {boards.map((board) => (
+              {STATUS_ORDER.map((option) => (
                 <DropdownMenuItem
-                  key={board.id}
-                  onSelect={() => setBoardId(board.id)}
+                  key={option}
+                  onSelect={() => setStatus(option)}
                 >
-                  <SpaceSwatch color={board.color} />
-                  {board.name}
+                  <StatusGlyph status={option} />
+                  {STATUS_LABEL[option]}
                 </DropdownMenuItem>
               ))}
             </PropertyMenu>
-          ) : null}
-          {kind === "epic" && areas.length > 0 ? (
             <PropertyMenu
-              label={selectedArea?.name ?? "Section"}
-              menuLabel="Section"
+              menuLabel="Priority"
+              label={
+                <>
+                  <PriorityGlyph priority={priority} />
+                  {PRIORITY_LABEL[priority]}
+                </>
+              }
               isSet
             >
-              {areas.map((area) => (
+              {PRIORITY_OPTIONS.map((option) => (
                 <DropdownMenuItem
-                  key={area.id}
-                  onSelect={() => setAreaId(area.id)}
+                  key={option}
+                  onSelect={() => setPriority(option)}
                 >
-                  {area.name}
+                  <PriorityGlyph priority={option} />
+                  {PRIORITY_LABEL[option]}
                 </DropdownMenuItem>
               ))}
             </PropertyMenu>
-          ) : null}
-          {kind === "task" ? (
-            <>
+            <EstimatePicker
+              triggerClassName={paletteChipClassName}
+              value={estimationText}
+              onChange={(next) => {
+                setEstimationText(next);
+                setEstimationError(null);
+              }}
+            />
+            <DatePicker
+              emptyLabel="Schedule"
+              triggerClassName={paletteChipClassName}
+              value={scheduleDate}
+              onChange={setScheduleDate}
+            />
+            {areas.length > 0 ? (
               <PropertyMenu
-                label={
-                  <>
-                    <StatusGlyph status={status} />
-                    {STATUS_LABEL[status]}
-                  </>
-                }
-                menuLabel="Status"
-                isSet
+                label={selectedArea?.name ?? "Section"}
+                menuLabel="Section"
+                isSet={selectedArea !== null}
               >
-                {STATUS_ORDER.map((option) => (
-                  <DropdownMenuItem
-                    key={option}
-                    onSelect={() => setStatus(option)}
-                  >
-                    <StatusGlyph status={option} />
-                    {STATUS_LABEL[option]}
-                  </DropdownMenuItem>
-                ))}
-              </PropertyMenu>
-              <PropertyMenu
-                menuLabel="Priority"
-                label={
-                  <>
-                    <PriorityGlyph priority={priority} />
-                    {PRIORITY_LABEL[priority]}
-                  </>
-                }
-                isSet
-              >
-                {PRIORITY_OPTIONS.map((option) => (
-                  <DropdownMenuItem
-                    key={option}
-                    onSelect={() => setPriority(option)}
-                  >
-                    <PriorityGlyph priority={option} />
-                    {PRIORITY_LABEL[option]}
-                  </DropdownMenuItem>
-                ))}
-              </PropertyMenu>
-              <EstimatePicker
-                triggerClassName={paletteChipClassName}
-                value={estimationText}
-                onChange={(next) => {
-                  setEstimationText(next);
-                  setEstimationError(null);
-                }}
-              />
-              <DatePicker
-                emptyLabel="Schedule"
-                triggerClassName={paletteChipClassName}
-                value={scheduleDate}
-                onChange={setScheduleDate}
-              />
-              {areas.length > 0 ? (
-                <PropertyMenu
-                  label={selectedArea?.name ?? "Section"}
-                  menuLabel="Section"
-                  isSet={selectedArea !== null}
-                >
-                  <DropdownMenuItem onSelect={() => setAreaId("")}>
-                    None
-                  </DropdownMenuItem>
-                  {areas.map((area) => (
-                    <DropdownMenuItem
-                      key={area.id}
-                      onSelect={() => setAreaId(area.id)}
-                    >
-                      {area.name}
-                    </DropdownMenuItem>
-                  ))}
-                </PropertyMenu>
-              ) : null}
-              <PropertyMenu
-                label={epics.find((epic) => epic.id === epicId)?.name ?? "Epic"}
-                menuLabel="Epic"
-                isSet={epicId !== ""}
-              >
-                <DropdownMenuItem onSelect={() => setEpicId("")}>
+                <DropdownMenuItem onSelect={() => setAreaId("")}>
                   None
                 </DropdownMenuItem>
-                {epics.map((epic) => (
+                {areas.map((area) => (
                   <DropdownMenuItem
-                    key={epic.id}
-                    onSelect={() => setEpicId(epic.id)}
+                    key={area.id}
+                    onSelect={() => setAreaId(area.id)}
                   >
-                    {epic.name}
+                    {area.name}
                   </DropdownMenuItem>
                 ))}
               </PropertyMenu>
-            </>
-          ) : null}
-          {kind === "event" ? (
-            <>
-              <Input
-                type="datetime-local"
-                aria-label="Starts"
-                value={eventStart}
-                className="h-7 w-auto rounded-lg px-2.5 text-xs [color-scheme:dark]"
-                onChange={(event) => setEventStart(event.target.value)}
-              />
-              <Input
-                type="datetime-local"
-                aria-label="Ends"
-                value={eventEnd}
-                className="h-7 w-auto rounded-lg px-2.5 text-xs [color-scheme:dark]"
-                onChange={(event) => setEventEnd(event.target.value)}
-              />
-            </>
-          ) : null}
-        </div>
-        {estimationError ? (
-          <p className="px-4 pb-3 text-xs text-destructive">
-            {estimationError}
-          </p>
+            ) : null}
+            <PropertyMenu
+              label={epics.find((epic) => epic.id === epicId)?.name ?? "Epic"}
+              menuLabel="Epic"
+              isSet={epicId !== ""}
+            >
+              <DropdownMenuItem onSelect={() => setEpicId("")}>
+                None
+              </DropdownMenuItem>
+              {epics.map((epic) => (
+                <DropdownMenuItem
+                  key={epic.id}
+                  onSelect={() => setEpicId(epic.id)}
+                >
+                  {epic.name}
+                </DropdownMenuItem>
+              ))}
+            </PropertyMenu>
+          </>
         ) : null}
-        {kind !== "event" && boardsQuery.isError && boards.length === 0 ? (
-          <p className="px-4 pb-3 text-xs text-destructive">
-            Could not load spaces.
-          </p>
+        {kind === "event" ? (
+          <>
+            <Input
+              type="datetime-local"
+              aria-label="Starts"
+              value={eventStart}
+              className="h-7 w-auto rounded-lg px-2.5 text-xs [color-scheme:dark]"
+              onChange={(event) => setEventStart(event.target.value)}
+            />
+            <Input
+              type="datetime-local"
+              aria-label="Ends"
+              value={eventEnd}
+              className="h-7 w-auto rounded-lg px-2.5 text-xs [color-scheme:dark]"
+              onChange={(event) => setEventEnd(event.target.value)}
+            />
+          </>
         ) : null}
-        {kind === "event" && eventRangeInvalid ? (
-          <p className="px-4 pb-3 text-xs text-destructive">
-            End must be after start.
-          </p>
-        ) : null}
-        <div className="flex items-center gap-3.5 px-2 pb-1 pt-2 text-[11.5px] text-[#6f6f76]">
-          <span className="flex items-center gap-1.5">
-            <kbd className="font-sans">↵</kbd> create
-          </span>
-          <span className="flex items-center gap-1.5">
-            <kbd className="font-sans">esc</kbd> close
-          </span>
-        </div>
-      </form>
-    </div>
+      </div>
+      {estimationError ? (
+        <p className="px-4 pb-3 text-xs text-destructive">{estimationError}</p>
+      ) : null}
+      {kind !== "event" && boardsQuery.isError && boards.length === 0 ? (
+        <p className="px-4 pb-3 text-xs text-destructive">
+          Could not load spaces.
+        </p>
+      ) : null}
+      {kind === "event" && eventRangeInvalid ? (
+        <p className="px-4 pb-3 text-xs text-destructive">
+          End must be after start.
+        </p>
+      ) : null}
+    </Palette>
   );
 }
 
@@ -622,10 +608,7 @@ function PropertyMenu({
           {label}
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        align="start"
-        className="z-[6000] max-h-80 overflow-y-auto"
-      >
+      <DropdownMenuContent align="start" className="max-h-80">
         {children}
       </DropdownMenuContent>
     </DropdownMenu>
@@ -649,9 +632,9 @@ function createReady(
   return Boolean(input.name.trim()) && !input.eventRangeInvalid;
 }
 
-function defaultEventRange() {
+function defaultEventRange(minutes: number) {
   const start = nextHalfHour(new Date());
-  const end = new Date(start.getTime() + 60 * 60 * 1000);
+  const end = new Date(start.getTime() + minutes * 60_000);
   return {
     start: toInputValue(start.toISOString(), false),
     end: toInputValue(end.toISOString(), false),
@@ -700,21 +683,17 @@ const PRIORITY_LABEL: Record<Task["priority"], string> = {
 const paletteChipClassName =
   "inline-flex h-7 max-w-60 shrink-0 items-center gap-1.5 truncate rounded-lg border border-[#2a2a2f] px-2.5 py-0 text-[12.5px] outline-none hover:border-[#3a3a40] hover:text-foreground focus-visible:border-[#3a3a40]";
 
-const OVERLAY_EXIT_MS = 200;
-
-const OVERLAY_MOTION =
-  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none";
-
-const PANEL_MOTION =
-  "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:zoom-in-95 data-[state=closed]:zoom-out-95 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none";
-
-const CreateMenuContext = createContext<(() => void) | null>(null);
-
-interface CloseHandle {
-  requestClose: (() => void) | null;
-}
+const CreateMenuContext = createContext<
+  ((preset: CreatePreset) => void) | null
+>(null);
 
 type CreateKind = (typeof KINDS)[number]["id"];
+
+interface CreatePreset {
+  kind?: CreateKind;
+  spaceId?: string;
+  sectionId?: string;
+}
 
 interface PropertyMenuProps {
   label: ReactNode;

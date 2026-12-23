@@ -3,21 +3,19 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Select, SelectValue, cn } from "@repo/ui";
+
 import {
   Button,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Input,
-  Label,
-  Select,
+  Field,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
-
+  TextField,
+} from "@components/ui";
 import { FolderIcon, RowsIcon, TemplateIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 import { SegmentedControl } from "@components/segmented-control";
@@ -30,6 +28,7 @@ import type { Template } from "./templates/use-templates";
 export function KnowledgeActions({
   spaceId = null,
   folderId = null,
+  hideView = false,
 }: KnowledgeActionsProps) {
   const {
     state: { spaces, view, creatingDoc, creatingFolder },
@@ -45,18 +44,20 @@ export function KnowledgeActions({
 
   return (
     <>
-      <SegmentedControl
-        label="Knowledge view"
-        options={VIEW_OPTIONS}
-        value={view}
-        onChange={setView}
-      />
+      {hideView ? null : (
+        <SegmentedControl
+          label="Knowledge view"
+          options={VIEW_OPTIONS}
+          value={view}
+          onChange={setView}
+        />
+      )}
       {spaceId ? (
         <TemplateMenu
           label="New doc from template"
           onPick={(template) => createDocument(spaceId, template)}
         >
-          <Button size="sm" variant="outline" disabled={creatingDoc}>
+          <Button variant="secondary" disabled={creatingDoc}>
             <TemplateIcon size={16} />
             From template
           </Button>
@@ -64,8 +65,7 @@ export function KnowledgeActions({
       ) : null}
       {isInbox ? null : (
         <Button
-          size="sm"
-          variant="outline"
+          variant="secondary"
           loading={creatingFolder}
           onClick={() => setPicker("folder")}
         >
@@ -146,10 +146,9 @@ export function CreateKnowledgeItemDialog({
 
   return (
     <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
         {needsSpace ? (
-          <div className="space-y-2">
-            <Label className="text-muted-foreground">Space</Label>
+          <Field label="Space">
             <Select
               value={selectedSpaceId || undefined}
               onValueChange={setSelectedSpaceId}
@@ -157,7 +156,7 @@ export function CreateKnowledgeItemDialog({
               <SelectTrigger>
                 <SelectValue placeholder="Choose a space" />
               </SelectTrigger>
-              <SelectContent className="z-[5000]">
+              <SelectContent>
                 {spaces.map((space) => (
                   <SelectItem key={space.id} value={space.id}>
                     {space.name}
@@ -165,21 +164,25 @@ export function CreateKnowledgeItemDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         ) : null}
         {kind === "folder" ? (
-          <div className="space-y-2">
-            <Label className="text-muted-foreground">Name</Label>
-            <Input
+          <Field label="Name">
+            <TextField
               autoFocus
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
-          </div>
+          </Field>
         ) : null}
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" loading={isSubmitting} disabled={!canSubmit}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={isSubmitting}
+            disabled={!canSubmit}
+          >
             Create
           </Button>
         </DialogActions>
@@ -237,6 +240,8 @@ const VIEW_OPTIONS = [
 ];
 
 interface KnowledgeActionsProps {
+  /** For a page without docs of its own. */
+  hideView?: boolean;
   spaceId?: string | null;
   folderId?: string | null;
 }

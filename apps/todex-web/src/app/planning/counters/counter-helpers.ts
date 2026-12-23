@@ -13,8 +13,12 @@ import type {
   CounterSchedule,
   CounterSection,
   Task,
+  CounterSkipMode,
   TaskWeekday,
+  WeekStart,
 } from "@repo/api/todex";
+
+import { weekOffset } from "@lib/week";
 
 const LINK_CANDIDATE_LIMIT = 20;
 
@@ -129,13 +133,19 @@ export function hasMarks(day: CounterDay): boolean {
 
 /**
  * The mean over Counters of how well their scheduled days up to today went, in
- * percent. A skipped day counts as done, a part-done day by its share. Null
- * when nothing was scheduled yet.
+ * percent. A part-done day counts by its share; a skipped day is left out or
+ * counts as a fail. Null when no day counts yet.
  */
-export function averageProgress(counters: readonly Counter[]): number | null {
+export function averageProgress(
+  counters: readonly Counter[],
+  skip: CounterSkipMode,
+): number | null {
   const shares = counters.flatMap((counter) => {
     const days = counter.week.filter(
-      (day) => day.tracked && day.date <= counter.today,
+      (day) =>
+        day.tracked &&
+        day.date <= counter.today &&
+        (skip === "failed" || dayState(day) !== "skipped"),
     );
     if (days.length === 0) return [];
     return [mean(days.map(dayShare))];
@@ -169,9 +179,9 @@ export function countsFrom(counter: CounterDetail): string {
   return first.kind === "series" ? first.title : `Task ${first.taskKey}`;
 }
 
-/** Days from Monday to a date, 0 to 6. */
-export function mondayOffset(date: string): number {
-  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+/** Days from the start of the week to a date, 0 to 6. */
+export function dateWeekOffset(date: string, weekStart: WeekStart): number {
+  return weekOffset(new Date(`${date}T00:00:00Z`).getUTCDay(), weekStart);
 }
 
 /** Moves a YYYY-MM month by whole months. */
@@ -193,9 +203,9 @@ export function formatMonth(
   });
 }
 
-/** The Sunday of the week a date is in. */
-export function endOfWeek(date: string): string {
-  return addDaysToDate(date, 6 - mondayOffset(date));
+/** The last day of the week a date is in. */
+export function endOfWeek(date: string, weekStart: WeekStart): string {
+  return addDaysToDate(date, 6 - dateWeekOffset(date, weekStart));
 }
 
 /**
@@ -311,7 +321,7 @@ export function linkCandidates(
 
 function dayShare(day: CounterDay): number {
   const state = dayState(day);
-  if (state === "passed" || state === "skipped") return 1;
+  if (state === "passed") return 1;
   return state === "partial" ? day.completed / day.capacity : 0;
 }
 

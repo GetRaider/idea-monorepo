@@ -9,8 +9,8 @@ import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { toast } from "@lib/toast";
 
 import { SearchPicker } from "../search-picker";
-import { StatusGlyph } from "../task-board.ui";
-import { PRIORITY_DOT } from "../task-chips";
+import { PRIORITY_DOT, StatusGlyph } from "../task-board.ui";
+
 import { isClosedStatus, PRIORITY_LABEL } from "../task-helpers";
 import {
   TaskCard,

@@ -3,18 +3,13 @@ import type { SVGProps } from "react";
 export function OverviewIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <rect width="7" height="9" x="3" y="3" rx="1" />
-      <rect width="7" height="5" x="14" y="3" rx="1" />
-      <rect width="7" height="9" x="14" y="12" rx="1" />
-      <rect width="7" height="5" x="3" y="16" rx="1" />
+      <path d="M2.5 7 8 2.5 13.5 7v6.5h-11z" />
     </svg>
   );
 }
@@ -105,16 +100,13 @@ export function SunriseIcon(props: IconProps) {
 export function InboxIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12" />
-      <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" />
+      <path d="M2 9h3.5l1 2h3l1-2H14M3.5 3h9L14 9v4H2V9z" />
     </svg>
   );
 }
@@ -122,24 +114,14 @@ export function InboxIcon(props: IconProps) {
 export function CalendarDaysIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <path d="M8 2v3" />
-      <path d="M16 2v3" />
-      <rect x="3" y="3" width="18" height="18" rx="2" />
-      <path d="M3 9h18" />
-      <path d="M8 13h.01" />
-      <path d="M12 13h.01" />
-      <path d="M16 13h.01" />
-      <path d="M8 17h.01" />
-      <path d="M12 17h.01" />
-      <path d="M16 17h.01" />
+      <rect x="2" y="3" width="12" height="11" rx="2" />
+      <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
     </svg>
   );
 }
@@ -147,14 +129,14 @@ export function CalendarDaysIcon(props: IconProps) {
 export function CalendarIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <rect x="4" y="5" width="16" height="15" rx="2" />
-      <path d="M4 10h16M8 3v4M16 3v4" />
+      <rect x="2" y="3" width="12" height="11" rx="2" />
+      <path d="M2 6.5h12M5.5 1.5v3M10.5 1.5v3" />
     </svg>
   );
 }
@@ -162,16 +144,14 @@ export function CalendarIcon(props: IconProps) {
 export function LockIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <rect x="5" y="11" width="14" height="10" rx="2" />
-      <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+      <rect x="3.5" y="7" width="9" height="6.5" rx="1.6" />
+      <path d="M5.5 7V5.2a2.5 2.5 0 0 1 5 0V7" />
     </svg>
   );
 }
@@ -179,52 +159,31 @@ export function LockIcon(props: IconProps) {
 export function OrbitIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
+      strokeWidth="1.4"
       strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M20.341 6.484A10 10 0 0 1 10.266 21.85" />
-      <path d="M3.659 17.516A10 10 0 0 1 13.74 2.152" />
-      <circle cx="12" cy="12" r="3" />
-      <circle cx="19" cy="5" r="2" />
-      <circle cx="5" cy="19" r="2" />
+      <path d="M9 1.8 3.5 9h4l-.6 5.2L12.5 7h-4z" />
     </svg>
   );
 }
 
 export function PlayIcon(props: IconProps) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...iconSvgProps(props)}
-    >
-      <path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" />
+    <svg viewBox="0 0 16 16" fill="currentColor" {...iconSvgProps(props)}>
+      <path d="M5 3.5v9l7-4.5z" />
     </svg>
   );
 }
 
 export function PauseIcon(props: IconProps) {
   return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      {...iconSvgProps(props)}
-    >
-      <rect x="14" y="3" width="5" height="18" rx="1" />
-      <rect x="5" y="3" width="5" height="18" rx="1" />
+    <svg viewBox="0 0 16 16" fill="currentColor" {...iconSvgProps(props)}>
+      <rect x="4" y="3" width="2.6" height="10" rx=".8" />
+      <rect x="9.4" y="3" width="2.6" height="10" rx=".8" />
     </svg>
   );
 }
@@ -232,14 +191,13 @@ export function PauseIcon(props: IconProps) {
 export function KnowledgeIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <path d="M12 7v14" />
-      <path d="M4 18.5A1.5 1.5 0 0 1 2.5 17V5A1.5 1.5 0 0 1 4 3.5h5A3.5 3.5 0 0 1 12.5 7 3.5 3.5 0 0 1 16 3.5h4A1.5 1.5 0 0 1 21.5 5v12a1.5 1.5 0 0 1-1.5 1.5h-5A2.5 2.5 0 0 0 12 21a2.5 2.5 0 0 0-3-2.5H4z" />
+      <path d="M2.5 3h4A1.5 1.5 0 0 1 8 4.5V14a1.5 1.5 0 0 0-1.5-1.5h-4zM13.5 3h-4A1.5 1.5 0 0 0 8 4.5V14a1.5 1.5 0 0 1 1.5-1.5h4z" />
     </svg>
   );
 }
@@ -247,15 +205,13 @@ export function KnowledgeIcon(props: IconProps) {
 export function CounterIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <path d="M5 5v14M9.5 5v14M14 5v14M18.5 5v14M2.5 15.5l19-7" />
+      <path d="M3 13V8M8 13V3M13 13V6" />
     </svg>
   );
 }
@@ -263,15 +219,14 @@ export function CounterIcon(props: IconProps) {
 export function BoltIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
+      strokeWidth="1.4"
       strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M13 2 4 14h7l-1 8 9-12h-7z" />
+      <path d="M9 1.8 3.5 9h4l-.6 5.2L12.5 7h-4z" />
     </svg>
   );
 }
@@ -279,15 +234,15 @@ export function BoltIcon(props: IconProps) {
 export function GoalIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <circle cx="12" cy="12" r="8" />
-      <circle cx="12" cy="12" r="4.5" />
-      <circle cx="12" cy="12" r="1.25" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="8" r="6" />
+      <circle cx="8" cy="8" r="3" />
+      <circle cx="8" cy="8" r=".6" fill="currentColor" />
     </svg>
   );
 }
@@ -295,14 +250,14 @@ export function GoalIcon(props: IconProps) {
 export function DocsIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <rect x="5" y="4" width="14" height="16" rx="2" />
-      <path d="M8 9h8M8 13h8M8 17h5" />
+      <path d="M4 1.8h5.5L12.5 5v9.2H4z" />
+      <path d="M9.5 1.8V5h3" />
     </svg>
   );
 }
@@ -310,13 +265,14 @@ export function DocsIcon(props: IconProps) {
 export function RowsIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
+      strokeLinecap="round"
       {...iconSvgProps(props)}
     >
-      <path d="M5 7h14M5 12h14M5 17h9" />
+      <path d="M6 4.5h7.5M6 8h7.5M6 11.5h7.5M2.8 4.5h.01M2.8 8h.01M2.8 11.5h.01" />
     </svg>
   );
 }
@@ -324,13 +280,15 @@ export function RowsIcon(props: IconProps) {
 export function SortIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M8 5v14M8 19l-3-3M8 19l3-3M16 19V5M16 5l-3 3M16 5l3 3" />
+      <path d="M5 2.5v11M2.5 11 5 13.5 7.5 11M11 13.5v-11M8.5 5 11 2.5 13.5 5" />
     </svg>
   );
 }
@@ -341,7 +299,9 @@ export function SettingsIcon(props: IconProps) {
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
       <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
@@ -353,16 +313,15 @@ export function SettingsIcon(props: IconProps) {
 export function RepeatIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M17 2v4h-4" />
-      <path d="M7 22v-4h4" />
-      <path d="M17.5 6.5A7.5 7.5 0 0 0 6.2 8" />
-      <path d="M6.5 17.5A7.5 7.5 0 0 0 17.8 16" />
+      <path d="M3 7V6a2 2 0 0 1 2-2h8M11 2l2 2-2 2M13 9v1a2 2 0 0 1-2 2H3M5 14l-2-2 2-2" />
     </svg>
   );
 }
@@ -370,14 +329,15 @@ export function RepeatIcon(props: IconProps) {
 export function ClockIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
+      strokeLinecap="round"
       {...iconSvgProps(props)}
     >
-      <circle cx="12" cy="12" r="8" />
-      <path d="M12 8v5l3 2" />
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M8 4.8V8l2.2 1.4" />
     </svg>
   );
 }
@@ -397,17 +357,27 @@ export function BoardIcon(props: IconProps) {
   );
 }
 
+export function KanbanIcon(props: IconProps) {
+  return (
+    <svg viewBox="0 0 16 16" fill="currentColor" {...iconSvgProps(props)}>
+      <rect x="2" y="2.5" width="3.5" height="11" rx="1.2" />
+      <rect x="6.25" y="2.5" width="3.5" height="7" rx="1.2" />
+      <rect x="10.5" y="2.5" width="3.5" height="9" rx="1.2" />
+    </svg>
+  );
+}
+
 export function SearchIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <circle cx="11" cy="11" r="6" />
-      <path d="m16 16 4 4" />
+      <circle cx="7" cy="7" r="4.5" />
+      <path d="m10.5 10.5 3 3" />
     </svg>
   );
 }
@@ -422,6 +392,23 @@ export function PlusIcon(props: IconProps) {
       {...iconSvgProps(props)}
     >
       <path d="M12 5v14M5 12h14" />
+    </svg>
+  );
+}
+
+/** The "New …" buttons of a page. */
+export function NewIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      {...iconSvgProps(props)}
+    >
+      <rect x="2.5" y="2.5" width="11" height="11" rx="3" />
+      <path d="M8 5.5v5M5.5 8h5" />
     </svg>
   );
 }
@@ -451,6 +438,20 @@ export function ChevronIcon(props: IconProps) {
       {...iconSvgProps(props)}
     >
       <path d="M9 6l6 6-6 6" />
+    </svg>
+  );
+}
+
+export function ChevronDownIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      {...iconSvgProps(props)}
+    >
+      <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
     </svg>
   );
 }
@@ -488,47 +489,13 @@ export function StatusInProgressIcon(props: IconProps) {
 export function FolderIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <path d="M4 7.5A1.5 1.5 0 0 1 5.5 6h4.2l1.6 2H18.5A1.5 1.5 0 0 1 20 9.5v8A1.5 1.5 0 0 1 18.5 19h-13A1.5 1.5 0 0 1 4 17.5v-10Z" />
-    </svg>
-  );
-}
-
-export function SidebarToggleIcon({
-  open,
-  size = 22,
-  ...props
-}: IconProps & { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 22 16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      {...iconSvgProps({ size, ...props })}
-      width={size}
-      height={Math.round((size * 16) / 22)}
-    >
-      <rect x="0.75" y="0.75" width="20.5" height="14.5" rx="3.25" />
-      {open ? (
-        <rect
-          x="2.85"
-          y="3.15"
-          width="3.5"
-          height="9.7"
-          rx="1.2"
-          fill="currentColor"
-          stroke="none"
-        />
-      ) : (
-        <path d="M6.35 2.05v11.9" />
-      )}
+      <path d="M2 4.5h4.5L8 6h6v7H2z" />
     </svg>
   );
 }
@@ -673,18 +640,15 @@ export function CircleDashedIcon(props: IconProps) {
 export function HourglassIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M6 2h12" />
-      <path d="M6 22h12" />
-      <path d="M8 2c0 5 8 5 8 10S8 17 8 22" />
-      <path d="M16 2c0 5-8 5-8 10s8 5 8 10" />
+      <path d="M4 2h8M4 14h8M5 2v2.2c0 1.6 3 2.4 3 3.8s-3 2.2-3 3.8V14M11 2v2.2c0 1.6-3 2.4-3 3.8s3 2.2 3 3.8V14" />
     </svg>
   );
 }
@@ -745,17 +709,15 @@ export function BoxIcon(props: IconProps) {
 export function LayersIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
+      strokeWidth="1.4"
       strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="m12.83 2.18 8.23 3.77a1 1 0 0 1 0 1.82l-8.23 3.77a2 2 0 0 1-1.66 0L2.94 7.77a1 1 0 0 1 0-1.82l8.23-3.77a2 2 0 0 1 1.66 0Z" />
-      <path d="m22 12.5-9.17 4.2a2 2 0 0 1-1.66 0L2 12.5" />
-      <path d="m22 17.5-9.17 4.2a2 2 0 0 1-1.66 0L2 17.5" />
+      <path d="M8 2 14 5 8 8 2 5z" />
+      <path d="M2 8.2l6 3 6-3M2 11.2l6 3 6-3" />
     </svg>
   );
 }
@@ -838,18 +800,14 @@ export function BarsIcon(props: IconProps) {
 export function TemplateIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <rect width="16" height="18" x="4" y="3" rx="2" />
-      <path d="M8 8h8" />
-      <path d="M8 12h8" />
-      <path d="M8 16h4" />
+      <rect x="2.5" y="2" width="11" height="12" rx="1.5" />
+      <path d="M5 5.5h6M5 8h6M5 10.5h3" />
     </svg>
   );
 }
@@ -857,18 +815,14 @@ export function TemplateIcon(props: IconProps) {
 export function FileTextIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
-      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
-      <path d="M8 13h8" />
-      <path d="M8 17h5" />
+      <path d="M4 1.8h5.5L12.5 5v9.2H4z" />
+      <path d="M9.5 1.8V5h3" />
     </svg>
   );
 }
@@ -876,15 +830,14 @@ export function FileTextIcon(props: IconProps) {
 export function MessageSquareIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
+      strokeWidth="1.4"
       strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+      <path d="M2.5 4a1.5 1.5 0 0 1 1.5-1.5h8A1.5 1.5 0 0 1 13.5 4v6a1.5 1.5 0 0 1-1.5 1.5H7l-3 2.5v-2.5H4A1.5 1.5 0 0 1 2.5 10z" />
     </svg>
   );
 }
@@ -892,16 +845,14 @@ export function MessageSquareIcon(props: IconProps) {
 export function LinkIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.5"
       strokeLinecap="round"
-      strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
-      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      <path d="M6.8 9.2a3 3 0 0 0 4.2 0l2-2a3 3 0 0 0-4.2-4.2l-.7.7M9.2 6.8a3 3 0 0 0-4.2 0l-2 2a3 3 0 0 0 4.2 4.2l.7-.7" />
     </svg>
   );
 }
@@ -927,16 +878,16 @@ export function ExternalLinkIcon(props: IconProps) {
 export function WarningIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />
-      <path d="M12 9v4M12 17h.01" />
+      <path d="M8 2.2 14.3 13.3H1.7z" />
+      <path d="M8 6.5v3M8 11.4v.1" />
     </svg>
   );
 }
@@ -944,16 +895,14 @@ export function WarningIcon(props: IconProps) {
 export function PersonIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.4"
       {...iconSvgProps(props)}
     >
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+      <circle cx="8" cy="5.5" r="2.8" />
+      <path d="M2.8 13.8c.8-2.6 2.8-3.8 5.2-3.8s4.4 1.2 5.2 3.8" />
     </svg>
   );
 }
@@ -961,15 +910,13 @@ export function PersonIcon(props: IconProps) {
 export function SparkleIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+      strokeWidth="1.5"
       {...iconSvgProps(props)}
     >
-      <path d="M12 3.5c.9 5.3 3.2 7.6 8.5 8.5-5.3.9-7.6 3.2-8.5 8.5-.9-5.3-3.2-7.6-8.5-8.5 5.3-.9 7.6-3.2 8.5-8.5z" />
+      <path d="M8 2l1.5 4.5L14 8l-4.5 1.5L8 14l-1.5-4.5L2 8l4.5-1.5z" />
     </svg>
   );
 }
@@ -977,24 +924,24 @@ export function SparkleIcon(props: IconProps) {
 export function FocusIcon(props: IconProps) {
   return (
     <svg
-      viewBox="0 0 24 24"
+      viewBox="0 0 16 16"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.75"
+      strokeWidth="1.4"
       strokeLinecap="round"
       strokeLinejoin="round"
       {...iconSvgProps(props)}
     >
-      <path d="M4 9V6a2 2 0 0 1 2-2h3M15 4h3a2 2 0 0 1 2 2v3M20 15v3a2 2 0 0 1-2 2h-3M9 20H6a2 2 0 0 1-2-2v-3" />
-      <circle cx="12" cy="12" r="3" />
+      <path d="M2.5 5.5v-3h3M10.5 2.5h3v3M13.5 10.5v3h-3M5.5 13.5h-3v-3" />
+      <circle cx="8" cy="8" r="1.6" />
     </svg>
   );
 }
 
 export function StopIcon(props: IconProps) {
   return (
-    <svg viewBox="0 0 24 24" fill="currentColor" {...iconSvgProps(props)}>
-      <rect x="6" y="6" width="12" height="12" rx="2.5" />
+    <svg viewBox="0 0 16 16" fill="currentColor" {...iconSvgProps(props)}>
+      <rect x="3.5" y="3.5" width="9" height="9" rx="2" />
     </svg>
   );
 }
@@ -1011,6 +958,254 @@ export function CheckIcon(props: IconProps) {
       {...iconSvgProps(props)}
     >
       <path d="m5 12.5 4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
+
+export function KeyboardIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      {...iconSvgProps(props)}
+    >
+      <rect x="1.8" y="4" width="12.4" height="8" rx="1.5" />
+      <path d="M4.5 6.8h.01M7 6.8h.01M9.5 6.8h.01M12 6.8h.01M5 9.4h6" />
+    </svg>
+  );
+}
+
+export function SignOutIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...iconSvgProps(props)}
+    >
+      <path d="M6.5 2.5h-3a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h3M10.5 11l3-3-3-3M13.5 8H6" />
+    </svg>
+  );
+}
+
+export function PlusSquareIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      {...iconSvgProps(props)}
+    >
+      <rect x="2.5" y="2.5" width="11" height="11" rx="3" />
+      <path d="M8 5.5v5M5.5 8h5" />
+    </svg>
+  );
+}
+
+export function AddIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      {...iconSvgProps(props)}
+    >
+      <path d="M8 2.5v11M2.5 8h11" />
+    </svg>
+  );
+}
+
+export function BanIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      {...iconSvgProps(props)}
+    >
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="M4.2 11.8l7.6-7.6" />
+    </svg>
+  );
+}
+
+export function FilterIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      {...iconSvgProps(props)}
+    >
+      <path d="M2.5 4.5h11M4.5 8h7M6.5 11.5h3" />
+    </svg>
+  );
+}
+
+export function EstimateIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      {...iconSvgProps(props)}
+    >
+      <circle cx="8" cy="9" r="5" />
+      <path d="M8 6.5V9l1.6 1.2M6.5 2h3M8 2v2" />
+    </svg>
+  );
+}
+
+export function EpicIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      {...iconSvgProps(props)}
+    >
+      <rect x="2.5" y="2.5" width="11" height="4.5" rx="1.2" />
+      <rect x="2.5" y="9" width="11" height="4.5" rx="1.2" />
+    </svg>
+  );
+}
+
+export function TrashIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...iconSvgProps(props)}
+    >
+      <path d="M2.8 4.3h10.4M6.3 4.3V2.8h3.4v1.5M4.2 4.3l.6 8.6a1 1 0 0 0 1 .9h4.4a1 1 0 0 0 1-.9l.6-8.6" />
+    </svg>
+  );
+}
+
+export function CopyIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...iconSvgProps(props)}
+    >
+      <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.6" />
+      <path d="M3.6 10.4A1 1 0 0 1 3 9.5V4a1 1 0 0 1 1-1h5.5a1 1 0 0 1 .9.6" />
+    </svg>
+  );
+}
+
+export function EditIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...iconSvgProps(props)}
+    >
+      <path d="M10.5 2.8l2.7 2.7-7.6 7.6H2.9v-2.7z" />
+    </svg>
+  );
+}
+
+export function UndoIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      {...iconSvgProps(props)}
+    >
+      <path d="M5.5 3.5 2.5 6.5l3 3" />
+      <path d="M2.5 6.5h7a3.5 3.5 0 0 1 0 7H7" />
+    </svg>
+  );
+}
+
+export function TaskIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      {...iconSvgProps(props)}
+    >
+      <circle cx="8" cy="8" r="5.5" />
+      <path d="m5.6 8 1.7 1.7 3.2-3.4" />
+    </svg>
+  );
+}
+
+export function GlobeIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      {...iconSvgProps(props)}
+    >
+      <circle cx="8" cy="8" r="5.8" />
+      <path d="M2.2 8h11.6M8 2.2c1.8 1.8 2.6 3.8 2.6 5.8S9.8 12 8 13.8C6.2 12 5.4 10 5.4 8S6.2 4 8 2.2z" />
+    </svg>
+  );
+}
+
+export function MoveIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...iconSvgProps(props)}
+    >
+      <path d="M2.5 5.5h4l1.5 1.5h5.5v6h-11zM8 9.5h3M9.8 8.2 11 9.5l-1.2 1.3" />
+    </svg>
+  );
+}
+
+export function SidebarPanelIcon(props: IconProps) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      {...iconSvgProps(props)}
+    >
+      <rect x="2" y="2.5" width="12" height="11" rx="2" />
+      <path d="M6 2.5v11" />
     </svg>
   );
 }

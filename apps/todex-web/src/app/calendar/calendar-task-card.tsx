@@ -15,9 +15,10 @@ import {
   Timer,
   Trash2,
 } from "lucide-react";
-import { Button } from "@repo/ui";
+
 import { TaskPriority, type Task } from "@repo/api/todex";
 
+import { Button } from "@components/ui";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { toast } from "@lib/toast";
 
@@ -171,7 +172,7 @@ export function CalendarTaskPreview({
             <Button
               type="submit"
               size="sm"
-              variant="solid"
+              variant="primary"
               loading={pending}
               disabled={!canSave}
             >

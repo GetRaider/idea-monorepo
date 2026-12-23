@@ -35,6 +35,7 @@ import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
 import { startGooglePulling } from "./google-pull-poller";
+import { useNewEventAutoscale } from "./use-new-event-autoscale";
 import {
   DEFAULT_VIEW_STATE,
   readViewState,
@@ -48,6 +49,7 @@ import {
 import { repeatCandidates } from "./calendar-task-events";
 import { nextScheduleSlots, retireSlot } from "./calendar-task-helpers";
 import type { DeleteTaskScope } from "../planning/delete-task-dialog";
+import { usePreference } from "../settings/use-preference";
 import {
   SeriesScopeDialog,
   seriesEditRequest,
@@ -313,8 +315,12 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     onError: () => toast.error("Could not remove the lock"),
   });
 
+  const newEventAutoscale = useNewEventAutoscale();
   const createEvent = useMutation({
-    mutationFn: todexClient.calendar.events.create,
+    mutationFn: (body: unknown) =>
+      todexClient.calendar.events.create(
+        Object.assign({}, newEventAutoscale, body),
+      ),
     onSuccess: invalidateEvents,
     onError: () => toast.error("Could not create the event"),
   });
@@ -613,6 +619,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     createLock.isPending ||
     removeLock.isPending;
 
+  const showBusy = usePreference("showBusy");
   const value = useMemo<CalendarContextValue>(
     () => ({
       state: {
@@ -625,7 +632,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         sessions: sessionsQuery.data?.sessions ?? [],
         previews: scheduleQuery.data?.previews ?? [],
         boards: boardsQuery.data ?? [],
-        filters: viewState.filters,
+        filters: { ...viewState.filters, busy: showBusy.value },
         mode,
         // A rescale preview is read in the day view; the saved count is kept.
         dayCount: rescale ? 1 : viewState.dayCount,
@@ -643,6 +650,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         link,
         selectedSessionId,
         isLoading: eventsQuery.isLoading,
+        isRangeLoaded: eventsQuery.isSuccess && tasksSettled,
         showingPrevious:
           eventsQuery.isPlaceholderData ||
           scheduleQuery.isPlaceholderData ||
@@ -657,7 +665,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
               : next,
           );
         },
-        setFilters: (filters) => changeViewState({ ...viewState, filters }),
+        setFilters: (filters) => {
+          showBusy.change(filters.busy);
+          changeViewState({ ...viewState, filters });
+        },
         setMode: (next) => changeViewState(withMode(viewState, next)),
         setDayCount: (count) => changeViewState(withDayCount(viewState, count)),
         setHourHeight: (hourHeight) =>
@@ -916,6 +927,8 @@ interface CalendarContextValue {
     link: CalendarLink | null;
     selectedSessionId: string | null;
     isLoading: boolean;
+    /** False until the first answer for the shown days. */
+    isRangeLoaded: boolean;
     showingPrevious: boolean;
     /** A calendar create, update, or delete is in flight. */
     saving: boolean;

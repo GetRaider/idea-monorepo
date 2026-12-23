@@ -19,7 +19,7 @@ export async function ensureOwnerWorkspace(
 
   const workspaceId = randomUUID();
   const memberId = randomUUID();
-  const name = userName ? `${userName}'s workspace` : "Workspace";
+  const name = userName ? `${userName.charAt(0).toUpperCase()}${userName.slice(1)}’s Workspace` : "Workspace";
   const now = new Date();
 
   await db.transaction(async (tx) => {

@@ -21,6 +21,7 @@ export const BOARD_FILTERS_STORAGE_KEY = "todex:board-filters:v1";
 export const BOARD_LIST_GROUP_STORAGE_KEY = "todex:board-list-group:v1";
 export const BOARD_COLLAPSED_COLUMNS_STORAGE_KEY =
   "todex:board-collapsed-columns:v1";
+export const BOARD_HIDDEN_EPICS_STORAGE_KEY = "todex:board-hidden-epics:v1";
 export const SCHEDULE_COLLAPSED_BOARDS_STORAGE_KEY =
   "todex:schedule-collapsed-boards:v1";
 export const SCHEDULE_HIDDEN_COUNTERS_STORAGE_KEY =
@@ -241,6 +242,7 @@ export function useSpacePreferences(contextKey: string | null) {
     useState<ListSortState>(DEFAULT_LIST_SORT);
   const [filters, setFiltersState] =
     useState<TaskFilters>(DEFAULT_TASK_FILTERS);
+  const [showEpics, setShowEpicsState] = useState(true);
   const [collapsedColumns, setCollapsedColumns] = useState<Task["status"][]>(
     DEFAULT_COLLAPSED_COLUMNS,
   );
@@ -251,6 +253,9 @@ export function useSpacePreferences(contextKey: string | null) {
     setGroupByState(readTaskGroupBy(contextKey));
     setListSortState(readBoardListSort(contextKey));
     setFiltersState(readTaskFilters(contextKey));
+    setShowEpicsState(
+      readJsonObject(BOARD_HIDDEN_EPICS_STORAGE_KEY)[contextKey] !== true,
+    );
     setCollapsedColumns(readCollapsedColumns(contextKey));
   }, [contextKey]);
 
@@ -286,6 +291,14 @@ export function useSpacePreferences(contextKey: string | null) {
     [contextKey],
   );
 
+  const setShowEpics = useCallback(
+    (next: boolean) => {
+      setShowEpicsState(next);
+      writeContextValue(BOARD_HIDDEN_EPICS_STORAGE_KEY, contextKey, !next);
+    },
+    [contextKey],
+  );
+
   const toggleColumnCollapsed = useCallback(
     (status: Task["status"]) => {
       const next = collapsedColumns.includes(status)
@@ -302,11 +315,13 @@ export function useSpacePreferences(contextKey: string | null) {
     groupBy,
     listSort,
     filters,
+    showEpics,
     collapsedColumns,
     setViewMode,
     setGroupBy,
     setListSort,
     setFilters,
+    setShowEpics,
     toggleColumnCollapsed,
   };
 }

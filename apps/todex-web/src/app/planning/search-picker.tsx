@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import { Popover, PopoverTrigger, cn } from "@repo/ui";
+
+import { SearchIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import { PopoverContent } from "@components/ui";
 
 /** A button that opens a searchable list; choosing an item closes it. */
 export function SearchPicker({
@@ -39,11 +43,7 @@ export function SearchPicker({
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent
-        align="end"
-        collisionPadding={12}
-        className="w-80 rounded-xl p-1.5"
-      >
+      <PopoverContent align="end" collisionPadding={12} className="w-80">
         <p className="px-2 pb-1.5 pt-1 text-xs text-muted-foreground">{hint}</p>
         {header}
         <input
@@ -93,9 +93,11 @@ export function SearchPicker({
             </button>
           ))}
           {visible.length === 0 ? (
-            <p className="px-2 py-2 text-xs text-muted-foreground">
-              {items.length === 0 ? emptyLabel : "Nothing matches"}
-            </p>
+            <EmptyState
+              size="sm"
+              icon={SearchIcon}
+              title={items.length === 0 ? emptyLabel : "Nothing matches"}
+            />
           ) : null}
         </div>
       </PopoverContent>

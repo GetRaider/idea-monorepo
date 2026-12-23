@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DocType, GoalStatus, type DocSummary } from "@repo/api/todex";
 
 import {
+  addableYears,
   dueDatePeriod,
   formatGoalDate,
   goalPeriodLabel,
@@ -9,7 +10,32 @@ import {
   yearChoices,
 } from "./goal-periods";
 
+describe("addableYears", () => {
+  it("offers the years around the current one that are not shown", () => {
+    expect(addableYears(2026, [2026, 2028])).toEqual([
+      2025, 2027, 2029, 2030, 2031,
+    ]);
+  });
+});
+
 describe("groupGoals", () => {
+  it("keeps an added year without goals", () => {
+    const { years } = groupGoals(
+      [goal("this year", { goalYear: 2026 })],
+      [2028, 2026],
+    );
+    expect(
+      years.map(({ year, count, averageProgress }) => [
+        year,
+        count,
+        averageProgress,
+      ]),
+    ).toEqual([
+      [2026, 1, 0],
+      [2028, 0, 0],
+    ]);
+  });
+
   it("groups goals by year and quarter", () => {
     const { years, backlog } = groupGoals([
       goal("later", { goalYear: 2027, goalQuarter: 3 }),

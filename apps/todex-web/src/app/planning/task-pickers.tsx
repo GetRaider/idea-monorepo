@@ -1,17 +1,10 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import {
-  Button,
-  Calendar,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  cn,
-} from "@repo/ui";
+import { Calendar, Input, Popover, PopoverTrigger, cn } from "@repo/ui";
 
-import { CalendarIcon, ClockIcon } from "@components/icons";
+import { Button, PopoverContent } from "@components/ui";
+import { CalendarIcon, EstimateIcon } from "@components/icons";
 
 import { useBesideCard } from "../calendar/beside-card";
 
@@ -64,7 +57,8 @@ export function DatePicker({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-auto p-0"
+        className="w-auto"
+        bodyClassName="p-0"
         align="start"
         {...(open ? beside.placement() : null)}
       >
@@ -140,12 +134,13 @@ export function EstimatePicker({
               (value.trim() ? "text-foreground" : "text-muted-foreground"),
           )}
         >
-          {appearance === "plain" ? null : <ClockIcon size={12} />}
+          {appearance === "plain" ? null : <EstimateIcon size={12} />}
           {value.trim() || "Estimation"}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-56 p-3"
+        className="w-56"
+        bodyClassName="p-3"
         align="start"
         onCloseAutoFocus={onCloseAutoFocus}
       >
@@ -201,7 +196,7 @@ export function TimePicker({
       aria-label={label}
       value={value}
       disabled={disabled}
-      className="h-7 w-auto min-w-[3.25rem] shrink-0 appearance-none rounded-md border-[#26262b] bg-transparent px-1.5 text-center text-[13px] tabular-nums disabled:hidden [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
+      className="h-7 w-auto min-w-0 shrink-0 appearance-none rounded-md border-transparent bg-transparent px-0.5 shadow-none hover:bg-[#202023] text-center text-[13px] tabular-nums disabled:hidden [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
       onFocus={onFocus}
       onBlur={onBlur}
       onChange={(event) => onChange(event.target.value)}

@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { DocType } from "@repo/api/todex";
 
+import { ButtonLink } from "@components/ui";
+import { GoalIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
 import { OpenMenu } from "@components/shell";
 import { todexClient } from "@lib/todex-client";
 
@@ -44,7 +47,15 @@ export function OverviewGoals({ currentYear }: { currentYear: number }) {
       ) : docsQuery.isError ? (
         <TaskLineNote>Could not load goals.</TaskLineNote>
       ) : goals.length === 0 ? (
-        <TaskLineNote>No goals in work this year or the next</TaskLineNote>
+        <EmptyState
+          icon={GoalIcon}
+          title="No goals in work"
+          text="Goals planned for this year or the next show their progress here."
+        >
+          <ButtonLink href="/planning/goals" variant="secondary">
+            Open Goals
+          </ButtonLink>
+        </EmptyState>
       ) : (
         goals.map((goal) => {
           const space = boards.find((item) => item.id === goal.spaceId);

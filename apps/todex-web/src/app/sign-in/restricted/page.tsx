@@ -4,8 +4,9 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Lock, TriangleAlert } from "lucide-react";
-import { Button, buttonVariants, cn } from "@repo/ui";
+import { buttonVariants, cn } from "@repo/ui";
 
+import { Button } from "@components/ui";
 import { AuthShell, authButtonClassName } from "@components/auth-shell";
 import { WaitlistCard } from "@components/waitlist-card";
 

@@ -1,6 +1,7 @@
 "use client";
 
 import type { CSSProperties, ReactNode } from "react";
+import { useDndContext } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
@@ -24,7 +25,6 @@ export function TaskKanban({
   groups,
   epicColumns,
   spaceName,
-  allowEpicTasks = true,
   spaceNameById,
   showBoardName,
   quickAdd,
@@ -39,7 +39,6 @@ export function TaskKanban({
     { epics: EpicColumn[]; tasks: NestedTask[] }
   > | null;
   spaceName?: string;
-  allowEpicTasks?: boolean;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   /** Shown at the top of To Do. */
@@ -53,6 +52,7 @@ export function TaskKanban({
   const {
     actions: { clearTaskSelection },
   } = useTasks();
+  const isDragging = useDndContext().active != null;
   const { collapsedColumns, toggleColumnCollapsed } = useBoardPreferences();
   const columnTemplate = STATUS_ORDER.map((status) =>
     collapsedColumns.includes(status) ? "46px" : "minmax(220px,1fr)",
@@ -94,14 +94,14 @@ export function TaskKanban({
                 type="button"
                 aria-label={`Expand ${STATUS_LABEL[status]}, ${count}`}
                 title={`Expand ${STATUS_LABEL[status]}`}
-                className="flex w-full items-center gap-2.5 rounded-lg border border-border bg-panel px-3 py-3.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-[#2e2e32] hover:text-foreground lg:h-full lg:max-h-72 lg:min-h-48 lg:flex-col lg:px-0"
+                className="flex w-full items-center gap-2.5 rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-3 py-3.5 text-[13px] font-semibold text-muted-foreground transition-colors hover:border-[#2e2e32] hover:text-foreground lg:min-h-[190px] lg:flex-col lg:px-0"
                 onClick={() => toggleColumnCollapsed(status)}
               >
                 <StatusGlyph status={status} />
                 <span className="lg:[writing-mode:vertical-rl]">
                   {STATUS_LABEL[status]}
                 </span>
-                <span className="text-xs font-normal tabular-nums">
+                <span className="ml-auto text-xs font-normal tabular-nums text-[#6f6f76] lg:ml-0 lg:mt-auto">
                   {count}
                 </span>
               </button>
@@ -116,14 +116,17 @@ export function TaskKanban({
           <section
             key={status}
             className={cn(
-              "flex min-w-0 flex-col rounded-lg border border-border bg-panel p-2",
-              layout === "fill" && "min-h-0",
+              "flex min-w-0 flex-col rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] bg-[linear-gradient(rgba(255,255,255,0.027),transparent_140px)] px-1.5 pb-1.5",
+              layout === "fill" && "max-h-full min-h-0",
+              isDragging ? "self-stretch" : "self-start",
             )}
           >
-            <div className="mb-2 flex items-center gap-2 px-1 py-1 text-sm font-semibold">
+            <div className="flex h-[46px] shrink-0 items-center gap-2 px-4 text-[15px] font-semibold">
               <StatusGlyph status={status} />
               <h2>{STATUS_LABEL[status]}</h2>
-              <span className="text-muted-foreground">{count}</span>
+              <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
+                {count}
+              </span>
               {isClosedStatus(status) ? (
                 <button
                   type="button"
@@ -137,11 +140,11 @@ export function TaskKanban({
               ) : null}
             </div>
             {status === TaskStatus.TODO && quickAdd ? (
-              <div className="mb-2">{quickAdd}</div>
+              <div className="mb-1.5">{quickAdd}</div>
             ) : null}
             <div
               className={cn(
-                "flex min-h-24 flex-col",
+                "flex flex-col",
                 layout === "fill" && "min-h-0 flex-1 overflow-auto",
               )}
             >
@@ -150,7 +153,6 @@ export function TaskKanban({
                   rows={epicColumns[status].epics}
                   spaceName={spaceName}
                   spaceId={spaceId}
-                  allowTasks={allowEpicTasks}
                 />
               ) : null}
               {reorderEnabled ? (
@@ -172,6 +174,7 @@ export function TaskKanban({
                           status={status}
                           index={index}
                           spaceId={spaceId}
+                          className={cn(index === 0 && !isDragging && "h-0")}
                         />
                         <BoardDropZone
                           kind="card"
@@ -204,7 +207,7 @@ export function TaskKanban({
                   status={status}
                   index={null}
                   spaceId={spaceId}
-                  className="flex min-h-24 flex-1 flex-col gap-1"
+                  className="flex min-h-9 flex-1 flex-col gap-1.5"
                 >
                   {emptyHint}
                   {nodes.map((node) => (

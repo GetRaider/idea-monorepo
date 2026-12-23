@@ -66,10 +66,10 @@ describe.skipIf(!databaseUrl)("spaces (database)", () => {
   });
 
   it("changes the icon", async () => {
-    const change = (icon: "book" | null) =>
+    const change = (icon: "rocket" | null) =>
       service.update(seeded.workspaceId, seeded.spaceId, { icon });
 
-    expect((await change("book")).icon).toBe("book");
+    expect((await change("rocket")).icon).toBe("rocket");
     expect((await change(null)).icon).toBeNull();
   });
 

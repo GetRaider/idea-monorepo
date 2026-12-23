@@ -4,15 +4,15 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Pencil } from "lucide-react";
 import type { DocResearch } from "@repo/api/todex";
+
 import {
   Button,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Input,
-  Label,
-} from "@repo/ui";
-
+  Field,
+  TextField,
+} from "@components/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
@@ -71,10 +71,9 @@ function ResearchDialog({ docId, research, onClose }: ResearchDialogProps) {
 
   return (
     <Dialog title="Research" onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="space-y-1.5">
-          <Label htmlFor="research-link">Link</Label>
-          <Input
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
+        <Field label="Link" htmlFor="research-link">
+          <TextField
             id="research-link"
             autoFocus
             value={url}
@@ -85,15 +84,14 @@ function ResearchDialog({ docId, research, onClose }: ResearchDialogProps) {
               setName(researchNameFromUrl(withProtocol(url)));
             }}
           />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="research-name">Name</Label>
-          <Input
+        </Field>
+        <Field label="Name" htmlFor="research-name">
+          <TextField
             id="research-name"
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </div>
+        </Field>
         <DialogActions>
           {research ? (
             <Button
@@ -107,7 +105,12 @@ function ResearchDialog({ docId, research, onClose }: ResearchDialogProps) {
             </Button>
           ) : null}
           <DialogCancelButton />
-          <Button type="submit" loading={save.isPending} disabled={!url.trim()}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={save.isPending}
+            disabled={!url.trim()}
+          >
             Save
           </Button>
         </DialogActions>

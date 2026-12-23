@@ -275,6 +275,7 @@ export function Dialog({
   showCloseButton = true,
   maxWidth = 500,
   minHeight,
+  classNames = {},
 }: DialogProps) {
   const titleId = useId();
   const subtitleId = useId();
@@ -387,6 +388,7 @@ export function Dialog({
         <DialogContainer
           ref={setDialogNode}
           data-state={state}
+          className={classNames.container}
           onClick={(event) => event.stopPropagation()}
           maxWidth={maxWidth}
           minHeight={minHeight}
@@ -396,20 +398,26 @@ export function Dialog({
           aria-describedby={subtitle ? subtitleId : undefined}
           tabIndex={-1}
         >
-          <DialogHeader>
+          <DialogHeader className={classNames.header}>
             <div className="min-w-0 flex-1">
-              <DialogTitle id={titleId}>{title}</DialogTitle>
+              <DialogTitle id={titleId} className={classNames.title}>
+                {title}
+              </DialogTitle>
               {subtitle && (
                 <DialogSubtitle id={subtitleId}>{subtitle}</DialogSubtitle>
               )}
             </div>
             {showCloseButton && (
-              <DialogCloseButton onClick={requestClose} aria-label="Close">
+              <DialogCloseButton
+                className={classNames.close}
+                onClick={requestClose}
+                aria-label="Close"
+              >
                 <CloseIcon />
               </DialogCloseButton>
             )}
           </DialogHeader>
-          <DialogBody>{children}</DialogBody>
+          <DialogBody className={classNames.body}>{children}</DialogBody>
         </DialogContainer>
       </DialogOverlay>
     </DialogCloseContext.Provider>
@@ -430,6 +438,9 @@ interface DialogProps {
   showCloseButton?: boolean;
   maxWidth?: number;
   minHeight?: number;
+  classNames?: Partial<
+    Record<"container" | "header" | "title" | "close" | "body", string>
+  >;
 }
 
 type DialogCancelButtonProps = ComponentProps<typeof Button>;

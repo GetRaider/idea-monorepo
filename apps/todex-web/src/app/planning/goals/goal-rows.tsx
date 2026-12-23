@@ -7,7 +7,9 @@ import { GoalStatus } from "@repo/api/todex";
 import type { DocSummary, Space } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { ChevronIcon } from "@components/icons";
+import { EmptyCard, EmptyState } from "@components/empty-state";
+import { CalendarIcon, ChevronIcon, GoalIcon } from "@components/icons";
+import { Button } from "@components/ui";
 import { OpenMenu } from "@/components/shell";
 import { todexClient } from "@lib/todex-client";
 
@@ -21,15 +23,15 @@ import {
 } from "./goal-periods";
 import { GoalBar, GoalStatusGlyph, MetaDot } from "./goal.ui";
 import { GOAL_STATUS_LABEL } from "./goal-status";
+import { useCreateGoal } from "./use-create-goal";
+import { useGoalYears } from "./use-goal-years";
 
-/** Goals by year and quarter, then the ones without a year. */
+/** Goals by year and quarter, with the years added by hand, then the ones without a year. */
 export function GoalRows({
   goals,
+  newGoalSpaceId,
   showSpace = false,
-}: {
-  goals: DocSummary[];
-  showSpace?: boolean;
-}) {
+}: GoalRowsProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
   const spacesQuery = useQuery({
     queryKey: ["boards"],
@@ -39,7 +41,9 @@ export function GoalRows({
     (spacesQuery.data ?? []).map((space) => [space.id, space]),
   );
   const currentYear = new Date().getFullYear();
-  const { years, backlog } = groupGoals(goals);
+  const { goalYears, removeYear } = useGoalYears();
+  const createGoal = useCreateGoal();
+  const { years, backlog } = groupGoals(goals, goalYears);
 
   function toggle(key: string) {
     setClosed((current) => {
@@ -79,11 +83,20 @@ export function GoalRows({
     });
   }
 
-  if (goals.length === 0) {
+  if (years.length === 0 && backlog.length === 0) {
     return (
-      <p className="rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-4 py-10 text-center text-[13px] text-muted-foreground">
-        No goals yet
-      </p>
+      <EmptyCard
+        icon={GoalIcon}
+        title="No goals yet"
+        text="Write down what you want to reach, link tasks to it and follow the progress. Goals are grouped by year and quarter."
+      >
+        <Button
+          loading={createGoal.isPending}
+          onClick={() => createGoal.mutate({ spaceId: newGoalSpaceId })}
+        >
+          New goal
+        </Button>
+      </EmptyCard>
     );
   }
 
@@ -101,11 +114,44 @@ export function GoalRows({
               </span>
             ) : null
           }
-          aside={`${group.averageProgress}% average progress`}
+          aside={
+            group.count > 0 ? (
+              `${group.averageProgress}% average progress`
+            ) : (
+              <button
+                type="button"
+                className="rounded hover:text-foreground"
+                onClick={() => removeYear(group.year)}
+              >
+                Remove year
+              </button>
+            )
+          }
           open={!closed.has(String(group.year))}
           onToggle={() => toggle(String(group.year))}
         >
-          {quarterRows(group)}
+          {group.count > 0 ? (
+            quarterRows(group)
+          ) : (
+            <EmptyState
+              icon={CalendarIcon}
+              title={`Nothing planned for ${group.year}`}
+              text="Create a goal here, or set this year on one from the Backlog."
+            >
+              <Button
+                variant="secondary"
+                loading={createGoal.isPending}
+                onClick={() =>
+                  createGoal.mutate({
+                    spaceId: newGoalSpaceId,
+                    year: group.year,
+                  })
+                }
+              >
+                New goal in {group.year}
+              </Button>
+            </EmptyState>
+          )}
         </CollapsibleCard>
       ))}
       {backlog.length > 0 ? (
@@ -233,4 +279,11 @@ interface GoalRowProps {
   space: Space | undefined;
   showSpace: boolean;
   currentYear: number;
+}
+
+interface GoalRowsProps {
+  goals: DocSummary[];
+  /** Where a goal made from an empty state goes. */
+  newGoalSpaceId: string | undefined;
+  showSpace?: boolean;
 }

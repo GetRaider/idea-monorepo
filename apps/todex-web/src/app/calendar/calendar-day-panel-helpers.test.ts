@@ -133,10 +133,10 @@ describe("plannedByWeekday", () => {
 
 describe("planStatus", () => {
   it("compares planned time with the allocation", () => {
-    expect([planStatus(330, 300), planStatus(200, 300), planStatus(300, 300)]).toEqual([
-      "over",
-      "under",
-      "even",
-    ]);
+    expect([
+      planStatus(330, 300),
+      planStatus(200, 300),
+      planStatus(300, 300),
+    ]).toEqual(["over", "under", "even"]);
   });
 });

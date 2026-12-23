@@ -4,8 +4,8 @@ import { useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { GoogleCalendarIntegration } from "@repo/api/todex";
-import { Button } from "@repo/ui";
 
+import { Button } from "@components/ui";
 import { CalendarIcon } from "@components/icons";
 import { linkSocial, useSession } from "@lib/auth-client";
 import { toast } from "@lib/toast";
@@ -100,7 +100,7 @@ export function GoogleCalendarRows() {
         <Button
           type="button"
           size="sm"
-          variant="outline"
+          variant="secondary"
           loading={syncGoogle.isPending}
           disabled={sessionPending}
           onClick={connectOrSync}
@@ -111,7 +111,7 @@ export function GoogleCalendarRows() {
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="secondary"
             loading={disconnectGoogle.isPending}
             onClick={() => void disconnectGoogle.mutateAsync()}
           >

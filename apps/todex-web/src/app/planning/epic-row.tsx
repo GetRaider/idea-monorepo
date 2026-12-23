@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
-import { Checkbox, Collapsible, CollapsibleContent, cn } from "@repo/ui";
+import { Collapsible, CollapsibleContent, cn } from "@repo/ui";
 
-import { ChevronIcon, ClockIcon } from "@components/icons";
+import { Checkbox } from "@components/ui";
+import { ChevronIcon, EstimateIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import type { BoardDropData } from "./task-board-dnd";
@@ -22,23 +23,20 @@ export function EpicRows({
   rows,
   spaceName,
   spaceId,
-  allowTasks = true,
 }: {
   rows: EpicColumn[];
   spaceName: string;
   spaceId: string;
-  allowTasks?: boolean;
 }) {
   if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mb-1.5 flex flex-col gap-1.5">
       {rows.map((row) => (
         <EpicRow
           key={row.epic.id}
           row={row}
           spaceName={spaceName}
           spaceId={spaceId}
-          allowTasks={allowTasks}
         />
       ))}
     </div>
@@ -49,12 +47,10 @@ function EpicRow({
   row,
   spaceName,
   spaceId,
-  allowTasks,
 }: {
   row: EpicColumn;
   spaceName: string;
   spaceId: string;
-  allowTasks: boolean;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -101,7 +97,7 @@ function EpicRow({
     <div
       ref={setCardRef}
       className={cn(
-        "rounded-lg border border-border px-3 py-2.5 transition-colors duration-150",
+        "cursor-pointer rounded-[10px] border border-[#222226] bg-gradient-to-b from-[#17171a] to-[#141416] px-3 py-2.5 transition-colors duration-150 hover:border-[#34343a]",
         draggable.isDragging && "opacity-40",
         droppable.isOver && "bg-surface",
       )}
@@ -150,7 +146,7 @@ function EpicRow({
         </button>
       </div>
       <EpicProgress done={completedTasks} total={assigned.length} />
-      <Collapsible open={open && allowTasks}>
+      <Collapsible open={open}>
         <CollapsibleContent>
           <div
             className="mt-3 flex flex-col gap-2"
@@ -250,7 +246,7 @@ export function EpicTaskCard({
       />
       {estimate ? (
         <span className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ClockIcon size={12} />
+          <EstimateIcon size={12} />
           {estimate}
         </span>
       ) : null}
@@ -264,7 +260,7 @@ function EpicProgress({ done, total }: { done: number; total: number }) {
     <div className="mt-2.5 flex items-center gap-3">
       <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface">
         <div
-          className="h-full rounded-full bg-emerald-500"
+          className="h-full rounded-full bg-[#8fe0a8]"
           style={{ width: `${percent}%` }}
         />
       </div>

@@ -195,7 +195,7 @@ export function visibleBlocks(
     ) {
       return filters.tasks;
     }
-    return filters.events;
+    return filters.events && (filters.busy || !block.readOnly);
   });
 }
 

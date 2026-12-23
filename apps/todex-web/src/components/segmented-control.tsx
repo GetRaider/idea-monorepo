@@ -20,7 +20,7 @@ export function SegmentedControl<Value extends string>({
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
-          disabled={disabled}
+          disabled={disabled || option.disabled}
           onClick={() => onChange(option.value)}
           className={cn(
             segmentClassName,
@@ -46,7 +46,12 @@ export const activeSegmentClassName =
 
 interface SegmentedControlProps<Value extends string> {
   label: string;
-  options: { value: Value; label: string; icon?: ReactNode }[];
+  options: {
+    value: Value;
+    label: string;
+    icon?: ReactNode;
+    disabled?: boolean;
+  }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;

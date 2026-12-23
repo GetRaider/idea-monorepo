@@ -4,7 +4,9 @@ import { useId, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { formatEstimation, parseEstimation } from "@repo/api/todex";
 import type { ExecutionQueueTask } from "@repo/api/todex";
-import { cn, Switch } from "@repo/ui";
+import { cn } from "@repo/ui";
+
+import { Switch } from "@components/ui";
 
 import {
   CalendarIcon,

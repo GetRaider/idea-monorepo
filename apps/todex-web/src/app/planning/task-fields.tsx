@@ -4,22 +4,15 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { DocType, TaskStatus } from "@repo/api/todex";
-import type { Task } from "@repo/api/todex";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
+import type { Epic, Task } from "@repo/api/todex";
+import { Select, SelectValue, cn } from "@repo/ui";
 
+import { SelectContent, SelectItem, SelectTrigger } from "@components/ui";
 import {
-  BoxIcon,
-  CalendarClockIcon,
   CalendarIcon,
   ClockIcon,
-  FolderIcon,
+  EpicIcon,
+  EstimateIcon,
   GaugeIcon,
   GitBranchIcon,
   GoalIcon,
@@ -29,18 +22,17 @@ import {
   RepeatIcon,
   StatusDoneIcon,
 } from "@components/icons";
-import { SpaceSwatch } from "@components/space-swatch";
 import { todexClient } from "@lib/todex-client";
 
+import { formatDuration } from "../execution/execution-time";
 import { TaskEventsPicker } from "../calendar/calendar-task-events-picker";
 import { useBoardAxes } from "./board-axes";
-import { StatusGlyph } from "./task-board.ui";
-import { PRIORITY_DOT } from "./task-chips";
+import { PRIORITY_DOT, StatusGlyph } from "./task-board.ui";
+import { SpaceTile } from "./space-tile";
+import { TaskPriorityChip } from "./task-chips";
 import {
   dateInputToLocalDayStartIso,
   isoToDateInput,
-  PRIORITY_LABEL,
-  PRIORITY_ORDER,
   STATUS_LABEL,
   STATUS_ORDER,
 } from "./task-helpers";
@@ -50,38 +42,24 @@ import { TaskScheduleField } from "./task-schedule-field";
 import { useTasks } from "./tasks-provider";
 import type { TaskEditor } from "./use-task-editor";
 
-/** Label and value rows. Fields that do not apply to the task are left out. */
-export function TaskFields({
-  editor,
-  names,
-  withIcons = false,
-  className,
-}: TaskFieldsProps) {
-  const {
-    state: { boards },
-  } = useTasks();
-  const { task } = editor;
-  const isInbox =
-    boards.find((board) => board.id === task.spaceId)?.isInbox ?? false;
+/** Label and value rows of the Full view. Fields that do not apply are left out. */
+export function TaskFields({ editor, names, className }: TaskFieldsProps) {
+  const isInbox = useIsInboxTask(editor.task);
 
   return (
     <dl
       className={cn(
-        "grid items-start gap-x-3 text-[13px]",
-        withIcons
-          ? "grid-cols-[116px_minmax(0,1fr)]"
-          : "grid-cols-[96px_minmax(0,1fr)]",
+        "grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-3 text-[13px]",
         className,
       )}
     >
       {names
-        .filter((name) => isApplicable(name, task, isInbox))
+        .filter((name) => isApplicable(name, editor.task, isInbox))
         .map((name) => {
-          const { label, icon: Icon, control: Control } = FIELDS[name];
+          const { label, control: Control } = FIELDS[name];
           return (
             <div key={name} className="contents">
-              <dt className="flex min-h-[34px] items-center gap-2 text-muted-foreground">
-                {withIcons ? <Icon size={14} className="shrink-0" /> : null}
+              <dt className="flex min-h-[34px] items-center text-muted-foreground">
                 {label}
               </dt>
               <dd className="flex min-h-[34px] min-w-0 items-center">
@@ -92,6 +70,67 @@ export function TaskFields({
         })}
     </dl>
   );
+}
+
+/** The short list of fields: icon and label left, value right. */
+export function TaskPanelFields({ editor }: FieldProps) {
+  const { task } = editor;
+  const isInbox = useIsInboxTask(task);
+
+  return (
+    <dl className="flex flex-col border-b border-[#222226] pb-2.5 pt-2 text-[13px]">
+      {PANEL_FIELDS.filter((name) => isApplicable(name, task, isInbox)).map(
+        (name) => {
+          const { label, icon: Icon, control: Control } = FIELDS[name];
+          return (
+            <div
+              key={name}
+              className="grid min-h-[34px] grid-cols-[132px_minmax(0,1fr)] items-center"
+            >
+              <dt className="flex items-center gap-2.5 text-muted-foreground">
+                <span className="grid size-[15px] shrink-0 place-items-center">
+                  {name === "status" ? (
+                    <StatusGlyph status={task.status} />
+                  ) : name === "priority" ? (
+                    <span
+                      className={cn(
+                        "size-3 rounded-full",
+                        PRIORITY_DOT[task.priority],
+                      )}
+                    />
+                  ) : (
+                    <Icon size={15} />
+                  )}
+                </span>
+                {label}
+              </dt>
+              <dd className="flex min-w-0 items-center justify-end gap-1 text-right">
+                <Control editor={editor} />
+                {name === "estimate" && task.actualTime > 0 ? (
+                  <span className="shrink-0 text-xs text-[#6f6f76]">
+                    · {formatDuration(task.actualTime)} used
+                  </span>
+                ) : null}
+                {name === "space" && !isInbox ? (
+                  <span className="flex min-w-0 items-center gap-1 text-xs text-[#6f6f76] [&_button]:text-xs [&_button]:text-[#8d8d93]">
+                    ·
+                    <SectionField editor={editor} />
+                  </span>
+                ) : null}
+              </dd>
+            </div>
+          );
+        },
+      )}
+    </dl>
+  );
+}
+
+function useIsInboxTask(task: Task) {
+  const {
+    state: { boards },
+  } = useTasks();
+  return boards.find((board) => board.id === task.spaceId)?.isInbox ?? false;
 }
 
 function isApplicable(name: TaskFieldName, task: Task, isInbox: boolean) {
@@ -123,19 +162,9 @@ function StatusField({ editor }: FieldProps) {
 
 function PriorityField({ editor }: FieldProps) {
   return (
-    <FieldSelect
-      label="Priority"
-      value={editor.task.priority}
-      onChange={(priority) =>
-        void editor.save({ priority: priority as Task["priority"] })
-      }
-      options={PRIORITY_ORDER.map((priority) => ({
-        value: priority,
-        label: PRIORITY_LABEL[priority],
-        mark: (
-          <span className={cn("size-2 rounded-full", PRIORITY_DOT[priority])} />
-        ),
-      }))}
+    <TaskPriorityChip
+      priority={editor.task.priority}
+      onSelect={(priority) => void editor.save({ priority })}
     />
   );
 }
@@ -156,7 +185,7 @@ function DueField({ editor }: FieldProps) {
   return (
     <DatePicker
       appearance="plain"
-      emptyLabel="None"
+      emptyLabel="Empty"
       triggerClassName="h-7 text-[13px]"
       value={isoToDateInput(editor.task.dueDate)}
       onChange={(date) =>
@@ -213,7 +242,7 @@ function SpaceField({ editor }: FieldProps) {
       options={boards.map((board) => ({
         value: board.id,
         label: board.name,
-        mark: <SpaceSwatch color={board.color} />,
+        mark: <SpaceTile space={board} size={16} />,
       }))}
     />
   );
@@ -236,12 +265,17 @@ function SectionField({ editor }: FieldProps) {
   );
 }
 
-function EpicField({ editor }: FieldProps) {
-  const { spaceId, epicId } = editor.task;
-  const epics = useQuery({
+export function useSpaceEpics(spaceId: string): Epic[] {
+  const { data } = useQuery({
     queryKey: ["epics", spaceId],
     queryFn: () => todexClient.epics.list(spaceId),
-  }).data;
+  });
+  return data ?? [];
+}
+
+function EpicField({ editor }: FieldProps) {
+  const { spaceId, epicId } = editor.task;
+  const epics = useSpaceEpics(spaceId);
   return (
     <FieldSelect
       label="Epic"
@@ -249,7 +283,7 @@ function EpicField({ editor }: FieldProps) {
       onChange={(nextEpicId) => void editor.save({ epicId: nextEpicId })}
       options={[
         { value: null, label: "None" },
-        ...(epics ?? []).map((epic) => ({ value: epic.id, label: epic.name })),
+        ...epics.map((epic) => ({ value: epic.id, label: epic.name })),
       ]}
     />
   );
@@ -293,8 +327,8 @@ function ParentField({ editor }: FieldProps) {
   const { id, parentTaskId } = editor.task;
   if (editor.subtasks.length > 0)
     return (
-      <span className="text-muted-foreground" title="It has its own subtasks">
-        None
+      <span className="text-[#5f5f68]" title="It has its own subtasks">
+        Empty
       </span>
     );
   return (
@@ -330,7 +364,7 @@ function ParentField({ editor }: FieldProps) {
 
 function EventsField({ editor }: FieldProps) {
   return (
-    <div className="-ml-1.5 min-w-0">
+    <div className="-mx-1.5 min-w-0 [&_button]:text-[13px]">
       <TaskEventsPicker task={editor.task} />
     </div>
   );
@@ -362,17 +396,19 @@ function FieldSelect({ label, value, options, onChange }: FieldSelectProps) {
     >
       <SelectTrigger
         aria-label={label}
-        className="-ml-2 h-7 w-fit min-w-0 max-w-full justify-start gap-1.5 border-0 bg-transparent px-2 text-[13px] shadow-none hover:bg-[#1b1b1e] [&>svg]:size-3 [&>svg]:shrink-0 [&>svg]:opacity-50"
+        className="-mx-1.5 h-7 w-fit min-w-0 max-w-full justify-start gap-1.5 border-0 bg-transparent px-1.5 text-[13px] shadow-none hover:bg-[#202023] [&>svg]:hidden"
       >
         <SelectValue>
           <span
             className={cn(
               "flex min-w-0 items-center gap-1.5",
-              value === null && "text-muted-foreground",
+              value === null && "text-[#5f5f68]",
             )}
           >
             {selected?.mark}
-            <span className="truncate">{selected?.label ?? "…"}</span>
+            <span className="truncate">
+              {value === null ? "Empty" : (selected?.label ?? "…")}
+            </span>
           </span>
         </SelectValue>
       </SelectTrigger>
@@ -395,11 +431,11 @@ const NONE = "none";
 const FIELDS = {
   status: { label: "Status", icon: StatusDoneIcon, control: StatusField },
   priority: { label: "Priority", icon: GaugeIcon, control: PriorityField },
-  estimate: { label: "Estimate", icon: ClockIcon, control: EstimateField },
-  due: { label: "Due", icon: CalendarClockIcon, control: DueField },
+  estimate: { label: "Estimate", icon: EstimateIcon, control: EstimateField },
+  due: { label: "Due", icon: CalendarIcon, control: DueField },
   schedule: {
     label: "Schedule",
-    icon: CalendarIcon,
+    icon: ClockIcon,
     control: TaskScheduleField,
   },
   complexity: {
@@ -408,14 +444,28 @@ const FIELDS = {
     control: ComplexityField,
   },
   stage: { label: "Stage", icon: MilestoneIcon, control: StageField },
-  space: { label: "Space", icon: BoxIcon, control: SpaceField },
+  space: { label: "Space", icon: LayersIcon, control: SpaceField },
   section: { label: "Section", icon: LayersIcon, control: SectionField },
-  epic: { label: "Epic", icon: FolderIcon, control: EpicField },
+  epic: { label: "Epic", icon: EpicIcon, control: EpicField },
   goal: { label: "Goal", icon: GoalIcon, control: GoalField },
   parent: { label: "Parent", icon: GitBranchIcon, control: ParentField },
   events: { label: "Events", icon: LinkIcon, control: EventsField },
   repeat: { label: "Repeat", icon: RepeatIcon, control: RepeatField },
 } as const;
+
+/** The rest is only in the Full view. */
+const PANEL_FIELDS: TaskFieldName[] = [
+  "status",
+  "stage",
+  "priority",
+  "estimate",
+  "due",
+  "schedule",
+  "space",
+  "epic",
+  "goal",
+  "repeat",
+];
 
 export type TaskFieldName = keyof typeof FIELDS;
 
@@ -425,7 +475,6 @@ interface FieldProps {
 
 interface TaskFieldsProps extends FieldProps {
   names: readonly TaskFieldName[];
-  withIcons?: boolean;
   className?: string;
 }
 

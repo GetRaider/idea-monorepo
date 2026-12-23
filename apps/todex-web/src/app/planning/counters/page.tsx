@@ -1,19 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Skeleton,
-  cn,
-} from "@repo/ui";
+import { DropdownMenu, DropdownMenuTrigger, Skeleton, cn } from "@repo/ui";
 import type { Counter, CounterStatus } from "@repo/api/todex";
 
+import { Button, DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import { PageHeader } from "@/components/shell";
-import { EllipsisIcon, PlusIcon } from "@components/icons";
+import { CounterIcon, EllipsisIcon, NewIcon } from "@components/icons";
+import { EmptyCard } from "@components/empty-state";
 import { NewButton } from "@components/new-button";
 import { staleContentClassName } from "@lib/stale-content";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
@@ -41,16 +35,20 @@ export default function CountersPage() {
     <section className={docsSectionClassName()}>
       <PageHeader
         title={isArchive ? "Archived counters" : "Counters"}
-        titleAside={<StatusMenu status={status} onChange={setStatus} />}
         actions={
-          isArchive ? null : (
+          isArchive ? (
+            <Button variant="secondary" onClick={() => setStatus("active")}>
+              Back to counters
+            </Button>
+          ) : (
             <>
+              <WeekNav week={week} />
+              <ListMenu onShowArchive={() => setStatus("archived")} />
               <Button
-                size="sm"
-                variant="outline"
+                variant="secondary"
                 onClick={() => setCreating({ kind: "section" })}
               >
-                <PlusIcon size={16} />
+                <NewIcon size={16} />
                 New section
               </Button>
               <NewButton
@@ -99,12 +97,22 @@ function CounterList({ status, week, onCreate }: CounterListProps) {
   const isArchive = status === "archived";
   // Empty sections are still worth showing on the active list.
   if (data.length === 0 && (isArchive || sections.length === 0)) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {isArchive
-          ? "No archived counters."
-          : "No counters yet. Add one to track how regularly you do something."}
-      </p>
+    return isArchive ? (
+      <EmptyCard
+        icon={CounterIcon}
+        title="No archived counters"
+        text="A counter you archive keeps its history and waits here."
+      />
+    ) : (
+      <EmptyCard
+        icon={CounterIcon}
+        title="No counters yet"
+        text="A counter shows how regularly you do something: mark each day, set a weekly target and watch the streak."
+      >
+        <Button onClick={() => onCreate({ kind: "counter", sectionId: null })}>
+          New counter
+        </Button>
+      </EmptyCard>
     );
   }
   return (
@@ -114,11 +122,6 @@ function CounterList({ status, week, onCreate }: CounterListProps) {
         isPlaceholderData && staleContentClassName,
       )}
     >
-      {isArchive ? null : (
-        <div className="-mt-2 mb-3 flex justify-end">
-          <WeekNav week={week} />
-        </div>
-      )}
       <CounterSections
         counters={data}
         sections={sections}
@@ -139,25 +142,22 @@ function CounterList({ status, week, onCreate }: CounterListProps) {
   );
 }
 
-function StatusMenu({ status, onChange }: StatusMenuProps) {
-  const isArchive = status === "archived";
+function ListMenu({ onShowArchive }: { onShowArchive: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           size="icon"
           variant="ghost"
-          className="size-8 text-muted-foreground"
+          className="size-[30px] text-muted-foreground"
           aria-label="Counter list options"
         >
           <EllipsisIcon size={16} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
-        <DropdownMenuItem
-          onSelect={() => onChange(isArchive ? "active" : "archived")}
-        >
-          {isArchive ? "Show active counters" : "Show archived counters"}
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onSelect={onShowArchive}>
+          Show archived counters
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -180,7 +180,7 @@ function RestoreButton({ counter }: { counter: Counter }) {
   return (
     <Button
       size="sm"
-      variant="outline"
+      variant="secondary"
       loading={isPending}
       onClick={() => setStatus.mutate("active")}
     >
@@ -226,9 +226,4 @@ interface CounterListProps {
   status: CounterStatus;
   week: WeekWindow;
   onCreate: (creating: Creating) => void;
-}
-
-interface StatusMenuProps {
-  status: CounterStatus;
-  onChange: (status: CounterStatus) => void;
 }

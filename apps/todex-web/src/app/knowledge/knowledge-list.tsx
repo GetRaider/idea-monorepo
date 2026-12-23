@@ -3,7 +3,6 @@
 import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import type { Space } from "@repo/api/todex";
-import { DocType } from "@repo/api/todex";
 
 import {
   ChevronIcon,
@@ -184,7 +183,10 @@ function FolderCards({ space, folderId, onAction }: FolderCardsProps) {
                         aria-label={`New doc in ${folder.name}`}
                         disabled={creatingDoc}
                         onClick={() =>
-                          void createDoc(DocType.COMMON, space.id, folder.id)
+                          void createDoc({
+                            spaceId: space.id,
+                            folderId: folder.id,
+                          })
                         }
                       >
                         <PlusIcon size={12} />

@@ -17,13 +17,14 @@ import {
   SelectValue,
   cn,
 } from "@repo/ui";
-import { DocType } from "@repo/api/todex";
 
-import { FolderIcon, RowsIcon } from "@components/icons";
+import { FolderIcon, RowsIcon, TemplateIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 import { SegmentedControl } from "@components/segmented-control";
 
 import { useDocs } from "./docs-provider";
+import { TemplateMenu } from "./templates/template-menu";
+import type { Template } from "./templates/use-templates";
 
 /** View switch, New folder and New doc; without a Space both ask for one. */
 export function KnowledgeActions({
@@ -38,8 +39,8 @@ export function KnowledgeActions({
   const [picker, setPicker] = useState<null | "doc" | "folder">(null);
   const isInbox = spaces.some((space) => space.id === spaceId && space.isInbox);
 
-  function createDocument(targetSpaceId: string) {
-    void createDoc(DocType.COMMON, targetSpaceId, folderId);
+  function createDocument(targetSpaceId: string, template?: Template) {
+    void createDoc({ spaceId: targetSpaceId, folderId, template });
   }
 
   return (
@@ -50,6 +51,17 @@ export function KnowledgeActions({
         value={view}
         onChange={setView}
       />
+      {spaceId ? (
+        <TemplateMenu
+          label="New doc from template"
+          onPick={(template) => createDocument(spaceId, template)}
+        >
+          <Button size="sm" variant="outline" disabled={creatingDoc}>
+            <TemplateIcon size={16} />
+            From template
+          </Button>
+        </TemplateMenu>
+      ) : null}
       {isInbox ? null : (
         <Button
           size="sm"
@@ -77,7 +89,7 @@ export function KnowledgeActions({
           }
           spaceId={spaceId}
           onClose={() => setPicker(null)}
-          onCreateDoc={createDocument}
+          onCreateDoc={(targetSpaceId) => createDocument(targetSpaceId)}
           onCreateFolder={async (targetSpaceId, name) => {
             const folder = await createFolder(name, targetSpaceId, folderId);
             // The list of all docs has no place for an empty folder.
@@ -90,8 +102,9 @@ export function KnowledgeActions({
   );
 }
 
-function CreateKnowledgeItemDialog({
+export function CreateKnowledgeItemDialog({
   kind,
+  title = kind === "doc" ? "New doc" : "New folder",
   spaces,
   spaceId,
   onClose,
@@ -99,11 +112,12 @@ function CreateKnowledgeItemDialog({
   onCreateFolder,
 }: {
   kind: "doc" | "folder";
+  title?: string;
   spaces: { id: string; name: string }[];
   spaceId: string | null;
   onClose: () => void;
   onCreateDoc: (spaceId: string) => void;
-  onCreateFolder: (spaceId: string, name: string) => Promise<void>;
+  onCreateFolder?: (spaceId: string, name: string) => Promise<void>;
 }) {
   const [selectedSpaceId, setSelectedSpaceId] = useState(spaceId ?? "");
   const [name, setName] = useState("");
@@ -122,7 +136,7 @@ function CreateKnowledgeItemDialog({
       if (kind === "doc") {
         onCreateDoc(targetSpaceId);
       } else {
-        await onCreateFolder(targetSpaceId, name.trim());
+        await onCreateFolder?.(targetSpaceId, name.trim());
       }
       onClose();
     } finally {
@@ -131,7 +145,7 @@ function CreateKnowledgeItemDialog({
   };
 
   return (
-    <Dialog title={kind === "doc" ? "New doc" : "New folder"} onClose={onClose}>
+    <Dialog title={title} onClose={onClose}>
       <form className="space-y-4" onSubmit={submit}>
         {needsSpace ? (
           <div className="space-y-2">

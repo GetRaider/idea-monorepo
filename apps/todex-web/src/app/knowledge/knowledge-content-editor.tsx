@@ -1,15 +1,19 @@
 "use client";
 
+import type { Ref } from "react";
 import type { ProseDoc } from "@repo/api/todex";
 
 import { TaskDescriptionEditor } from "../planning/task-description-editor";
+import type { TemplateTarget } from "./templates/template-menu";
 
 export function KnowledgeContentEditor({
+  ref,
   docId,
   canHoldDatabase,
   document,
   onChange,
 }: {
+  ref?: Ref<TemplateTarget>;
   docId: string;
   canHoldDatabase: boolean;
   document: ProseDoc;
@@ -18,6 +22,7 @@ export function KnowledgeContentEditor({
   return (
     <TaskDescriptionEditor
       key={docId}
+      ref={ref}
       content=""
       appearance="plain"
       knowledgeMode

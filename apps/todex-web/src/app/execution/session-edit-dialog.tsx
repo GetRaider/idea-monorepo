@@ -1,9 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { ExecutionSession } from "@repo/api/todex";
 import { Button, Dialog, Input, Label, useDialogClose } from "@repo/ui";
 
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../knowledge/templates/template-menu";
 import { TaskDescriptionEditor } from "../planning/task-description-editor";
 import { useExecution } from "./execution-provider";
 
@@ -24,6 +28,7 @@ export function SessionEditDialog({
 }
 
 function SessionForm({ session }: { session: ExecutionSession }) {
+  const noteRef = useRef<TemplateTarget>(null);
   const {
     actions: { updateSession },
   } = useExecution();
@@ -78,8 +83,12 @@ function SessionForm({ session }: { session: ExecutionSession }) {
         </p>
       ) : null}
       <div role="group" aria-label="Note">
-        <p className="mb-1.5 text-xs text-muted-foreground">Note</p>
+        <div className="mb-1.5 flex items-center justify-between">
+          <p className="text-xs text-muted-foreground">Note</p>
+          <EditorTemplateButton editorRef={noteRef} />
+        </div>
         <TaskDescriptionEditor
+          ref={noteRef}
           content={session.notes}
           placeholder="How did it go?"
           onChange={setNotes}

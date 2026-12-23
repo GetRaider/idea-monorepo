@@ -23,7 +23,7 @@ import {
   SpinnerRing,
 } from "@repo/ui";
 
-import { EllipsisIcon, FolderIcon } from "@components/icons";
+import { EllipsisIcon, FolderIcon, TemplateIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { applyDocsQueryData } from "@lib/optimistic-cache";
 import { todexClient } from "@lib/todex-client";
@@ -48,6 +48,7 @@ import {
   titleForSaving,
 } from "./doc-title";
 import { KnowledgeContentEditor } from "./knowledge-content-editor";
+import { TemplateMenu, type TemplateTarget } from "./templates/template-menu";
 import {
   DatabaseDocProperties,
   useDocDatabase,
@@ -70,6 +71,7 @@ export function DocEditor({ docId }: { docId: string }) {
   const saveDraftRef = useRef<(next: DocDraft) => void>(() => undefined);
   const saveQueueRef = useRef<Promise<unknown>>(Promise.resolve());
   const bodyRef = useRef<HTMLDivElement>(null);
+  const editorRef = useRef<TemplateTarget>(null);
   const doc = docQuery.data;
   const databaseId = doc?.databaseId ?? null;
   const database = useDocDatabase(databaseId);
@@ -236,6 +238,15 @@ export function DocEditor({ docId }: { docId: string }) {
           {save.isPending ? (
             <SpinnerRing className="size-4 border-2" aria-label="Saving" />
           ) : null}
+          <TemplateMenu
+            label="Insert template"
+            onPick={(template) => editorRef.current?.insertTemplate(template)}
+          >
+            <Button size="sm" variant="outline">
+              <TemplateIcon size={16} />
+              Template
+            </Button>
+          </TemplateMenu>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -263,6 +274,7 @@ export function DocEditor({ docId }: { docId: string }) {
           ) : null}
           <div ref={bodyRef}>
             <KnowledgeContentEditor
+              ref={editorRef}
               docId={doc.id}
               canHoldDatabase={doc.databaseId === null}
               document={draft.content}

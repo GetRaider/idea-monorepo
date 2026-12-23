@@ -9,6 +9,10 @@ import { StatusDoneIcon, StatusTodoIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../knowledge/templates/template-menu";
 import { TaskDescriptionEditor } from "../planning/task-description-editor";
 import { startOfLocalDay } from "../planning/task-helpers";
 import { spaceTasksQueryOptions, useTasks } from "../planning/tasks-provider";
@@ -50,6 +54,7 @@ function SessionSummary({ finished }: { finished: FinishedSession }) {
   const moveTasks = useMoveUnfinished();
   const [target, setTarget] = useState<MoveTarget>("queue");
   const [isSaving, setIsSaving] = useState(false);
+  const noteRef = useRef<TemplateTarget>(null);
   const notesRef = useRef(session.notes);
   const saveNotesRef = useRef(saveNotes);
   saveNotesRef.current = saveNotes;
@@ -147,8 +152,12 @@ function SessionSummary({ finished }: { finished: FinishedSession }) {
         </div>
       ) : null}
       <div role="group" aria-label="Note">
-        <p className="mb-1.5 text-xs text-muted-foreground">Note</p>
+        <div className="mb-1.5 flex items-center justify-between">
+          <p className="text-xs text-muted-foreground">Note</p>
+          <EditorTemplateButton editorRef={noteRef} />
+        </div>
         <TaskDescriptionEditor
+          ref={noteRef}
           content={session.notes}
           placeholder="How did it go? Saved to Session history."
           onChange={(notes) => {

@@ -14,6 +14,7 @@ import type { DocFolder, DocSummary, Space } from "@repo/api/todex";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
+import type { Template } from "./templates/use-templates";
 import { useKnowledgeView, type KnowledgeView } from "./knowledge-tree-prefs";
 
 const DocsContext = createContext<DocsContextValue | null>(null);
@@ -39,24 +40,17 @@ export function DocsProvider({ children }: { children: ReactNode }) {
   });
 
   const createDoc = useMutation({
-    mutationFn: (input: {
-      type: DocType;
-      spaceId: string;
-      folderId?: string | null;
-    }) =>
+    mutationFn: ({ spaceId, folderId = null, template }: NewDoc) =>
       todexClient.docs.create({
-        type: input.type,
-        title: "Untitled",
-        spaceId: input.spaceId,
-        folderId: input.folderId ?? null,
+        type: DocType.COMMON,
+        title: template?.name ?? "Untitled",
+        spaceId,
+        folderId,
+        ...(template ? { body: { content: template.content } } : {}),
       }),
     onSuccess: async (doc) => {
       await queryClient.invalidateQueries({ queryKey: ["docs"] });
-      router.push(
-        doc.type === DocType.GOAL
-          ? `/planning/goals/${doc.id}`
-          : `/knowledge/${doc.id}`,
-      );
+      router.push(`/knowledge/${doc.id}`);
     },
     onError: () => toast.error("Could not create the doc"),
   });
@@ -120,8 +114,8 @@ export function DocsProvider({ children }: { children: ReactNode }) {
     },
     actions: {
       setView,
-      createDoc: async (type, spaceId, folderId) => {
-        await createDoc.mutateAsync({ type, spaceId, folderId });
+      createDoc: async (newDoc) => {
+        await createDoc.mutateAsync(newDoc);
       },
       createFolder: (name, spaceId, parentId = null) =>
         createFolder.mutateAsync({ name, spaceId, parentId }),
@@ -143,6 +137,13 @@ export function useDocs() {
   return value;
 }
 
+interface NewDoc {
+  spaceId: string;
+  folderId?: string | null;
+  /** Gives the doc its title and content. */
+  template?: Pick<Template, "name" | "content">;
+}
+
 interface DocsContextValue {
   state: {
     docs: DocSummary[];
@@ -156,11 +157,7 @@ interface DocsContextValue {
   };
   actions: {
     setView: (view: KnowledgeView) => void;
-    createDoc: (
-      type: DocType,
-      spaceId: string,
-      folderId?: string | null,
-    ) => Promise<void>;
+    createDoc: (newDoc: NewDoc) => Promise<void>;
     createFolder: (
       name: string,
       spaceId: string,

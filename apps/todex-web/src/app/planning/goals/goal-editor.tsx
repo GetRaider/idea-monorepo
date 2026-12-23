@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   useMutation,
@@ -25,6 +25,10 @@ import { usePageCrumbs } from "@/components/shell";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { docsSectionClassName } from "../../knowledge/doc-collection";
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../../knowledge/templates/template-menu";
 import { CriteriaList } from "../criteria-list";
 import { GrowingTextarea } from "../growing-textarea";
 import { SpaceTile } from "../space-tile";
@@ -98,6 +102,7 @@ function GoalContent({
   onChange,
   actions,
 }: GoalContentProps) {
+  const descriptionRef = useRef<TemplateTarget>(null);
   const spacesQuery = useQuery({
     queryKey: ["boards"],
     queryFn: () => todexClient.spaces.list(),
@@ -187,10 +192,19 @@ function GoalContent({
               />
             </div>
           </TaskCard>
-          <TaskCard title="Description">
+          <TaskCard
+            title="Description"
+            header={
+              <EditorTemplateButton
+                className="ml-auto"
+                editorRef={descriptionRef}
+              />
+            }
+          >
             <div className="px-4 py-3.5">
               <TaskDescriptionEditor
                 key={goalId}
+                ref={descriptionRef}
                 appearance="plain"
                 content=""
                 contentClassName="min-h-16"

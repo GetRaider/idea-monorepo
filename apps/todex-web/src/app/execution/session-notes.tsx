@@ -3,6 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import type { ExecutionSession } from "@repo/api/todex";
 
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../knowledge/templates/template-menu";
 import { TaskDescriptionEditor } from "../planning/task-description-editor";
 import { useExecution } from "./execution-provider";
 
@@ -12,6 +16,7 @@ export function SessionNotes({ session }: { session: ExecutionSession }) {
     actions: { saveNotes },
   } = useExecution();
   const [initialNotes] = useState(session.notes);
+  const editorRef = useRef<TemplateTarget>(null);
   const pendingRef = useRef<string | null>(null);
   const timerRef = useRef<number | undefined>(undefined);
   const saveRef = useRef(saveNotes);
@@ -39,17 +44,24 @@ export function SessionNotes({ session }: { session: ExecutionSession }) {
     <div
       role="group"
       aria-label="Session notes"
-      className="[&>div]:border-[#232327] [&>div]:bg-[#0f0f10]"
+      className="relative"
       onBlur={flush}
     >
-      <TaskDescriptionEditor
-        content={initialNotes}
-        placeholder="What you did, decisions, blockers. Type / for blocks, @ to mention"
-        onChange={(notes) => {
-          pendingRef.current = notes;
-          window.clearTimeout(timerRef.current);
-          timerRef.current = window.setTimeout(flush, SAVE_DEBOUNCE_MS);
-        }}
+      <div className="[&>div]:border-[#232327] [&>div]:bg-[#0f0f10] [&>div]:pr-9">
+        <TaskDescriptionEditor
+          ref={editorRef}
+          content={initialNotes}
+          placeholder="What you did, decisions, blockers. Type / for blocks, @ to mention"
+          onChange={(notes) => {
+            pendingRef.current = notes;
+            window.clearTimeout(timerRef.current);
+            timerRef.current = window.setTimeout(flush, SAVE_DEBOUNCE_MS);
+          }}
+        />
+      </div>
+      <EditorTemplateButton
+        className="absolute right-2 top-3"
+        editorRef={editorRef}
       />
     </div>
   );

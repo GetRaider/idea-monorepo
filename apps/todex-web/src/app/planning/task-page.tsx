@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { formatEstimation } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
@@ -12,6 +12,10 @@ import { TaskActivityCard } from "./task-activity";
 import { TaskBlockedNote } from "./task-blocked";
 import { TaskCriteria } from "./task-criteria";
 import { TaskDependencies, TaskDependencyActions } from "./task-dependencies";
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../knowledge/templates/template-menu";
 import { TaskDescriptionEditor } from "./task-description-editor";
 import { TaskFields, type TaskFieldName } from "./task-fields";
 import { criteriaCount, directSubtaskCounts } from "./task-helpers";
@@ -30,6 +34,7 @@ import type { TaskEditor } from "./use-task-editor";
 
 /** The open task over the whole canvas. */
 export function TaskPage({ editor, actions }: TaskPageProps) {
+  const descriptionRef = useRef<TemplateTarget>(null);
   const {
     state: { boards },
   } = useTasks();
@@ -70,8 +75,12 @@ export function TaskPage({ editor, actions }: TaskPageProps) {
                 onBlur={editor.flush}
               />
             </BriefBlock>
-            <BriefBlock title="Description">
+            <BriefBlock
+              title="Description"
+              aside={<EditorTemplateButton editorRef={descriptionRef} />}
+            >
               <TaskDescriptionEditor
+                ref={descriptionRef}
                 appearance="plain"
                 contentClassName="min-h-0"
                 content={editor.description}
@@ -196,13 +205,16 @@ function TaskContext({
   );
 }
 
-function BriefBlock({ title, count, children }: BriefBlockProps) {
+function BriefBlock({ title, count, aside, children }: BriefBlockProps) {
   return (
     <div className="border-t border-[#222226] p-4 first:border-t-0">
-      <h3 className="mb-2 flex gap-1.5 text-xs text-muted-foreground">
-        {title}
-        {count ? <span className="text-[#6f6f76]">{count}</span> : null}
-      </h3>
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <h3 className="flex gap-1.5 text-xs text-muted-foreground">
+          {title}
+          {count ? <span className="text-[#6f6f76]">{count}</span> : null}
+        </h3>
+        {aside}
+      </div>
       {children}
     </div>
   );
@@ -245,5 +257,6 @@ interface TaskPageProps {
 interface BriefBlockProps {
   title: string;
   count?: string;
+  aside?: ReactNode;
   children: ReactNode;
 }

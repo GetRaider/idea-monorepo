@@ -144,7 +144,7 @@ CREATE TABLE "doc_templates" (
   - "Manage templates" opens the Templates page.
 - Tests: `doc-template.test.ts`: `has valid built-in templates`.
 - Verify: as slice 1.
-- Status: todo
+- Status: done
 
 ### Slice 4: Your own templates
 

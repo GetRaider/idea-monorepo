@@ -42,6 +42,10 @@ import {
   TasksBreadcrumb,
 } from "./task-board.ui";
 import { TaskComposer } from "./task-composer";
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../knowledge/templates/template-menu";
 import { TaskDescriptionEditor } from "./task-description-editor";
 import { TaskFrame } from "./task-frame";
 import {
@@ -171,6 +175,7 @@ function OpenedEpicBody({
   const sections = useBoardAxes(epic.spaceId).data?.sections ?? [];
   const isInbox =
     boards.find((board) => board.id === epic.spaceId)?.isInbox ?? false;
+  const descriptionRef = useRef<TemplateTarget>(null);
   const pendingUpdateRef = useRef<UpdateEpicBody>({});
   const saveTimerRef = useRef<number | null>(null);
   const epicTasks = tasks
@@ -258,10 +263,14 @@ function OpenedEpicBody({
           }}
         />
         <div className="mt-1">
-          <p className="mb-3 text-lg font-medium text-muted-foreground">
-            Description
-          </p>
+          <div className="mb-3 flex items-center justify-between">
+            <p className="text-lg font-medium text-muted-foreground">
+              Description
+            </p>
+            <EditorTemplateButton editorRef={descriptionRef} />
+          </div>
           <TaskDescriptionEditor
+            ref={descriptionRef}
             appearance="plain"
             content={epic.description}
             onChange={(html) => {

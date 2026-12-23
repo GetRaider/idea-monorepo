@@ -19,7 +19,7 @@ import {
 export function SessionClock({ onFocus, onFinish }: SessionClockProps) {
   const {
     state: { tasks },
-    actions: { pause, resume, setGoalMinutes },
+    actions: { pause, resume },
     meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isCompleting },
   } = useExecution();
   const isTimer = mode === "timer";
@@ -86,27 +86,7 @@ export function SessionClock({ onFocus, onFinish }: SessionClockProps) {
           <Total label="Total estimate" minutes={totalMinutes} />
           <Total label="Left" minutes={openEstimateMinutes(tasks)} />
         </p>
-        {reached && isTimer ? (
-          <div className="mt-3 flex items-center justify-center gap-2 text-[12.5px] text-muted-foreground">
-            Extend
-            {EXTEND_MINUTES.map((minutes) => (
-              <SessionButton
-                key={minutes}
-                onClick={() =>
-                  setGoalMinutes(
-                    extendGoalMinutes({
-                      goalMinutes: goalMinutes ?? 0,
-                      elapsedSeconds: sessionElapsedSeconds,
-                      addMinutes: minutes,
-                    }),
-                  )
-                }
-              >
-                +{minutes}m
-              </SessionButton>
-            ))}
-          </div>
-        ) : null}
+        {reached && isTimer ? <ExtendGoal /> : null}
         <div className="mt-3.5 flex flex-wrap justify-center gap-2">
           <SessionButton onClick={tracking ? pause : resume}>
             {tracking ? "Pause" : "Resume"}
@@ -124,11 +104,42 @@ export function SessionClock({ onFocus, onFinish }: SessionClockProps) {
   );
 }
 
+export function ExtendGoal() {
+  const {
+    actions: { setGoalMinutes },
+    meta: { goalMinutes, sessionElapsedSeconds },
+  } = useExecution();
+
+  return (
+    <div className="mt-3 flex items-center justify-center gap-2 text-[12.5px] text-muted-foreground">
+      Extend
+      {EXTEND_MINUTES.map((minutes) => (
+        <SessionButton
+          key={minutes}
+          onClick={() =>
+            setGoalMinutes(
+              extendGoalMinutes({
+                goalMinutes: goalMinutes ?? 0,
+                elapsedSeconds: sessionElapsedSeconds,
+                addMinutes: minutes,
+              }),
+            )
+          }
+        >
+          +{minutes}m
+        </SessionButton>
+      ))}
+    </div>
+  );
+}
+
 export function SessionButton({
+  size = "small",
   disabled,
   onClick,
   children,
 }: {
+  size?: "small" | "large";
   disabled?: boolean;
   onClick: () => void;
   children: ReactNode;
@@ -137,7 +148,10 @@ export function SessionButton({
     <button
       type="button"
       disabled={disabled}
-      className="flex h-[26px] items-center gap-1.5 rounded-[9px] border border-[#2a2a2f] bg-[linear-gradient(180deg,#232327,#1a1a1d)] px-2.5 text-[12.5px] text-[#e6e6e9] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:border-[#35353b] hover:text-white disabled:opacity-50"
+      className={cn(
+        "flex h-[26px] items-center gap-1.5 rounded-[9px] border border-[#2a2a2f] bg-[linear-gradient(180deg,#232327,#1a1a1d)] px-2.5 text-[12.5px] text-[#e6e6e9] shadow-[inset_0_1px_0_rgba(255,255,255,0.05)] hover:border-[#35353b] hover:text-white disabled:opacity-50",
+        size === "large" && "h-9 rounded-[10px] px-4 text-[13.5px] font-medium",
+      )}
       onClick={onClick}
     >
       {children}

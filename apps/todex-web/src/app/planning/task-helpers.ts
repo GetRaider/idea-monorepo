@@ -53,31 +53,6 @@ export function acceptanceCriteriaAreMet(
   return criteria.length > 0 && criteria.every((criterion) => criterion.done);
 }
 
-export function taskProgressPercent(input: {
-  status: Task["status"];
-  acceptanceCriteria: Array<{ done: boolean }>;
-  subtasks: Array<{ status: Task["status"] }>;
-}): number {
-  const remaining = input.subtasks.filter(
-    (subtask) => subtask.status !== TaskStatus.CANCELLED,
-  );
-  const hasSubtasks = remaining.length > 0;
-  const hasCriteria = input.acceptanceCriteria.length > 0;
-  const subtaskRatio = hasSubtasks
-    ? remaining.filter((subtask) => subtask.status === TaskStatus.DONE).length /
-      remaining.length
-    : 0;
-  const criteriaRatio = hasCriteria
-    ? input.acceptanceCriteria.filter((criterion) => criterion.done).length /
-      input.acceptanceCriteria.length
-    : 0;
-  if (hasSubtasks && hasCriteria) return (subtaskRatio + criteriaRatio) / 2;
-  if (hasSubtasks) return subtaskRatio;
-  if (hasCriteria) return criteriaRatio;
-  if (input.status === TaskStatus.DONE) return 1;
-  return 0;
-}
-
 export function directSubtaskCounts(
   subtasks: Array<{ status: Task["status"] }>,
 ): { done: number; remaining: number; cancelled: number } {

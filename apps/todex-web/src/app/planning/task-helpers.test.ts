@@ -7,7 +7,6 @@ import {
   scheduleChip,
   acceptanceCriteriaAreMet,
   taskChecklistProgress,
-  taskProgressPercent,
   applyRootMove,
   compareTasksForListSort,
   dateInputToLocalDayStartIso,
@@ -460,39 +459,6 @@ describe("filterStatusGroups", () => {
     expect(filterStatusGroups(groups, "launch")[TaskStatus.TODO]).toEqual([
       launch,
     ]);
-  });
-});
-
-describe("taskProgressPercent", () => {
-  it("splits subtasks and criteria evenly and ignores cancelled children", () => {
-    expect(
-      taskProgressPercent({
-        status: TaskStatus.TODO,
-        acceptanceCriteria: [{ done: true }, { done: false }],
-        subtasks: [
-          { status: TaskStatus.DONE },
-          { status: TaskStatus.TODO },
-          { status: TaskStatus.CANCELLED },
-        ],
-      }),
-    ).toBe(0.5);
-  });
-
-  it("is 100% for a done task with neither group and 0 otherwise", () => {
-    expect(
-      taskProgressPercent({
-        status: TaskStatus.DONE,
-        acceptanceCriteria: [],
-        subtasks: [],
-      }),
-    ).toBe(1);
-    expect(
-      taskProgressPercent({
-        status: TaskStatus.TODO,
-        acceptanceCriteria: [],
-        subtasks: [],
-      }),
-    ).toBe(0);
   });
 });
 

@@ -10,8 +10,6 @@ import {
   formatClock,
   formatDuration,
   formatSessionClock,
-  sessionClockSeconds,
-  sessionCompletion,
   sessionElapsedSeconds,
   sessionRingProgress,
 } from "./execution-time";
@@ -91,38 +89,7 @@ describe("execution time", () => {
     expect(sessionElapsedSeconds(tasks, now)).toBe(30 * 60);
   });
 
-  it("derives work phase", () => {
-    expect(sessionCompletion([{ status: "done" }, { status: "todo" }])).toEqual(
-      {
-        completed: 1,
-        total: 2,
-        ratio: 0.5,
-      },
-    );
-  });
-
-  it("counts a timer down from the goal and a stopwatch up", () => {
-    expect(
-      sessionClockSeconds({
-        mode: "timer",
-        elapsedSeconds: 90,
-        goalMinutes: 25,
-      }),
-    ).toBe(25 * 60 - 90);
-    expect(
-      sessionClockSeconds({
-        mode: "stopwatch",
-        elapsedSeconds: 90,
-        goalMinutes: 25,
-      }),
-    ).toBe(90);
-    expect(
-      sessionClockSeconds({
-        mode: "timer",
-        elapsedSeconds: 40 * 60,
-        goalMinutes: 25,
-      }),
-    ).toBe(0);
+  it("shares the goal the same way for both clocks", () => {
     expect(
       sessionRingProgress({
         mode: "timer",

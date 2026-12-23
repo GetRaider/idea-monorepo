@@ -137,7 +137,7 @@ overflowIndex(estimations: number[], leftMinutes: number): number | null;
   - sound is off until the user turns it on.
 - Tests: `goal-reached.test.ts`: `announces a goal once`, `announces again after extending`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 4: Session summary and history
 

@@ -2,18 +2,13 @@
 
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { TaskStatus } from "@repo/api/todex";
 import { ConfirmDialog, Spinner } from "@repo/ui";
 
 import { ExecutionCanvas } from "./execution-canvas";
 import { ExecutionFocusView } from "./execution-focus-view";
 import { useExecution } from "./execution-provider";
 import { readSelectedTask, writeSelectedTask } from "./execution-selection";
-import {
-  extendGoalMinutes,
-  isFinishedTask,
-  sessionClockSeconds,
-} from "./execution-time";
+import { isFinishedTask } from "./execution-time";
 import { SessionClock } from "./session-clock";
 import { SessionNotes } from "./session-notes";
 import { SessionTask } from "./session-task";
@@ -33,8 +28,7 @@ function SessionScreenBody() {
   const params = useSearchParams();
   const {
     state: { session, tasks, focused, isLoading },
-    actions: { pause, resume, complete, setGoalMinutes, setCounting },
-    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isCompleting },
+    actions: { complete, setCounting },
   } = useExecution();
 
   const finishTask = useFinishSessionTask();
@@ -79,44 +73,21 @@ function SessionScreenBody() {
     );
   }
 
-  function select(taskId: string, openDetails = false) {
+  function select(taskId: string) {
     if (!session) return;
     setSelectedTaskId(taskId);
     writeSelectedTask(session.id, taskId);
     const next = new URLSearchParams(params.toString());
     next.set("task", taskId);
-    if (openDetails) next.set("view", "workspace");
     router.replace("/execution/session?" + next.toString());
   }
 
-  async function finishSelected() {
-    if (!selectedTask) return;
-    const next = await finishTask(selectedTask.id);
+  async function finishAndGoOn(taskId: string) {
+    const next = await finishTask(taskId);
     if (next) select(next.id);
   }
 
-  function extend(minutes: number) {
-    if (goalMinutes == null) return;
-    setGoalMinutes(
-      extendGoalMinutes({
-        goalMinutes,
-        elapsedSeconds: sessionElapsedSeconds,
-        addMinutes: minutes,
-      }),
-    );
-  }
-
   if (!session) return <Spinner delay={150} className="flex-1" />;
-
-  const sessionTitle = session.title;
-  const clockSeconds = sessionClockSeconds({
-    mode,
-    elapsedSeconds: sessionElapsedSeconds,
-    goalMinutes,
-  });
-  const completedTasks = tasks.filter(
-    (task) => task.status === TaskStatus.DONE,
-  ).length;
 
   const finishDialog = finishOpen ? (
     <ConfirmDialog
@@ -132,24 +103,9 @@ function SessionScreenBody() {
     return (
       <>
         <ExecutionFocusView
-          sessionTitle={sessionTitle}
-          tasks={tasks}
-          activeTask={selectedTask}
-          mode={mode}
-          goalMinutes={goalMinutes}
-          clockSeconds={clockSeconds}
-          elapsedSeconds={sessionElapsedSeconds}
-          tracking={tracking}
-          isCompleting={isCompleting}
-          completedTasks={completedTasks}
+          session={session}
           onExit={() => setFocusView(false)}
-          onOpenDetails={(taskId) => select(taskId, true)}
-          onSwitchTask={(taskId) => {
-            if (taskId) select(taskId);
-          }}
-          onExtend={extend}
-          onPause={pause}
-          onResume={resume}
+          onTaskDone={(taskId) => void finishAndGoOn(taskId)}
           onFinish={() => setFinishOpen(true)}
         />
         {finishDialog}
@@ -165,7 +121,7 @@ function SessionScreenBody() {
             task={selectedTask}
             position={`${tasks.indexOf(selectedTask) + 1} of ${tasks.length}`}
             notes={<SessionNotes key={session.id} session={session} />}
-            onFinish={() => void finishSelected()}
+            onFinish={() => void finishAndGoOn(selectedTask.id)}
             onCounting={(counting) => setCounting(selectedTask.id, counting)}
           />
         ) : null}

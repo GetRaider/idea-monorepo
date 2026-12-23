@@ -120,29 +120,6 @@ export function sessionElapsedSeconds(
   return total + (start < 0 ? 0 : Math.floor((end - start) / 1000));
 }
 
-export function sessionCompletion(tasks: Array<{ status: string }>) {
-  const completed = tasks.filter(
-    (task) => task.status === TaskStatus.DONE,
-  ).length;
-  const total = tasks.length;
-  return {
-    completed,
-    total,
-    ratio: total === 0 ? 0 : completed / total,
-  };
-}
-
-export function sessionClockSeconds(input: {
-  mode: FocusMode;
-  elapsedSeconds: number;
-  goalMinutes: number | null;
-}) {
-  if (input.mode === "stopwatch" || input.goalMinutes == null) {
-    return input.elapsedSeconds;
-  }
-  return Math.max(0, input.goalMinutes * 60 - input.elapsedSeconds);
-}
-
 /** Counts down in timer mode and shows overtime with a plus. */
 export function formatGoalClock(input: {
   mode: FocusMode;

@@ -22,21 +22,19 @@ import { StatusGlyph } from "../planning/task-board.ui";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { ExecutionSpaceTile, SegmentedControl } from "./execution.ui";
 import type { FocusMode } from "./execution-time";
+import { useSessionPreferences } from "./session-preferences";
 
 /** Clock and goal of the session about to start with `tasks`, all of one Space. */
 export function SessionSetup({
   tasks,
   mode,
   goalMinutes,
-  focusOnStart,
   isStarting,
   onMode,
   onGoalMinutes,
-  onFocusOnStart,
   onStart,
   onClear,
 }: SessionSetupProps) {
-  const focusId = useId();
   const [first] = tasks;
   if (!first) return null;
   const estimateMinutes = tasks.reduce((sum, task) => sum + task.estimation, 0);
@@ -98,16 +96,7 @@ export function SessionSetup({
         ))}
       </ul>
       <NextBlock spaceId={first.spaceId} spaceName={first.spaceName} />
-      <div className="flex items-center justify-between text-[12.5px] text-muted-foreground">
-        <label htmlFor={focusId} className="cursor-pointer">
-          Open focus mode on start
-        </label>
-        <Switch
-          id={focusId}
-          checked={focusOnStart}
-          onCheckedChange={onFocusOnStart}
-        />
-      </div>
+      <SessionPreferenceSwitches />
       <button
         type="button"
         disabled={isStarting}
@@ -124,6 +113,34 @@ export function SessionSetup({
       >
         Clear selection
       </button>
+    </div>
+  );
+}
+
+function SessionPreferenceSwitches() {
+  const { preferences, setPreference } = useSessionPreferences();
+  const id = useId();
+
+  return (
+    <div className="flex flex-col gap-2.5 text-[12.5px] text-muted-foreground">
+      {PREFERENCE_SWITCHES.filter(
+        ({ key }) => key !== "vibration" || "vibrate" in navigator,
+      ).map(({ key, label, hint }) => (
+        <div key={key} className="flex items-center justify-between">
+          <label
+            htmlFor={`${id}-${key}`}
+            title={hint}
+            className="cursor-pointer"
+          >
+            {label}
+          </label>
+          <Switch
+            id={`${id}-${key}`}
+            checked={preferences[key]}
+            onCheckedChange={(value) => setPreference(key, value)}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -276,6 +293,16 @@ const EXECUTOR_OPTIONS = [
   },
 ] as const;
 
+const PREFERENCE_SWITCHES = [
+  { key: "focusOnStart", label: "Open focus mode on start", hint: undefined },
+  {
+    key: "sound",
+    label: "Sound",
+    hint: "A soft chime when a session starts, reaches its goal and ends",
+  },
+  { key: "vibration", label: "Vibration", hint: "On devices that support it" },
+] as const;
+
 const CLOCK_OPTIONS = [
   { value: "stopwatch", label: "Stopwatch", icon: <ClockIcon /> },
   { value: "timer", label: "Timer", icon: <HourglassIcon /> },
@@ -286,11 +313,9 @@ interface SessionSetupProps {
   mode: FocusMode;
   /** null: the sum of the estimates. */
   goalMinutes: number | null;
-  focusOnStart: boolean;
   isStarting: boolean;
   onMode: (mode: FocusMode) => void;
   onGoalMinutes: (minutes: number | null) => void;
-  onFocusOnStart: (value: boolean) => void;
   onStart: () => void;
   onClear: () => void;
 }

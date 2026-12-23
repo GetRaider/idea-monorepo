@@ -18,6 +18,8 @@ import {
   sessionElapsedSeconds,
   type FocusMode,
 } from "./execution-time";
+import { playSessionSignal } from "./session-signal";
+import { useGoalAlert } from "./use-goal-alert";
 
 const ExecutionContext = createContext<ExecutionContextValue | null>(null);
 
@@ -108,7 +110,10 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
   const executeTask = useMutation({
     mutationFn: (taskIds: string[]) =>
       todexClient.execution.execute({ taskIds }),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      playSessionSignal("start");
+      return invalidate();
+    },
     onError: (error) =>
       toast.error(readError(error, "Could not execute the task")),
   });
@@ -217,7 +222,10 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
   });
   const complete = useMutation({
     mutationFn: () => todexClient.execution.complete(),
-    onSuccess: invalidate,
+    onSuccess: () => {
+      playSessionSignal("end");
+      return invalidate();
+    },
     onError: (error) =>
       toast.error(readError(error, "Could not complete execution")),
   });
@@ -228,6 +236,13 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
   const sessionElapsed = sessionElapsedSeconds(tasks, new Date(now));
   const estimateMinutes =
     tasks.reduce((sum, task) => sum + task.estimation, 0) || null;
+  useGoalAlert({
+    ready: storageReady,
+    sessionId: session?.id ?? null,
+    mode,
+    goalMinutes: goalMinutes ?? estimateMinutes,
+    elapsedSeconds: sessionElapsed,
+  });
   const shownSeconds =
     mode === "timer" && goalMinutes == null && estimateMinutes == null
       ? null

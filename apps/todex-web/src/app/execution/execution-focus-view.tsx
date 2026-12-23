@@ -1,283 +1,252 @@
 "use client";
 
-import { formatEstimation, TaskStatus } from "@repo/api/todex";
-import type { ExecutionCurrent } from "@repo/api/todex";
-import { PauseIcon } from "@components/icons";
-import { Switch } from "@repo/ui";
+import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { formatEstimation } from "@repo/api/todex";
+import type { ExecutionSession } from "@repo/api/todex";
+import { cn } from "@repo/ui";
 
-import { STATUS_LABEL, taskProgressPercent } from "../planning/task-helpers";
-import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
 import {
-  formatDuration,
-  formatSessionClock,
-  sessionRingProgress,
-  type FocusMode,
+  CheckIcon,
+  FocusIcon,
+  PauseIcon,
+  PlayIcon,
+  StopIcon,
+} from "@components/icons";
+
+import { ExecutionSpaceTile } from "./execution.ui";
+import { useExecution } from "./execution-provider";
+import {
+  formatGoalClock,
+  isCountingTime,
+  isFinishedTask,
+  openEstimateMinutes,
 } from "./execution-time";
+import { ExtendGoal, SessionButton } from "./session-clock";
 
-interface ExecutionFocusViewProps {
-  sessionTitle: string;
-  tasks: ExecutionCurrent[];
-  activeTask: ExecutionCurrent | null;
-  mode: FocusMode;
-  goalMinutes: number | null;
-  clockSeconds: number;
-  elapsedSeconds: number;
-  tracking: boolean;
-  isCompleting: boolean;
-  completedTasks: number;
-  onExit: () => void;
-  onOpenDetails: (taskId: string) => void;
-  onSwitchTask: (taskId: string) => void;
-  onPause: () => void;
-  onResume: () => void;
-  onFinish: () => void;
-  onExtend: (minutes: number) => void;
-}
-
+/** The running session over the whole window. */
 export function ExecutionFocusView({
-  sessionTitle,
-  tasks,
-  activeTask,
-  mode,
-  goalMinutes,
-  clockSeconds,
-  elapsedSeconds,
-  tracking,
-  isCompleting,
-  completedTasks,
+  session,
   onExit,
-  onOpenDetails,
-  onSwitchTask,
-  onPause,
-  onResume,
+  onTaskDone,
   onFinish,
-  onExtend,
 }: ExecutionFocusViewProps) {
-  const goalReached =
-    mode === "timer" &&
-    goalMinutes != null &&
-    elapsedSeconds >= goalMinutes * 60;
-  const progress = sessionRingProgress({
-    mode,
-    elapsedSeconds,
-    goalMinutes,
-  });
-  const taskProgress = activeTask
-    ? taskProgressPercent({
-        status: activeTask.status,
-        acceptanceCriteria: activeTask.acceptanceCriteria,
-        subtasks: activeTask.subtasks,
-      })
-    : 0;
+  const {
+    state: { tasks },
+    actions: { pause, resume, setCounting },
+    meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isCompleting },
+  } = useExecution();
+  const rootRef = useRef<HTMLDivElement>(null);
+  const exitRef = useRef(onExit);
+  exitRef.current = onExit;
 
-  return (
-    <div className="relative isolate flex min-h-[520px] min-w-0 flex-1 flex-col overflow-y-auto bg-transparent">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute bottom-[-13rem] left-1/2 -z-10 size-[36rem] -translate-x-1/2 rounded-full bg-white/[0.04] blur-[100px]"
-      />
-      <header className="flex flex-wrap items-center justify-between gap-3 px-5 py-5 sm:px-8">
-        <div className="min-w-0">
-          <p className="text-xs font-medium uppercase tracking-[0.18em] text-[#94949c]">
-            Focus Mode
-          </p>
-          <p className="mt-1 truncate text-sm text-[#b1b1b7]">{sessionTitle}</p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          <label
-            htmlFor="session-focus-mode"
-            className="cursor-pointer text-sm font-medium text-[#d7d7d4]"
-          >
-            Focus Mode
-          </label>
-          <Switch
-            id="session-focus-mode"
-            aria-label="Focus Mode"
-            checked={true}
-            onCheckedChange={(enabled) => {
-              if (!enabled) onExit();
-            }}
-          />
-        </div>
+  useEffect(() => {
+    const previous = document.activeElement;
+    rootRef.current?.focus();
+    // Capture: a dialog above is still open when Esc arrives here and keeps it.
+    const onKeyDown = (event: KeyboardEvent) => {
+      const root = rootRef.current;
+      if (!root || hasLayerAbove(root)) return;
+      if (event.key === "Escape") {
+        event.stopPropagation();
+        exitRef.current();
+      }
+      if (event.key === "Tab") keepFocusInside(root, event);
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      if (previous instanceof HTMLElement) previous.focus();
+    };
+  }, []);
+
+  const spaceName = tasks[0]?.spaceName;
+  const counting = tasks.filter(isCountingTime);
+  const [current] = counting;
+  const reached =
+    goalMinutes != null && sessionElapsedSeconds >= goalMinutes * 60;
+  const reachedTone = mode === "timer" ? "text-[#f0c674]" : "text-[#8fe0a8]";
+  const totalMinutes = tasks.reduce((sum, task) => sum + task.estimation, 0);
+
+  return createPortal(
+    <div
+      ref={rootRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Focus mode"
+      tabIndex={-1}
+      className="fixed inset-0 z-40 flex flex-col overflow-y-auto bg-[#08080a] bg-[radial-gradient(70%_60%_at_50%_35%,#17171b,#08080a)] text-foreground outline-none"
+    >
+      <header className="flex items-center gap-2 px-6 py-4 text-[13px] text-muted-foreground">
+        <ExecutionSpaceTile spaceId={session.spaceId} size={22} />
+        <span className="truncate">{spaceName}</span>
+        <span aria-hidden>·</span>
+        <span className="mr-auto whitespace-nowrap">
+          {mode === "timer" ? "Timer" : "Stopwatch"} · goal{" "}
+          {formatEstimation(goalMinutes) || "0m"}
+        </span>
+        <SessionButton onClick={onExit}>
+          <FocusIcon size={12} />
+          Exit focus
+        </SessionButton>
       </header>
-
-      <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col items-center justify-center px-5 py-10 text-center sm:px-8">
-        <div
-          key={activeTask?.id ?? "session"}
-          className="mb-7 w-full max-w-xl animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
-        >
-          {tasks.length > 1 ? (
-            <select
-              aria-label="Task to display"
-              value={activeTask?.id ?? ""}
-              onChange={(event) => onSwitchTask(event.target.value)}
-              className="w-full cursor-pointer rounded-xl border border-white/10 bg-[#19191c] px-4 py-3 text-center text-sm font-medium text-[#f2f2f0] outline-none focus-visible:border-white/40"
+      <main className="flex flex-1 flex-col items-center justify-center gap-5 p-6">
+        <p className="text-xs uppercase tracking-[0.08em] text-[#8d8d93]">
+          {tracking ? "Working on" : "Paused"}
+        </p>
+        <div className="flex flex-col items-center gap-1.5 text-center">
+          {counting.map((task) => (
+            <p
+              key={task.id}
+              className="flex max-w-[640px] items-baseline gap-2.5 text-xl font-semibold"
             >
-              {tasks.map((task) => (
-                <option
-                  key={task.id}
-                  value={task.id}
-                  disabled={
-                    task.status === TaskStatus.DONE &&
-                    task.id !== activeTask?.id
-                  }
-                >
-                  {task.summary}
-                  {task.status === TaskStatus.DONE ? " · Done" : ""}
-                </option>
-              ))}
-            </select>
-          ) : (
-            <h1 className="truncate text-lg font-semibold tracking-tight text-[#f2f2f0] sm:text-xl">
-              {activeTask?.summary ?? "Execution session"}
-            </h1>
-          )}
-          {activeTask ? (
-            <p className="mt-2 text-xs text-[#8f8f97]">
-              <span className="inline-flex items-center gap-2">
-                <StatusGlyph status={activeTask.status} />
-                <PriorityGlyph priority={activeTask.priority} />
-                {activeTask.spaceName} · {STATUS_LABEL[activeTask.status]}
+              <span className="whitespace-nowrap tabular-nums text-[#c9c9ce]">
+                {task.taskKey}
               </span>
+              <span className="min-w-0 break-words">{task.summary}</span>
+            </p>
+          ))}
+          {counting.length === 0 ? (
+            <p className="text-xl font-semibold text-muted-foreground">
+              No task checked. Time is not counted.
             </p>
           ) : null}
         </div>
-
-        <div
+        <p
           role="timer"
           aria-label={mode === "timer" ? "Time remaining" : "Elapsed time"}
-          className="font-mono text-[clamp(4rem,11vw,9.5rem)] font-light leading-none tracking-[-0.075em] tabular-nums text-[#f4f4f2]"
+          className={cn(
+            "bg-[linear-gradient(180deg,#fff_25%,#a3a3ac_115%)] bg-clip-text font-mono text-[clamp(3.25rem,14vw,6rem)] leading-none tracking-[0.02em] tabular-nums text-transparent",
+            reached && ["bg-none", reachedTone],
+          )}
         >
-          {formatSessionClock(clockSeconds)}
-        </div>
-        <p className="mt-5 text-sm text-[#9c9ca4]">
-          {goalReached
-            ? "Time is up — you can continue or finish"
-            : mode === "timer"
-              ? `Remaining of ${formatEstimation(goalMinutes) || "your session"}`
-              : "Elapsed session time"}
-          {!tracking ? " · Paused" : ""}
+          {formatGoalClock({
+            mode,
+            elapsedSeconds: sessionElapsedSeconds,
+            goalMinutes,
+          })}
         </p>
-
-        {mode === "timer" && goalMinutes != null && goalMinutes > 0 ? (
-          <div
-            role="progressbar"
-            aria-label="Session time elapsed"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(progress * 100)}
-            className="mt-7 h-1 w-full max-w-80 overflow-hidden rounded-full bg-white/10"
-          >
-            <div
-              className="h-full rounded-full bg-[#f2f2f0] transition-[width] duration-1000"
-              style={{ width: `${Math.round(progress * 100)}%` }}
-            />
+        {reached ? (
+          <div className="flex flex-col items-center">
+            <p className={cn("text-sm", reachedTone)}>
+              {mode === "timer" ? "Time is up · overtime" : "Goal reached"}
+            </p>
+            {mode === "timer" ? <ExtendGoal /> : null}
           </div>
         ) : null}
-
-        {goalReached ? (
-          <div
-            role="status"
-            className="mt-6 flex flex-col items-center gap-3 rounded-xl border border-white/15 bg-white/[0.04] px-5 py-4"
-          >
-            <p className="text-sm font-medium text-[#f2f2f0]">
-              Your time goal is complete.
-            </p>
-            <p className="text-xs text-[#9c9ca4]">
-              Extend your session, or finish when ready.
-            </p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <button
-                type="button"
-                onClick={() => onExtend(15)}
-                className="rounded-lg border border-white/20 px-4 py-2 text-sm text-[#f2f2f0] hover:bg-white/10"
-              >
-                +15m
-              </button>
-              <button
-                type="button"
-                onClick={() => onExtend(30)}
-                className="rounded-lg border border-white/20 px-4 py-2 text-sm text-[#f2f2f0] hover:bg-white/10"
-              >
-                +30m
-              </button>
-            </div>
-          </div>
-        ) : null}
-
-        <div className="mt-12 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            className="flex h-12 min-w-32 items-center justify-center gap-2 rounded-xl border border-white/20 bg-white/[0.04] px-6 text-sm font-medium text-[#f2f2f0] transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-            onClick={tracking ? onPause : onResume}
-          >
-            {tracking ? <PauseIcon size={16} /> : <PlayMark />}
+        <p className="flex flex-wrap justify-center gap-x-6 gap-y-1 text-[13.5px] tabular-nums text-muted-foreground">
+          <Stat label="Total estimate">
+            {formatEstimation(totalMinutes) || "0m"}
+          </Stat>
+          <Stat label="Left by estimate">
+            {formatEstimation(openEstimateMinutes(tasks)) || "0m"}
+          </Stat>
+          <Stat label="Done">
+            {tasks.filter(isFinishedTask).length}/{tasks.length}
+          </Stat>
+        </p>
+        <div className="flex flex-wrap justify-center gap-2.5">
+          <SessionButton size="large" onClick={tracking ? pause : resume}>
+            {tracking ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
             {tracking ? "Pause" : "Resume"}
-          </button>
-          <button
-            type="button"
+          </SessionButton>
+          {current ? (
+            <button
+              type="button"
+              className="primary-noise flex h-9 items-center gap-1.5 rounded-[10px] bg-[#e9e9ea] px-4 text-[13.5px] font-medium text-[#0b0b0c] hover:bg-[#f3f3f4]"
+              onClick={() => onTaskDone(current.id)}
+            >
+              <CheckIcon size={13} />
+              Done: {current.taskKey}
+            </button>
+          ) : null}
+          <SessionButton
+            size="large"
             disabled={isCompleting}
-            className="flex h-12 min-w-32 items-center justify-center rounded-xl bg-[#f4f4f1] px-6 text-sm font-semibold text-[#111] transition-colors hover:bg-white/85 disabled:opacity-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             onClick={onFinish}
           >
+            <StopIcon size={13} />
             Finish
-          </button>
+          </SessionButton>
+        </div>
+        <div
+          role="group"
+          aria-label="Tasks time counts for"
+          className="mt-1.5 flex max-w-[640px] flex-wrap justify-center gap-1.5"
+        >
+          {tasks.map((task) => {
+            const isCounting = isCountingTime(task);
+            const isFinished = isFinishedTask(task);
+            return (
+              <button
+                key={task.id}
+                type="button"
+                role="checkbox"
+                aria-checked={isCounting}
+                title={task.summary}
+                disabled={isFinished}
+                className={cn(
+                  "flex h-[30px] items-center gap-[7px] rounded-lg border border-[#26262b] px-2.5 text-[12.5px] tabular-nums text-muted-foreground enabled:hover:text-foreground",
+                  isCounting &&
+                    "border-[#3a3a40] bg-white/[0.03] text-foreground",
+                  isFinished && "line-through opacity-55",
+                )}
+                onClick={() => setCounting(task.id, !isCounting)}
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "grid size-4 place-items-center rounded-[5px] border-[1.5px] border-[#535359] text-[#080808]",
+                    isCounting && "border-[#8fe0a8] bg-[#8fe0a8]",
+                  )}
+                >
+                  {isCounting ? <CheckIcon size={11} /> : null}
+                </span>
+                {task.taskKey} · {formatEstimation(task.estimation)}
+              </button>
+            );
+          })}
         </div>
       </main>
-
-      <footer className="mx-auto w-full max-w-3xl px-5 pb-7 sm:px-8">
-        {activeTask ? (
-          <div className="mb-5 rounded-xl border border-white/10 bg-white/[0.03] p-4">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="min-w-0 flex-1 text-left">
-                <p className="truncate text-sm font-medium text-[#f2f2f0]">
-                  <span className="inline-flex items-center gap-2">
-                    <StatusGlyph status={activeTask.status} />
-                    <PriorityGlyph priority={activeTask.priority} />
-                    {activeTask.summary}
-                  </span>
-                </p>
-                <p className="mt-1 text-xs text-[#94949c]">
-                  Task progress · {Math.round(taskProgress * 100)}%
-                </p>
-              </div>
-              <button
-                type="button"
-                className="rounded-lg border border-white/15 px-3 py-2 text-xs font-medium text-[#f2f2f0] hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                onClick={() => onOpenDetails(activeTask.id)}
-              >
-                Task details
-              </button>
-            </div>
-            <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/10">
-              <div
-                className="h-full rounded-full bg-[#d7d7d4]"
-                style={{ width: `${Math.round(taskProgress * 100)}%` }}
-              />
-            </div>
-          </div>
-        ) : null}
-        <div className="flex flex-wrap items-center justify-center gap-x-7 gap-y-2 text-xs text-[#8f8f97]">
-          <span>{formatDuration(elapsedSeconds)} active time</span>
-          <span>
-            {completedTasks}/{tasks.length} tasks completed
-          </span>
-          <span>
-            {formatEstimation(
-              tasks.reduce((total, task) => total + task.estimation, 0),
-            ) || "0m"}{" "}
-            estimated work
-          </span>
-        </div>
-      </footer>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
-function PlayMark() {
+function Stat({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
-      <path d="M5.5 3.5v9l7-4.5-7-4.5z" fill="currentColor" />
-    </svg>
+    <span>
+      {label}
+      <span className="ml-1.5 font-semibold text-foreground">{children}</span>
+    </span>
   );
+}
+
+function hasLayerAbove(root: HTMLElement) {
+  return Array.from(
+    document.querySelectorAll('[role="dialog"], [role="menu"]'),
+  ).some((layer) => layer !== root);
+}
+
+function keepFocusInside(root: HTMLElement, event: KeyboardEvent) {
+  const buttons = Array.from(
+    root.querySelectorAll<HTMLButtonElement>("button:not(:disabled)"),
+  );
+  const first = buttons[0];
+  const last = buttons[buttons.length - 1];
+  const active = document.activeElement;
+  const isLeaving =
+    !root.contains(active) ||
+    active === (event.shiftKey ? first : last) ||
+    (event.shiftKey && active === root);
+  if (!isLeaving) return;
+  event.preventDefault();
+  (event.shiftKey ? last : first)?.focus();
+}
+
+interface ExecutionFocusViewProps {
+  session: ExecutionSession;
+  onExit: () => void;
+  onTaskDone: (taskId: string) => void;
+  onFinish: () => void;
 }

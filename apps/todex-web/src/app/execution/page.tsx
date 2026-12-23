@@ -15,6 +15,7 @@ import { overflowIndex } from "./execution-capacity";
 import { useExecution } from "./execution-provider";
 import { ExecutionQueueList } from "./execution-queue-list";
 import { ExecutionSuggestionsPanel } from "./execution-suggestions-panel";
+import { readSessionPreferences } from "./session-preferences";
 import { SessionSetup } from "./session-setup";
 import { useDayCapacity } from "./use-day-capacity";
 
@@ -28,7 +29,6 @@ export default function ExecutionPage() {
   const capacity = useDayCapacity();
   const [selection, setSelection] = useState<QueueSelection>(EMPTY_SELECTION);
   const [showDone, setShowDone] = useState(false);
-  const [focusOnStart, setFocusOnStart] = useState(false);
   const visibleQueue = showDone
     ? queue
     : queue.filter((item) => item.task.status !== TaskStatus.DONE);
@@ -82,7 +82,10 @@ export default function ExecutionPage() {
     execute(
       selectedTasks.map((task) => task.id),
       () =>
-        router.push("/execution/session" + (focusOnStart ? "?view=focus" : "")),
+        router.push(
+          "/execution/session" +
+            (readSessionPreferences().focusOnStart ? "?view=focus" : ""),
+        ),
     );
   }
 
@@ -154,11 +157,9 @@ export default function ExecutionPage() {
                 tasks={selectedTasks}
                 mode={mode}
                 goalMinutes={goalMinutes}
-                focusOnStart={focusOnStart}
                 isStarting={isExecuting}
                 onMode={setMode}
                 onGoalMinutes={setGoalMinutes}
-                onFocusOnStart={setFocusOnStart}
                 onStart={start}
                 onClear={() => setSelection(EMPTY_SELECTION)}
               />

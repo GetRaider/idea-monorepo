@@ -16,7 +16,7 @@ export default function ExecutionHistoryPage() {
   const gate = useSkeletonGate(isLoading);
 
   return (
-    <ExecutionCanvas title="History">
+    <ExecutionCanvas>
       {gate.hold ? (
         <div className="flex-1" />
       ) : gate.showSkeleton ? (

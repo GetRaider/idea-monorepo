@@ -7,7 +7,6 @@ import {
   formatClock,
   formatDuration,
   formatSessionClock,
-  queuedStartIds,
   remainingWorkSeconds,
   selectedSessionTaskId,
   sessionClockSeconds,
@@ -70,13 +69,19 @@ describe("execution time", () => {
     const tasks = [
       {
         intervals: [
-          { startedAt: "2026-11-18T12:00:00.000Z", endedAt: "2026-11-18T12:10:00.000Z" },
+          {
+            startedAt: "2026-11-18T12:00:00.000Z",
+            endedAt: "2026-11-18T12:10:00.000Z",
+          },
           { startedAt: "2026-11-18T12:15:00.000Z", endedAt: null },
         ],
       },
       {
         intervals: [
-          { startedAt: "2026-11-18T12:00:00.000Z", endedAt: "2026-11-18T12:20:00.000Z" },
+          {
+            startedAt: "2026-11-18T12:00:00.000Z",
+            endedAt: "2026-11-18T12:20:00.000Z",
+          },
           { startedAt: "2026-11-18T12:25:00.000Z", endedAt: null },
         ],
       },
@@ -85,13 +90,7 @@ describe("execution time", () => {
     expect(sessionElapsedSeconds(tasks, now)).toBe(30 * 60);
   });
 
-  it("keeps an implicit queue selection and derives work phase", () => {
-    expect(queuedStartIds(["a", "b", "c"], [], false)).toEqual(["a", "b", "c"]);
-    expect(queuedStartIds(["a", "b", "c"], ["c", "a"], true)).toEqual([
-      "a",
-      "c",
-    ]);
-    expect(queuedStartIds(["a", "b"], [], true)).toEqual([]);
+  it("derives work phase", () => {
     expect(executionWorkPhase("done", "a", "b")).toBe("completed");
     expect(executionWorkPhase("cancelled", "a", "a")).toBe("completed");
     expect(executionWorkPhase("todo", "a", "a")).toBe("in_progress");

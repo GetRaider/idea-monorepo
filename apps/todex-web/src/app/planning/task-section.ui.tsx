@@ -11,16 +11,33 @@ import { Tooltip, TooltipContent, TooltipTrigger, cn } from "@repo/ui";
 import { CloseIcon } from "@components/icons";
 
 /** Outer card with a header line and the content on a lighter inner card. */
-export function TaskCard({ title, header, children }: TaskCardProps) {
+export function TaskCard({
+  title,
+  header,
+  className,
+  contentClassName,
+  children,
+}: TaskCardProps) {
   return (
-    <section className="rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-1.5 pb-1.5">
-      <div className="flex min-h-[46px] items-center px-4">
+    <section
+      aria-label={title}
+      className={cn(
+        "rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-1.5 pb-1.5",
+        className,
+      )}
+    >
+      <div className="flex min-h-[46px] shrink-0 items-center px-4">
         {title ? (
           <h2 className="text-[15px] font-semibold leading-none">{title}</h2>
         ) : null}
         {header}
       </div>
-      <div className="overflow-hidden rounded-[10px] border border-[#222226] bg-[#141416]">
+      <div
+        className={cn(
+          "overflow-hidden rounded-[10px] border border-[#222226] bg-[#141416]",
+          contentClassName,
+        )}
+      >
         {children}
       </div>
     </section>
@@ -223,6 +240,8 @@ export function TaskMeter({ label, value, percent, color }: TaskMeterProps) {
 interface TaskCardProps {
   title?: string;
   header?: ReactNode;
+  className?: string;
+  contentClassName?: string;
   children: ReactNode;
 }
 

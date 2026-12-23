@@ -223,7 +223,8 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       isError: stateQuery.isError || (onExecution && sessionsQuery.isError),
     },
     actions: {
-      execute: (taskIds) => executeTask.mutate(taskIds),
+      execute: (taskIds, onStarted) =>
+        executeTask.mutate(taskIds, { onSuccess: onStarted }),
       focus: (taskId) => focusTask.mutate(taskId),
       pause: () => pause.mutate(),
       resume: () => resume.mutate(),
@@ -243,7 +244,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       isExecuting: executeTask.isPending,
       tracking,
       mode,
-      goalMinutes,
+      goalMinutes: goalMinutes ?? estimateMinutes,
       elapsedSeconds,
       sessionElapsedSeconds: sessionElapsed,
       shownSeconds,
@@ -306,7 +307,7 @@ interface ExecutionContextValue {
     isError: boolean;
   };
   actions: {
-    execute: (taskIds: string[]) => void;
+    execute: (taskIds: string[], onStarted?: () => void) => void;
     focus: (taskId: string) => void;
     pause: () => void;
     resume: () => void;
@@ -327,6 +328,7 @@ interface ExecutionContextValue {
     isExecuting: boolean;
     tracking: boolean;
     mode: FocusMode;
+    /** The chosen goal; without one, the estimates of the running session. */
     goalMinutes: number | null;
     elapsedSeconds: number;
     sessionElapsedSeconds: number;

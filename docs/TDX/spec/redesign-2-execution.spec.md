@@ -103,7 +103,7 @@ overflowIndex(estimations: number[], leftMinutes: number): number | null;
   - reordering by drag and shift-select still work.
 - Tests: `execution-capacity.test.ts`: `shows overflow against what is left today`, `finds the first task that does not fit`, `never overflows without a capacity`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 2: Session with notes and time per task
 

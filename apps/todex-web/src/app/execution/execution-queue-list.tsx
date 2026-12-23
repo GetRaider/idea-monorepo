@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
@@ -11,81 +11,92 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import { formatEstimation } from "@repo/api/todex";
+import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { ExecutionQueueItem } from "@repo/api/todex";
-import { cn } from "@repo/ui";
+import { Checkbox, cn } from "@repo/ui";
 
-import { STATUS_LABEL } from "../planning/task-helpers";
-import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
+import { CloseIcon } from "@components/icons";
+
+import { ExecutionSpaceTile } from "./execution.ui";
 import { moveQueueItem } from "./execution-queue-order";
 
 export function ExecutionQueueList({
   queue,
   selectedTaskIds,
+  selectedSpaceId,
+  overflowAt,
   onSelect,
   onRemove,
   onReorder,
-}: {
-  queue: ExecutionQueueItem[];
-  selectedTaskIds: string[];
-  onSelect: (
-    taskId: string,
-    event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean },
-  ) => void;
-  onRemove: (taskId: string) => void;
-  onReorder: (taskIds: string[]) => void;
-}) {
+}: ExecutionQueueListProps) {
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
   const ignoreClick = useRef(false);
   const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
-  const active = queue.find((item) => item.taskId === activeTaskId) ?? null;
+  const activeIndex = queue.findIndex((item) => item.taskId === activeTaskId);
+  const active = queue[activeIndex];
+  const taskIds = queue.map((item) => item.taskId);
+
+  function endDrag() {
+    ignoreClick.current = true;
+    // The click that follows a drop arrives before the next task runs.
+    window.setTimeout(() => {
+      ignoreClick.current = false;
+    });
+    setActiveTaskId(null);
+  }
 
   function finishDrag(event: DragEndEvent) {
-    ignoreClick.current = true;
-    setActiveTaskId(null);
-    const overTaskId = taskIdFromDrop(event.over?.id);
-    if (!overTaskId) return;
+    endDrag();
+    if (!event.over) return;
     const next = moveQueueItem(
-      queue.map((item) => item.taskId),
+      taskIds,
       String(event.active.id),
-      overTaskId,
+      String(event.over.id),
     );
-    if (
-      sameOrder(
-        next,
-        queue.map((item) => item.taskId),
-      )
-    )
-      return;
-    onReorder(next);
+    if (next !== taskIds) onReorder(next);
   }
 
   return (
     <DndContext
       sensors={sensors}
       onDragStart={(event) => setActiveTaskId(String(event.active.id))}
-      onDragCancel={() => {
-        ignoreClick.current = true;
-        setActiveTaskId(null);
-      }}
+      onDragCancel={endDrag}
       onDragEnd={finishDrag}
     >
-      <ol className="flex flex-col gap-2">
-        {queue.map((item) => (
-          <QueueRow
-            key={item.id}
-            item={item}
-            selected={selectedTaskIds.includes(item.taskId)}
-            ignoreClick={ignoreClick}
-            onSelect={onSelect}
-            onRemove={onRemove}
-          />
+      <ol>
+        {queue.map((item, index) => (
+          <Fragment key={item.id}>
+            {index === overflowAt ? (
+              <li className="flex items-center gap-2 border-t border-[#5a2e33] bg-[#3a1f22]/25 px-4 py-1.5 text-[11.5px] font-medium text-[#f0a0a0] first:border-t-0">
+                <span
+                  aria-hidden
+                  className="size-1.5 rounded-full bg-[#e5534b]"
+                />
+                Overflow today&apos;s capacity
+              </li>
+            ) : null}
+            <QueueRow
+              item={item}
+              number={index + 1}
+              selected={selectedTaskIds.includes(item.taskId)}
+              blockedReason={blockedReason(item, selectedSpaceId)}
+              overflows={overflowAt != null && index >= overflowAt}
+              onSelect={(event) => {
+                if (!ignoreClick.current) onSelect(item.taskId, event);
+              }}
+              onRemove={() => onRemove(item.taskId)}
+            />
+          </Fragment>
         ))}
       </ol>
       <DragOverlay>
-        {active ? <QueueCard item={active} selected dragging /> : null}
+        {active ? (
+          <div className="flex cursor-grabbing items-center gap-2.5 bg-[#1c1c20] py-2.5 pl-4 pr-3 shadow-[0_0_0_1px_#3a3a40,0_10px_24px_rgba(0,0,0,0.5)]">
+            <QueueTask item={active} number={activeIndex + 1} />
+          </div>
+        ) : null}
       </DragOverlay>
     </DndContext>
   );
@@ -93,142 +104,162 @@ export function ExecutionQueueList({
 
 function QueueRow({
   item,
+  number,
   selected,
-  ignoreClick,
+  blockedReason,
+  overflows,
   onSelect,
   onRemove,
-}: {
-  item: ExecutionQueueItem;
-  selected: boolean;
-  ignoreClick: { current: boolean };
-  onSelect: (
-    taskId: string,
-    event: { shiftKey: boolean; metaKey: boolean; ctrlKey: boolean },
-  ) => void;
-  onRemove: (taskId: string) => void;
-}) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-    id: item.taskId,
-  });
-  const drop = useDroppable({ id: dropId(item.taskId) });
+}: QueueRowProps) {
+  const drag = useDraggable({ id: item.taskId });
+  const drop = useDroppable({ id: item.taskId });
+  const isBlocked = blockedReason != null;
 
   return (
     <li
       ref={(node) => {
-        setNodeRef(node);
+        drag.setNodeRef(node);
         drop.setNodeRef(node);
       }}
+      data-queue-task-id={item.taskId}
+      title={blockedReason}
       className={cn(
-        isDragging && "opacity-40",
-        drop.isOver && "rounded-md ring-1 ring-white/30",
+        "group flex min-h-[60px] cursor-pointer select-none items-center gap-2.5 border-t border-[#222226] py-2.5 pl-4 pr-3 first:border-t-0 hover:bg-[#1c1c20]",
+        selected && "bg-[#1c1f26] hover:bg-[#1c1f26]",
+        isBlocked && "cursor-not-allowed hover:bg-transparent",
+        drag.isDragging && "opacity-40",
+        drop.isOver && !drag.isDragging && "shadow-[inset_0_0_0_1px_#55555b]",
       )}
-      {...listeners}
-      {...attributes}
-      onMouseDown={(event) => {
-        if (event.shiftKey) event.preventDefault();
-      }}
+      {...drag.listeners}
       onClick={(event) => {
-        if (ignoreClick.current) {
-          ignoreClick.current = false;
-          return;
-        }
-        onSelect(item.taskId, {
-          shiftKey: event.shiftKey,
-          metaKey: event.metaKey,
-          ctrlKey: event.ctrlKey,
-        });
+        if (!isBlocked) onSelect(event);
       }}
     >
-      <QueueCard
+      <QueueTask
         item={item}
+        number={number}
         selected={selected}
-        onRemove={() => onRemove(item.taskId)}
+        isBlocked={isBlocked}
+        overflows={overflows}
+        selectable
       />
+      <button
+        type="button"
+        aria-label={`Remove ${item.task.summary} from the queue`}
+        title="Remove from queue"
+        className="flex size-[26px] shrink-0 items-center justify-center rounded-md text-[#6f6f76] opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100"
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          onRemove();
+        }}
+      >
+        <CloseIcon size={12} />
+      </button>
     </li>
   );
 }
 
-function QueueCard({
+function QueueTask({
   item,
-  selected,
-  dragging = false,
-  onRemove,
-}: {
-  item: ExecutionQueueItem;
-  selected: boolean;
-  dragging?: boolean;
-  onRemove?: () => void;
-}) {
-  const task = item.task;
-
+  number,
+  selected = false,
+  isBlocked = false,
+  overflows = false,
+  selectable = false,
+}: QueueTaskProps) {
+  const { task } = item;
   return (
     <div
       className={cn(
-        "flex cursor-grab items-center gap-2 rounded-md border border-[#1f1f1f] bg-[#181818] px-2 py-2 active:cursor-grabbing",
-        selected && "border-white/25 bg-white/10",
-        dragging && "shadow-lg",
+        "flex min-w-0 flex-1 items-center gap-2.5",
+        isBlocked && "opacity-35",
       )}
     >
-      <div className="min-w-0 flex-1 text-left">
-        <span className="flex items-center gap-1.5 text-sm font-medium text-[#f2f2f0]">
-          <StatusGlyph status={task.status} />
-          <PriorityGlyph priority={task.priority} />
-          <span className="truncate">{task.summary}</span>
-        </span>
-        <span className="mt-0.5 block truncate text-xs text-[#8f8f8c]">
-          [{task.spaceName}]{" "}
-          {task.isDefaultSection ? "General" : task.sectionName} ·{" "}
-          {STATUS_LABEL[task.status]}
-        </span>
-      </div>
-      <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-[#cfcfcc]">
-        {formatEstimation(task.estimation) || "—"}
+      <span
+        aria-hidden
+        className="cursor-grab text-[11px] leading-none tracking-[-2px] text-[#55555b]"
+      >
+        ⋮⋮
       </span>
-      {onRemove ? (
-        <button
-          type="button"
-          aria-label={`Remove ${task.summary} from the queue`}
-          className="flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-[#a3a3a0] hover:bg-white/10 hover:text-[#f2f2f0]"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onRemove();
-          }}
+      <span className="w-4 text-right text-xs tabular-nums text-[#6f6f76]">
+        {number}
+      </span>
+      {/* The row handles the click, so shift and drag work on all of it. */}
+      <Checkbox
+        aria-label={`Select ${task.summary}`}
+        checked={selected}
+        disabled={isBlocked}
+        tabIndex={selectable ? undefined : -1}
+        className="border-[#4a4a50] data-[state=checked]:border-[#ececee] data-[state=checked]:bg-[#ececee] data-[state=checked]:text-[#0b0b0c]"
+      />
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block truncate text-[13.5px] font-medium",
+            overflows && "text-muted-foreground",
+            task.status === TaskStatus.DONE && "line-through",
+          )}
         >
-          <CloseIcon />
-        </button>
-      ) : null}
+          {task.summary}
+        </span>
+        <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+          <ExecutionSpaceTile spaceId={task.spaceId} size={16} />
+          <span className="truncate">{task.spaceName}</span>
+          <span className="text-[#55555b]">·</span>
+          <span className="tabular-nums">
+            {formatEstimation(task.estimation)}
+          </span>
+        </span>
+      </span>
     </div>
   );
 }
 
-function dropId(taskId: string) {
-  return `queue-drop:${taskId}`;
+function blockedReason(
+  item: ExecutionQueueItem,
+  selectedSpaceId: string | null,
+) {
+  if (item.task.status === TaskStatus.DONE) {
+    return "Completed tasks cannot be started again";
+  }
+  if (selectedSpaceId != null && item.task.spaceId !== selectedSpaceId) {
+    return "A session runs tasks from one Space";
+  }
+  return undefined;
 }
 
-function taskIdFromDrop(id: string | number | undefined) {
-  return typeof id === "string" && id.startsWith("queue-drop:")
-    ? id.slice("queue-drop:".length)
-    : null;
+interface ExecutionQueueListProps {
+  queue: ExecutionQueueItem[];
+  selectedTaskIds: string[];
+  /** Tasks of other Spaces cannot join the selection. */
+  selectedSpaceId: string | null;
+  /** Index of the first task that no longer fits today. */
+  overflowAt: number | null;
+  onSelect: (taskId: string, event: SelectionModifiers) => void;
+  onRemove: (taskId: string) => void;
+  onReorder: (taskIds: string[]) => void;
 }
 
-function sameOrder(left: string[], right: string[]) {
-  return (
-    left.length === right.length &&
-    left.every((id, index) => id === right[index])
-  );
+interface QueueRowProps {
+  item: ExecutionQueueItem;
+  number: number;
+  selected: boolean;
+  blockedReason: string | undefined;
+  overflows: boolean;
+  onSelect: (event: SelectionModifiers) => void;
+  onRemove: () => void;
 }
 
-function CloseIcon() {
-  return (
-    <svg viewBox="0 0 16 16" className="size-4" aria-hidden>
-      <path
-        d="M4.5 4.5 11.5 11.5M11.5 4.5 4.5 11.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
+interface QueueTaskProps {
+  item: ExecutionQueueItem;
+  number: number;
+  selected?: boolean;
+  isBlocked?: boolean;
+  overflows?: boolean;
+  selectable?: boolean;
+}
+
+interface SelectionModifiers {
+  shiftKey: boolean;
 }

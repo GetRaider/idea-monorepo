@@ -2,8 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { ExecutionSuggestion } from "@repo/api/todex";
 
 import {
+  DEFAULT_SUGGESTION_FILTERS,
   EMPTY_SUGGESTION_FILTERS,
   applySuggestionFilters,
+  changedFilterCount,
   suggestionAreas,
   suggestionStages,
 } from "./execution-suggestions";
@@ -35,6 +37,17 @@ describe("suggestion filters", () => {
     );
 
     expect(tasks.map((task) => task.id)).toEqual(["critical", "low"]);
+  });
+
+  it("counts the filters changed from the default", () => {
+    expect(changedFilterCount(DEFAULT_SUGGESTION_FILTERS)).toBe(0);
+    expect(
+      changedFilterCount({
+        ...DEFAULT_SUGGESTION_FILTERS,
+        schedule: "all",
+        priority: "high",
+      }),
+    ).toBe(2);
   });
 
   it("filters a board area and an estimation bucket", () => {

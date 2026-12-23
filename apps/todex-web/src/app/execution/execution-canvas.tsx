@@ -1,43 +1,38 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { cn } from "@repo/ui";
 
-import { useOpenCreateMenu } from "@components/create-menu";
-import { NewButton } from "@components/new-button";
 import {
-  PageHeader,
   pageCanvasClassName,
+  pageTitleClassName,
   SectionTabs,
   type SectionTab,
 } from "@components/shell";
-import { cn } from "@repo/ui";
 
+import { ExecutionCapacityCard } from "./execution-capacity-card";
 import { useExecution } from "./execution-provider";
 
 export function ExecutionCanvas({
-  title,
-  actions,
+  title = "Execution",
   children,
-}: {
-  title: string;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  const openCreateMenu = useOpenCreateMenu();
-
+}: ExecutionCanvasProps) {
   return (
     <section
       className={cn(
-        "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+        "flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto",
         pageCanvasClassName,
       )}
     >
-      <PageHeader
-        title={title}
-        actions={actions ?? <NewButton onClick={openCreateMenu} />}
-      >
-        <ExecutionTabs />
-      </PageHeader>
+      <header className="mb-6 flex shrink-0 flex-wrap-reverse items-stretch justify-between gap-x-6 border-b border-white/[0.06]">
+        <div className="flex flex-col justify-end gap-4">
+          <h1 className={pageTitleClassName}>{title}</h1>
+          <ExecutionTabs />
+        </div>
+        <div className="mb-2 flex max-w-full">
+          <ExecutionCapacityCard />
+        </div>
+      </header>
       {children}
     </section>
   );
@@ -57,6 +52,7 @@ function ExecutionTabs() {
       label: "Session",
       indicator: (
         <span
+          role="img"
           aria-label="live"
           className="size-1.5 rounded-full bg-emerald-400"
         />
@@ -64,5 +60,10 @@ function ExecutionTabs() {
     });
   }
 
-  return <SectionTabs label="Execution" tabs={tabs} />;
+  return <SectionTabs label="Execution" tabs={tabs} className="border-b-0" />;
+}
+
+interface ExecutionCanvasProps {
+  title?: string;
+  children: ReactNode;
 }

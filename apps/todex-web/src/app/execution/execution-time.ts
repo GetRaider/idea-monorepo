@@ -47,10 +47,18 @@ export function sessionElapsedSeconds(
 ) {
   // Tasks within the same session may have overlapping active intervals.
   // Count the union of wall-clock time, not the sum of task-time intervals.
-  const spans = tasks.flatMap((task) => task.intervals).map((interval) => ({
-    start: Date.parse(interval.startedAt),
-    end: Date.parse(interval.endedAt ?? now.toISOString()),
-  })).filter((span) => Number.isFinite(span.start) && Number.isFinite(span.end) && span.end > span.start)
+  const spans = tasks
+    .flatMap((task) => task.intervals)
+    .map((interval) => ({
+      start: Date.parse(interval.startedAt),
+      end: Date.parse(interval.endedAt ?? now.toISOString()),
+    }))
+    .filter(
+      (span) =>
+        Number.isFinite(span.start) &&
+        Number.isFinite(span.end) &&
+        span.end > span.start,
+    )
     .sort((left, right) => left.start - right.start);
   let total = 0;
   let start = -1;
@@ -68,16 +76,6 @@ export function sessionElapsedSeconds(
     }
   }
   return total + (start < 0 ? 0 : Math.floor((end - start) / 1000));
-}
-
-export function queuedStartIds(
-  queueIds: string[],
-  selectedIds: string[],
-  explicit: boolean,
-) {
-  if (!explicit) return queueIds;
-  const selected = new Set(selectedIds);
-  return queueIds.filter((taskId) => selected.has(taskId));
 }
 
 export function sessionTaskPhase(status: string): ExecutionWorkPhase {
@@ -177,7 +175,6 @@ export function extendGoalMinutes(input: {
   if (base >= MAX_GOAL_MINUTES) return base;
   return Math.min(MAX_GOAL_MINUTES, base + Math.floor(input.addMinutes));
 }
-
 
 export type FocusMode = "timer" | "stopwatch";
 

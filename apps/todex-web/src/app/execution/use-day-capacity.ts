@@ -7,6 +7,7 @@ import { DISTRIBUTION_QUERY_KEY } from "../calendar/time-distribution-helpers";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { dayCapacity } from "./execution-capacity";
 import { useExecution } from "./execution-provider";
+import { openEstimateMinutes } from "./execution-time";
 
 /** Today's allocated, tracked and queued minutes; `ready` is false until all are known. */
 export function useDayCapacity() {
@@ -38,10 +39,7 @@ export function useDayCapacity() {
   const trackedMinutes = Math.floor(
     (activity.data?.executionSeconds ?? 0) / 60,
   );
-  const queuedMinutes = queue.reduce(
-    (sum, item) => sum + item.task.estimation,
-    0,
-  );
+  const queuedMinutes = openEstimateMinutes(queue.map((item) => item.task));
 
   return {
     ready: activity.data != null && (!enabled || !distribution.isPending),

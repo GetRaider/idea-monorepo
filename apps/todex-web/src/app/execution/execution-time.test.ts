@@ -1,14 +1,15 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  executionWorkPhase,
+  formatGoalClock,
+  formatSpent,
+  nextOpenTask,
+  openEstimateMinutes,
   extendGoalMinutes,
   focusSeconds,
   formatClock,
   formatDuration,
   formatSessionClock,
-  remainingWorkSeconds,
-  selectedSessionTaskId,
   sessionClockSeconds,
   sessionCompletion,
   sessionElapsedSeconds,
@@ -91,10 +92,6 @@ describe("execution time", () => {
   });
 
   it("derives work phase", () => {
-    expect(executionWorkPhase("done", "a", "b")).toBe("completed");
-    expect(executionWorkPhase("cancelled", "a", "a")).toBe("completed");
-    expect(executionWorkPhase("todo", "a", "a")).toBe("in_progress");
-    expect(executionWorkPhase("todo", "b", "a")).toBe("pending");
     expect(sessionCompletion([{ status: "done" }, { status: "todo" }])).toEqual(
       {
         completed: 1,
@@ -102,24 +99,6 @@ describe("execution time", () => {
         ratio: 0.5,
       },
     );
-    expect(
-      selectedSessionTaskId({
-        sessionId: "session",
-        queryTaskId: "b",
-        storedSessionId: "session",
-        storedTaskId: "a",
-        taskIds: ["a", "b"],
-      }),
-    ).toBe("b");
-    expect(
-      selectedSessionTaskId({
-        sessionId: "session",
-        queryTaskId: null,
-        storedSessionId: "session",
-        storedTaskId: "a",
-        taskIds: ["a", "b"],
-      }),
-    ).toBe("a");
   });
 
   it("counts a timer down from the goal and a stopwatch up", () => {
@@ -160,41 +139,6 @@ describe("execution time", () => {
     ).toBe(0.5);
   });
 
-  it("counts remaining time from the timer goal, not task estimates", () => {
-    expect(
-      remainingWorkSeconds({
-        mode: "timer",
-        goalMinutes: 150,
-        elapsedSeconds: 42 * 60,
-        incompleteEstimateMinutes: 75,
-      }),
-    ).toBe(108 * 60);
-    expect(
-      remainingWorkSeconds({
-        mode: "stopwatch",
-        goalMinutes: 150,
-        elapsedSeconds: 42 * 60,
-        incompleteEstimateMinutes: 75,
-      }),
-    ).toBe(75 * 60);
-    expect(
-      remainingWorkSeconds({
-        mode: "timer",
-        goalMinutes: null,
-        elapsedSeconds: 42 * 60,
-        incompleteEstimateMinutes: 75,
-      }),
-    ).toBe(75 * 60);
-    expect(
-      remainingWorkSeconds({
-        mode: "timer",
-        goalMinutes: 25,
-        elapsedSeconds: 40 * 60,
-        incompleteEstimateMinutes: 10,
-      }),
-    ).toBe(0);
-  });
-
   it("adds minutes on top of the remaining goal, or past elapsed time", () => {
     expect(
       extendGoalMinutes({
@@ -224,5 +168,31 @@ describe("execution time", () => {
         addMinutes: 30,
       }),
     ).toBe(24 * 60);
+  });
+});
+
+describe("session tasks", () => {
+  const tasks = [
+    { id: "a", status: "todo", estimation: 30 },
+    { id: "b", status: "done", estimation: 60 },
+    { id: "c", status: "todo", estimation: 45 },
+  ];
+
+  it("finds the next open task and starts over at the end", () => {
+    expect(nextOpenTask(tasks, "a")?.id).toBe("c");
+    expect(nextOpenTask(tasks, "c")?.id).toBe("a");
+    expect(nextOpenTask(tasks.slice(0, 2), "a")).toBeUndefined();
+    expect(openEstimateMinutes(tasks)).toBe(75);
+  });
+
+  it("shows overtime after the timer goal", () => {
+    const input = { goalMinutes: 30, elapsedSeconds: 1865 };
+    expect(formatGoalClock({ ...input, mode: "timer" })).toBe("+00:01:05");
+    expect(formatGoalClock({ ...input, mode: "stopwatch" })).toBe("00:31:05");
+    expect(
+      formatGoalClock({ mode: "timer", goalMinutes: 30, elapsedSeconds: 60 }),
+    ).toBe("00:29:00");
+    expect(formatSpent(303)).toBe("5m 03s");
+    expect(formatSpent(3900)).toBe("1h 05m");
   });
 });

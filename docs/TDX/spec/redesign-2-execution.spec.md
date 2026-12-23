@@ -37,6 +37,10 @@ Status: in-progress
 - v9 says time is "split evenly" between checked tasks. Today each checked task gets the full time, and the session counts the union once. That stays, because changing it would alter recorded time. The hint says "Time counts for 2 tasks" without "split evenly".
 - v9 starts with only the first task checked. Today all selected tasks start. That stays for the same reason.
 
+**Resume continues the tasks that ran before the pause.** Today it starts every open task, which would undo the choice of tasks. The API takes the tasks whose time stopped last.
+
+**The session screen stops a task's time before closing it.** `PATCH /tasks` rejects closing a task whose time is running (`execution_still_active`). That rule stays.
+
 **Finish ends the session at once, then the summary asks.** As in v9: Skip or Esc loses nothing, because the session is already saved and unfinished tasks are already back in the queue. "Tomorrow" and "Backlog" are then ordinary task updates plus removal from the queue.
 
 - Rejected: passing the choice to `complete`. The execution module would need task scheduling rules that live in `tasks`.
@@ -119,7 +123,7 @@ overflowIndex(estimations: number[], leftMinutes: number): number | null;
   - `track`, `tasks` and notes cannot touch another workspace's session.
 - Tests: `execution.db.test.ts`: `starts time for one task only`, `adds a queued task of the same Space`, `rejects a task of another Space`, `keeps notes on a running session`, `touches only this workspace`.
 - Verify: `pnpm --filter todex-api test && pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 3: Focus mode, pill and goal reached
 

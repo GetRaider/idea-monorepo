@@ -95,7 +95,7 @@ export default function ExecutionPage() {
           Could not load execution.
         </p>
       ) : (
-        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-3.5 md:grid-cols-2 min-[1181px]:grid-cols-3">
           <ExecutionSuggestionsPanel
             showDone={showDone}
             onShowDoneChange={setShowDone}
@@ -135,7 +135,7 @@ export default function ExecutionPage() {
           <ExecutionColumn
             title="Session"
             highlighted={selectedTasks.length > 0 && !session}
-            className="md:col-span-2 xl:col-span-1"
+            className="md:col-span-2 min-[1181px]:col-span-1"
           >
             {session ? (
               <SessionNote

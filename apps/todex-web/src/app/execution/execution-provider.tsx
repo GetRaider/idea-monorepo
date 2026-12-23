@@ -129,6 +129,34 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
     onError: (error) =>
       toast.error(readError(error, "Could not resume execution")),
   });
+  const setCounting = useMutation({
+    mutationFn: ({
+      taskId,
+      counting,
+    }: {
+      taskId: string;
+      counting: boolean;
+    }) =>
+      counting
+        ? todexClient.execution.track({ taskId })
+        : todexClient.execution.release({ taskId }),
+    onSuccess: invalidate,
+    onError: (error) =>
+      toast.error(readError(error, "Could not change what time counts for")),
+  });
+  const addTask = useMutation({
+    mutationFn: (taskId: string) => todexClient.execution.addTask({ taskId }),
+    onSuccess: invalidate,
+    onError: (error) =>
+      toast.error(readError(error, "Could not add the task to the session")),
+  });
+  const saveNotes = useMutation({
+    mutationFn: ({ sessionId, notes }: { sessionId: string; notes: string }) =>
+      todexClient.execution.updateSession(sessionId, { notes }),
+    onSuccess: invalidate,
+    onError: (error) =>
+      toast.error(readError(error, "Could not save the notes")),
+  });
   const updateSession = useMutation({
     mutationFn: (input: {
       sessionId: string;
@@ -233,6 +261,20 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
         updateSession.mutate({ sessionId, startedAt, endedAt }),
       deleteSession: (sessionId) => deleteSession.mutate(sessionId),
       reorder: (taskIds) => reorder.mutate(taskIds),
+      setCounting: (taskId, counting) =>
+        setCounting.mutate({ taskId, counting }),
+      addTask: (taskId) => addTask.mutate(taskId),
+      saveNotes: (sessionId, notes) => {
+        // At once, so notes reopened before the request ends are not the old ones.
+        queryClient.setQueryData<ExecutionState>(
+          ["execution", "state"],
+          (current) =>
+            current?.session?.id === sessionId
+              ? { ...current, session: { ...current.session, notes } }
+              : current,
+        );
+        saveNotes.mutate({ sessionId, notes });
+      },
       complete: () => complete.mutate(),
       setMode: (next: FocusMode) =>
         setFocus((current) => ({ ...current, mode: next })),
@@ -242,6 +284,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
     meta: {
       isCompleting: complete.isPending,
       isExecuting: executeTask.isPending,
+      now: new Date(now),
       tracking,
       mode,
       goalMinutes: goalMinutes ?? estimateMinutes,
@@ -319,6 +362,10 @@ interface ExecutionContextValue {
     ) => void;
     deleteSession: (sessionId: string) => void;
     reorder: (taskIds: string[]) => void;
+    /** Starts or stops time for one task of the running session. */
+    setCounting: (taskId: string, counting: boolean) => void;
+    addTask: (taskId: string) => void;
+    saveNotes: (sessionId: string, notes: string) => void;
     complete: () => void;
     setMode: (mode: FocusMode) => void;
     setGoalMinutes: (minutes: number | null) => void;
@@ -326,6 +373,8 @@ interface ExecutionContextValue {
   meta: {
     isCompleting: boolean;
     isExecuting: boolean;
+    /** Ticks every second while time is counted. */
+    now: Date;
     tracking: boolean;
     mode: FocusMode;
     /** The chosen goal; without one, the estimates of the running session. */

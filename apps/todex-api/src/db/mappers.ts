@@ -287,6 +287,7 @@ export function mapExecutionSession(
     workspaceId: row.workspaceId,
     spaceId: row.spaceId,
     title: row.title,
+    notes: row.notes,
     tasks: sessionTasks,
     startedAt: row.startedAt.toISOString(),
     endedAt: toIso(row.endedAt),

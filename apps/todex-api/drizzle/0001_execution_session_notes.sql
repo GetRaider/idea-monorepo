@@ -1,0 +1,1 @@
+ALTER TABLE "execution_sessions" ADD COLUMN "notes" text DEFAULT '' NOT NULL;

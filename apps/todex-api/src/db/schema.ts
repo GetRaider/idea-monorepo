@@ -1201,6 +1201,7 @@ export const executionSessions = pgTable(
       .references(() => spaces.id, { onDelete: "restrict" }),
     /** Always set: the API derives one from the space and the local start time. */
     title: text("title").notNull(),
+    notes: text("notes").notNull().default(""),
     startedAt: instant("started_at").notNull(),
     endedAt: instant("ended_at"),
     durationSeconds: integer("duration_seconds"),

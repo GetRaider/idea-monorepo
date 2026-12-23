@@ -257,6 +257,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     void queryClient.invalidateQueries({ queryKey: BLOCKED_TASKS_QUERY_KEY });
     void queryClient.invalidateQueries({ queryKey: ["relations"] });
+    // The queue and the running session show the same tasks.
+    void queryClient.invalidateQueries({ queryKey: ["execution"] });
     // Completing, reopening or deleting a Task changes linked Counters.
     void queryClient.invalidateQueries({ queryKey: COUNTERS_QUERY_KEY });
   };

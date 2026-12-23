@@ -12,6 +12,7 @@ import {
 
 import { ExecutionCapacityCard } from "./execution-capacity-card";
 import { useExecution } from "./execution-provider";
+import { isFinishedTask } from "./execution-time";
 
 export function ExecutionCanvas({
   title = "Execution",
@@ -42,8 +43,9 @@ function ExecutionTabs() {
   const {
     state: { session, queue },
   } = useExecution();
+  const queuedCount = queue.filter((item) => !isFinishedTask(item.task)).length;
   const tabs: SectionTab[] = [
-    { href: "/execution", label: "Queue", count: queue.length },
+    { href: "/execution", label: "Queue", count: queuedCount },
     { href: "/execution/history", label: "History" },
   ];
   if (session) {

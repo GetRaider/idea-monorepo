@@ -225,6 +225,7 @@ export function TaskDescriptionEditor({
   onDocumentChange,
   excludeDocId,
   appearance = "field",
+  placeholder = DESCRIPTION_PLACEHOLDER,
   contentClassName,
   knowledgeMode = false,
   knowledgeHostDocId,
@@ -295,7 +296,7 @@ export function TaskDescriptionEditor({
           if (node.type.name === "detailsSummary") return "Toggle";
           return knowledgeMode
             ? "Type / for blocks, @ to mention…"
-            : DESCRIPTION_PLACEHOLDER;
+            : placeholder;
         },
       }),
     ],
@@ -942,6 +943,7 @@ interface TaskDescriptionEditorProps {
   onDocumentChange?: (document: ProseDoc) => void;
   excludeDocId?: string;
   appearance?: "field" | "plain";
+  placeholder?: string;
   contentClassName?: string;
   knowledgeMode?: boolean;
   /** Lets /database create a database hosted by this doc; omit inside a database doc. */

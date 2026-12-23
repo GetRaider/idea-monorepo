@@ -5,20 +5,20 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { TaskStatus } from "@repo/api/todex";
 import { ConfirmDialog, Spinner } from "@repo/ui";
 
-import { useExecution } from "./execution-provider";
+import { ExecutionCanvas } from "./execution-canvas";
 import { ExecutionFocusView } from "./execution-focus-view";
-import { ExecutionWorkspaceView } from "./execution-workspace-view";
+import { useExecution } from "./execution-provider";
 import { readSelectedTask, writeSelectedTask } from "./execution-selection";
 import {
   extendGoalMinutes,
-  selectedSessionTaskId,
+  isFinishedTask,
   sessionClockSeconds,
 } from "./execution-time";
-
-interface StoredSelection {
-  sessionId: string;
-  taskId: string | null;
-}
+import { SessionClock } from "./session-clock";
+import { SessionNotes } from "./session-notes";
+import { SessionTask } from "./session-task";
+import { SessionTasks } from "./session-tasks";
+import { useFinishSessionTask } from "./use-finish-session-task";
 
 export function ExecutionSessionScreen() {
   return (
@@ -33,43 +33,37 @@ function SessionScreenBody() {
   const params = useSearchParams();
   const {
     state: { session, tasks, focused, isLoading },
-    actions: { pause, resume, complete, setGoalMinutes },
+    actions: { pause, resume, complete, setGoalMinutes, setCounting },
     meta: { tracking, mode, goalMinutes, sessionElapsedSeconds, isCompleting },
   } = useExecution();
 
+  const finishTask = useFinishSessionTask();
   const [finishOpen, setFinishOpen] = useState(false);
-  const [stored, setStored] = useState<StoredSelection | null>(null);
-  const [pickedTaskId, setPickedTaskId] = useState<string | null | undefined>(
-    undefined,
-  );
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const sessionId = session?.id;
   const isFocusView = params.get("view") === "focus";
 
-  const storedSelection = session
-    ? selectedSessionTaskId({
-        sessionId: session.id,
-        queryTaskId: params.get("task"),
-        storedSessionId: stored?.sessionId ?? null,
-        storedTaskId: stored?.taskId ?? null,
-        taskIds: tasks.map((task) => task.id),
-      })
-    : null;
-  const visibleTaskId =
-    pickedTaskId === undefined ? storedSelection : pickedTaskId;
-  const selectedTask =
-    tasks.find((task) => task.id === visibleTaskId) ??
+  const firstTask =
+    tasks.find((task) => task.id === params.get("task")) ??
     focused ??
-    tasks.find(
-      (task) =>
-        task.status !== TaskStatus.DONE && task.status !== TaskStatus.CANCELLED,
-    ) ??
+    tasks.find((task) => !isFinishedTask(task)) ??
     tasks[0] ??
     null;
-  const activeTask = selectedTask;
+  const selectedTask =
+    tasks.find((task) => task.id === selectedTaskId) ?? firstTask;
 
+  // Chosen once per session: starting or stopping time must not switch the task.
+  const firstTaskId = firstTask?.id ?? null;
   useEffect(() => {
-    setStored(readSelectedTask());
-    setPickedTaskId(undefined);
-  }, [session?.id]);
+    if (!sessionId) return;
+    const stored = readSelectedTask();
+    setSelectedTaskId(
+      params.has("task") || stored?.sessionId !== sessionId
+        ? firstTaskId
+        : (stored.taskId ?? firstTaskId),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessionId]);
 
   useEffect(() => {
     if (isLoading || session) return;
@@ -87,12 +81,18 @@ function SessionScreenBody() {
 
   function select(taskId: string, openDetails = false) {
     if (!session) return;
-    setPickedTaskId(taskId);
+    setSelectedTaskId(taskId);
     writeSelectedTask(session.id, taskId);
     const next = new URLSearchParams(params.toString());
     next.set("task", taskId);
     if (openDetails) next.set("view", "workspace");
     router.replace("/execution/session?" + next.toString());
+  }
+
+  async function finishSelected() {
+    if (!selectedTask) return;
+    const next = await finishTask(selectedTask.id);
+    if (next) select(next.id);
   }
 
   function extend(minutes: number) {
@@ -118,63 +118,70 @@ function SessionScreenBody() {
     (task) => task.status === TaskStatus.DONE,
   ).length;
 
-  return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 pb-6 pt-3 animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none sm:px-6">
-      <div
-        key={isFocusView ? "focus" : "workspace"}
-        className="flex min-h-0 min-w-0 flex-1 flex-col animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
-      >
-        {isFocusView ? (
-          <ExecutionFocusView
-            sessionTitle={sessionTitle}
-            tasks={tasks}
-            activeTask={activeTask}
-            mode={mode}
-            goalMinutes={goalMinutes}
-            clockSeconds={clockSeconds}
-            elapsedSeconds={sessionElapsedSeconds}
-            tracking={tracking}
-            isCompleting={isCompleting}
-            completedTasks={completedTasks}
-            onExit={() => setFocusView(false)}
-            onOpenDetails={(taskId) => select(taskId, true)}
-            onSwitchTask={(taskId) => {
-              if (taskId) select(taskId);
-            }}
-            onExtend={extend}
-            onPause={pause}
-            onResume={resume}
-            onFinish={() => setFinishOpen(true)}
-          />
-        ) : (
-          <ExecutionWorkspaceView
-            sessionTitle={sessionTitle}
-            tasks={tasks}
-            selectedTask={selectedTask}
-            mode={mode}
-            goalMinutes={goalMinutes}
-            clockSeconds={clockSeconds}
-            elapsedSeconds={sessionElapsedSeconds}
-            tracking={tracking}
-            isCompleting={isCompleting}
-            onSelectTask={select}
-            onPause={pause}
-            onResume={resume}
-            onFinish={() => setFinishOpen(true)}
-            onEnterFocus={() => setFocusView(true)}
-            onExtend={extend}
-          />
-        )}
-      </div>
-      {finishOpen ? (
-        <ConfirmDialog
-          title="Finish execution"
-          description="Unfinished tasks stay as they are. This session is saved to History."
-          confirmLabel="Finish"
-          onConfirm={() => complete()}
-          onClose={() => setFinishOpen(false)}
+  const finishDialog = finishOpen ? (
+    <ConfirmDialog
+      title="Finish execution"
+      description="Unfinished tasks stay as they are. This session is saved to History."
+      confirmLabel="Finish"
+      onConfirm={() => complete()}
+      onClose={() => setFinishOpen(false)}
+    />
+  ) : null;
+
+  if (isFocusView) {
+    return (
+      <>
+        <ExecutionFocusView
+          sessionTitle={sessionTitle}
+          tasks={tasks}
+          activeTask={selectedTask}
+          mode={mode}
+          goalMinutes={goalMinutes}
+          clockSeconds={clockSeconds}
+          elapsedSeconds={sessionElapsedSeconds}
+          tracking={tracking}
+          isCompleting={isCompleting}
+          completedTasks={completedTasks}
+          onExit={() => setFocusView(false)}
+          onOpenDetails={(taskId) => select(taskId, true)}
+          onSwitchTask={(taskId) => {
+            if (taskId) select(taskId);
+          }}
+          onExtend={extend}
+          onPause={pause}
+          onResume={resume}
+          onFinish={() => setFinishOpen(true)}
         />
-      ) : null}
-    </section>
+        {finishDialog}
+      </>
+    );
+  }
+
+  return (
+    <ExecutionCanvas>
+      <div className="grid items-start gap-3.5 min-[1181px]:grid-cols-[minmax(0,1fr)_340px]">
+        {selectedTask ? (
+          <SessionTask
+            task={selectedTask}
+            position={`${tasks.indexOf(selectedTask) + 1} of ${tasks.length}`}
+            notes={<SessionNotes key={session.id} session={session} />}
+            onFinish={() => void finishSelected()}
+            onCounting={(counting) => setCounting(selectedTask.id, counting)}
+          />
+        ) : null}
+        <div className="flex min-w-0 flex-col gap-3.5">
+          <SessionClock
+            onFocus={() => setFocusView(true)}
+            onFinish={() => setFinishOpen(true)}
+          />
+          <SessionTasks
+            session={session}
+            selectedTaskId={selectedTask?.id ?? null}
+            onSelect={select}
+          />
+        </div>
+      </div>
+      {finishDialog}
+    </ExecutionCanvas>
   );
 }

@@ -652,6 +652,20 @@ export const todexClient = {
         ExecutionStateSchema,
         FocusExecutionTaskBodySchema.parse(body),
       ),
+    track: (body: unknown) =>
+      call(
+        "post",
+        "/v1/execution/track",
+        ExecutionStateSchema,
+        FocusExecutionTaskBodySchema.parse(body),
+      ),
+    addTask: (body: unknown) =>
+      call(
+        "post",
+        "/v1/execution/tasks",
+        ExecutionStateSchema,
+        FocusExecutionTaskBodySchema.parse(body),
+      ),
     release: (body: unknown) =>
       call(
         "post",

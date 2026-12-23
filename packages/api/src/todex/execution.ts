@@ -93,6 +93,8 @@ export const ExecutionSessionSchema = z.object({
   spaceId: z.string(),
   /** Always set; the API derives one when the user gives none. */
   title: z.string(),
+  /** Sanitized HTML, "" when empty. */
+  notes: z.string(),
   tasks: z.array(ExecutionTaskRefSchema),
   startedAt: IsoDateTimeSchema,
   endedAt: IsoDateTimeSchema.nullable(),
@@ -142,6 +144,7 @@ export const CompleteExecutionBodySchema = z.object({
 export const UpdateExecutionSessionBodySchema = z
   .object({
     title: z.string().trim().max(TEXT_LIMITS.name).optional(),
+    notes: z.string().max(TEXT_LIMITS.richText).optional(),
     startedAt: IsoDateTimeSchema.optional(),
     endedAt: IsoDateTimeSchema.optional(),
   })
@@ -155,7 +158,7 @@ export const UpdateExecutionSessionBodySchema = z
         message: "startedAt and endedAt are both required",
       });
     }
-    if (!hasStart && value.title === undefined) {
+    if (!hasStart && value.title === undefined && value.notes === undefined) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         message: "No changes",

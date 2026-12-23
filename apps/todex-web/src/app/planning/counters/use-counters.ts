@@ -39,10 +39,10 @@ export function useCounterList(
   });
 }
 
-export function useCounter(counterId: string, until: string) {
+export function useCounter(counterId: string, until: string, month: string) {
   return useQuery({
-    queryKey: [...COUNTERS_QUERY_KEY, "detail", counterId, until],
-    queryFn: () => todexClient.counters.get(counterId, until),
+    queryKey: [...COUNTERS_QUERY_KEY, "detail", counterId, until, month],
+    queryFn: () => todexClient.counters.get(counterId, until, month),
     staleTime: 0,
     placeholderData: keepPreviousData,
   });

@@ -10,13 +10,17 @@ import {
   endOfWeek,
   formatDateRange,
   formatLocalDate,
+  formatMonth,
   groupBySection,
   joinNames,
   linkCandidates,
+  mondayOffset,
   placeCounter,
   scheduleDraft,
   scheduleFromDraft,
   sectionMove,
+  shiftMonth,
+  weekSummary,
 } from "./counter-helpers";
 
 describe("scheduleDraft", () => {
@@ -124,6 +128,42 @@ describe("dayState", () => {
     expect(dayState(day({ fill: "partial", completed: 1 }))).toBe("partial");
     expect(dayState(day({ fill: "filled", completed: 1 }))).toBe("passed");
     expect(dayState(day())).toBe("none");
+  });
+});
+
+describe("weekSummary", () => {
+  it("counts scheduled days and those still to do", () => {
+    const week = [
+      day({ date: "2026-11-24", fill: "filled", completed: 1 }),
+      day({ date: "2026-11-25", failed: 1 }),
+      day({ date: "2026-11-26", tracked: false }),
+      day({ date: "2026-11-27" }),
+      day({ date: "2026-11-28", skipped: 1 }),
+      day({ date: "2026-11-29" }),
+    ];
+    expect(weekSummary(counter({ week }))).toEqual({
+      scheduled: 5,
+      passed: 1,
+      failed: 1,
+      left: 2,
+    });
+  });
+});
+
+describe("months", () => {
+  it("steps across years", () => {
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
+  });
+
+  it("names the year only when it is another one", () => {
+    expect(formatMonth("2026-12", "2026", "en-US")).toBe("December");
+    expect(formatMonth("2025-12", "2026", "en-US")).toBe("December 2025");
+  });
+
+  it("starts weeks on Monday", () => {
+    expect(mondayOffset("2026-11-30")).toBe(0);
+    expect(mondayOffset("2026-11-29")).toBe(6);
   });
 });
 
@@ -367,7 +407,7 @@ function counter(overrides: Partial<Counter> = {}): Counter {
       nextDate: "2026-11-28",
     },
     pendingChange: null,
-    stats: { totalDays: 0, streak: 0 },
+    stats: { totalDays: 0, streak: 0, bestStreak: 0 },
     week: [],
     ...overrides,
   };

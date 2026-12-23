@@ -72,7 +72,7 @@ export class CountersController {
       request.workspaceId,
       counterId,
       new Date(),
-      query.until,
+      query,
     );
   }
 

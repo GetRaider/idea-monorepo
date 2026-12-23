@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import type { Counter, CounterDay, SetCounterDayBody } from "@repo/api/todex";
 import {
   DropdownMenu,
@@ -24,8 +24,7 @@ import {
   hasMarks,
 } from "./counter-helpers";
 import { DayMark, StateSwatch } from "./day-mark";
-import { SkipDialog } from "./skip-dialog";
-import { useCounterActions } from "./use-counters";
+import { useDayChange } from "./use-day-change";
 
 /** One day of a Counter; a click opens what can be done with it. */
 export function DayButton({
@@ -34,8 +33,10 @@ export function DayButton({
   children,
   className,
 }: DayButtonProps) {
-  const { setDay, isPending } = useCounterActions(counter.id);
-  const [isSkipping, setIsSkipping] = useState(false);
+  const { change, startSkip, isPending, skipDialog } = useDayChange(
+    counter,
+    day.date,
+  );
   const skipAfterClose = useRef(false);
   const label = dayLabel(day);
   const mark = (
@@ -61,15 +62,12 @@ export function DayButton({
     );
   }
 
-  const change = (next: SetCounterDayBody) =>
-    setDay.mutate({ date: day.date, change: next });
-
   // The skip dialog opens once the menu is gone, or the menu takes focus back.
   function openSkipAfterClose(event: Event) {
     if (!skipAfterClose.current) return;
     skipAfterClose.current = false;
     event.preventDefault();
-    setIsSkipping(true);
+    startSkip();
   }
 
   return (
@@ -111,20 +109,7 @@ export function DayButton({
           />
         </DropdownMenuContent>
       </DropdownMenu>
-      {isSkipping ? (
-        <SkipDialog
-          counterName={counter.name}
-          date={day.date}
-          isPending={setDay.isPending}
-          onClose={() => setIsSkipping(false)}
-          onSkip={(skipReason) =>
-            setDay.mutate(
-              { date: day.date, change: { status: "skipped", skipReason } },
-              { onSuccess: () => setIsSkipping(false) },
-            )
-          }
-        />
-      ) : null}
+      {skipDialog}
     </>
   );
 }

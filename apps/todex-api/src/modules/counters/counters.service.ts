@@ -22,6 +22,7 @@ import { addDaysToDate, positionAfterHighest } from "@repo/api/todex";
 import type {
   Counter,
   CounterDetail,
+  CounterDetailQuery,
   CounterLink,
   CounterStatus,
   CreateCounterBody,
@@ -56,6 +57,7 @@ import {
   applyRule,
   targetResolver,
   toCounter,
+  toCounterMonth,
   toCounterOccurrence,
 } from "./counter-view";
 
@@ -117,10 +119,10 @@ export class CountersService {
     workspaceId: string,
     counterId: string,
     now = new Date(),
-    until?: string,
+    range: CounterDetailQuery = {},
   ): Promise<CounterDetail> {
     await this.change(workspaceId, counterId, now, async () => undefined);
-    return this.detail(workspaceId, counterId, now, until);
+    return this.detail(workspaceId, counterId, now, range);
   }
 
   async create(
@@ -565,7 +567,7 @@ export class CountersService {
     workspaceId: string,
     counterId: string,
     now: Date,
-    until?: string,
+    { until, month }: CounterDetailQuery = {},
   ): Promise<CounterDetail> {
     const row = await this.requireCounter(this.db, workspaceId, counterId);
     const [occurrences, days, spaceIds, links] = await Promise.all([
@@ -581,15 +583,10 @@ export class CountersService {
     const history = occurrences.map((occurrence) =>
       toCounterOccurrence(row, occurrence),
     );
+    const data = { counter: row, occurrences: history, days, now };
     return {
-      ...toCounter({
-        counter: row,
-        occurrences: history,
-        days,
-        spaceIds,
-        until,
-        now,
-      }),
+      ...toCounter({ ...data, spaceIds, until }),
+      month: toCounterMonth(data, month),
       history,
       links: await this.describeLinks(workspaceId, links, spaceIds),
     };

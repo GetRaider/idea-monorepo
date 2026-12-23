@@ -111,6 +111,28 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     ]);
   });
 
+  it("returns every day of the asked month", async () => {
+    const counter = await create("2026-11-27", { schedule: MON_WED_FRI });
+    await mark(counter.id, "2026-11-27", "2026-11-27");
+    const { month } = await service.get(
+      workspaceId,
+      counter.id,
+      at("2026-11-28"),
+      { month: "2026-11" },
+    );
+    expect(month).toHaveLength(30);
+    expect(month[0]!.date).toBe("2026-11-01");
+    expect(month[26]).toMatchObject({ fill: "filled", tracked: true });
+    expect(month[27]).toMatchObject({ tracked: false });
+    expect(month[29]).toMatchObject({ tracked: true, loggable: false });
+    const current = await service.get(
+      workspaceId,
+      counter.id,
+      at("2026-12-01"),
+    );
+    expect(current.month).toHaveLength(31);
+  });
+
   it("rejects future days and days off the schedule", async () => {
     // 2026-11-27 is a Friday.
     const counter = await create("2026-11-27", { schedule: MON_WED_FRI });
@@ -247,18 +269,18 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     await mark(counter.id, "2026-11-01", "2026-11-01");
     await mark(counter.id, "2026-11-02", "2026-11-02");
     const running = await read(counter.id, "2026-11-03");
-    expect(running.stats).toEqual({ totalDays: 2, streak: 2 });
+    expect(running.stats).toEqual({ totalDays: 2, streak: 2, bestStreak: 2 });
     const failed = await mark(counter.id, "2026-11-03", "2026-11-03", {
       status: "failed",
     });
-    expect(failed.stats).toEqual({ totalDays: 2, streak: 0 });
+    expect(failed.stats).toEqual({ totalDays: 2, streak: 0, bestStreak: 2 });
   });
 
   it("breaks a backfilled streak at an unmarked day", async () => {
     const counter = await create("2026-11-10");
     await mark(counter.id, "2026-11-10", "2026-11-09");
     const marked = await mark(counter.id, "2026-11-10", "2026-11-07");
-    expect(marked.stats).toEqual({ totalDays: 2, streak: 1 });
+    expect(marked.stats).toEqual({ totalDays: 2, streak: 1, bestStreak: 1 });
   });
 
   it("returns the seven days ending on the requested date", async () => {

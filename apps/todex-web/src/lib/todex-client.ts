@@ -494,10 +494,10 @@ export const todexClient = {
         `/v1/counters?${new URLSearchParams({ status, until })}`,
         z.array(CounterSchema),
       ),
-    get: (counterId: string, until: string) =>
+    get: (counterId: string, until: string, month: string) =>
       call(
         "get",
-        `/v1/counters/${counterId}?${new URLSearchParams({ until })}`,
+        `/v1/counters/${counterId}?${new URLSearchParams({ until, month })}`,
         CounterDetailSchema,
       ),
     create: (body: unknown) =>

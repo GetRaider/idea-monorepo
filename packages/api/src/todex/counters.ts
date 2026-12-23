@@ -140,6 +140,8 @@ export const CounterSchema = z.object({
   stats: z.object({
     totalDays: z.number().int().nonnegative(),
     streak: z.number().int().nonnegative(),
+    /** Never below the current streak. */
+    bestStreak: z.number().int().nonnegative(),
   }),
   week: z.array(CounterDaySchema).length(7),
 });
@@ -158,16 +160,26 @@ export const CounterLinkSchema = z.object({
 export const CounterDetailSchema = CounterSchema.extend({
   links: z.array(CounterLinkSchema),
   history: z.array(CounterOccurrenceSchema),
+  /** Every day of the asked month. */
+  month: z.array(CounterDaySchema),
 });
 
 export const CounterDateSchema = localDateSchema;
 
-export const CounterDetailQuerySchema = z.object({
+const CounterWeekQuerySchema = z.object({
   /** Last day of the seven-day strip; today when omitted. */
   until: localDateSchema.optional(),
 });
 
-export const ListCountersQuerySchema = CounterDetailQuerySchema.extend({
+export const CounterDetailQuerySchema = CounterWeekQuerySchema.extend({
+  /** YYYY-MM; the month today is in when omitted. */
+  month: z
+    .string()
+    .regex(/^20\d{2}-(0[1-9]|1[0-2])$/)
+    .optional(),
+});
+
+export const ListCountersQuerySchema = CounterWeekQuerySchema.extend({
   status: CounterStatusSchema.default("active"),
 });
 

@@ -181,4 +181,4 @@ bestStreak: number; // never below the current streak
   - a day not scheduled today says so.
 - Tests: `counter-days.test.ts`: `finds the longest streak`, `keeps a skipped day neutral`; `counters.db.test.ts`: `returns every day of the asked month`.
 - Verify: `pnpm --filter todex-api test && pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done

@@ -44,6 +44,14 @@ export function StateSwatch({ state, className }: StateSwatchProps) {
   );
 }
 
+export const DAY_STATE_LABEL: Record<DayState, string> = {
+  passed: "Passed",
+  skipped: "Skipped",
+  failed: "Failed",
+  partial: "In progress",
+  none: "Not marked yet",
+};
+
 const STATE_SYMBOL: Partial<Record<DayState, ReactNode>> = {
   passed: <CheckIcon size={11} />,
   skipped: "–",

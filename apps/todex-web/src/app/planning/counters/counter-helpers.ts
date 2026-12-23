@@ -8,6 +8,7 @@ import {
 import type {
   Counter,
   CounterDay,
+  CounterDetail,
   CounterLink,
   CounterSchedule,
   CounterSection,
@@ -142,10 +143,59 @@ export function averageProgress(counters: readonly Counter[]): number | null {
   return shares.length === 0 ? null : Math.round(mean(shares) * 100);
 }
 
+/** How the current week of a Counter goes, in days. */
+export function weekSummary(counter: Counter): WeekSummary {
+  const days = counter.week.filter((day) => day.tracked);
+  const count = (matches: (day: CounterDay) => boolean) =>
+    days.filter(matches).length;
+  return {
+    scheduled: days.length,
+    passed: count((day) => dayState(day) === "passed"),
+    failed: count((day) => dayState(day) === "failed"),
+    left: count(
+      (day) =>
+        day.date >= counter.today &&
+        (dayState(day) === "none" || dayState(day) === "partial"),
+    ),
+  };
+}
+
+/** What adds to a Counter besides marking a day by hand. */
+export function countsFrom(counter: CounterDetail): string {
+  if (counter.countsAnyTask) return "Any task of its Spaces";
+  const [first, ...others] = counter.links;
+  if (!first) return "Marked by hand";
+  if (others.length > 0) return countLabel(counter.links.length, "task");
+  return first.kind === "series" ? first.title : `Task ${first.taskKey}`;
+}
+
+/** Days from Monday to a date, 0 to 6. */
+export function mondayOffset(date: string): number {
+  return (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+}
+
+/** Moves a YYYY-MM month by whole months. */
+export function shiftMonth(month: string, step: number): string {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + step);
+  return date.toISOString().slice(0, 7);
+}
+
+/** "December", with the year when it is not the given one. */
+export function formatMonth(
+  month: string,
+  currentYear: string,
+  locale?: string,
+): string {
+  return formatDate(`${month}-01`, locale, {
+    month: "long",
+    ...(month.startsWith(currentYear) ? {} : { year: "numeric" }),
+  });
+}
+
 /** The Sunday of the week a date is in. */
 export function endOfWeek(date: string): string {
-  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
-  return addDaysToDate(date, (7 - weekday) % 7);
+  return addDaysToDate(date, 6 - mondayOffset(date));
 }
 
 /**
@@ -296,6 +346,14 @@ function draftSchedule(draft: ScheduleDraft) {
 
 /** One fail fails the day; a day with nothing marked is "none". */
 export type DayState = "passed" | "skipped" | "failed" | "partial" | "none";
+
+export interface WeekSummary {
+  scheduled: number;
+  passed: number;
+  failed: number;
+  /** Scheduled days from today on without a result. */
+  left: number;
+}
 
 export interface CounterGroup {
   id: string;

@@ -6,9 +6,9 @@ import type {
 
 import {
   calendarDays,
-  currentStreak,
   planDay,
   settleDay,
+  streaks,
   totalDays,
   type CounterEntry,
   type SavedOutcome,
@@ -121,6 +121,7 @@ describe("planDay", () => {
 
 describe("calendarDays", () => {
   const days = calendarDays({
+    from: "2026-11-22",
     until: "2026-11-28",
     today: "2026-11-27",
     isActive: true,
@@ -129,7 +130,7 @@ describe("calendarDays", () => {
   });
   const on = (date: string) => days.find((day) => day.date === date);
 
-  it("covers the seven days ending on the requested date", () => {
+  it("covers every day of the range", () => {
     expect(days.map((day) => day.date)).toEqual([
       "2026-11-22",
       "2026-11-23",
@@ -164,23 +165,49 @@ describe("calendarDays", () => {
   });
 });
 
-describe("currentStreak", () => {
+describe("streaks", () => {
   const day = (
     date: string,
     outcome: SavedOutcome["outcome"] = "met",
     skipped = 0,
   ) => ({ date, outcome, skipped });
-  const streak = (
+  const streaksOf = (
     days: SavedOutcome[],
-    extra: Partial<Parameters<typeof currentStreak>[0]> = {},
+    extra: Partial<Parameters<typeof streaks>[0]> = {},
   ) =>
-    currentStreak({
+    streaks({
       days,
       today: null,
       createdOn: "2026-11-01",
       isScheduledOn: () => true,
       ...extra,
     });
+  const streak = (...input: Parameters<typeof streaksOf>) =>
+    streaksOf(...input).current;
+
+  it("finds the longest streak", () => {
+    const days = [
+      day("2026-11-20"),
+      day("2026-11-21"),
+      day("2026-11-22"),
+      day("2026-11-23", "failed"),
+      day("2026-11-24"),
+    ];
+    expect(streaksOf(days)).toEqual({ current: 1, best: 3 });
+    const today = { completed: 0, target: 1, hasFail: true };
+    expect(streaksOf(days, { today })).toEqual({ current: 0, best: 3 });
+    expect(streaksOf([])).toEqual({ current: 0, best: 0 });
+  });
+
+  it("keeps a skipped day neutral", () => {
+    expect(
+      streaksOf([
+        day("2026-11-22"),
+        day("2026-11-23", "excused", 1),
+        day("2026-11-24"),
+      ]),
+    ).toEqual({ current: 2, best: 2 });
+  });
 
   it("counts met days back to the last failed one", () => {
     expect(

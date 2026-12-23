@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import {
   Button,
   DropdownMenu,
@@ -12,14 +11,13 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  cn,
 } from "@repo/ui";
 import type { CounterDetail } from "@repo/api/todex";
 
 import { CloseIcon, InfoIcon, PlusIcon, RepeatIcon } from "@components/icons";
 
+import { TaskCard } from "../task-section.ui";
 import { useTasks } from "../tasks-provider";
-import { CollapsibleSection } from "./collapsible-section";
 import { joinNames } from "./counter-helpers";
 import { SpaceDot } from "./space-dot";
 import { TaskAutocomplete } from "./task-autocomplete";
@@ -31,39 +29,14 @@ const ANY_TASK_EXPLANATION =
 /** Which completed Tasks count: linked spaces, then all of theirs or a pick. */
 export function CounterLinks({ counter }: { counter: CounterDetail }) {
   return (
-    <CollapsibleSection title="Links" count={counter.spaceIds.length}>
-      <div className="overflow-hidden rounded-2xl border border-border bg-white/[0.02]">
-        {/* Each side draws its top and left edge; the outer ones are clipped,
-            which leaves one divider whether the sides sit abreast or stack. */}
-        <div className="-ml-px -mt-px flex flex-wrap">
-          <LinksColumn className="flex-[1_1_22rem]">
-            <LinkedSpaces counter={counter} />
-          </LinksColumn>
-          <LinksColumn className="flex-[999_1_22rem]">
-            <LinkedTasks counter={counter} />
-          </LinksColumn>
-        </div>
+    <TaskCard title="Links" contentClassName="overflow-visible">
+      <div className="flex flex-col gap-3 p-4">
+        <LinkedSpaces counter={counter} />
       </div>
-    </CollapsibleSection>
-  );
-}
-
-function LinksColumn({
-  className,
-  children,
-}: {
-  className: string;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-col gap-3 border-l border-t border-border p-4",
-        className,
-      )}
-    >
-      {children}
-    </div>
+      <div className="flex flex-col gap-3 border-t border-[#222226] p-4">
+        <LinkedTasks counter={counter} />
+      </div>
+    </TaskCard>
   );
 }
 
@@ -85,7 +58,7 @@ function LinkedSpaces({ counter }: { counter: CounterDetail }) {
           {linked.map((space) => (
             <li key={space.id} className={ITEM}>
               <SpaceDot color={space.color} />
-              <span className="min-w-0 flex-1 truncate text-sm">
+              <span className="min-w-0 flex-1 truncate text-[13px]">
                 {space.name}
               </span>
               <Button
@@ -106,7 +79,7 @@ function LinkedSpaces({ counter }: { counter: CounterDetail }) {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-[13px] text-muted-foreground">
           Link a space to count its tasks here.
         </p>
       )}
@@ -161,7 +134,7 @@ function LinkedTasks({ counter }: { counter: CounterDetail }) {
     <>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h3 className={HEADING}>Tasks</h3>
-        <div className="flex items-center gap-2 text-sm">
+        <div className="flex items-center gap-2 text-[13px]">
           <label htmlFor="counter-any-task">Any task counts</label>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -217,7 +190,7 @@ function PickedTasks({ counter }: { counter: CounterDetail }) {
               <SpaceDot
                 color={boards.find((board) => board.id === link.spaceId)?.color}
               />
-              <span className="min-w-0 flex-1 truncate text-sm">
+              <span className="min-w-0 flex-1 truncate text-[13px]">
                 {link.title}
               </span>
               {link.kind === "series" ? (
@@ -255,7 +228,7 @@ function PickedTasks({ counter }: { counter: CounterDetail }) {
 }
 
 const HEADING =
-  "flex h-6 items-center text-xs font-medium uppercase tracking-wide text-muted-foreground";
+  "flex h-6 items-center text-[12.5px] font-medium text-muted-foreground";
 
 const ITEM =
   "flex h-10 items-center gap-3 rounded-lg bg-white/[0.04] pl-3 pr-1";
@@ -263,4 +236,4 @@ const ITEM =
 const REMOVE = "h-8 w-8 text-muted-foreground";
 
 const NOTICE =
-  "rounded-lg border border-dashed border-border px-3 py-4 text-center text-sm text-muted-foreground";
+  "rounded-lg border border-dashed border-border px-3 py-4 text-center text-[13px] text-muted-foreground";

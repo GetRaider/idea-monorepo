@@ -4,6 +4,7 @@ import {
   useRef,
   type ComponentProps,
   type CSSProperties,
+  type HTMLAttributes,
   type ReactNode,
 } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger, cn } from "@repo/ui";
@@ -53,6 +54,7 @@ export function CollapsibleCard({
   aside,
   open,
   onToggle,
+  titleProps,
   children,
 }: CollapsibleCardProps) {
   return (
@@ -67,6 +69,7 @@ export function CollapsibleCard({
             aria-expanded={open}
             className="flex min-w-0 items-center gap-2 rounded"
             onClick={onToggle}
+            {...titleProps}
           >
             <ChevronIcon
               size={12}
@@ -297,6 +300,7 @@ interface CollapsibleCardProps {
   aside?: ReactNode;
   open: boolean;
   onToggle: () => void;
+  titleProps?: HTMLAttributes<HTMLButtonElement>;
   children: ReactNode;
 }
 

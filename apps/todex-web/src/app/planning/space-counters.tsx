@@ -7,7 +7,10 @@ import { Spinner } from "@repo/ui";
 import { NewButton } from "@components/new-button";
 
 import { docsSectionClassName } from "../knowledge/doc-collection";
-import { CounterSections } from "./counters/counter-sections";
+import {
+  CounterSections,
+  CURRENT_WEEK_LABEL,
+} from "./counters/counter-sections";
 import { CountersLayout } from "./counters/counters-layout";
 import { CreateCounterDialog } from "./counters/create-counter-dialog";
 import { useCounterSections } from "./counters/use-counters";
@@ -49,6 +52,7 @@ function SpaceCounterList({ spaceId }: { spaceId: string }) {
       <CounterSections
         counters={counters}
         sections={sectionsQuery.data}
+        progressLabel={CURRENT_WEEK_LABEL}
         arrangeable={false}
       />
     ) : (

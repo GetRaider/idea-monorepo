@@ -16,15 +16,9 @@ import { formatLocalDate } from "../counter-helpers";
 import { CounterHistory } from "../counter-history";
 import { CounterLinks } from "../counter-links";
 import { CounterStatTiles } from "../counter-stat-tiles";
-import { DayStrip } from "../day-strip";
-import { useWeekWindow } from "../use-week-window";
+import { CounterWeek, WeekNav } from "../counter-week";
+import { useWeekWindow, type WeekWindow } from "../use-week-window";
 import { useCounter, useCounterActions } from "../use-counters";
-import {
-  BackToToday,
-  CounterWeekHeader,
-  DayTrack,
-  WeekArrow,
-} from "../week-header";
 
 export default function CounterPage() {
   const { counterId } = useParams<{ counterId: string }>();
@@ -105,7 +99,7 @@ function CounterCard({
   week,
 }: {
   counter: CounterDetail;
-  week: ReturnType<typeof useWeekWindow>;
+  week: WeekWindow;
 }) {
   const { update, setStatus, isPending } = useCounterActions(counter.id);
   const [isEditing, setIsEditing] = useState(false);
@@ -126,10 +120,6 @@ function CounterCard({
             <span className="truncate">{counter.name}</span>
           </h1>
           <div className="flex flex-wrap items-center gap-2">
-            <BackToToday
-              weeksBack={week.weeksBack}
-              onChange={week.setWeeksBack}
-            />
             <Button
               size="sm"
               variant="outline"
@@ -166,29 +156,8 @@ function CounterCard({
           <CounterStatTiles counter={counter} />
         </div>
         <div className="flex min-w-0 flex-[999_1_22rem] flex-col gap-2 py-1">
-          <CounterWeekHeader
-            days={counter.week}
-            today={week.today}
-            className="border-0 px-0"
-          />
-          <DayTrack
-            before={
-              <WeekArrow
-                direction="earlier"
-                weeksBack={week.weeksBack}
-                onChange={week.setWeeksBack}
-              />
-            }
-            after={
-              <WeekArrow
-                direction="later"
-                weeksBack={week.weeksBack}
-                onChange={week.setWeeksBack}
-              />
-            }
-          >
-            <DayStrip counter={counter} />
-          </DayTrack>
+          <WeekNav week={week} />
+          <CounterWeek counter={counter} />
         </div>
       </div>
       <CounterLinks counter={counter} />

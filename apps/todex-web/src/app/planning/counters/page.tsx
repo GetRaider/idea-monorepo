@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import {
   Button,
   DropdownMenu,
@@ -12,223 +12,61 @@ import {
 } from "@repo/ui";
 import type { Counter, CounterStatus } from "@repo/api/todex";
 
+import { PageHeader } from "@/components/shell";
+import { EllipsisIcon, PlusIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 import { staleContentClassName } from "@lib/stale-content";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { dayShare, formatLocalDate } from "./counter-helpers";
-import { CounterSections } from "./counter-sections";
+import { docsSectionClassName } from "../../knowledge/doc-collection";
+import { CounterSections, CURRENT_WEEK_LABEL } from "./counter-sections";
+import { WeekNav } from "./counter-week";
 import { CreateCounterDialog } from "./create-counter-dialog";
 import { SectionNameDialog } from "./section-name-dialog";
-import { useWeekWindow } from "./use-week-window";
 import {
   useCounterActions,
   useCounterList,
   useCounterSections,
   useSectionActions,
 } from "./use-counters";
-import { BackToToday, CounterWeekHeader, WeekArrow } from "./week-header";
-import { SegmentedControl } from "@/components/segmented-control";
+import { useWeekWindow, type WeekWindow } from "./use-week-window";
 
 export default function CountersPage() {
   const [status, setStatus] = useState<CounterStatus>("active");
-  // Which dialog is open; a new counter remembers the section it starts in.
   const [creating, setCreating] = useState<Creating | null>(null);
-  const createAfterClose = useRef<Creating | null>(null);
-  const { weeksBack, setWeeksBack, today, until } = useWeekWindow();
-  // A column of the week, so the choice stays put while browsing weeks.
-  const [selectedColumn, setSelectedColumn] = useState<number | null>(null);
-  const { data, isPending, isError, isPlaceholderData } = useCounterList(
-    status,
-    until,
-  );
-  const sectionsQuery = useCounterSections();
-  const listGate = useSkeletonGate(isPending || sectionsQuery.isPending);
-  const sectionActions = useSectionActions();
-
-  // A dialog opens once the menu is gone, or the menu takes focus back.
-  function openDialogAfterClose(event: Event) {
-    const next = createAfterClose.current;
-    if (!next) return;
-    createAfterClose.current = null;
-    event.preventDefault();
-    setCreating(next);
-  }
-
-  function renderList() {
-    if (listGate.hold) return <div className="flex-1" />;
-    if (listGate.showSkeleton) return <CountersSkeleton />;
-    const sections = sectionsQuery.data;
-    if (isError || sectionsQuery.isError || !data || !sections) {
-      return (
-        <p
-          className={cn(
-            "text-sm text-muted-foreground",
-            listGate.contentClassName,
-          )}
-        >
-          Could not load counters.
-        </p>
-      );
-    }
-    const days = data[0]?.week;
-    // Empty sections are still worth showing on the active list.
-    if (!days && (status === "archived" || sections.length === 0)) {
-      return (
-        <p className="text-sm text-muted-foreground">
-          {status === "active"
-            ? "No counters yet. Add one to track how regularly you do something."
-            : "No archived counters."}
-        </p>
-      );
-    }
-    if (status === "archived") {
-      return (
-        <div
-          className={cn(
-            listGate.contentClassName,
-            isPlaceholderData && staleContentClassName,
-          )}
-        >
-          <CounterSections
-            counters={data}
-            sections={sections}
-            renderAction={(counter) => <RestoreButton counter={counter} />}
-          />
-        </div>
-      );
-    }
-    const selectedDate =
-      selectedColumn === null ? undefined : days?.[selectedColumn]?.date;
-    const hasScheduled =
-      selectedColumn === null ||
-      data.some((counter) => counter.week[selectedColumn]?.tracked);
-    return (
-      <div
-        className={cn(
-          "flex flex-col gap-4",
-          listGate.contentClassName,
-          isPlaceholderData && staleContentClassName,
-        )}
-      >
-        {days ? (
-          <CounterWeekHeader
-            days={days}
-            today={today}
-            ringShare={(column) => dayShare(data, column)}
-            selectedColumn={selectedColumn}
-            onSelect={(column) =>
-              setSelectedColumn(column === selectedColumn ? null : column)
-            }
-            before={
-              <WeekArrow
-                direction="earlier"
-                weeksBack={weeksBack}
-                onChange={setWeeksBack}
-              />
-            }
-            after={
-              <WeekArrow
-                direction="later"
-                weeksBack={weeksBack}
-                onChange={setWeeksBack}
-              />
-            }
-            className="rounded-2xl border-border bg-white/[0.02] py-3"
-          />
-        ) : null}
-        {selectedDate ? (
-          <div className="flex flex-wrap items-center gap-3 text-sm">
-            <p aria-live="polite" className="text-muted-foreground">
-              {hasScheduled ? "Scheduled on" : "Nothing is scheduled on"}{" "}
-              {formatLocalDate(selectedDate)}
-            </p>
-            <Button
-              size="sm"
-              variant="ghost"
-              onClick={() => setSelectedColumn(null)}
-            >
-              Show all
-            </Button>
-          </div>
-        ) : null}
-        <CounterSections
-          counters={data}
-          sections={sections}
-          selectedColumn={days ? selectedColumn : null}
-          onCreate={(sectionId) => setCreating({ kind: "counter", sectionId })}
-        />
-      </div>
-    );
-  }
+  const week = useWeekWindow();
+  const isArchive = status === "archived";
 
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Counters</h1>
-        <div className="flex flex-wrap items-center gap-4">
-          {status === "active" ? (
-            <BackToToday
-              weeksBack={weeksBack}
-              onChange={(next) => {
-                setWeeksBack(next);
-                setSelectedColumn(null);
-              }}
-            />
-          ) : null}
-          <SegmentedControl
-            label="Counter status"
-            value={status}
-            onChange={setStatus}
-            options={STATUS_TABS.map((tab) => ({
-              value: tab.status,
-              label: tab.label,
-            }))}
-          />
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <NewButton />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              onCloseAutoFocus={openDialogAfterClose}
-            >
-              <DropdownMenuItem
-                onSelect={() => {
-                  createAfterClose.current = {
-                    kind: "counter",
-                    sectionId: null,
-                  };
-                }}
+    <section className={docsSectionClassName()}>
+      <PageHeader
+        title={isArchive ? "Archived counters" : "Counters"}
+        titleAside={<StatusMenu status={status} onChange={setStatus} />}
+        actions={
+          isArchive ? null : (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setCreating({ kind: "section" })}
               >
-                Counter
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onSelect={() => {
-                  createAfterClose.current = { kind: "section" };
-                }}
+                <PlusIcon size={16} />
+                New section
+              </Button>
+              <NewButton
+                onClick={() =>
+                  setCreating({ kind: "counter", sectionId: null })
+                }
               >
-                Section
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
-      </div>
-      {renderList()}
+                New counter
+              </NewButton>
+            </>
+          )
+        }
+      />
+      <CounterList status={status} week={week} onCreate={setCreating} />
       {creating?.kind === "section" ? (
-        <SectionNameDialog
-          isPending={sectionActions.create.isPending}
-          onClose={() => setCreating(null)}
-          onSubmit={(name) =>
-            sectionActions.create.mutate(name, {
-              onSuccess: () => {
-                setCreating(null);
-                // Sections are listed on the active tab only.
-                setStatus("active");
-              },
-            })
-          }
-        />
+        <NewSectionDialog onClose={() => setCreating(null)} />
       ) : null}
       {creating?.kind === "counter" ? (
         <CreateCounterDialog
@@ -240,29 +78,100 @@ export default function CountersPage() {
   );
 }
 
-function CountersSkeleton() {
+function CounterList({ status, week, onCreate }: CounterListProps) {
+  const { data, isPending, isError, isPlaceholderData } = useCounterList(
+    status,
+    week.until,
+  );
+  const sectionsQuery = useCounterSections();
+  const sections = sectionsQuery.data;
+  const gate = useSkeletonGate(isPending || sectionsQuery.isPending);
+
+  if (gate.hold) return <div className="flex-1" />;
+  if (gate.showSkeleton) return <CountersSkeleton />;
+  if (isError || sectionsQuery.isError || !data || !sections) {
+    return (
+      <p className={cn("text-sm text-muted-foreground", gate.contentClassName)}>
+        Could not load counters.
+      </p>
+    );
+  }
+  const isArchive = status === "archived";
+  // Empty sections are still worth showing on the active list.
+  if (data.length === 0 && (isArchive || sections.length === 0)) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        {isArchive
+          ? "No archived counters."
+          : "No counters yet. Add one to track how regularly you do something."}
+      </p>
+    );
+  }
   return (
-    <div className="flex flex-col gap-4" aria-busy="true" aria-label="Loading">
-      <div className="grid grid-cols-7 gap-2 py-3">
-        {Array.from({ length: 7 }, (_, index) => (
-          <Skeleton key={index} className="mx-auto size-9 rounded-full" />
-        ))}
-      </div>
-      {Array.from({ length: 4 }, (_, index) => (
-        <div
-          key={index}
-          className="flex items-center gap-4 rounded-2xl border border-border px-3 py-3"
-        >
-          <Skeleton className="size-10 shrink-0 rounded-full" />
-          <Skeleton className="h-3 w-40" />
-          <div className="ml-auto grid w-[15.75rem] shrink-0 grid-cols-7">
-            {Array.from({ length: 7 }, (_, day) => (
-              <Skeleton key={day} className="mx-auto size-7 rounded-full" />
-            ))}
-          </div>
+    <div
+      className={cn(
+        gate.contentClassName,
+        isPlaceholderData && staleContentClassName,
+      )}
+    >
+      {isArchive ? null : (
+        <div className="-mt-2 mb-3 flex justify-end">
+          <WeekNav week={week} />
         </div>
-      ))}
+      )}
+      <CounterSections
+        counters={data}
+        sections={sections}
+        {...(isArchive
+          ? {
+              renderAction: (counter: Counter) => (
+                <RestoreButton counter={counter} />
+              ),
+            }
+          : {
+              progressLabel:
+                week.weeksBack === 0 ? CURRENT_WEEK_LABEL : "average progress",
+              onCreate: (sectionId: string | null) =>
+                onCreate({ kind: "counter", sectionId }),
+            })}
+      />
     </div>
+  );
+}
+
+function StatusMenu({ status, onChange }: StatusMenuProps) {
+  const isArchive = status === "archived";
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size="icon"
+          variant="ghost"
+          className="size-8 text-muted-foreground"
+          aria-label="Counter list options"
+        >
+          <EllipsisIcon size={16} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuItem
+          onSelect={() => onChange(isArchive ? "active" : "archived")}
+        >
+          {isArchive ? "Show active counters" : "Show archived counters"}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function NewSectionDialog({ onClose }: { onClose: () => void }) {
+  const { create } = useSectionActions();
+  return (
+    <SectionNameDialog
+      isPending={create.isPending}
+      onClose={onClose}
+      onSubmit={(name) => create.mutate(name, { onSuccess: onClose })}
+    />
   );
 }
 
@@ -280,10 +189,46 @@ function RestoreButton({ counter }: { counter: Counter }) {
   );
 }
 
-const STATUS_TABS = [
-  { status: "active", label: "Active" },
-  { status: "archived", label: "Archived" },
-] as const;
+function CountersSkeleton() {
+  return (
+    <div
+      className="rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-1.5 pb-1.5"
+      aria-busy="true"
+      aria-label="Loading"
+    >
+      <div className="flex min-h-[46px] items-center px-4">
+        <Skeleton className="h-3 w-24" />
+      </div>
+      <div className="rounded-[10px] border border-[#222226] bg-[#141416]">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div
+            key={index}
+            className="flex min-h-[62px] items-center gap-4 border-t border-[#222226] px-4 first:border-t-0"
+          >
+            <Skeleton className="h-3 w-40" />
+            <div className="ml-auto flex gap-2">
+              {Array.from({ length: 7 }, (_, day) => (
+                <Skeleton key={day} className="mx-0.5 size-8 rounded-[9px]" />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
+/** Which dialog is open; a new Counter remembers the section it starts in. */
 type Creating =
   { kind: "section" } | { kind: "counter"; sectionId: string | null };
+
+interface CounterListProps {
+  status: CounterStatus;
+  week: WeekWindow;
+  onCreate: (creating: Creating) => void;
+}
+
+interface StatusMenuProps {
+  status: CounterStatus;
+  onChange: (status: CounterStatus) => void;
+}

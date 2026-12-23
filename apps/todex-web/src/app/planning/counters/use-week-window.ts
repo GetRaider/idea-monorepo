@@ -3,12 +3,20 @@
 import { useState } from "react";
 import { addDaysToDate } from "@repo/api/todex";
 
-import { localToday } from "./counter-helpers";
+import { endOfWeek, localToday } from "./counter-helpers";
 
-/** Which seven days are on screen, stepping back a week at a time. */
-export function useWeekWindow() {
+/** Which calendar week is on screen, stepping back a week at a time. */
+export function useWeekWindow(): WeekWindow {
   const [weeksBack, setWeeksBack] = useState(0);
-  const today = localToday();
-  const until = addDaysToDate(today, -7 * weeksBack);
-  return { weeksBack, setWeeksBack, today, until };
+  const until = addDaysToDate(endOfWeek(localToday()), -7 * weeksBack);
+  return { weeksBack, setWeeksBack, from: addDaysToDate(until, -6), until };
+}
+
+export interface WeekWindow {
+  weeksBack: number;
+  setWeeksBack: (weeksBack: number) => void;
+  /** Monday. */
+  from: string;
+  /** Sunday. */
+  until: string;
 }

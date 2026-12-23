@@ -1,4 +1,5 @@
 import {
+  addDaysToDate,
   CounterScheduleSchema,
   positionForDrop,
   TASK_WEEKDAYS,
@@ -10,7 +11,6 @@ import type {
   CounterLink,
   CounterSchedule,
   CounterSection,
-  SetCounterDayBody,
   Task,
   TaskWeekday,
 } from "@repo/api/todex";
@@ -74,9 +74,15 @@ export function formatLocalDate(date: string, locale?: string): string {
   });
 }
 
-/** Short enough for a stat tile. */
-export function formatDayAndMonth(date: string, locale?: string): string {
-  return formatDate(date, locale, { month: "short", day: "numeric" });
+/** "21 – 27 Dec", or with both months when they differ. */
+export function formatDateRange(from: string, until: string): string {
+  const last = formatDate(until, "en-GB", { month: "short", day: "numeric" });
+  const isSameMonth = from.slice(0, 7) === until.slice(0, 7);
+  const first = formatDate(from, "en-GB", {
+    day: "numeric",
+    ...(isSameMonth ? {} : { month: "short" }),
+  });
+  return `${first} – ${last}`;
 }
 
 export function weekdayName(date: string, locale?: string): string {
@@ -108,30 +114,38 @@ export function dayLabel(day: CounterDay, locale?: string): string {
   return `${formatLocalDate(day.date, locale)}: ${summary}`;
 }
 
-/**
- * What a plain click does: one more completion while there is room, otherwise
- * clear a completed day.
- */
-export function dayClickChange(day: CounterDay): SetCounterDayBody | null {
-  if (!day.loggable) return null;
-  if (day.canComplete) {
-    return { status: "completed", count: day.completed + 1 };
-  }
-  return day.completed > 0 ? { status: "empty" } : null;
+export function dayState(day: CounterDay): DayState {
+  if (day.fill === "filled") return "passed";
+  if (day.failed > 0) return "failed";
+  if (day.skipped > 0) return "skipped";
+  return day.completed > 0 ? "partial" : "none";
 }
 
-/** Share of the Counters scheduled on one column that are done, or null. */
-export function dayShare(
-  counters: readonly Counter[],
-  column: number,
-): number | null {
-  const tracked = counters.flatMap((counter) => {
-    const day = counter.week[column];
-    return day?.tracked ? [day] : [];
+/** The day holds something that can be cleared; a default fail cannot. */
+export function hasMarks(day: CounterDay): boolean {
+  return day.occurrences.some((occurrence) => occurrence.source !== "system");
+}
+
+/**
+ * The mean over Counters of how well their scheduled days up to today went, in
+ * percent. A skipped day counts as done, a part-done day by its share. Null
+ * when nothing was scheduled yet.
+ */
+export function averageProgress(counters: readonly Counter[]): number | null {
+  const shares = counters.flatMap((counter) => {
+    const days = counter.week.filter(
+      (day) => day.tracked && day.date <= counter.today,
+    );
+    if (days.length === 0) return [];
+    return [mean(days.map(dayShare))];
   });
-  if (tracked.length === 0) return null;
-  const done = tracked.filter((day) => day.fill === "filled").length;
-  return done / tracked.length;
+  return shares.length === 0 ? null : Math.round(mean(shares) * 100);
+}
+
+/** The Sunday of the week a date is in. */
+export function endOfWeek(date: string): string {
+  const weekday = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return addDaysToDate(date, (7 - weekday) % 7);
 }
 
 /**
@@ -245,6 +259,16 @@ export function linkCandidates(
     .slice(0, LINK_CANDIDATE_LIMIT);
 }
 
+function dayShare(day: CounterDay): number {
+  const state = dayState(day);
+  if (state === "passed" || state === "skipped") return 1;
+  return state === "partial" ? day.completed / day.capacity : 0;
+}
+
+function mean(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 function formatDate(
   date: string,
   locale: string | undefined,
@@ -269,6 +293,9 @@ function draftSchedule(draft: ScheduleDraft) {
     weekdays: draft.weekdays,
   };
 }
+
+/** One fail fails the day; a day with nothing marked is "none". */
+export type DayState = "passed" | "skipped" | "failed" | "partial" | "none";
 
 export interface CounterGroup {
   id: string;

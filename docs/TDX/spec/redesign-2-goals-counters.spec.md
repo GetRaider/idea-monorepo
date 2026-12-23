@@ -166,7 +166,7 @@ bestStreak: number; // never below the current streak
   - dragging counters and sections still works.
 - Tests: `counter-helpers.test.ts`: `averages progress over scheduled days up to today`, `counts a skipped day as done and a part-done day by its share`, `ends the week on Sunday`, `names the schedule`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 5: Counter page
 

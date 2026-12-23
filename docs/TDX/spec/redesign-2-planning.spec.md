@@ -397,7 +397,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - the disabled tabs cannot be opened by mouse or keyboard, and their tooltip also shows on keyboard focus.
 - Tests: in the relations and tasks API tests: `lists tasks with open blockers`, `ignores done and cancelled blockers`, `returns only this workspace`, `sums only this task's intervals`; `task-dependencies.test.ts`: `labels relations by direction`.
 - Verify: `pnpm --filter todex-api test && pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ## PRD deviations
 

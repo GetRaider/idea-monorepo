@@ -47,6 +47,7 @@ import {
   newestCachedTask,
 } from "./task-helpers";
 import { COUNTERS_QUERY_KEY } from "./counters/use-counters";
+import { BLOCKED_TASKS_QUERY_KEY } from "./use-task-blockers";
 import type { DeleteTaskScope } from "./delete-task-dialog";
 import { applyTaskClick, selectionForContextTarget } from "./task-selection";
 
@@ -112,13 +113,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         ? resolvedScheduleBoardId
         : null;
 
-  const rootBoardKey = boards.map((board) => board.id).join("\n");
   const rootTasksQuery = useQuery({
-    queryKey: ["tasks", "root", rootBoardKey],
-    queryFn: () =>
-      Promise.all(
-        boards.map((board) => todexClient.tasks.list({ spaceId: board.id })),
-      ).then((lists) => lists.flat()),
+    ...allTasksQueryOptions(boards),
     enabled: view.kind === "root" && boards.length > 0,
     placeholderData: keepPreviousData,
   });
@@ -259,6 +255,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
 
   const invalidateTasks = () => {
     void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    void queryClient.invalidateQueries({ queryKey: BLOCKED_TASKS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ["relations"] });
     // Completing, reopening or deleting a Task changes linked Counters.
     void queryClient.invalidateQueries({ queryKey: COUNTERS_QUERY_KEY });
   };
@@ -730,6 +728,16 @@ export function useTasks() {
   const value = use(TasksContext);
   if (!value) throw new Error("useTasks must be used within TasksProvider");
   return value;
+}
+
+export function allTasksQueryOptions(spaces: Space[]) {
+  return {
+    queryKey: ["tasks", "root", spaces.map((space) => space.id).join("\n")],
+    queryFn: () =>
+      Promise.all(
+        spaces.map((space) => todexClient.tasks.list({ spaceId: space.id })),
+      ).then((lists) => lists.flat()),
+  };
 }
 
 export function spaceTasksQueryOptions(spaceId: string | null) {

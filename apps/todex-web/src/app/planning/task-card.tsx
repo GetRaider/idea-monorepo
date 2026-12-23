@@ -9,6 +9,7 @@ import {
   TaskProgressBar,
   TaskTitleInput,
 } from "./task-board.ui";
+import { TaskLock } from "./task-blocked";
 import {
   TaskDateChips,
   TaskEstimateChip,
@@ -82,6 +83,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
                 <span className="mr-1.5 inline-block text-[11px] tabular-nums text-[#6f6f76]">
                   {node.taskKey}
                 </span>
+                <TaskLock taskId={node.id} />
                 {node.summary}
               </span>
             )}

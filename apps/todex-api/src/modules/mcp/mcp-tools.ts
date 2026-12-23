@@ -16,7 +16,7 @@ import { rejectWorkspaceArgument } from "../agent/guardrails/reject-workspace-ar
 import type { DocsService } from "../docs/docs.service";
 import type { SpacesService } from "../spaces/spaces.service";
 import type { TasksService } from "../tasks/tasks.service";
-import type { TaskAgentReportsService } from "./task-agent-reports.service";
+import type { TaskAgentReportsService } from "../tasks/task-agent-reports.service";
 import { hasScope, type McpCaller } from "./mcp-auth";
 import { KnowledgeSearchError, type KnowledgeSearch } from "./knowledge-search";
 import { omitActualTime } from "./omit-actual-time";

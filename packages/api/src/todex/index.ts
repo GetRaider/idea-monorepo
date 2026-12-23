@@ -115,6 +115,7 @@ export type {
   UpdateDocFolderBody,
 } from "./doc-folder.ts";
 export {
+  BlockedTaskSchema,
   CreateRelationBodySchema,
   ListRelationsQuerySchema,
   RelationEndpointSchema,
@@ -125,6 +126,7 @@ export type {
   CreateRelationBody,
   ListRelationsQuery,
   RelationEndpoint,
+  BlockedTask,
   RelationNeighbor,
   SpaceDeletionPreview,
 } from "./relation.ts";
@@ -498,3 +500,5 @@ export type {
 } from "./time-overview.ts";
 export { applyDocDatabaseView } from "./knowledge-query.ts";
 export type { DocDatabaseViewItem } from "./knowledge-query.ts";
+export { TaskActivitySchema } from "./task-activity.ts";
+export type { TaskActivity } from "./task-activity.ts";

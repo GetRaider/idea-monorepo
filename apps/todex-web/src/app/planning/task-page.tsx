@@ -8,7 +8,10 @@ import { pageCanvasClassName } from "@/components/shell";
 
 import { formatDuration } from "../execution/execution-time";
 import { GrowingTextarea } from "./growing-textarea";
+import { TaskActivityCard } from "./task-activity";
+import { TaskBlockedNote } from "./task-blocked";
 import { TaskCriteria } from "./task-criteria";
+import { TaskDependencies, TaskDependencyActions } from "./task-dependencies";
 import { TaskDescriptionEditor } from "./task-description-editor";
 import { TaskFields, type TaskFieldName } from "./task-fields";
 import { criteriaCount, directSubtaskCounts } from "./task-helpers";
@@ -22,6 +25,7 @@ import { TaskTitle } from "./task-title";
 import { SpaceTile } from "./space-tile";
 import { TaskSubtaskActions, TaskSubtasks } from "./task-subtasks";
 import { useTasks } from "./tasks-provider";
+import { useTaskRelations } from "./use-task-relations";
 import type { TaskEditor } from "./use-task-editor";
 
 /** The open task over the whole canvas. */
@@ -41,6 +45,7 @@ export function TaskPage({ editor, actions }: TaskPageProps) {
         />
         {actions}
       </header>
+      <TaskBlockedNote taskId={task.id} />
       <div className="mb-6 mt-3 flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
         <span className="tabular-nums text-[#6f6f76]">{task.taskKey}</span>
         {space ? (
@@ -81,6 +86,7 @@ export function TaskPage({ editor, actions }: TaskPageProps) {
             </BriefBlock>
           </TaskCard>
           <TaskLinksCard editor={editor} />
+          <TaskActivityCard taskId={task.id} />
         </div>
         <TaskContext editor={editor} spaceColor={space?.color ?? "#a5a9b0"} />
       </div>
@@ -92,8 +98,8 @@ function TaskLinksCard({ editor }: { editor: TaskEditor }) {
   const { task, subtasks } = editor;
   const { references } = useTaskReferences(task.id);
   const canHaveSubtasks = task.parentTaskId == null;
-  const [chosenTab, setChosenTab] = useState("Subtasks");
-  const tab = canHaveSubtasks ? chosenTab : "References";
+  const { dependencies } = useTaskRelations(task.id);
+  const [tab, setTab] = useState("Dependencies");
 
   return (
     <TaskCard
@@ -101,15 +107,18 @@ function TaskLinksCard({ editor }: { editor: TaskEditor }) {
         <TaskTabs
           label="Linked to this task"
           active={tab}
-          onChange={setChosenTab}
+          onChange={setTab}
           tabs={[
+            { id: "Dependencies", count: dependencies?.length ?? 0 },
             ...(canHaveSubtasks
               ? [{ id: "Subtasks", count: subtasks.length }]
               : []),
             { id: "References", count: references?.length ?? 0 },
           ]}
         >
-          {tab === "Subtasks" ? (
+          {tab === "Dependencies" ? (
+            <TaskDependencyActions task={task} />
+          ) : tab === "Subtasks" ? (
             <TaskSubtaskActions editor={editor} />
           ) : (
             <TaskReferenceActions task={task} />
@@ -118,7 +127,9 @@ function TaskLinksCard({ editor }: { editor: TaskEditor }) {
       }
     >
       <div role="tabpanel" aria-label={tab}>
-        {tab === "Subtasks" ? (
+        {tab === "Dependencies" ? (
+          <TaskDependencies taskId={task.id} />
+        ) : tab === "Subtasks" ? (
           <TaskSubtasks editor={editor} />
         ) : (
           <TaskReferences taskId={task.id} />

@@ -11,7 +11,6 @@ import { RelationsModule } from "../relations/relations.module";
 import { EpicsModule } from "../epics/epics.module";
 import { SpacesModule } from "../spaces/spaces.module";
 import { TasksModule } from "../tasks/tasks.module";
-import { TaskAgentReportsService } from "./task-agent-reports.service";
 import { KnowledgeSearch } from "./knowledge-search";
 import { McpAuthService } from "./mcp-auth";
 import { McpHttp } from "./mcp-http";
@@ -34,7 +33,6 @@ import { TaskContextService } from "./task-context.service";
       provide: EMBEDDING_CLIENT,
       useExisting: OpenAiCompatibleEmbeddingClient,
     },
-    TaskAgentReportsService,
     KnowledgeSearch,
     KnowledgeToolHandler,
     TaskContextService,

@@ -50,7 +50,9 @@ import {
   UpdateExecutionSessionBodySchema,
   GoogleCalendarIntegrationSchema,
   GooglePullResultSchema,
+  BlockedTaskSchema,
   RelationNeighborSchema,
+  TaskActivitySchema,
   SpaceDeletionPreviewSchema,
   SpaceFolderSchema,
   MoveTaskBodySchema,
@@ -301,6 +303,8 @@ export const todexClient = {
       ),
   },
   relations: {
+    blockedTasks: () =>
+      call("get", "/v1/relations/blocked-tasks", z.array(BlockedTaskSchema)),
     list: (entityType: string, entityId: string) =>
       call(
         "get",
@@ -406,6 +410,8 @@ export const todexClient = {
       call("delete", `/v1/epics/${epicId}`, z.object({ ok: z.boolean() })),
   },
   tasks: {
+    activity: (taskId: string) =>
+      call("get", `/v1/tasks/${taskId}/activity`, TaskActivitySchema),
     list: ((
       query: { spaceId: string } | { scheduleFrom: string; scheduleTo: string },
     ) => {
@@ -660,35 +666,60 @@ export const todexClient = {
   },
   docDatabases: {
     create: (body: unknown) =>
-      call("post", "/v1/doc-databases", DocDatabaseSchema,
-        CreateDocDatabaseSchema.parse(body)),
+      call(
+        "post",
+        "/v1/doc-databases",
+        DocDatabaseSchema,
+        CreateDocDatabaseSchema.parse(body),
+      ),
     get: (id: string) =>
-      call("get", `/v1/doc-databases/${encodeURIComponent(id)}`,
-        DocDatabaseSchema),
+      call(
+        "get",
+        `/v1/doc-databases/${encodeURIComponent(id)}`,
+        DocDatabaseSchema,
+      ),
     rename: (id: string, body: unknown) =>
-      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}`,
-        DocDatabaseSchema, RenameDocDatabaseSchema.parse(body)),
+      call(
+        "patch",
+        `/v1/doc-databases/${encodeURIComponent(id)}`,
+        DocDatabaseSchema,
+        RenameDocDatabaseSchema.parse(body),
+      ),
     addProperty: (id: string, body: unknown) =>
-      call("post", `/v1/doc-databases/${encodeURIComponent(id)}/properties`,
-        DocDatabaseSchema, CreateDocDatabasePropertySchema.parse(body)),
+      call(
+        "post",
+        `/v1/doc-databases/${encodeURIComponent(id)}/properties`,
+        DocDatabaseSchema,
+        CreateDocDatabasePropertySchema.parse(body),
+      ),
     updateProperty: (id: string, propertyId: string, body: unknown) =>
-      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
-        DocDatabaseSchema, UpdateDocDatabasePropertySchema.parse(body)),
+      call(
+        "patch",
+        `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
+        DocDatabaseSchema,
+        UpdateDocDatabasePropertySchema.parse(body),
+      ),
     deleteProperty: (id: string, propertyId: string) =>
-      call("delete", `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
-        DocDatabaseSchema),
-    remove: (id: string) =>
       call(
         "delete",
-        `/v1/doc-databases/${id}`,
-        z.object({ ok: z.boolean() }),
+        `/v1/doc-databases/${encodeURIComponent(id)}/properties/${encodeURIComponent(propertyId)}`,
+        DocDatabaseSchema,
       ),
+    remove: (id: string) =>
+      call("delete", `/v1/doc-databases/${id}`, z.object({ ok: z.boolean() })),
     addDoc: (id: string) =>
-      call("post", `/v1/doc-databases/${encodeURIComponent(id)}/docs`,
-        DocDatabaseSchema),
+      call(
+        "post",
+        `/v1/doc-databases/${encodeURIComponent(id)}/docs`,
+        DocDatabaseSchema,
+      ),
     updateView: (id: string, body: unknown) =>
-      call("patch", `/v1/doc-databases/${encodeURIComponent(id)}/view`,
-        DocDatabaseSchema, UpdateDocDatabaseViewSchema.parse(body)),
+      call(
+        "patch",
+        `/v1/doc-databases/${encodeURIComponent(id)}/view`,
+        DocDatabaseSchema,
+        UpdateDocDatabaseViewSchema.parse(body),
+      ),
   },
   docs: {
     list: (query?: {
@@ -771,7 +802,11 @@ export const todexClient = {
   calendar: {
     autoscaleLocks: {
       list: () =>
-        call("get", "/v1/calendar/autoscale-locks", z.array(AutoscaleLockSchema)),
+        call(
+          "get",
+          "/v1/calendar/autoscale-locks",
+          z.array(AutoscaleLockSchema),
+        ),
       create: (eventId: string, body: unknown) =>
         call(
           "post",

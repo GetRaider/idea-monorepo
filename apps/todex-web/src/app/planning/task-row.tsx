@@ -8,6 +8,7 @@ import { ChevronIcon } from "@components/icons";
 
 import type { BoardDropData } from "./task-board-dnd";
 import { BoardDropZone, DraggableTask, TaskTitleInput } from "./task-board.ui";
+import { TaskLock } from "./task-blocked";
 import {
   TaskDateChips,
   TaskEstimateChip,
@@ -115,6 +116,7 @@ export function TaskRow({
                   "text-muted-foreground line-through",
               )}
             >
+              <TaskLock taskId={node.id} />
               {node.summary}
             </span>
           )}

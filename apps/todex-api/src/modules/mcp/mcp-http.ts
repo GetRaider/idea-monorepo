@@ -14,7 +14,7 @@ import { DocsService } from "../docs/docs.service";
 import { RelationsService } from "../relations/relations.service";
 import { SpacesService } from "../spaces/spaces.service";
 import { TasksService } from "../tasks/tasks.service";
-import { TaskAgentReportsService } from "./task-agent-reports.service";
+import { TaskAgentReportsService } from "../tasks/task-agent-reports.service";
 import { KnowledgeSearch } from "./knowledge-search";
 import { KnowledgeToolHandler } from "../agent/tools/knowledge-tool-handler";
 import { McpAuthService, WWW_AUTHENTICATE, type McpCaller } from "./mcp-auth";

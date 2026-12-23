@@ -1,5 +1,15 @@
-import { TaskPriority, TaskStatus } from "@repo/api/todex";
-import type { Epic, ScheduleSlotInput, Task } from "@repo/api/todex";
+import {
+  RelationEntityType,
+  RelationKind,
+  TaskPriority,
+  TaskStatus,
+} from "@repo/api/todex";
+import type {
+  Epic,
+  RelationNeighbor,
+  ScheduleSlotInput,
+  Task,
+} from "@repo/api/todex";
 
 export const STATUS_ORDER = [
   TaskStatus.TODO,
@@ -384,6 +394,16 @@ export function compareTasksForNavigation(left: Task, right: Task): number {
 }
 
 /** "1/3", or nothing without criteria. */
+/** How a relation reads from the open task; null when it is not a dependency. */
+export function relationLabel(
+  relation: Pick<RelationNeighbor, "kind" | "direction" | "entityType">,
+): DependencyLabel | null {
+  if (relation.entityType !== RelationEntityType.TASK) return null;
+  if (relation.kind === RelationKind.RELATED_TO) return "Relates to";
+  if (relation.kind !== RelationKind.DEPENDS_ON) return null;
+  return relation.direction === "outgoing" ? "Is blocked by" : "Blocks";
+}
+
 export function criteriaCount(criteria: Task["acceptanceCriteria"]) {
   if (criteria.length === 0) return undefined;
   return `${criteria.filter((item) => item.done).length}/${criteria.length}`;
@@ -814,3 +834,5 @@ export interface TaskCreateDraft {
   dueDate?: string | null;
   epicId?: string | null;
 }
+
+export type DependencyLabel = "Is blocked by" | "Blocks" | "Relates to";

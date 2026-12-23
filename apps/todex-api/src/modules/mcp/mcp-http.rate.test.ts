@@ -11,7 +11,7 @@ import type { McpAuthService, McpCaller } from "./mcp-auth";
 import { McpHttp } from "./mcp-http";
 import { McpRateLimit } from "./mcp-rate-limit";
 import type { TaskContextService } from "./task-context.service";
-import type { TaskAgentReportsService } from "./task-agent-reports.service";
+import type { TaskAgentReportsService } from "../tasks/task-agent-reports.service";
 
 describe("McpHttp rate limit", () => {
   it("returns 429 when this user is over the window", async () => {

@@ -42,6 +42,7 @@ import {
 import { zodPipe } from "../../pipes/zod-validation.pipe";
 import { GoogleCalendarService } from "../calendar/google-calendar.service";
 import { RecurrenceService } from "./recurrence.service";
+import { TaskActivityService } from "./task-activity.service";
 import { TasksService } from "./tasks.service";
 
 @Controller("tasks")
@@ -51,6 +52,7 @@ export class TasksController {
     private readonly tasksService: TasksService,
     private readonly recurrence: RecurrenceService,
     private readonly googleCalendar: GoogleCalendarService,
+    private readonly activityService: TaskActivityService,
   ) {}
 
   @Get()
@@ -115,6 +117,14 @@ export class TasksController {
   ) {
     await this.recurrence.updateSeries(request.workspaceId, taskId, body);
     return this.tasksService.get(request.workspaceId, taskId);
+  }
+
+  @Get(":id/activity")
+  async activity(
+    @Req() request: WorkspaceRequest,
+    @Param("id") taskId: string,
+  ) {
+    return this.activityService.list(request.workspaceId, taskId);
   }
 
   @Get(":id/references")

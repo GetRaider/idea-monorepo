@@ -12,7 +12,10 @@ import {
   TaskNavigation,
   TaskQueueButton,
 } from "./task-actions";
+import { TaskLatestActivity } from "./task-activity";
+import { TaskBlockedNote } from "./task-blocked";
 import { TaskCriteria } from "./task-criteria";
+import { TaskDependencies, TaskDependencyActions } from "./task-dependencies";
 import { TaskFields, type TaskFieldName } from "./task-fields";
 import { criteriaCount, isClosedStatus } from "./task-helpers";
 import {
@@ -24,6 +27,7 @@ import { TaskTitle } from "./task-title";
 import { SpaceTile } from "./space-tile";
 import { TaskSubtaskActions, TaskSubtasks } from "./task-subtasks";
 import { useTasks } from "./tasks-provider";
+import { useTaskRelations } from "./use-task-relations";
 import type { TaskEditor } from "./use-task-editor";
 
 /** The open task docked beside the board: the short version of `TaskPage`. */
@@ -33,6 +37,7 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
   } = useTasks();
   const { task, subtasks } = editor;
   const { references } = useTaskReferences(task.id);
+  const { dependencies } = useTaskRelations(task.id);
   const space = boards.find((board) => board.id === task.spaceId);
 
   return (
@@ -52,6 +57,7 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
           editor={editor}
           className="mb-2 mt-3.5 text-[21px] font-semibold leading-[1.3] tracking-[-0.015em]"
         />
+        <TaskBlockedNote taskId={task.id} />
         <TaskFields
           withIcons
           editor={editor}
@@ -78,6 +84,15 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
         >
           <TaskCriteria editor={editor} />
         </PanelSection>
+        <PanelSection
+          title="Dependencies"
+          count={dependencies?.length ?? 0}
+          actions={<TaskDependencyActions task={task} />}
+        >
+          <PanelList>
+            <TaskDependencies taskId={task.id} />
+          </PanelList>
+        </PanelSection>
         {task.parentTaskId == null ? (
           <PanelSection
             title="Subtasks"
@@ -96,6 +111,11 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
         >
           <PanelList>
             <TaskReferences taskId={task.id} />
+          </PanelList>
+        </PanelSection>
+        <PanelSection title="Activity">
+          <PanelList>
+            <TaskLatestActivity taskId={task.id} />
           </PanelList>
         </PanelSection>
       </div>

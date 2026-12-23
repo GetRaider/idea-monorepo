@@ -3,17 +3,24 @@
 import type { DocSummary } from "@repo/api/todex";
 import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui";
 
-import { CalendarIcon } from "@components/icons";
-import { NewButton } from "@components/new-button";
-import { Button, DropdownMenuContent, DropdownMenuItem } from "@components/ui";
+import { CalendarIcon, NewIcon } from "@components/icons";
+import {
+  Button,
+  ButtonLink,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@components/ui";
 
 import { addableYears, groupGoals } from "./goal-periods";
-import { useCreateGoal } from "./use-create-goal";
+import { newGoalUrl } from "./new-goal-url";
 import { useGoalYears } from "./use-goal-years";
 
 /** New year and New goal, for the header of a goals page. */
-export function GoalPageActions({ goals, spaceId }: GoalPageActionsProps) {
-  const createGoal = useCreateGoal();
+export function GoalPageActions({
+  goals,
+  spaceId,
+  canCreate = true,
+}: GoalPageActionsProps) {
   const { goalYears, addYear, isLoaded, isSaving } = useGoalYears();
   const currentYear = new Date().getFullYear();
   const shownYears = groupGoals(goals, goalYears).years.map(({ year }) => year);
@@ -45,18 +52,20 @@ export function GoalPageActions({ goals, spaceId }: GoalPageActionsProps) {
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <NewButton
-        onClick={() => createGoal.mutate({ spaceId })}
-        loading={createGoal.isPending}
-      >
-        New goal
-      </NewButton>
+      {canCreate ? (
+        <ButtonLink variant="primary" size="md" href={newGoalUrl({ spaceId })}>
+          <NewIcon size={16} />
+          New goal
+        </ButtonLink>
+      ) : null}
     </>
   );
 }
 
 interface GoalPageActionsProps {
   goals: readonly DocSummary[];
-  /** Where a new goal goes. */
-  spaceId: string | undefined;
+  /** The Space whose goals these are; left out on the page with all goals. */
+  spaceId?: string;
+  /** Off for Inbox, which has no goals of its own. */
+  canCreate?: boolean;
 }

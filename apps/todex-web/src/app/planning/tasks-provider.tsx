@@ -32,13 +32,16 @@ import type {
 } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
+import { withViewTransition } from "@lib/view-transition";
 import { todexClient } from "@lib/todex-client";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import {
   applyRootMove,
   groupRootsByStatus,
+  clearRecurrenceOnCancel,
   projectCompletedTask,
+  withMovedTask,
   localDayScheduleQuery,
   nestTasks,
   scheduleSlotsFrom,
@@ -428,6 +431,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   });
 
   const moveTask = useMutation({
+    mutationKey: MOVE_TASK_KEY,
+    // One at a time, so a second drop waits for the version the first one saves.
+    scope: { id: "move-task" },
     mutationFn: (input: { taskId: string; body: TaskMove }) => {
       const current = cachedTask(queryClient, input.taskId);
       if (!current) throw new Error("Task version is missing");
@@ -445,31 +451,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const previous = queryClient.getQueriesData<Task[]>({
         queryKey: ["tasks"],
       });
-      queryClient.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (current) => {
-        if (!current) return current;
-        const task = current.find((item) => item.id === input.taskId);
-        if (!task || task.parentTaskId) return current;
-        if (
-          input.body.status === TaskStatus.DONE &&
-          task.status !== TaskStatus.DONE
-        ) {
-          return projectCompletedTask(current, input.taskId);
-        }
-        const index =
-          input.body.index ??
-          current.filter(
-            (item) =>
-              item.parentTaskId == null &&
-              item.spaceId === task.spaceId &&
-              item.status === input.body.status &&
-              item.id !== task.id,
-          ).length;
-        return clearRecurrenceOnCancel(
-          applyRootMove(current, input.taskId, input.body.status, index),
-          input.taskId,
-          input.body.status,
-        );
-      });
+      queryClient.setQueriesData({ queryKey: ["tasks"] }, (current) =>
+        withMovedTask(current, input.taskId, input.body),
+      );
       return { previous };
     },
     onError: (_error, _input, context) => {
@@ -478,7 +462,17 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       });
       toast.error("Could not move task");
     },
+    onSuccess: (moved) =>
+      queryClient.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (current) =>
+        Array.isArray(current)
+          ? current.map((item) =>
+              item.id === moved.id ? { ...item, version: moved.version } : item,
+            )
+          : current,
+      ),
     onSettled: () => {
+      // A refetch now would undo the drops still waiting.
+      if (queryClient.isMutating({ mutationKey: MOVE_TASK_KEY }) > 1) return;
       invalidateTasks();
       void queryClient.invalidateQueries({ queryKey: ["epics"] });
       void queryClient.invalidateQueries({ queryKey: ["epic"] });
@@ -524,12 +518,22 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       shift: gesture.shift,
       toggle: gesture.toggle,
     });
+    anchorIdRef.current = next.anchorId;
     if (next.opens) {
       setSelectedTaskId(taskId);
       return;
     }
-    anchorIdRef.current = next.anchorId;
     setSelectedTaskIds(next.selectedIds);
+  }
+
+  /** Selects from where the selection began, or `fromTaskId`, to `taskId`. */
+  function extendTaskSelection(
+    fromTaskId: string | null,
+    taskId: string,
+    orderedIds: readonly string[],
+  ) {
+    if (selectedTaskIds.size === 0) anchorIdRef.current = fromTaskId;
+    clickTask(taskId, { shift: true, toggle: false }, orderedIds);
   }
 
   function startRename(taskId: string) {
@@ -602,6 +606,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     actions: {
       setSelectedTaskId,
       clickTask,
+      extendTaskSelection,
       startRename,
       stopRename: () => setRenamingTaskId(null),
       focusTaskSelection,
@@ -633,21 +638,29 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         }),
       updateTaskStatus: (taskId, status) => {
         const previousStatus = cachedTask(queryClient, taskId)?.status;
-        updateTask.mutate(
-          { taskId, body: { status }, optimistic: true },
-          {
-            onSuccess: (updated) => {
-              if (status !== TaskStatus.CANCELLED || !previousStatus) return;
-              toast.success("Task cancelled", {
-                undo: () =>
-                  updateTask.mutate({
-                    taskId,
-                    body: { status: previousStatus, version: updated.version },
-                    optimistic: true,
-                  }),
-              });
-            },
-          },
+        withViewTransition(
+          () =>
+            updateTask.mutate(
+              { taskId, body: { status }, optimistic: true },
+              {
+                onSuccess: (updated) => {
+                  if (status !== TaskStatus.CANCELLED || !previousStatus)
+                    return;
+                  toast.success("Task cancelled", {
+                    undo: () =>
+                      updateTask.mutate({
+                        taskId,
+                        body: {
+                          status: previousStatus,
+                          version: updated.version,
+                        },
+                        optimistic: true,
+                      }),
+                  });
+                },
+              },
+            ),
+          taskId,
         );
       },
       moveTask: (taskId, body) => moveTask.mutate({ taskId, body }),
@@ -773,17 +786,6 @@ function taskPatch(body: TaskPatch): Partial<Task> {
   };
 }
 
-function clearRecurrenceOnCancel(
-  tasks: Task[],
-  taskId: string,
-  status: Task["status"],
-): Task[] {
-  if (status !== TaskStatus.CANCELLED) return tasks;
-  return tasks.map((task) =>
-    task.id === taskId ? { ...task, recurrence: null } : task,
-  );
-}
-
 function hrefForTasksView(
   view: TasksView,
   taskKey?: string,
@@ -840,6 +842,12 @@ interface TasksContextValue {
     clickTask: (
       taskId: string,
       gesture: { shift: boolean; toggle: boolean },
+      orderedIds: readonly string[],
+    ) => void;
+    /** Grows or shrinks the selection to `taskId`, as Shift+arrows do. */
+    extendTaskSelection: (
+      fromTaskId: string | null,
+      taskId: string,
       orderedIds: readonly string[],
     ) => void;
     startRename: (taskId: string) => void;
@@ -906,6 +914,8 @@ function cachedTask(
     taskId,
   );
 }
+
+const MOVE_TASK_KEY = ["move-task"];
 
 type ScheduleRange = ReturnType<typeof localDayScheduleQuery>;
 type TaskPatch = Omit<UpdateTaskBody, "version"> & { version?: number };

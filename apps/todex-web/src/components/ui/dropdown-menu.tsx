@@ -12,6 +12,7 @@ import {
   DropdownMenuContent as BaseDropdownMenuContent,
   DropdownMenuItem as BaseDropdownMenuItem,
   DropdownMenuLabel as BaseDropdownMenuLabel,
+  DropdownMenuPortal,
   DropdownMenuSeparator as BaseDropdownMenuSeparator,
   DropdownMenuSubContent as BaseDropdownMenuSubContent,
   DropdownMenuSubTrigger as BaseDropdownMenuSubTrigger,
@@ -61,18 +62,20 @@ export function DropdownMenuSubContent({
   ...props
 }: MenuContentProps<typeof BaseDropdownMenuSubContent>) {
   return (
-    <BaseDropdownMenuSubContent
-      className={cn(
-        menuFrameClassName(title !== undefined),
-        "z-[6000] max-h-80 min-w-[200px]",
-        className,
-      )}
-      {...props}
-    >
-      <MenuShell title={title} footer={footer} className={bodyClassName}>
-        {children}
-      </MenuShell>
-    </BaseDropdownMenuSubContent>
+    <DropdownMenuPortal>
+      <BaseDropdownMenuSubContent
+        className={cn(
+          menuFrameClassName(title !== undefined),
+          "z-[6000] max-h-80 min-w-[200px]",
+          className,
+        )}
+        {...props}
+      >
+        <MenuShell title={title} footer={footer} className={bodyClassName}>
+          {children}
+        </MenuShell>
+      </BaseDropdownMenuSubContent>
+    </DropdownMenuPortal>
   );
 }
 

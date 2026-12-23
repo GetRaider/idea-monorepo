@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import type { Space } from "@repo/api/todex";
 import { DropdownMenu, DropdownMenuTrigger } from "@repo/ui";
 
 import { useOpenCreateMenu } from "@components/create-menu";
@@ -21,18 +23,19 @@ import {
 
 import { useCountersEnabled } from "../settings/use-counters-enabled";
 import { CreateCounterDialog } from "./counters/create-counter-dialog";
+import { newGoalUrl } from "./goals/new-goal-url";
 import { SectionNameDialog } from "./counters/section-name-dialog";
 import { useCreateSection } from "./use-create-section";
 
 /** Everything that can be made in a Space. */
 export function SpaceNewMenu({
-  spaceId,
+  space,
   sectionId,
   onSectionCreated,
 }: SpaceNewMenuProps) {
   const openCreateMenu = useOpenCreateMenu();
   const [dialog, setDialog] = useState<"section" | "counter" | null>(null);
-  const createSection = useCreateSection(spaceId, onSectionCreated);
+  const createSection = useCreateSection(space.id, onSectionCreated);
   const { enabled: areCountersEnabled } = useCountersEnabled();
   const close = () => setDialog(null);
 
@@ -43,13 +46,21 @@ export function SpaceNewMenu({
           <NewButton />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" title="New" className="w-48">
+          {space.isInbox ? null : (
+            <DropdownMenuItem asChild>
+              <Link href={newGoalUrl({ spaceId: space.id })}>
+                <GoalIcon size={15} />
+                Goal
+              </Link>
+            </DropdownMenuItem>
+          )}
           {ITEMS.map(({ kind, label, icon: Icon }) => (
             <DropdownMenuItem
               key={kind}
               onSelect={() =>
                 openCreateMenu({
                   kind,
-                  spaceId,
+                  spaceId: space.id,
                   sectionId: sectionId ?? undefined,
                 })
               }
@@ -80,7 +91,7 @@ export function SpaceNewMenu({
         />
       ) : null}
       {dialog === "counter" ? (
-        <CreateCounterDialog spaceId={spaceId} onClose={close} />
+        <CreateCounterDialog spaceId={space.id} onClose={close} />
       ) : null}
     </>
   );
@@ -89,12 +100,11 @@ export function SpaceNewMenu({
 const ITEMS = [
   { kind: "task", label: "Task", icon: TasksIcon },
   { kind: "epic", label: "Epic", icon: LayersIcon },
-  { kind: "goal", label: "Goal", icon: GoalIcon },
   { kind: "doc", label: "Doc", icon: KnowledgeIcon },
 ] as const;
 
 interface SpaceNewMenuProps {
-  spaceId: string;
+  space: Space;
   /** The section new tasks and epics start in. */
   sectionId: string | null;
   onSectionCreated: (sectionId: string) => void;

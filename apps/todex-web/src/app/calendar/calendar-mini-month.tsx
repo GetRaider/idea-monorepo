@@ -145,7 +145,7 @@ export function MonthGrid({
             aria-current={key === today ? "date" : undefined}
             aria-pressed={shown}
             className={cn(
-              "flex h-[30px] flex-col items-center justify-center gap-0.5 rounded-[7px] text-xs text-[#cfcfd3] outline-none hover:bg-[#18181b] focus-visible:ring-2 focus-visible:ring-white/30",
+              "flex h-[30px] flex-col items-center justify-center gap-0.5 rounded-[7px] text-xs text-[#cfcfd3] outline-none transition-colors hover:bg-[#18181b] focus-visible:ring-2 focus-visible:ring-white/30",
               day.getMonth() !== month.getMonth() && "text-[#4a4a50]",
               shown && "bg-[#1b1b1e] shadow-[inset_0_0_0_1px_#2c2c31]",
             )}
@@ -186,7 +186,7 @@ interface MonthStepperProps {
 
 interface MonthGridProps {
   month: Date;
-  /** The days the grid shows, marked in the month. */
+  /** Marked days; empty strings mark none. */
   rangeFrom: string;
   rangeTo: string;
   /** Space colours by `dayKey`. */

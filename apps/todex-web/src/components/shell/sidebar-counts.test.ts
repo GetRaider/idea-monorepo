@@ -4,38 +4,30 @@ import { TaskStatus, type Task } from "@repo/api/todex";
 import { buildSidebarCounts } from "./sidebar-counts";
 
 describe("buildSidebarCounts", () => {
-  it("counts today per space excluding done/cancelled and subtasks", () => {
+  it("counts open tasks per Space without done, cancelled and subtasks", () => {
     const counts = buildSidebarCounts({
-      todayTasks: [
+      tasks: [
         task("work"),
-        task("work"),
+        task("work", { status: TaskStatus.IN_PROGRESS }),
         task("work", { status: TaskStatus.DONE }),
         task("work", { status: TaskStatus.CANCELLED }),
         task("work", { parentTaskId: "parent" }),
         task("home"),
         task("inbox"),
       ],
-      inboxTasks: [
-        task("inbox"),
-        task("inbox"),
-        task("inbox", { status: TaskStatus.DONE }),
-      ],
-      inboxId: "inbox",
       queueLength: 3,
       sessionLive: false,
     });
 
     expect(counts).toEqual({
-      spaces: { work: 2, home: 1, inbox: 2 },
+      spaces: { work: 2, home: 1, inbox: 1 },
       execution: 3,
     });
   });
 
   it("zero yields no badge", () => {
     const counts = buildSidebarCounts({
-      todayTasks: [task("work", { status: TaskStatus.DONE })],
-      inboxTasks: [],
-      inboxId: "inbox",
+      tasks: [task("work", { status: TaskStatus.DONE })],
       queueLength: 0,
       sessionLive: false,
     });
@@ -45,9 +37,7 @@ describe("buildSidebarCounts", () => {
 
   it("hides the queue count while a session runs", () => {
     const counts = buildSidebarCounts({
-      todayTasks: [],
-      inboxTasks: [],
-      inboxId: null,
+      tasks: [],
       queueLength: 4,
       sessionLive: true,
     });

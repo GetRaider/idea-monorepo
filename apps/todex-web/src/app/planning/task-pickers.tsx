@@ -1,12 +1,15 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { Calendar, Input, Popover, PopoverTrigger, cn } from "@repo/ui";
+import { Input, Popover, PopoverTrigger, cn } from "@repo/ui";
 
 import { Button, PopoverContent } from "@components/ui";
 import { CalendarIcon, EstimateIcon } from "@components/icons";
+import { formatMinuteOfDay, parseTimeOfDay } from "@lib/time-format";
 
 import { useBesideCard } from "../calendar/beside-card";
+import { DateSelect, dayFromInput } from "../calendar/date-select";
+import { TimeField } from "../calendar/time-field";
 
 const ESTIMATE_PRESETS = ["15m", "30m", "1h", "2h", "4h", "1d"] as const;
 
@@ -28,10 +31,11 @@ export function DatePicker({
   label,
   triggerClassName,
   disabled,
+  clearable,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const beside = useBesideCard<HTMLButtonElement>();
-  const selected = dateInputToDate(value);
+  const selected = dayFromInput(value);
 
   return (
     <Popover
@@ -62,30 +66,14 @@ export function DatePicker({
         align="start"
         {...(open ? beside.placement() : null)}
       >
-        <Calendar
-          mode="single"
-          selected={selected}
-          onSelect={(date) => {
-            onChange(date ? dateToDateInput(date) : "");
+        <DateSelect
+          value={value}
+          clearable={clearable}
+          onChange={(next) => {
+            onChange(next);
             setOpen(false);
           }}
         />
-        {value ? (
-          <div className="border-t border-border p-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full"
-              onClick={() => {
-                onChange("");
-                setOpen(false);
-              }}
-            >
-              Clear
-            </Button>
-          </div>
-        ) : null}
       </PopoverContent>
     </Popover>
   );
@@ -184,41 +172,18 @@ export function TimePicker({
   onChange,
   onFocus,
   onBlur,
-  disabled,
-  id,
   label,
 }: TimePickerProps) {
   return (
-    <Input
-      type="time"
-      id={id}
-      step="60"
-      aria-label={label}
-      value={value}
-      disabled={disabled}
-      className="h-7 w-auto min-w-0 shrink-0 appearance-none rounded-md border-transparent bg-transparent px-0.5 shadow-none hover:bg-[#202023] text-center text-[13px] tabular-nums disabled:hidden [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
-      onFocus={onFocus}
-      onBlur={onBlur}
-      onChange={(event) => onChange(event.target.value)}
-    />
+    <span onFocus={onFocus} onBlur={onBlur}>
+      <TimeField
+        label={label}
+        minutes={value ? parseTimeOfDay(value) : null}
+        className="h-7 w-[58px] rounded-md bg-transparent text-center text-[13px] tabular-nums outline-none transition-colors hover:bg-[#202023] focus:bg-[#202023]"
+        onChange={(minutes) => onChange(formatMinuteOfDay(minutes, "24h"))}
+      />
+    </span>
   );
-}
-
-function dateInputToDate(value: string): Date | undefined {
-  if (!value) return undefined;
-  const [yearText, monthText, dayText] = value.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  if (!year || !month || !day) return undefined;
-  return new Date(year, month - 1, day);
-}
-
-function dateToDateInput(date: Date): string {
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function formatDay(date: Date): string {
@@ -233,15 +198,15 @@ interface DatePickerProps {
   label?: ReactNode;
   triggerClassName?: string;
   disabled?: boolean;
+  clearable?: boolean;
 }
 
 interface TimePickerProps {
+  /** `HH:MM`, or empty. */
   value: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
   onBlur?: () => void;
-  disabled?: boolean;
-  id?: string;
   label: string;
 }
 

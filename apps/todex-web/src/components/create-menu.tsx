@@ -22,7 +22,6 @@ import type { Task } from "@repo/api/todex";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
-  Input,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -34,11 +33,8 @@ import { toast } from "@lib/toast";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
 
-import {
-  deviceTimeZone,
-  fromInputValue,
-  toInputValue,
-} from "../app/calendar/calendar-datetime";
+import { deviceTimeZone } from "../app/calendar/calendar-datetime";
+import { DateTimeField } from "../app/calendar/calendar-when";
 import { useNewEventAutoscale } from "../app/calendar/use-new-event-autoscale";
 import { SpaceTile } from "../app/planning/space-tile";
 import { PriorityGlyph, StatusGlyph } from "../app/planning/task-board.ui";
@@ -162,9 +158,14 @@ function CreatePalette({
     queryFn: () => todexClient.spaces.list(),
     enabled: kind !== "event",
   });
-  const boards = boardsQuery.data ?? [];
-  const inboxBoard = boards.find((board) => board.isInbox);
-  const resolvedBoardId = spaceId || inboxBoard?.id || "";
+  // A goal belongs to a Space of its own, never to Inbox.
+  const boards = (boardsQuery.data ?? []).filter(
+    (board) => kind !== "goal" || !board.isInbox,
+  );
+  const fallbackBoard =
+    kind === "goal" ? boards[0] : boards.find((board) => board.isInbox);
+  const resolvedBoardId =
+    boards.find((board) => board.id === spaceId)?.id ?? fallbackBoard?.id ?? "";
   const boardQuery = useQuery({
     queryKey: ["board", resolvedBoardId],
     queryFn: () => todexClient.spaces.get(resolvedBoardId),
@@ -182,7 +183,8 @@ function CreatePalette({
   const KindIcon =
     KINDS.find((option) => option.id === kind)?.icon ?? TasksIcon;
   const selectedBoard = boards.find((board) => board.id === resolvedBoardId);
-  const boardLabel = selectedBoard?.name ?? INBOX_BOARD_NAME;
+  const boardLabel =
+    selectedBoard?.name ?? (kind === "goal" ? "No Space" : INBOX_BOARD_NAME);
 
   useEffect(() => {
     nameRef.current?.focus();
@@ -257,14 +259,11 @@ function CreatePalette({
   const newEventAutoscale = useNewEventAutoscale();
   const createEvent = useMutation({
     mutationFn: () => {
-      const start = fromInputValue(eventStart, false);
-      const end = fromInputValue(eventEnd, false);
-      if (!start || !end) throw new Error("Invalid time");
       return todexClient.calendar.events.create({
         ...newEventAutoscale,
         title: name.trim(),
-        start,
-        end,
+        start: eventStart,
+        end: eventEnd,
         allDay: false,
         timeZone: deviceTimeZone(),
       });
@@ -294,6 +293,7 @@ function CreatePalette({
     },
     onError: () => toast.error("Could not create the epic"),
   });
+  const eventRangeInvalid = Date.parse(eventStart) >= Date.parse(eventEnd);
   const pending =
     createTask.isPending ||
     createGoal.isPending ||
@@ -333,19 +333,10 @@ function CreatePalette({
       createEpic.mutate();
       return;
     }
-    const start = fromInputValue(eventStart, false);
-    const end = fromInputValue(eventEnd, false);
-    if (!name.trim() || !start || !end || Date.parse(start) >= Date.parse(end))
-      return;
+    if (!name.trim() || eventRangeInvalid) return;
     createEvent.mutate();
   }
 
-  const eventRangeInvalid = (() => {
-    const start = fromInputValue(eventStart, false);
-    const end = fromInputValue(eventEnd, false);
-    if (!start || !end) return true;
-    return Date.parse(start) >= Date.parse(end);
-  })();
   const canSubmit = createReady(kind, {
     name,
     resolvedBoardId,
@@ -554,20 +545,13 @@ function CreatePalette({
         ) : null}
         {kind === "event" ? (
           <>
-            <Input
-              type="datetime-local"
-              aria-label="Starts"
-              value={eventStart}
-              className="h-7 w-auto rounded-lg px-2.5 text-xs [color-scheme:dark]"
-              onChange={(event) => setEventStart(event.target.value)}
+            <DateTimeField
+              label="Starts"
+              iso={eventStart}
+              onChange={setEventStart}
             />
-            <Input
-              type="datetime-local"
-              aria-label="Ends"
-              value={eventEnd}
-              className="h-7 w-auto rounded-lg px-2.5 text-xs [color-scheme:dark]"
-              onChange={(event) => setEventEnd(event.target.value)}
-            />
+            <span className="text-muted-foreground">–</span>
+            <DateTimeField label="Ends" iso={eventEnd} onChange={setEventEnd} />
           </>
         ) : null}
       </div>
@@ -577,6 +561,11 @@ function CreatePalette({
       {kind !== "event" && boardsQuery.isError && boards.length === 0 ? (
         <p className="px-4 pb-3 text-xs text-destructive">
           Could not load spaces.
+        </p>
+      ) : null}
+      {kind === "goal" && boardsQuery.isSuccess && boards.length === 0 ? (
+        <p className="px-4 pb-3 text-xs text-[#8d8d93]">
+          Goals live in Spaces. Create a Space first.
         </p>
       ) : null}
       {kind === "event" && eventRangeInvalid ? (
@@ -636,8 +625,8 @@ function defaultEventRange(minutes: number) {
   const start = nextHalfHour(new Date());
   const end = new Date(start.getTime() + minutes * 60_000);
   return {
-    start: toInputValue(start.toISOString(), false),
-    end: toInputValue(end.toISOString(), false),
+    start: start.toISOString(),
+    end: end.toISOString(),
   };
 }
 

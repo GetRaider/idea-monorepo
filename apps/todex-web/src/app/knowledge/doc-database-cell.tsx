@@ -2,13 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
-import { Calendar, Popover, PopoverTrigger, cn } from "@repo/ui";
+import { Popover, PopoverTrigger, cn } from "@repo/ui";
 import type {
   DocDatabaseCellValue,
   DocDatabaseProperty,
 } from "@repo/api/todex";
 
 import { PopoverContent } from "@components/ui";
+
+import { DateSelect } from "../calendar/date-select";
 
 export function DocDatabaseCellEditor({
   value,
@@ -268,26 +270,13 @@ function DateCell({
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-auto" bodyClassName="p-0">
-        <Calendar
-          mode="single"
-          selected={selected}
-          onSelect={(date) => {
-            onSave(date ? toIsoDate(date) : null);
+        <DateSelect
+          value={iso ?? ""}
+          onChange={(date) => {
+            onSave(date || null);
             setOpen(false);
           }}
         />
-        {iso ? (
-          <button
-            type="button"
-            className="w-full border-t border-border px-3 py-2 text-left text-xs text-muted-foreground hover:text-foreground"
-            onClick={() => {
-              onSave(null);
-              setOpen(false);
-            }}
-          >
-            Clear
-          </button>
-        ) : null}
       </PopoverContent>
     </Popover>
   );
@@ -298,12 +287,6 @@ const DATE_FORMAT = new Intl.DateTimeFormat(undefined, {
   month: "short",
   year: "numeric",
 });
-
-function toIsoDate(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
-}
 
 /** Same option, same colour: picked from the option's text so it needs no stored colour. */
 export function optionStyle(option: string) {

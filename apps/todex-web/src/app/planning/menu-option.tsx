@@ -10,6 +10,8 @@ import {
   menuSeparatorClassName,
 } from "@components/ui";
 
+import { DatePicker } from "./task-pickers";
+
 export function MenuOption({ label, selected, onSelect }: MenuOptionProps) {
   return (
     <button
@@ -46,15 +48,15 @@ export function MenuCheckOption({
 
 export function MenuDateField({ label, value, onChange }: MenuDateFieldProps) {
   return (
-    <label className="flex h-9 items-center gap-2 px-[9px] text-[13px] text-[#8d8d93]">
+    <div className="flex h-9 items-center gap-2 px-[9px] text-[13px] text-[#8d8d93]">
       {label}
-      <input
-        type="date"
-        className="ml-auto h-7 rounded-md border border-[#26262b] bg-[#0b0b0d] px-2 text-[13px] text-[#dedee2] outline-none [color-scheme:dark] focus-visible:border-white/35"
+      <DatePicker
+        emptyLabel="Pick a day"
+        triggerClassName="ml-auto h-7 rounded-md border-[#26262b] bg-[#0b0b0d] text-[13px]"
         value={value}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={onChange}
       />
-    </label>
+    </div>
   );
 }
 

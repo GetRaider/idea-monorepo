@@ -629,3 +629,29 @@
     transform: scaleX(0);
   }
 }
+
+/* The old and the new view fade over each other; a moved task glides. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--ease-out-soft);
+}
+
+::view-transition-group(moved-task) {
+  animation-duration: var(--motion-slow);
+}
+
+@keyframes page-skeleton {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}

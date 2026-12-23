@@ -414,6 +414,7 @@ export function DatePickerValue({
     <DatePicker
       appearance="plain"
       emptyLabel="Date"
+      clearable={false}
       value={isoToDateInput(iso)}
       disabled={disabled}
       label={

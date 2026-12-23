@@ -29,14 +29,14 @@ export function useGoalDraft(goalId: string) {
 
   const save = useMutation({
     mutationFn: (next: GoalDraft) =>
-      todexClient.docs.update(goalId, patchFromDraft(next)),
+      todexClient.docs.update(goalId, docFromDraft(next)),
     onMutate: async (next) => {
       await queryClient.cancelQueries({ queryKey: ["docs"] });
       const previous = queryClient.getQueriesData({ queryKey: ["docs"] });
       queryClient.setQueriesData({ queryKey: ["docs"] }, (current) =>
         applyDocsQueryData(current, goalId, {
           kind: "update",
-          patch: patchFromDraft(next),
+          patch: docFromDraft(next),
         }),
       );
       return { previous };
@@ -117,7 +117,13 @@ function draftFromGoal(goal: GoalDoc): GoalDraft {
   };
 }
 
-function patchFromDraft({ title, spaceId, linkedTaskIds, ...body }: GoalDraft) {
+/** What the API saves for a draft. */
+export function docFromDraft({
+  title,
+  spaceId,
+  linkedTaskIds,
+  ...body
+}: GoalDraft) {
   return { title: title.trim(), spaceId, body, linkedTaskIds };
 }
 

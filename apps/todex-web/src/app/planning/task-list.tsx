@@ -37,6 +37,7 @@ import {
 import { NewButton } from "@components/new-button";
 
 import { staleContentClassName } from "@lib/stale-content";
+import { withViewTransition } from "@lib/view-transition";
 import { todexClient } from "@/lib/todex-client";
 
 import {
@@ -62,6 +63,12 @@ import {
 import { ScheduleBoards } from "./schedule-boards";
 import { BoardAxes, StageNameProvider, useBoardAxes } from "./board-axes";
 import { EpicRows } from "./epic-row";
+import {
+  SubtaskDraftInput,
+  SubtaskTreeProvider,
+  useSubtaskTree,
+  useSubtasksOf,
+} from "./subtask-draft";
 import { TaskKanban } from "./task-kanban";
 import {
   DEFAULT_TASK_FILTERS,
@@ -74,7 +81,6 @@ import { TaskToolbar } from "./task-toolbar";
 import {
   STATUS_LABEL,
   STATUS_ORDER,
-  statusAfterDoneToggle,
   columnsWithEpics,
   filterStatusGroups,
   openTaskCountBySection,
@@ -105,7 +111,7 @@ export function TaskList() {
       search,
       tasks,
     },
-    actions: { createTask, updateTask, updateTaskStatus, moveTask },
+    actions: { createTask, updateTask, moveTask },
     meta: { createInputRef, isTasksStale },
   } = useTasks();
   const { openCreateSpace } = useSpaceDialogs();
@@ -130,7 +136,8 @@ export function TaskList() {
     setFilters,
   } = useBoardPreferences();
   const surfaceRef = useRef<HTMLElement>(null);
-  useTaskShortcuts(surfaceRef);
+  const subtaskTree = useSubtaskTree();
+  useTaskShortcuts(surfaceRef, subtaskTree.startSubtask);
   const sensors = useSensors(
     useSensor(BoardPointerSensor, { activationConstraint: { distance: 8 } }),
   );
@@ -274,7 +281,7 @@ export function TaskList() {
       columns: columnTasks,
       reorderEnabled,
     });
-    if (move) moveTask(task.id, move);
+    if (move) withViewTransition(() => moveTask(task.id, move));
   };
 
   const showEmptySchedule =
@@ -316,19 +323,6 @@ export function TaskList() {
     );
   }
 
-  function createSubtask(parentTaskId: string) {
-    const parent = tasks.find((item) => item.id === parentTaskId);
-    if (!parent) return;
-    createTask("New subtask", parentTaskId, {
-      estimation: parent.estimation,
-      sectionId: parent.sectionId,
-    });
-  }
-
-  function toggleDone(task: NestedTask) {
-    updateTaskStatus(task.id, statusAfterDoneToggle(task.status));
-  }
-
   function renderBoardSurface() {
     if (view.kind === "schedule") {
       return (
@@ -363,8 +357,6 @@ export function TaskList() {
                   spaceId={section.board.id}
                   quickAdd={quickAdd}
                   showEmptyHint={showEmptyHint}
-                  onToggleDone={toggleDone}
-                  onCreateSubtask={createSubtask}
                   reorderEnabled={reorderEnabled}
                 />
               </div>
@@ -378,7 +370,6 @@ export function TaskList() {
         <TaskKanban
           groups={columnTasks}
           epicColumns={epicColumns}
-          spaceName={selectedBoard?.name}
           spaceId={selectedBoard?.id}
           spaceNameById={spaceNameById}
           showBoardName={false}
@@ -394,15 +385,12 @@ export function TaskList() {
           groupBy={groupBy}
           groups={sortedGroups}
           epicColumns={epicColumns}
-          spaceName={selectedBoard?.name}
           listSort={listSort}
           spaceNameById={spaceNameById}
           showBoardName={false}
           spaceId={selectedBoard?.id}
           quickAdd={isBoard ? renderQuickAdd(selectedBoard?.id) : undefined}
           showEmptyHint={showEmptyHint}
-          onToggleDone={toggleDone}
-          onCreateSubtask={createSubtask}
           reorderEnabled={reorderEnabled}
         />
       </div>
@@ -414,7 +402,10 @@ export function TaskList() {
     [tasks],
   );
   const viewSwitch = (
-    <ViewModeSwitch viewMode={viewMode} onViewModeChange={setViewMode} />
+    <ViewModeSwitch
+      viewMode={viewMode}
+      onViewModeChange={(next) => withViewTransition(() => setViewMode(next))}
+    />
   );
 
   return (
@@ -436,7 +427,7 @@ export function TaskList() {
                 <>
                   {viewSwitch}
                   <SpaceNewMenu
-                    spaceId={space.id}
+                    space={space}
                     sectionId={selectedAreaId}
                     onSectionCreated={setAreaFilter}
                   />
@@ -533,12 +524,9 @@ export function TaskList() {
               onDragCancel={() => setActiveTaskId(null)}
               onDragEnd={handleDragEnd}
             >
-              <div
-                key={viewMode}
-                className="animate-in fade-in duration-base ease-out-soft fill-mode-both motion-reduce:animate-none"
-              >
+              <SubtaskTreeProvider tree={subtaskTree}>
                 {renderBoardSurface()}
-              </div>
+              </SubtaskTreeProvider>
               <DragOverlay dropAnimation={null}>
                 {activeTask ? (
                   <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
@@ -575,15 +563,12 @@ function ListSections({
   groupBy,
   groups,
   epicColumns,
-  spaceName,
   listSort,
   spaceNameById,
   showBoardName,
   spaceId,
   quickAdd,
   showEmptyHint,
-  onToggleDone,
-  onCreateSubtask,
   reorderEnabled,
 }: {
   groupBy: TaskGroupBy;
@@ -592,15 +577,12 @@ function ListSections({
     Task["status"],
     { epics: EpicColumn[]; tasks: NestedTask[] }
   > | null;
-  spaceName?: string;
   listSort: ListSortState;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
   showEmptyHint: boolean;
-  onToggleDone: (task: NestedTask) => void;
-  onCreateSubtask: (parentTaskId: string) => void;
   reorderEnabled: boolean;
 }) {
   const sections = (
@@ -645,7 +627,6 @@ function ListSections({
           status={section.status}
           nodes={section.nodes}
           epics={section.epics}
-          spaceName={spaceName}
           defaultOpen={
             section.status !== TaskStatus.DONE &&
             section.status !== TaskStatus.CANCELLED
@@ -655,8 +636,6 @@ function ListSections({
           spaceId={spaceId}
           quickAdd={section.status === TaskStatus.TODO ? quickAdd : undefined}
           showEmptyHint={showEmptyHint}
-          onToggleDone={onToggleDone}
-          onCreateSubtask={onCreateSubtask}
           reorderEnabled={reorderEnabled && section.combined !== "closed"}
           combined={section.combined}
         />
@@ -670,15 +649,12 @@ function ListSection({
   status,
   nodes,
   epics = [],
-  spaceName,
   defaultOpen,
   spaceNameById,
   showBoardName,
   spaceId,
   quickAdd,
   showEmptyHint,
-  onToggleDone,
-  onCreateSubtask,
   reorderEnabled,
   combined,
 }: {
@@ -686,15 +662,12 @@ function ListSection({
   status: Task["status"];
   nodes: NestedTask[];
   epics?: EpicColumn[];
-  spaceName?: string;
   defaultOpen: boolean;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
   showEmptyHint: boolean;
-  onToggleDone: (task: NestedTask) => void;
-  onCreateSubtask: (parentTaskId: string) => void;
   reorderEnabled: boolean;
   combined?: CombinedSection;
 }) {
@@ -755,13 +728,9 @@ function ListSection({
         >
           {quickAdd}
           <CollapsibleContent>
-            {spaceId && spaceName && epics.length > 0 ? (
+            {spaceId && epics.length > 0 ? (
               <div className="border-b border-[#222226] px-1.5 pt-1.5">
-                <EpicRows
-                  rows={epics}
-                  spaceName={spaceName}
-                  spaceId={spaceId}
-                />
+                <EpicRows rows={epics} spaceId={spaceId} />
               </div>
             ) : null}
             {reorderEnabled ? (
@@ -800,8 +769,6 @@ function ListSection({
                           spaceNameById={spaceNameById}
                           showBoardName={showBoardName}
                           spaceId={spaceId}
-                          onToggleDone={onToggleDone}
-                          onCreateSubtask={onCreateSubtask}
                         />
                       </BoardDropZone>
                     </div>
@@ -835,8 +802,6 @@ function ListSection({
                   showBoardName={showBoardName}
                   spaceId={spaceId}
                   drop={{ status, combined }}
-                  onToggleDone={onToggleDone}
-                  onCreateSubtask={onCreateSubtask}
                 />
               </div>
             )}
@@ -852,8 +817,6 @@ function TaskTree({
   spaceNameById,
   showBoardName,
   spaceId,
-  onToggleDone,
-  onCreateSubtask,
   drop,
   depth = 0,
 }: {
@@ -861,55 +824,69 @@ function TaskTree({
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   spaceId?: string;
-  onToggleDone: (task: NestedTask) => void;
-  onCreateSubtask: (parentTaskId: string) => void;
   drop?: Pick<BoardDropData, "status" | "combined">;
   depth?: number;
 }) {
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
-
-  function toggleExpanded(taskId: string) {
-    setExpandedIds((current) => {
-      const next = new Set(current);
-      if (next.has(taskId)) next.delete(taskId);
-      else next.add(taskId);
-      return next;
-    });
-  }
-
   return (
     <ul>
       {nodes.map((node) => (
-        <li key={node.id}>
-          <TaskRow
-            node={node}
-            spaceName={
-              showBoardName ? spaceNameById.get(node.spaceId) : undefined
-            }
-            spaceId={spaceId}
-            depth={depth}
-            expanded={expandedIds.has(node.id)}
-            onToggleExpanded={() => toggleExpanded(node.id)}
-            onToggleDone={onToggleDone}
-            onCreateSubtask={onCreateSubtask}
-            drop={drop}
-          />
-          {node.children.length > 0 && expandedIds.has(node.id) ? (
+        <TaskTreeItem
+          key={node.id}
+          node={node}
+          spaceNameById={spaceNameById}
+          showBoardName={showBoardName}
+          spaceId={spaceId}
+          drop={drop}
+          depth={depth}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function TaskTreeItem({
+  node,
+  spaceNameById,
+  showBoardName,
+  spaceId,
+  drop,
+  depth,
+}: {
+  node: NestedTask;
+  spaceNameById: Map<string, string>;
+  showBoardName: boolean;
+  spaceId?: string;
+  drop?: Pick<BoardDropData, "status" | "combined">;
+  depth: number;
+}) {
+  const { expanded } = useSubtasksOf(node.id);
+  return (
+    <li>
+      <TaskRow
+        node={node}
+        spaceName={showBoardName ? spaceNameById.get(node.spaceId) : undefined}
+        spaceId={spaceId}
+        depth={depth}
+        drop={drop}
+      />
+      {expanded ? (
+        <div className="animate-in fade-in slide-in-from-top-1 duration-base ease-out-soft">
+          {node.children.length > 0 ? (
             <TaskTree
               nodes={node.children}
               spaceNameById={spaceNameById}
               showBoardName={showBoardName}
               spaceId={spaceId}
-              onToggleDone={onToggleDone}
-              onCreateSubtask={onCreateSubtask}
               depth={depth + 1}
             />
           ) : null}
-        </li>
-      ))}
-    </ul>
+          <SubtaskDraftInput
+            parentTaskId={node.id}
+            className="min-h-11 border-b border-[#222226] pl-[52px] pr-4"
+          />
+        </div>
+      ) : null}
+    </li>
   );
 }
 

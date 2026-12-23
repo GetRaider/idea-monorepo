@@ -24,7 +24,6 @@ import {
 export function TaskKanban({
   groups,
   epicColumns,
-  spaceName,
   spaceNameById,
   showBoardName,
   quickAdd,
@@ -38,7 +37,6 @@ export function TaskKanban({
     Task["status"],
     { epics: EpicColumn[]; tasks: NestedTask[] }
   > | null;
-  spaceName?: string;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
   /** Shown at the top of To Do. */
@@ -148,12 +146,8 @@ export function TaskKanban({
                 layout === "fill" && "min-h-0 flex-1 overflow-auto",
               )}
             >
-              {spaceId && spaceName && epicColumns ? (
-                <EpicRows
-                  rows={epicColumns[status].epics}
-                  spaceName={spaceName}
-                  spaceId={spaceId}
-                />
+              {spaceId && epicColumns ? (
+                <EpicRows rows={epicColumns[status].epics} spaceId={spaceId} />
               ) : null}
               {reorderEnabled ? (
                 nodes.length === 0 ? (

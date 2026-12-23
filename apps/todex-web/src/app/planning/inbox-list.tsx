@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { Fragment, useRef } from "react";
 import { TaskStatus } from "@repo/api/todex";
 import type { Space } from "@repo/api/todex";
 import {
@@ -24,6 +24,11 @@ import { SpaceSwatch } from "@components/space-swatch";
 import { staleContentClassName } from "@lib/stale-content";
 import { pageCanvasClassName, pageTitleClassName } from "@/components/shell";
 
+import {
+  SubtaskDraftInput,
+  SubtaskTreeProvider,
+  useSubtaskTree,
+} from "./subtask-draft";
 import { TaskTitleInput } from "./task-board.ui";
 import { TaskBulkBar, TaskBulkBarSpacer } from "./task-bulk-bar";
 import {
@@ -54,7 +59,8 @@ export function InboxList({ space }: InboxListProps) {
     meta: { createInputRef, isTasksStale },
   } = useTasks();
   const surfaceRef = useRef<HTMLElement>(null);
-  useTaskShortcuts(surfaceRef);
+  const subtaskTree = useSubtaskTree();
+  useTaskShortcuts(surfaceRef, subtaskTree.startSubtask);
   const inboxTasks = openInboxTasks(groups);
   const targetSpaces = boards.filter((board) => !board.isInbox);
   const query = search.trim();
@@ -115,9 +121,17 @@ export function InboxList({ space }: InboxListProps) {
             }
             contentClassName="divide-y divide-[#222226]"
           >
-            {inboxTasks.map((task) => (
-              <InboxRow key={task.id} task={task} targetSpaces={targetSpaces} />
-            ))}
+            <SubtaskTreeProvider tree={subtaskTree}>
+              {inboxTasks.map((task) => (
+                <Fragment key={task.id}>
+                  <InboxRow task={task} targetSpaces={targetSpaces} />
+                  <SubtaskDraftInput
+                    parentTaskId={task.id}
+                    className="min-h-11 pl-11 pr-4"
+                  />
+                </Fragment>
+              ))}
+            </SubtaskTreeProvider>
             {inboxTasks.length === 0 ? (
               <EmptyState
                 size="lg"

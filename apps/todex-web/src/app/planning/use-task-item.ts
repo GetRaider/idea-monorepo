@@ -11,13 +11,19 @@ import { isToggleClick, orderedTaskIds } from "./task-selection";
 import { useTasks } from "./tasks-provider";
 
 /** Opening waits this long, so a double-click can rename without opening. */
-const OPEN_DELAY_MS = 230;
+const OPEN_DELAY_MS = 180;
 
 /** Pointer gestures and in-place edits shared by the task card and row. */
 export function useTaskItem(task: Task) {
   const {
     state: { selectedTaskId, selectedTaskIds, renamingTaskId, cursorTaskId },
-    actions: { clickTask, startRename, stopRename, updateTask },
+    actions: {
+      clickTask,
+      setCursorTaskId,
+      startRename,
+      stopRename,
+      updateTask,
+    },
     meta: { renameDraftRef },
   } = useTasks();
   const openTimerRef = useRef<number | undefined>(undefined);
@@ -39,6 +45,8 @@ export function useTaskItem(task: Task) {
       return;
     }
     if (event.detail > 1) return;
+    // Marks the task at once; the wait below is only for the panel.
+    setCursorTaskId(task.id);
     openTimerRef.current = window.setTimeout(
       () => clickTask(task.id, gesture, visibleIds),
       OPEN_DELAY_MS,

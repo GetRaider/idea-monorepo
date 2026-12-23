@@ -97,7 +97,8 @@ export function GoalEditor({ goalId }: { goalId: string }) {
   );
 }
 
-function GoalContent({
+/** The goal page itself, for a saved goal or a new one. */
+export function GoalContent({
   goalId,
   draft,
   savedAt,
@@ -134,6 +135,7 @@ function GoalContent({
       <header className="flex shrink-0 items-start gap-4">
         <GrowingTextarea
           aria-label="Title"
+          autoFocus={goalId === null}
           value={draft.title}
           placeholder="Goal title"
           className="flex-1 text-[26px] font-bold leading-[34px] tracking-[-0.022em]"
@@ -205,13 +207,13 @@ function GoalContent({
           >
             <div className="px-4 py-3.5">
               <TaskDescriptionEditor
-                key={goalId}
+                key={goalId ?? "new"}
                 ref={descriptionRef}
                 appearance="plain"
                 content=""
                 contentClassName="min-h-16"
                 placeholder="What is this goal and why does it matter? Type / for blocks, @ to mention"
-                excludeDocId={goalId}
+                excludeDocId={goalId ?? undefined}
                 document={withParagraph(draft.why)}
                 onDocumentChange={(why) => onChange({ why })}
               />
@@ -238,7 +240,9 @@ function GoalContent({
             linkedTaskIds={draft.linkedTaskIds}
             onChange={(linkedTaskIds) => onChange({ linkedTaskIds })}
           />
-          <GoalActivityCard goalId={goalId} savedAt={savedAt} />
+          {goalId && savedAt ? (
+            <GoalActivityCard goalId={goalId} savedAt={savedAt} />
+          ) : null}
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <GoalStatusCard draft={draft} onChange={onChange} />
@@ -298,6 +302,7 @@ function GoalMenu({ goalId, title, onDelete }: GoalMenuProps) {
 }
 
 function GoalSpaceMenu({ space, spaces, onSelect }: GoalSpaceMenuProps) {
+  const userSpaces = spaces.filter((item) => !item.isInbox);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -311,7 +316,7 @@ function GoalSpaceMenu({ space, spaces, onSelect }: GoalSpaceMenuProps) {
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start">
-        {spaces.map((item) => (
+        {userSpaces.map((item) => (
           <DropdownMenuItem
             key={item.id}
             disabled={item.id === space.id}
@@ -383,9 +388,10 @@ function withParagraph(document: ProseDoc): ProseDoc {
 }
 
 interface GoalContentProps {
-  goalId: string;
+  /** Null until the goal is created. */
+  goalId: string | null;
   draft: GoalDraft;
-  savedAt: string;
+  savedAt?: string;
   onChange: (patch: Partial<GoalDraft>) => void;
   actions: ReactNode;
 }

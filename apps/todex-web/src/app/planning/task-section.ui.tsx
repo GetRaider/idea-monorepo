@@ -11,7 +11,7 @@ import {
 } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger, cn } from "@repo/ui";
 
-import { ChevronIcon, CloseIcon } from "@components/icons";
+import { ChevronIcon, CloseIcon, PlusSquareIcon } from "@components/icons";
 
 /** Outer card with a header line and the content on a lighter inner card. */
 export function TaskCard({
@@ -198,12 +198,83 @@ export function TaskTextButton({
   );
 }
 
+/** A titled block of the Short view. */
+export function PanelSection({
+  title,
+  count,
+  actions,
+  children,
+}: PanelSectionProps) {
+  return (
+    <section
+      aria-label={title}
+      className="border-b border-[#222226] py-3.5 last:border-b-0"
+    >
+      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+        <h2 className="flex items-center gap-2 text-[13.5px] font-semibold">
+          {title}
+          {count ? (
+            <span className="text-xs font-normal tabular-nums text-[#6a6a72]">
+              {count}
+            </span>
+          ) : null}
+        </h2>
+        {actions ? (
+          <div className="ml-auto flex items-center gap-3">{actions}</div>
+        ) : null}
+      </div>
+      <CompactTaskLines>{children}</CompactTaskLines>
+    </section>
+  );
+}
+
 /** Lines without dividers, as the Short view shows them. */
 export function CompactTaskLines({ children }: { children: ReactNode }) {
   return (
     <CompactLinesContext.Provider value>
       <div className="flex flex-col">{children}</div>
     </CompactLinesContext.Provider>
+  );
+}
+
+/** Names a new line. Enter adds it and stays for the next one. */
+export function TaskDraftLine({
+  label,
+  placeholder,
+  value,
+  onChange,
+  onAdd,
+}: TaskDraftLineProps) {
+  const compact = useContext(CompactLinesContext);
+  return (
+    <form
+      className={cn(
+        "flex items-center gap-2.5",
+        compact ? "min-h-8" : "min-h-[46px] px-4",
+      )}
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (value.trim()) onAdd(value.trim());
+      }}
+    >
+      <PlusSquareIcon size={14} className="shrink-0 text-muted-foreground" />
+      <input
+        autoFocus
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-[#5b5b62]"
+        onChange={(event) => onChange(event.target.value)}
+        onBlur={() => {
+          if (!value.trim()) onChange(null);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== "Escape") return;
+          event.stopPropagation();
+          onChange(null);
+        }}
+      />
+    </form>
   );
 }
 
@@ -345,7 +416,7 @@ export function TaskMeter({ label, value, percent, color }: TaskMeterProps) {
       </p>
       <div className="h-1 overflow-hidden rounded-sm bg-[#262629]">
         <div
-          className="h-full w-[var(--meter-width)] rounded-sm bg-[var(--meter-color)]"
+          className="h-full w-[var(--meter-width)] rounded-sm bg-[var(--meter-color)] transition-[width] duration-slow ease-out-soft"
           style={
             {
               "--meter-width": `${Math.min(Math.max(percent, 0), 100)}%`,
@@ -411,9 +482,25 @@ interface TaskLineProps {
   children?: ReactNode;
 }
 
+interface TaskDraftLineProps {
+  label: string;
+  placeholder: string;
+  value: string;
+  /** Null closes the line. */
+  onChange: (value: string | null) => void;
+  onAdd: (value: string) => void;
+}
+
 interface TaskMeterProps {
   label: string;
   value: string;
   percent: number;
   color: string;
+}
+
+interface PanelSectionProps {
+  title: string;
+  count?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
 }

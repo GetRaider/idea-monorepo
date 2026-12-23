@@ -9,7 +9,7 @@ import { cn } from "@repo/ui";
 
 import { EmptyCard, EmptyState } from "@components/empty-state";
 import { CalendarIcon, ChevronIcon, GoalIcon } from "@components/icons";
-import { Button } from "@components/ui";
+import { ButtonLink } from "@components/ui";
 import { OpenMenu } from "@/components/shell";
 import { todexClient } from "@lib/todex-client";
 
@@ -23,13 +23,14 @@ import {
 } from "./goal-periods";
 import { GoalBar, GoalStatusGlyph, MetaDot } from "./goal.ui";
 import { GOAL_STATUS_LABEL } from "./goal-status";
-import { useCreateGoal } from "./use-create-goal";
+import { newGoalUrl } from "./new-goal-url";
 import { useGoalYears } from "./use-goal-years";
 
 /** Goals by year and quarter, with the years added by hand, then the ones without a year. */
 export function GoalRows({
   goals,
   newGoalSpaceId,
+  canCreate = true,
   showSpace = false,
 }: GoalRowsProps) {
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
@@ -42,7 +43,6 @@ export function GoalRows({
   );
   const currentYear = new Date().getFullYear();
   const { goalYears, removeYear } = useGoalYears();
-  const createGoal = useCreateGoal();
   const { years, backlog } = groupGoals(goals, goalYears);
 
   function toggle(key: string) {
@@ -88,14 +88,21 @@ export function GoalRows({
       <EmptyCard
         icon={GoalIcon}
         title="No goals yet"
-        text="Write down what you want to reach, link tasks to it and follow the progress. Goals are grouped by year and quarter."
+        text={
+          canCreate
+            ? "Write down what you want to reach, link tasks to it and follow the progress. Goals are grouped by year and quarter."
+            : "Goals live in your Spaces. Open one to set a goal for it."
+        }
       >
-        <Button
-          loading={createGoal.isPending}
-          onClick={() => createGoal.mutate({ spaceId: newGoalSpaceId })}
-        >
-          New goal
-        </Button>
+        {canCreate ? (
+          <ButtonLink
+            variant="primary"
+            size="md"
+            href={newGoalUrl({ spaceId: newGoalSpaceId })}
+          >
+            New goal
+          </ButtonLink>
+        ) : null}
       </EmptyCard>
     );
   }
@@ -138,18 +145,17 @@ export function GoalRows({
               title={`Nothing planned for ${group.year}`}
               text="Create a goal here, or set this year on one from the Backlog."
             >
-              <Button
-                variant="secondary"
-                loading={createGoal.isPending}
-                onClick={() =>
-                  createGoal.mutate({
+              {canCreate ? (
+                <ButtonLink
+                  variant="secondary"
+                  href={newGoalUrl({
                     spaceId: newGoalSpaceId,
                     year: group.year,
-                  })
-                }
-              >
-                New goal in {group.year}
-              </Button>
+                  })}
+                >
+                  New goal in {group.year}
+                </ButtonLink>
+              ) : null}
             </EmptyState>
           )}
         </CollapsibleCard>
@@ -283,7 +289,9 @@ interface GoalRowProps {
 
 interface GoalRowsProps {
   goals: DocSummary[];
-  /** Where a goal made from an empty state goes. */
-  newGoalSpaceId: string | undefined;
+  /** Where a goal made from an empty state goes; left out to pick it there. */
+  newGoalSpaceId?: string;
+  /** Off for Inbox, which has no goals of its own. */
+  canCreate?: boolean;
   showSpace?: boolean;
 }

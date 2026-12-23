@@ -1,13 +1,7 @@
 "use client";
 
 import { Fragment, useState, type FormEvent, type ReactNode } from "react";
-import {
-  Calendar,
-  ContextMenu,
-  ContextMenuSub,
-  ContextMenuTrigger,
-  cn,
-} from "@repo/ui";
+import { ContextMenu, ContextMenuSub, ContextMenuTrigger, cn } from "@repo/ui";
 import {
   formatEstimation,
   parseEstimation,
@@ -34,24 +28,26 @@ import {
 import {
   CalendarIcon,
   ClockIcon,
+  ExternalLinkIcon,
+  GitBranchIcon,
+  LayersIcon,
+  MilestoneIcon,
+  PlayIcon,
   PlusIcon,
+  PlusSquareIcon,
   RepeatIcon,
+  RowsIcon,
   StatusDoneIcon,
+  TrashIcon,
 } from "@components/icons";
 import { useShell } from "@/components/shell";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { useExecutionCommands } from "../execution/execution-commands";
 import { useBoardAxes } from "./board-axes";
-import {
-  AreaMark,
-  BoardMark,
-  ParentMark,
-  PriorityGlyph,
-  StageMark,
-  StatusGlyph,
-} from "./task-board.ui";
+import { PriorityGlyph, StatusGlyph } from "./task-board.ui";
 import { TaskRecurrenceEditor } from "./task-recurrence-picker";
+import { DateSelect } from "../calendar/date-select";
 import { TimePicker } from "./task-pickers";
 import {
   combineLocalDateAndTime,
@@ -63,7 +59,6 @@ import {
   STATUS_LABEL,
   STATUS_ORDER,
 } from "./task-helpers";
-import { collectDescendantIds } from "./task-selection";
 import { DeleteTaskDialog } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
 
@@ -148,26 +143,21 @@ function TaskContextMenuItems({
   const priority = sharedValue(targets, (task) => task.priority);
   const sectionId = sharedValue(targets, (task) => task.sectionId);
   const stageId = sharedValue(targets, (task) => task.progressStageId);
-  const parentOptions = single
-    ? tasks.filter(
-        (task) =>
-          task.id !== single.id &&
-          !collectDescendantIds(tasks, single.id).has(task.id),
-      )
-    : [];
+  const isRoot = single !== null && single.parentTaskId === null;
+  // One level deep: a parent is a root task, and has no parent of its own.
+  const hasSubtasks = tasks.some((task) => task.parentTaskId === single?.id);
+  const parentOptions = tasks.filter(
+    (task) => task.id !== single?.id && task.parentTaskId === null,
+  );
 
   function patch(body: Omit<UpdateTaskBody, "version">) {
     for (const task of targets) updateTask(task.id, body, { quiet: true });
   }
 
-  const stageAvailable = status === TaskStatus.IN_PROGRESS;
-  const stageDisabled = !sharedBoardId || stages.length === 0;
-  const areaDisabled = !sharedBoardId || areas.length === 0;
-  const boardDisabled = boards.length < 2;
   const entries = [
     {
       key: "status",
-      disabled: false,
+      available: true,
       node: (
         <RadioSubmenu
           icon={<StatusGlyph status={menuStatus(status)} />}
@@ -189,48 +179,43 @@ function TaskContextMenuItems({
         </RadioSubmenu>
       ),
     },
-    ...(stageAvailable
-      ? [
-          {
-            key: "stage",
-            disabled: stageDisabled,
-            node: (
-              <RadioSubmenu
-                icon={<StageMark />}
-                label="Stage"
-                value={
-                  stages.some((stage) => stage.id === stageId)
-                    ? (stageId ?? "none")
-                    : "none"
-                }
-                disabled={stageDisabled}
-              >
-                <ContextMenuRadioItem
-                  value="none"
-                  onSelect={() => patch({ progressStageId: null })}
-                >
-                  None
-                </ContextMenuRadioItem>
-                {stages.map((stage) => (
-                  <ContextMenuRadioItem
-                    key={stage.id}
-                    value={stage.id}
-                    onSelect={() => patch({ progressStageId: stage.id })}
-                  >
-                    {stage.name}
-                  </ContextMenuRadioItem>
-                ))}
-              </RadioSubmenu>
-            ),
-          },
-        ]
-      : []),
     {
-      key: "priority",
-      disabled: false,
+      key: "stage",
+      available: status === TaskStatus.IN_PROGRESS && stages.length > 0,
       node: (
         <RadioSubmenu
-          icon={<PriorityGlyph priority={menuPriority(priority)} />}
+          icon={<MilestoneIcon />}
+          label="Stage"
+          value={
+            stages.some((stage) => stage.id === stageId)
+              ? (stageId ?? "none")
+              : "none"
+          }
+        >
+          <ContextMenuRadioItem
+            value="none"
+            onSelect={() => patch({ progressStageId: null })}
+          >
+            None
+          </ContextMenuRadioItem>
+          {stages.map((stage) => (
+            <ContextMenuRadioItem
+              key={stage.id}
+              value={stage.id}
+              onSelect={() => patch({ progressStageId: stage.id })}
+            >
+              {stage.name}
+            </ContextMenuRadioItem>
+          ))}
+        </RadioSubmenu>
+      ),
+    },
+    {
+      key: "priority",
+      available: true,
+      node: (
+        <RadioSubmenu
+          icon={<PriorityMark priority={menuPriority(priority)} />}
           label="Priority"
           value={priority}
         >
@@ -240,7 +225,7 @@ function TaskContextMenuItems({
               value={option}
               onSelect={() => patch({ priority: option })}
             >
-              <PriorityGlyph priority={option} />
+              <PriorityMark priority={option} />
               {PRIORITY_LABEL[option]}
             </ContextMenuRadioItem>
           ))}
@@ -249,13 +234,12 @@ function TaskContextMenuItems({
     },
     {
       key: "board",
-      disabled: boardDisabled,
+      available: boards.length > 1,
       node: (
         <RadioSubmenu
-          icon={<BoardMark />}
+          icon={<LayersIcon />}
           label="Space"
           value={sharedValue(targets, (task) => task.spaceId)}
-          disabled={boardDisabled}
         >
           {boards.map((board) => (
             <ContextMenuRadioItem
@@ -271,15 +255,14 @@ function TaskContextMenuItems({
     },
     {
       key: "area",
-      disabled: areaDisabled,
+      available: areas.length > 1,
       node: (
         <RadioSubmenu
-          icon={<AreaMark />}
+          icon={<RowsIcon />}
           label="Section"
           value={
             areas.some((area) => area.id === sectionId) ? sectionId : undefined
           }
-          disabled={areaDisabled}
         >
           {areas.map((area) => (
             <ContextMenuRadioItem
@@ -295,7 +278,7 @@ function TaskContextMenuItems({
     },
     {
       key: "estimate",
-      disabled: false,
+      available: true,
       node: (
         <ContextMenuSub>
           <ContextMenuSubTrigger>
@@ -317,7 +300,7 @@ function TaskContextMenuItems({
     },
     {
       key: "schedule",
-      disabled: false,
+      available: true,
       node: (
         <ScheduleSubmenu
           tasks={targets}
@@ -327,7 +310,7 @@ function TaskContextMenuItems({
     },
     {
       key: "due",
-      disabled: false,
+      available: true,
       node: (
         <DateSubmenu
           icon={<CalendarIcon size={16} />}
@@ -339,12 +322,10 @@ function TaskContextMenuItems({
     },
     {
       key: "repeat",
-      disabled: !single || single.parentTaskId != null,
+      available: isRoot,
       node: (
         <ContextMenuSub>
-          <ContextMenuSubTrigger
-            disabled={!single || single.parentTaskId != null}
-          >
+          <ContextMenuSubTrigger>
             <RepeatIcon size={16} />
             Repeat
           </ContextMenuSubTrigger>
@@ -371,13 +352,12 @@ function TaskContextMenuItems({
     },
     {
       key: "parent",
-      disabled: !single,
+      available: single !== null && !hasSubtasks,
       node: (
         <RadioSubmenu
-          icon={<ParentMark />}
+          icon={<GitBranchIcon />}
           label="Parent"
           value={single ? (single.parentTaskId ?? "none") : undefined}
-          disabled={!single}
         >
           <ContextMenuRadioItem
             value="none"
@@ -410,10 +390,10 @@ function TaskContextMenuItems({
     },
     {
       key: "criteria",
-      disabled: !single,
+      available: single !== null,
       node: (
         <ContextMenuSub>
-          <ContextMenuSubTrigger disabled={!single}>
+          <ContextMenuSubTrigger>
             <StatusDoneIcon size={16} />
             Acceptance criteria
           </ContextMenuSubTrigger>
@@ -436,10 +416,10 @@ function TaskContextMenuItems({
     },
     {
       key: "subtask",
-      disabled: !single,
+      available: isRoot,
       node: (
         <ContextMenuSub>
-          <ContextMenuSubTrigger disabled={!single}>
+          <ContextMenuSubTrigger>
             <PlusIcon size={16} />
             Add subtask
           </ContextMenuSubTrigger>
@@ -463,8 +443,6 @@ function TaskContextMenuItems({
       ),
     },
   ];
-  const enabledEntries = entries.filter((entry) => !entry.disabled);
-  const disabledEntries = entries.filter((entry) => entry.disabled);
 
   return (
     <>
@@ -490,34 +468,43 @@ function TaskContextMenuItems({
             )
           }
         >
+          <ExternalLinkIcon />
           Open in a new tab
         </ContextMenuItem>
       ) : null}
       {single ? (
         <>
           <ContextMenuItem onSelect={() => execute([single.id])}>
+            <PlayIcon />
             Execute
           </ContextMenuItem>
           <ContextMenuItem onSelect={() => enqueue(single.id)}>
+            <PlusSquareIcon />
             Add to Execution Queue
           </ContextMenuItem>
           <ContextMenuSeparator />
         </>
       ) : null}
-      {enabledEntries.map((entry) => (
-        <Fragment key={entry.key}>{entry.node}</Fragment>
-      ))}
+      {entries
+        .filter((entry) => entry.available)
+        .map((entry) => (
+          <Fragment key={entry.key}>{entry.node}</Fragment>
+        ))}
       <ContextMenuSeparator />
-      <ContextMenuItem onSelect={onDelete}>Delete</ContextMenuItem>
-      {disabledEntries.length > 0 ? (
-        <>
-          <ContextMenuSeparator />
-          {disabledEntries.map((entry) => (
-            <Fragment key={entry.key}>{entry.node}</Fragment>
-          ))}
-        </>
-      ) : null}
+      <ContextMenuItem danger onSelect={onDelete}>
+        <TrashIcon />
+        Delete
+      </ContextMenuItem>
     </>
+  );
+}
+
+/** The dot, on the same box as the icons of the other items. */
+function PriorityMark({ priority }: Pick<Task, "priority">) {
+  return (
+    <span className="grid size-[15px] shrink-0 place-items-center">
+      <PriorityGlyph priority={priority} />
+    </span>
   );
 }
 
@@ -525,18 +512,16 @@ function RadioSubmenu({
   icon,
   label,
   value,
-  disabled,
   children,
 }: {
   icon: ReactNode;
   label: string;
   value: string | null | undefined;
-  disabled?: boolean;
   children: ReactNode;
 }) {
   return (
     <ContextMenuSub>
-      <ContextMenuSubTrigger disabled={disabled}>
+      <ContextMenuSubTrigger>
         {icon}
         {label}
       </ContextMenuSubTrigger>
@@ -562,24 +547,20 @@ function DateSubmenu({
   toIso?: (yearMonthDay: string) => string | null;
   onChange: (value: string | null) => void;
 }) {
-  const selected = dateFromInput(isoToDateInput(value));
   return (
     <ContextMenuSub>
       <ContextMenuSubTrigger>
         {icon}
         {label}
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="w-auto" bodyClassName="p-0">
-        <Calendar
-          mode="single"
-          selected={selected}
-          onSelect={(date) => onChange(date ? toIso(dateToInput(date)) : null)}
+      <ContextMenuSubContent
+        className="max-h-[var(--radix-context-menu-content-available-height)] w-auto"
+        bodyClassName="p-0"
+      >
+        <DateSelect
+          value={isoToDateInput(value)}
+          onChange={(date) => onChange(date ? toIso(date) : null)}
         />
-        {value ? (
-          <ContextMenuItem onSelect={() => onChange(null)}>
-            Clear
-          </ContextMenuItem>
-        ) : null}
       </ContextMenuSubContent>
     </ContextMenuSub>
   );
@@ -859,12 +840,13 @@ function ScheduleSubmenu({
         <CalendarIcon size={16} />
         Schedule
       </ContextMenuSubTrigger>
-      <ContextMenuSubContent className="w-auto" bodyClassName="p-0">
-        <Calendar
-          mode="single"
-          selected={dateFromInput(date)}
-          onSelect={(next) => {
-            const nextDate = next ? dateToInput(next) : "";
+      <ContextMenuSubContent
+        className="max-h-[var(--radix-context-menu-content-available-height)] w-auto"
+        bodyClassName="p-0"
+      >
+        <DateSelect
+          value={date}
+          onChange={(nextDate) => {
             setDate(nextDate);
             commit(nextDate, startTime, endTime);
           }}
@@ -892,36 +874,9 @@ function ScheduleSubmenu({
             }}
           />
         </div>
-        {date ? (
-          <ContextMenuItem
-            onSelect={() => {
-              setDate("");
-              onChange([]);
-            }}
-          >
-            Clear
-          </ContextMenuItem>
-        ) : null}
       </ContextMenuSubContent>
     </ContextMenuSub>
   );
-}
-
-function dateFromInput(value: string): Date | undefined {
-  if (!value) return undefined;
-  const [yearText, monthText, dayText] = value.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  if (!year || !month || !day) return undefined;
-  return new Date(year, month - 1, day);
-}
-
-function dateToInput(date: Date): string {
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 const PRIORITY_OPTIONS = [

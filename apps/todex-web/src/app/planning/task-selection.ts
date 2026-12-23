@@ -69,27 +69,6 @@ export function orderedTaskIds(surface: Element | null): string[] {
   return taskIds;
 }
 
-export function collectDescendantIds(
-  tasks: ReadonlyArray<{ id: string; parentTaskId: string | null }>,
-  rootId: string,
-): Set<string> {
-  const descendantIds = new Set<string>();
-  const pending = tasks
-    .filter((task) => task.parentTaskId === rootId)
-    .map((task) => task.id);
-
-  while (pending.length > 0) {
-    const taskId = pending.pop();
-    if (!taskId || descendantIds.has(taskId)) continue;
-    descendantIds.add(taskId);
-    for (const task of tasks) {
-      if (task.parentTaskId === taskId) pending.push(task.id);
-    }
-  }
-
-  return descendantIds;
-}
-
 function taskIdsInRange(
   orderedIds: readonly string[],
   anchorId: string,

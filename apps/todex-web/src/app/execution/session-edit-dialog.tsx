@@ -2,9 +2,10 @@
 
 import { useRef, useState } from "react";
 import type { ExecutionSession } from "@repo/api/todex";
-import { Input, Label, useDialogClose } from "@repo/ui";
+import { useDialogClose } from "@repo/ui";
 
 import { Button, Dialog } from "@components/ui";
+import { DateTimeField } from "../calendar/calendar-when";
 import {
   EditorTemplateButton,
   type TemplateTarget,
@@ -35,13 +36,12 @@ function SessionForm({ session }: { session: ExecutionSession }) {
   } = useExecution();
   const requestClose = useDialogClose();
   const saved = {
-    startedAt: toLocalInput(session.startedAt),
-    endedAt: toLocalInput(session.endedAt ?? session.startedAt),
+    startedAt: session.startedAt,
+    endedAt: session.endedAt ?? session.startedAt,
   };
   const [startedAt, setStartedAt] = useState(saved.startedAt);
   const [endedAt, setEndedAt] = useState(saved.endedAt);
   const [notes, setNotes] = useState(session.notes);
-  // The inputs drop seconds, so times are sent only when they were changed.
   const timeChanged =
     startedAt !== saved.startedAt || endedAt !== saved.endedAt;
   const timeIsValid = Date.parse(endedAt) > Date.parse(startedAt);
@@ -56,8 +56,8 @@ function SessionForm({ session }: { session: ExecutionSession }) {
           ...(notesChanged ? { notes } : {}),
           ...(timeChanged
             ? {
-                startedAt: new Date(startedAt).toISOString(),
-                endedAt: new Date(endedAt).toISOString(),
+                startedAt,
+                endedAt,
               }
             : {}),
         });
@@ -65,18 +65,8 @@ function SessionForm({ session }: { session: ExecutionSession }) {
       }}
     >
       <div className="grid gap-3 sm:grid-cols-2">
-        <TimeField
-          id="session-started"
-          label="Started"
-          value={startedAt}
-          onChange={setStartedAt}
-        />
-        <TimeField
-          id="session-ended"
-          label="Ended"
-          value={endedAt}
-          onChange={setEndedAt}
-        />
+        <SessionTime label="Started" iso={startedAt} onChange={setStartedAt} />
+        <SessionTime label="Ended" iso={endedAt} onChange={setEndedAt} />
       </div>
       {timeChanged && !timeIsValid ? (
         <p role="alert" className="text-xs text-[#f0a0a0]">
@@ -112,40 +102,26 @@ function SessionForm({ session }: { session: ExecutionSession }) {
   );
 }
 
-function TimeField({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
+function SessionTime({ label, iso, onChange }: SessionTimeProps) {
   return (
     <div className="flex flex-col gap-1.5">
-      <Label htmlFor={id} className="text-xs font-normal text-muted-foreground">
+      <span aria-hidden className="text-xs text-muted-foreground">
         {label}
-      </Label>
-      <Input
-        id={id}
-        type="datetime-local"
-        required
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-      />
+      </span>
+      <div className="rounded-lg border border-[#26262b] bg-[#0b0b0d] px-2.5">
+        <DateTimeField label={label} iso={iso} onChange={onChange} />
+      </div>
     </div>
   );
-}
-
-function toLocalInput(iso: string) {
-  const date = new Date(iso);
-  const pad = (value: number) => String(value).padStart(2, "0");
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 interface SessionEditDialogProps {
   session: ExecutionSession;
   onClose: () => void;
+}
+
+interface SessionTimeProps {
+  label: string;
+  iso: string;
+  onChange: (iso: string) => void;
 }

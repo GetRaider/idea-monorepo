@@ -18,7 +18,6 @@ import {
   toolbarButtonActiveClassName,
   toolbarButtonClassName,
 } from "../calendar/calendar-toolbar-button";
-import { ProgressStageSettings } from "./board-axes";
 import { useBoardPreferences } from "./board-preferences-provider";
 import {
   MenuCheckOption,
@@ -163,8 +162,6 @@ function TaskFilterMenu({
           >
             Show epics
           </MenuCheckOption>
-          <MenuSeparator />
-          <ProgressStageSettings spaceId={spaceId} />
         </>
       ) : null}
       {counters.length > 0 ? (

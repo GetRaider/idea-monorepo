@@ -98,7 +98,6 @@ export function TaskScheduleField({ editor }: { editor: TaskEditor }) {
       {activeSlot ? (
         <span className="-ml-0.5 flex items-center gap-x-1">
           <TimePicker
-            id="schedule-start-time"
             label="Schedule time"
             value={startTime}
             onFocus={startEditing}
@@ -111,7 +110,6 @@ export function TaskScheduleField({ editor }: { editor: TaskEditor }) {
           />
           <span className="text-muted-foreground">–</span>
           <TimePicker
-            id="schedule-end-time"
             label="Schedule end time"
             value={endTime}
             onFocus={startEditing}

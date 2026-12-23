@@ -12,6 +12,7 @@ import {
   ContextMenuContent as BaseContextMenuContent,
   ContextMenuItem as BaseContextMenuItem,
   ContextMenuLabel as BaseContextMenuLabel,
+  ContextMenuPortal,
   ContextMenuSeparator as BaseContextMenuSeparator,
   ContextMenuSubContent as BaseContextMenuSubContent,
   ContextMenuSubTrigger as BaseContextMenuSubTrigger,
@@ -61,18 +62,20 @@ export function ContextMenuSubContent({
   ...props
 }: MenuContentProps<typeof BaseContextMenuSubContent>) {
   return (
-    <BaseContextMenuSubContent
-      className={cn(
-        menuFrameClassName(title !== undefined),
-        "z-[6000] max-h-80 min-w-[200px]",
-        className,
-      )}
-      {...props}
-    >
-      <MenuShell title={title} footer={footer} className={bodyClassName}>
-        {children}
-      </MenuShell>
-    </BaseContextMenuSubContent>
+    <ContextMenuPortal>
+      <BaseContextMenuSubContent
+        className={cn(
+          menuFrameClassName(title !== undefined),
+          "z-[6000] max-h-80 min-w-[200px]",
+          className,
+        )}
+        {...props}
+      >
+        <MenuShell title={title} footer={footer} className={bodyClassName}>
+          {children}
+        </MenuShell>
+      </BaseContextMenuSubContent>
+    </ContextMenuPortal>
   );
 }
 

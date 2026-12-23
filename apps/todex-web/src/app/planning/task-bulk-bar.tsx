@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Task } from "@repo/api/todex";
 import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
 
@@ -43,19 +43,36 @@ export function TaskBulkBar() {
     clearTaskSelection();
   }
 
-  if (selectedCount === 0) return null;
+  // The bar slides out with the last count it showed.
+  const lastCountRef = useRef(0);
+  const [mounted, setMounted] = useState(false);
+  const open = selectedCount > 0;
+  if (open) lastCountRef.current = selectedCount;
+  if (open && !mounted) setMounted(true);
+
+  useEffect(() => {
+    if (open) return;
+    const timer = window.setTimeout(() => setMounted(false), EXIT_MS);
+    return () => window.clearTimeout(timer);
+  }, [open]);
+
+  if (!mounted) return null;
   return (
     <div className="pointer-events-none absolute inset-x-3 bottom-[22px] z-10 flex justify-center">
       <div
         role="toolbar"
+        data-state={open ? "open" : "closed"}
+        inert={!open}
         aria-label="Selected tasks"
-        className="pointer-events-auto flex max-w-full animate-in items-center gap-0.5 overflow-x-auto rounded-[14px] border border-[#2a2a2f] bg-[#0b0b0d] p-[5px] shadow-[0_18px_50px_rgba(0,0,0,0.8)] fade-in slide-in-from-bottom-2 motion-reduce:animate-none"
+        className="pointer-events-auto flex max-w-full items-center gap-0.5 overflow-x-auto rounded-[14px] border border-[#2a2a2f] bg-[#0b0b0d] p-[5px] shadow-[0_18px_50px_rgba(0,0,0,0.8)] duration-base ease-out-soft fill-mode-forwards data-[state=open]:animate-in data-[state=open]:fade-in data-[state=open]:slide-in-from-bottom-4 data-[state=closed]:animate-out data-[state=closed]:fade-out data-[state=closed]:slide-out-to-bottom-4"
       >
         <span
           role="status"
           className="whitespace-nowrap px-2.5 text-[13px] text-muted-foreground"
         >
-          <b className="tabular-nums text-foreground">{selectedCount}</b>{" "}
+          <b className="tabular-nums text-foreground">
+            {open ? selectedCount : lastCountRef.current}
+          </b>{" "}
           selected
         </span>
         <BarSeparator />
@@ -183,6 +200,8 @@ function countSelected(
 ): number {
   return tasks.filter((task) => selectedTaskIds.has(task.id)).length;
 }
+
+const EXIT_MS = 200;
 
 const barButtonClassName =
   "flex h-[30px] items-center gap-[7px] whitespace-nowrap rounded-[9px] px-2.5 text-[13px] text-[#d6d6da] outline-none hover:bg-[#1a1a1d] hover:text-foreground focus-visible:bg-[#1a1a1d] data-[state=open]:bg-[#1a1a1d]";

@@ -5,8 +5,14 @@ import { useEffect, useRef, type RefObject } from "react";
 import { orderedTaskIds } from "./task-selection";
 import { useTasks } from "./tasks-provider";
 
-/** J/K, X, E, Enter and Esc for the tasks inside `surfaceRef`. */
-export function useTaskShortcuts(surfaceRef: RefObject<HTMLElement | null>) {
+/**
+ * J/K or arrows, with Shift to select, X, E, Enter, Shift+Enter and Esc for
+ * the tasks inside `surfaceRef`.
+ */
+export function useTaskShortcuts(
+  surfaceRef: RefObject<HTMLElement | null>,
+  onAddSubtask?: (taskId: string) => void,
+) {
   const { state, actions } = useTasks();
   const handlerRef = useRef<(event: KeyboardEvent) => void>(() => {});
 
@@ -20,20 +26,33 @@ export function useTaskShortcuts(surfaceRef: RefObject<HTMLElement | null>) {
       }
       if (document.querySelector("[data-task-fullscreen]")) return;
       const taskIds = orderedTaskIds(surfaceRef.current);
-      const cursorIndex = state.cursorTaskId
-        ? taskIds.indexOf(state.cursorTaskId)
-        : -1;
+      const currentTaskId = state.cursorTaskId ?? state.selectedTaskId;
+      const cursorIndex = currentTaskId ? taskIds.indexOf(currentTaskId) : -1;
+      if (event.key === "Enter" && event.shiftKey) {
+        const taskId =
+          hoveredTaskId(surfaceRef.current) ?? taskIds[cursorIndex];
+        if (!taskId || !onAddSubtask || event.repeat) return;
+        event.preventDefault();
+        onAddSubtask(taskId);
+        return;
+      }
       const step = CURSOR_STEP[event.key.toLowerCase()];
       if (step !== undefined) {
         const nextTaskId =
           taskIds[cursorIndex === -1 ? 0 : cursorIndex + step] ?? null;
+        // Without a task to move from, the arrows keep scrolling the page.
+        if (cursorIndex === -1 && event.key.startsWith("Arrow")) return;
         event.preventDefault();
         if (!nextTaskId) return;
-        actions.setCursorTaskId(nextTaskId);
+        if (event.shiftKey) {
+          actions.extendTaskSelection(currentTaskId, nextTaskId, taskIds);
+        } else {
+          actions.setCursorTaskId(nextTaskId);
+          if (state.selectedTaskId) actions.setSelectedTaskId(nextTaskId);
+        }
         surfaceRef.current
           ?.querySelector(`[data-task-id="${CSS.escape(nextTaskId)}"]`)
           ?.scrollIntoView({ block: "nearest" });
-        if (state.selectedTaskId) actions.setSelectedTaskId(nextTaskId);
         return;
       }
       const taskId = taskIds[cursorIndex];
@@ -59,6 +78,15 @@ export function useTaskShortcuts(surfaceRef: RefObject<HTMLElement | null>) {
   }, []);
 }
 
+/** The task under the pointer. */
+function hoveredTaskId(surface: HTMLElement | null): string | null {
+  return (
+    surface
+      ?.querySelector("[data-task-id]:hover")
+      ?.getAttribute("data-task-id") ?? null
+  );
+}
+
 function acceptsShortcut(event: KeyboardEvent): boolean {
   if (event.metaKey || event.ctrlKey || event.altKey) return false;
   if (event.isComposing) return false;
@@ -79,4 +107,9 @@ function isActivatable(target: EventTarget | null): boolean {
 const EDITABLE = "input, textarea, select, [contenteditable='true']";
 const OVERLAY =
   "[role='dialog'], [role='alertdialog'], [role='menu'], [role='listbox']";
-const CURSOR_STEP: Record<string, number | undefined> = { j: 1, k: -1 };
+const CURSOR_STEP: Record<string, number | undefined> = {
+  j: 1,
+  arrowdown: 1,
+  k: -1,
+  arrowup: -1,
+};

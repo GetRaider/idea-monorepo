@@ -1,6 +1,7 @@
 "use client";
 
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
+import type { Task } from "@repo/api/todex";
 
 import { Checkbox } from "@components/ui";
 import { LinkIcon, PlusSquareIcon } from "@components/icons";
@@ -14,19 +15,22 @@ import {
   PRIORITY_LABEL,
   statusAfterDoneToggle,
 } from "./task-helpers";
-import { TaskLine, TaskLineNote, TaskTextButton } from "./task-section.ui";
+import {
+  TaskDraftLine,
+  TaskLine,
+  TaskLineNote,
+  TaskTextButton,
+} from "./task-section.ui";
 import { useTasks } from "./tasks-provider";
 import type { TaskEditor } from "./use-task-editor";
 
 export function TaskSubtasks({ editor }: { editor: TaskEditor }) {
   const {
-    actions: { createTask, setSelectedTaskId, updateTask, updateTaskStatus },
+    actions: { createTask, updateTask },
   } = useTasks();
   const { task, subtasks, subtaskDraft, setSubtaskDraft } = editor;
 
-  function addDraft() {
-    const summary = subtaskDraft?.trim();
-    if (!summary) return;
+  function addDraft(summary: string) {
     createTask(summary, task.id, {
       estimation: task.estimation,
       status: TaskStatus.TODO,
@@ -43,64 +47,18 @@ export function TaskSubtasks({ editor }: { editor: TaskEditor }) {
   return (
     <>
       {subtaskDraft === null ? null : (
-        <form
-          className="flex min-h-[46px] items-center gap-2.5 px-4"
-          onSubmit={(event) => {
-            event.preventDefault();
-            addDraft();
-          }}
-        >
-          <PlusSquareIcon
-            size={14}
-            className="shrink-0 text-muted-foreground"
-          />
-          <input
-            autoFocus
-            aria-label="New subtask"
-            placeholder="Subtask title, then Enter"
-            value={subtaskDraft}
-            className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-[#5b5b62]"
-            onChange={(event) => setSubtaskDraft(event.target.value)}
-            onBlur={() => {
-              if (!subtaskDraft.trim()) setSubtaskDraft(null);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== "Escape") return;
-              event.stopPropagation();
-              setSubtaskDraft(null);
-            }}
-          />
-        </form>
+        <TaskDraftLine
+          label="New subtask"
+          placeholder="Subtask title, then Enter"
+          value={subtaskDraft}
+          onChange={setSubtaskDraft}
+          onAdd={addDraft}
+        />
       )}
       {subtasks.map((subtask) => (
-        <TaskLine
+        <LinkedTaskLine
           key={subtask.id}
-          title={subtask.summary}
-          done={isClosedStatus(subtask.status)}
-          detail={`${subtask.taskKey} · ${formatEstimation(subtask.estimation)}`}
-          lead={
-            <>
-              <Checkbox
-                checked={subtask.status === TaskStatus.DONE}
-                aria-label={`Mark "${subtask.summary}" done`}
-                onCheckedChange={() =>
-                  updateTaskStatus(
-                    subtask.id,
-                    statusAfterDoneToggle(subtask.status),
-                  )
-                }
-              />
-              <StatusMenu
-                status={subtask.status}
-                onSelect={(status) => updateTaskStatus(subtask.id, status)}
-              />
-              <span
-                title={PRIORITY_LABEL[subtask.priority]}
-                className={`size-2 rounded-full ${PRIORITY_DOT[subtask.priority]}`}
-              />
-            </>
-          }
-          onOpen={() => setSelectedTaskId(subtask.id)}
+          task={subtask}
           removeLabel={`Remove subtask ${subtask.taskKey}`}
           onRemove={() =>
             void updateTask(
@@ -115,6 +73,46 @@ export function TaskSubtasks({ editor }: { editor: TaskEditor }) {
         <TaskLineNote>No subtasks</TaskLineNote>
       ) : null}
     </>
+  );
+}
+
+/** A task inside another item: check it off, change its status or open it. */
+export function LinkedTaskLine({
+  task,
+  removeLabel,
+  onRemove,
+}: LinkedTaskLineProps) {
+  const {
+    actions: { setSelectedTaskId, updateTaskStatus },
+  } = useTasks();
+  return (
+    <TaskLine
+      title={task.summary}
+      done={isClosedStatus(task.status)}
+      detail={`${task.taskKey} · ${formatEstimation(task.estimation)}`}
+      lead={
+        <>
+          <Checkbox
+            checked={task.status === TaskStatus.DONE}
+            aria-label={`Mark "${task.summary}" done`}
+            onCheckedChange={() =>
+              updateTaskStatus(task.id, statusAfterDoneToggle(task.status))
+            }
+          />
+          <StatusMenu
+            status={task.status}
+            onSelect={(status) => updateTaskStatus(task.id, status)}
+          />
+          <span
+            title={PRIORITY_LABEL[task.priority]}
+            className={`size-2 rounded-full ${PRIORITY_DOT[task.priority]}`}
+          />
+        </>
+      }
+      onOpen={() => setSelectedTaskId(task.id)}
+      removeLabel={removeLabel}
+      onRemove={onRemove}
+    />
   );
 }
 
@@ -156,4 +154,10 @@ export function TaskSubtaskActions({ editor }: { editor: TaskEditor }) {
       />
     </>
   );
+}
+
+interface LinkedTaskLineProps {
+  task: Task;
+  removeLabel: string;
+  onRemove: () => void;
 }

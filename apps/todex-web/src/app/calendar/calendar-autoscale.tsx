@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { Hourglass, LockKeyhole, MoveHorizontal } from "lucide-react";
-import { Input } from "@repo/ui";
 import type { CalendarEvent } from "@repo/api/todex";
 
 import { Button } from "@components/ui";
+
+import { DatePicker } from "../planning/task-pickers";
 import {
   AUTOSCALE_MODE_LABELS,
   describeLock,
@@ -128,25 +129,12 @@ export function CalendarAutoscaleRows({
             </Button>
           )}
           <div className="grid grid-cols-2 gap-2">
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              From
-              <Input
-                type="date"
-                aria-label="Lock from"
-                value={fromDate}
-                onChange={(input) => setFromDate(input.target.value)}
-              />
-            </label>
-            <label className="flex flex-col gap-1 text-xs text-muted-foreground">
-              Until (optional)
-              <Input
-                type="date"
-                aria-label="Lock until"
-                value={untilDate}
-                min={fromDate || undefined}
-                onChange={(input) => setUntilDate(input.target.value)}
-              />
-            </label>
+            <LockDate label="From" value={fromDate} onChange={setFromDate} />
+            <LockDate
+              label="Until (optional)"
+              value={untilDate}
+              onChange={setUntilDate}
+            />
           </div>
           <Button
             type="button"
@@ -186,6 +174,21 @@ export function CalendarAutoscaleRows({
   );
 }
 
+function LockDate({ label, value, onChange }: LockDateProps) {
+  return (
+    <div className="flex flex-col gap-1 text-xs text-muted-foreground">
+      {label}
+      <DatePicker
+        appearance="plain"
+        emptyLabel="Pick a day"
+        triggerClassName="h-9 rounded-md border border-border px-3"
+        value={value}
+        onChange={onChange}
+      />
+    </div>
+  );
+}
+
 function locksTitle(count: number) {
   if (count === 0) return "Date locks";
   return count === 1 ? "Date locks · 1" : `Date locks · ${count}`;
@@ -199,4 +202,10 @@ interface CalendarAutoscaleRowsProps {
   expanded: boolean;
   locked: boolean;
   onChange: EventFieldsChange;
+}
+
+interface LockDateProps {
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
 }

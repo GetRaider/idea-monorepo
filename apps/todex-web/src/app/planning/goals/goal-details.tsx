@@ -7,6 +7,7 @@ import { cn } from "@repo/ui";
 import { CheckIcon } from "@components/icons";
 import { SegmentedControl } from "@components/segmented-control";
 
+import { DatePicker } from "../task-pickers";
 import { TaskCard } from "../task-section.ui";
 import { dueDatePeriod, goalPeriodLabel, yearChoices } from "./goal-periods";
 import { GoalStatusGlyph } from "./goal.ui";
@@ -51,12 +52,12 @@ export function GoalWhenCard({ draft, onChange }: GoalDetailProps) {
     <TaskCard title="When">
       <div className="flex flex-col gap-3.5 p-4">
         <WhenField label="Due date">
-          <input
-            type="date"
-            aria-label="Due date"
+          <DatePicker
+            appearance="plain"
+            emptyLabel="Empty"
+            triggerClassName="h-[34px] w-full rounded-lg border border-[#26262b] bg-[#0b0b0d] px-2.5 text-[13px]"
             value={deadline ?? ""}
-            className="h-[34px] w-full rounded-lg border border-[#26262b] bg-[#0b0b0d] px-2.5 text-[13px] text-foreground outline-none [color-scheme:dark] focus-visible:border-[#45454c]"
-            onChange={(event) => onChange(dueDatePeriod(event.target.value))}
+            onChange={(date) => onChange(dueDatePeriod(date))}
           />
         </WhenField>
         <WhenField label="Year">

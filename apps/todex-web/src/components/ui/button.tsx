@@ -43,7 +43,7 @@ function buttonClassName(
   className?: string,
 ) {
   return cn(
-    "shrink-0 whitespace-nowrap text-[13px] font-medium",
+    "shrink-0 whitespace-nowrap text-[13px] font-medium transition-[color,background-color,border-color,box-shadow,opacity,transform] duration-fast ease-out-soft active:scale-[0.97]",
     VARIANT_CLASS[variant],
     SIZE_CLASS[size],
     className,

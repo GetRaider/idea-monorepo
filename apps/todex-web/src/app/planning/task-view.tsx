@@ -54,6 +54,11 @@ export function TaskView() {
   const visibleTask = selectedTask ?? heldTask;
   const motionClassName = useTaskMotion(visibleTask, tasks);
 
+  function changeMode(nextMode: TaskViewMode) {
+    setMode(nextMode);
+    writeTaskViewMode(nextMode);
+  }
+
   if (openedEpic) {
     return (
       <OpenedEpicView
@@ -62,7 +67,7 @@ export function TaskView() {
         isLargeScreen={isLargeScreen}
         mode={mode}
         panelWidth={panelWidth}
-        onMode={setMode}
+        onMode={changeMode}
         onWidth={setPanelWidth}
       />
     );
@@ -90,10 +95,7 @@ export function TaskView() {
             docked={isDocked}
             canDock={isLargeScreen}
             className={motionClassName}
-            onMode={(nextMode) => {
-              setMode(nextMode);
-              writeTaskViewMode(nextMode);
-            }}
+            onMode={changeMode}
           />
         </TaskFrame>
       )}

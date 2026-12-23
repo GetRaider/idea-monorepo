@@ -2,7 +2,7 @@
 
 import type { CSSProperties, ReactNode } from "react";
 import { usePathname } from "next/navigation";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries } from "@tanstack/react-query";
 import {
   ContextMenu,
   ContextMenuSub,
@@ -27,11 +27,9 @@ import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { useSpaceDialogs } from "@/app/planning/space-dialogs";
 import { SpaceGlyph } from "@/app/planning/space-tile";
 import {
-  scheduleTasksQueryOptions,
   spaceTasksQueryOptions,
   useTasks,
 } from "@/app/planning/tasks-provider";
-import { localDayScheduleQuery } from "@/app/planning/task-helpers";
 import { useAfterMenuClose } from "@lib/use-after-menu-close";
 import { useExecution } from "@/app/execution/execution-provider";
 import { isFinishedTask } from "@/app/execution/execution-time";
@@ -110,18 +108,11 @@ function useSidebarCounts(): SidebarCounts {
   const {
     state: { session, queue },
   } = useExecution();
-  const inboxId = boards.find((board) => board.isInbox)?.id ?? null;
-  const todayQuery = useQuery(
-    scheduleTasksQueryOptions(localDayScheduleQuery(0)),
-  );
-  const inboxQuery = useQuery({
-    ...spaceTasksQueryOptions(inboxId),
-    enabled: inboxId !== null,
+  const taskQueries = useQueries({
+    queries: boards.map((board) => spaceTasksQueryOptions(board.id)),
   });
   return buildSidebarCounts({
-    todayTasks: todayQuery.data ?? [],
-    inboxTasks: inboxQuery.data ?? [],
-    inboxId,
+    tasks: taskQueries.flatMap((query) => query.data ?? []),
     queueLength: queue.filter((item) => !isFinishedTask(item.task)).length,
     sessionLive: session !== null,
   });
@@ -221,7 +212,7 @@ function SpacesSection({
                 counts.spaces[space.id] ? (
                   <SidebarBadge
                     count={counts.spaces[space.id]!}
-                    description="planned for today"
+                    description="open"
                   />
                 ) : null
               }

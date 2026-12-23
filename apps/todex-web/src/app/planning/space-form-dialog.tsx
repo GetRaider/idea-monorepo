@@ -37,6 +37,7 @@ import {
 } from "../calendar/time-distribution-helpers";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { parseSectionNames } from "./space-sections";
+import { SpaceStagesField, useSpaceStages } from "./space-stages-field";
 import { SpaceTile, SpaceGlyph } from "./space-tile";
 import { useTasks } from "./tasks-provider";
 
@@ -64,6 +65,7 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
   } = useTasks();
   const close = useDialogClose();
   const dailyTime = useDailyTime(space);
+  const progress = useSpaceStages(space);
   const [name, setName] = useState(space?.name ?? "");
   const [icon, setIcon] = useState(space ? space.icon : DEFAULT_SPACE_ICON);
   const [color, setColor] = useState(space?.color ?? DEFAULT_SPACE_COLOR);
@@ -99,6 +101,9 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
             ...(sectionNames.length > 0 ? { sections: sectionNames } : {}),
           });
       if (minutes !== null) await dailyTime.save(saved.id, minutes);
+      await progress.save().catch(() => {
+        toast.error("Could not save the progress stages");
+      });
       close();
     } catch {
       setIsSaving(false);
@@ -183,6 +188,12 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
           />
         </Field>
       )}
+      {progress.stages ? (
+        <SpaceStagesField
+          stages={progress.stages}
+          onChange={progress.setStages}
+        />
+      ) : null}
       {dailyTime.enabled ? (
         <Field label="Daily time">
           {dailyTime.minutes === null ? (

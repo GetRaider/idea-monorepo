@@ -26,7 +26,8 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Suspense fallback={<Spinner delay={150} className="min-h-screen" />}>
             <AppFrame>{children}</AppFrame>
           </Suspense>
-          <Toaster richColors closeButton position="bottom-right" />
+          {/* `ToastCard` draws the whole toast. */}
+          <Toaster position="bottom-right" toastOptions={{}} />
         </QueryProvider>
       </body>
     </html>

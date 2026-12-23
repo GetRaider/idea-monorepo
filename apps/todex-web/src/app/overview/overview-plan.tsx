@@ -7,8 +7,9 @@ import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 import { cn, Skeleton } from "@repo/ui";
 
-import { ButtonLink, Checkbox } from "@components/ui";
+import { Checkbox } from "@components/ui";
 import { SunIcon } from "@components/icons";
+import { useOpenCreateMenu } from "@components/create-menu";
 import { EmptyState } from "@components/empty-state";
 import { Button } from "@components/ui";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -20,6 +21,7 @@ import {
 import { todexClient } from "@lib/todex-client";
 
 import { DISTRIBUTION_QUERY_KEY } from "../calendar/time-distribution-helpers";
+import { useSpaceDialogs } from "../planning/space-dialogs";
 import { SpaceTile } from "../planning/space-tile";
 import { TaskLock } from "../planning/task-blocked";
 import {
@@ -60,6 +62,10 @@ export function OverviewPlan({ now }: { now: Date }) {
   } = useTasks();
   const { enabled: calendarEnabled } = useCalendarEnabled();
   const enqueueTasks = useEnqueueTasks();
+  const openCreateMenu = useOpenCreateMenu();
+  const { openCreateSpace } = useSpaceDialogs();
+  const inbox = boards.find((board) => board.isInbox);
+  const hasSpaces = boards.some((board) => !board.isInbox);
   const [day, setDay] = useState<PlanDayId>("today");
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(
     new Set(),
@@ -178,11 +184,25 @@ export function OverviewPlan({ now }: { now: Date }) {
             <EmptyState
               icon={SunIcon}
               title="Nothing planned"
-              text="Give tasks a date and they line up here by Space."
+              text={
+                hasSpaces
+                  ? "Give tasks a date and they line up here by Space."
+                  : "Create your first Space, or drop a task into Inbox and sort it later."
+              }
             >
-              <ButtonLink href="/planning/today" variant="secondary">
-                Open Planning
-              </ButtonLink>
+              {hasSpaces ? null : (
+                <Button onClick={() => openCreateSpace()}>New Space</Button>
+              )}
+              {inbox ? (
+                <Button
+                  variant="secondary"
+                  onClick={() =>
+                    openCreateMenu({ kind: "task", spaceId: inbox.id })
+                  }
+                >
+                  Add task to Inbox
+                </Button>
+              ) : null}
             </EmptyState>
           ) : (
             plan.groups.map((group) => (

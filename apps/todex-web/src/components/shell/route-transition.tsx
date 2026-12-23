@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 import { Skeleton } from "@repo/ui";
 
@@ -24,7 +30,8 @@ export function RouteTransition({ children }: { children: ReactNode }) {
   const previousKeyRef = useRef(key);
   const [skeletonKind, setSkeletonKind] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Before paint, or the page would flash under the skeleton.
+  useLayoutEffect(() => {
     if (markVisited(kind)) setSkeletonKind(kind);
   }, [kind]);
 
@@ -43,7 +50,10 @@ export function RouteTransition({ children }: { children: ReactNode }) {
       if (element.scrollTop > 0) element.scrollTop = 0;
     });
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    container.animate(FADE_IN, { duration: 180, easing: "ease-out" });
+    container.animate(FADE_IN, {
+      duration: 220,
+      easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+    });
   }, [key]);
 
   return (
@@ -59,7 +69,7 @@ function PageSkeleton() {
     <div
       aria-hidden
       data-page-skeleton=""
-      className="absolute inset-0 z-10 flex flex-col gap-[22px] bg-[#0f0f10] px-4 pt-5 xl:px-8"
+      className="pointer-events-none absolute inset-0 z-10 flex animate-[page-skeleton_450ms_ease-out_forwards] flex-col gap-[22px] bg-[#0f0f10] px-4 pt-5 xl:px-8"
     >
       <div className="flex flex-col gap-2.5">
         <Skeleton className="h-[26px] w-44" />

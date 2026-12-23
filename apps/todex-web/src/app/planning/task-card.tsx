@@ -10,6 +10,7 @@ import {
   TaskProgressBar,
   TaskTitleInput,
 } from "./task-board.ui";
+import { SubtaskDraftInput, useSubtasksOf } from "./subtask-draft";
 import { TaskLock } from "./task-blocked";
 import {
   TaskDateChips,
@@ -32,6 +33,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
     actions: { updateTaskStatus },
   } = useTasks();
   const item = useTaskItem(node);
+  const { startSubtask } = useSubtasksOf(node.id);
   const progress = taskChecklistProgress({
     acceptanceCriteria: node.acceptanceCriteria,
     subtasks: node.children,
@@ -44,11 +46,10 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
           data-task-id={node.id}
           aria-current={item.open || undefined}
           className={cn(
-            "flex w-full cursor-pointer flex-col gap-2.5 rounded-[10px] border border-[#222226] bg-gradient-to-b from-[#17171a] to-[#141416] p-3 text-left shadow-sm transition-[border-color,box-shadow] duration-fast hover:border-[#34343a] data-[state=open]:border-[#5c5c64]",
-            item.atCursor && "ring-1 ring-[#5c5c64]",
-            item.open && "border-[#5c5c64] ring-1 ring-inset ring-[#5c5c64]",
-            item.selected &&
-              "border-[#8a8a92] ring-1 ring-inset ring-[#8a8a92]",
+            "flex w-full cursor-pointer flex-col gap-2.5 rounded-[10px] border border-[#222226] bg-gradient-to-b from-[#17171a] to-[#141416] p-3 text-left shadow-sm ring-1 ring-inset ring-transparent transition-[border-color,box-shadow] duration-base ease-out-soft hover:border-[#34343a] data-[state=open]:border-[#5c5c64]",
+            item.atCursor && "ring-[#5c5c64]",
+            item.open && "border-[#5c5c64] ring-[#5c5c64]",
+            item.selected && "border-[#8a8a92] ring-[#8a8a92]",
           )}
           {...item.pointerProps}
         >
@@ -71,6 +72,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
                 className="flex-1 text-[13.5px] font-medium"
                 onSave={item.rename}
                 onClose={item.stopRename}
+                onAddSubtask={startSubtask}
               />
             ) : (
               <span
@@ -120,6 +122,10 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
             />
             <TaskRepeatLabel task={node} />
           </div>
+          <SubtaskDraftInput
+            parentTaskId={node.id}
+            className="-mx-3 -mb-1 border-t border-[#222226] px-3 pt-2.5"
+          />
         </div>
       </TaskContextMenu>
     </DraggableTask>

@@ -21,10 +21,12 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "Lists",
     shortcuts: [
-      { keys: "J / K", label: "Move down / up" },
+      { keys: "↓ / ↑", label: "Move down / up, also J / K" },
+      { keys: "⇧↓ / ⇧↑", label: "Select several" },
       { keys: "X", label: "Select" },
       { keys: "E", label: "Rename" },
       { keys: "Enter", label: "Open" },
+      { keys: "⇧Enter", label: "Add a subtask" },
       { keys: "Double-click", label: "Rename a task" },
       { keys: "⌘ Click", label: "Add to selection" },
     ],

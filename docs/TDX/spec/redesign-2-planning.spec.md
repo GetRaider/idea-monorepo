@@ -54,7 +54,7 @@ Status: done
 
 **The Short panel stays docked and resizable.** v9 draws a 500px drawer over the board. This is a user decision: the board stays usable.
 
-**The header has no ⋯ menu.** Filter holds Show epics and Progress stage. Tasks and tab counts always show. The New button opens a menu: task, epic, doc, goal, counter, section. A user decision that replaces the earlier ⋯ menu.
+**The header has no ⋯ menu.** Filter holds Show epics. Progress stage is a setting of the Space, in Edit Space. Tasks and tab counts always show. The New button opens a menu: task, epic, doc, goal, counter, section. A user decision that replaces the earlier ⋯ menu.
 
 ## Changes by area
 

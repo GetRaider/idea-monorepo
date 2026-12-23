@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, type MutableRefObject, type ReactNode } from "react";
-import Link from "next/link";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
 import { TaskPriority, TaskStatus } from "@repo/api/todex";
@@ -14,7 +13,6 @@ import {
   type CombinedSection,
 } from "./task-board-dnd";
 import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "./task-helpers";
-import { useTasks } from "./tasks-provider";
 
 export function BoardDropZone({
   status,
@@ -235,12 +233,15 @@ export function TaskTitleInput({
   value,
   onSave,
   onClose,
+  onAddSubtask,
   draftRef,
   className,
 }: {
   value: string;
   onSave: (next: string) => void;
   onClose: () => void;
+  /** Shift+Enter saves the title and goes on to a subtask. */
+  onAddSubtask?: () => void;
   /** Holds the typed text when the input can remount while editing. */
   draftRef?: MutableRefObject<string | null>;
   className?: string;
@@ -273,6 +274,7 @@ export function TaskTitleInput({
         if (event.key === "Enter") {
           event.preventDefault();
           save();
+          if (event.shiftKey) onAddSubtask?.();
         }
         if (event.key === "Escape") {
           event.preventDefault();
@@ -309,79 +311,6 @@ export function TaskProgressBar({
           style={{ width: `${percent}%` }}
         />
       </div>
-    </div>
-  );
-}
-
-export function TasksBreadcrumb({
-  spaceName,
-  boardHref,
-  taskKey,
-  parentTaskKey,
-  onOpenParent,
-  epicName,
-  trailing,
-  className,
-}: {
-  spaceName?: string;
-  boardHref?: string;
-  taskKey?: string;
-  parentTaskKey?: string;
-  onOpenParent?: () => void;
-  epicName?: string;
-  trailing?: ReactNode;
-  className?: string;
-}) {
-  const {
-    actions: { setSelectedTaskId },
-  } = useTasks();
-  return (
-    <div className={cn("flex min-w-0 items-center gap-3", className)}>
-      {spaceName ? (
-        <>
-          <span className="flex min-w-0 items-center gap-2 truncate">
-            {trailing}
-            {boardHref ? (
-              <Link
-                href={boardHref}
-                className="truncate text-muted-foreground hover:text-foreground"
-                onClick={(event) => {
-                  event.preventDefault();
-                  setSelectedTaskId(null);
-                }}
-              >
-                {spaceName}
-              </Link>
-            ) : (
-              <span className="truncate">{spaceName}</span>
-            )}
-          </span>
-        </>
-      ) : null}
-      {epicName ? (
-        <>
-          <span className="shrink-0 text-muted-foreground">›</span>
-          <span className="truncate">{epicName}</span>
-        </>
-      ) : null}
-      {parentTaskKey ? (
-        <>
-          <span className="shrink-0 text-muted-foreground">›</span>
-          <button
-            type="button"
-            className="truncate text-muted-foreground hover:text-foreground"
-            onClick={onOpenParent}
-          >
-            {parentTaskKey}
-          </button>
-        </>
-      ) : null}
-      {taskKey ? (
-        <>
-          <span className="shrink-0 text-muted-foreground">›</span>
-          <span className="truncate">{taskKey}</span>
-        </>
-      ) : null}
     </div>
   );
 }
@@ -465,65 +394,6 @@ export function StatusMenu({
       options={STATUS_MENU_OPTIONS}
       onSelect={(value) => onSelect(value as Task["status"])}
     />
-  );
-}
-
-export function StageMark() {
-  return <span className="h-3.5 w-3.5 rounded-full border border-current" />;
-}
-
-export function AreaMark() {
-  return <span className="h-3 w-3 rounded-sm border border-current" />;
-}
-
-export function BoardMark() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-    >
-      <rect x="4" y="5" width="16" height="14" rx="2" />
-      <path d="M10 5v14" />
-    </svg>
-  );
-}
-
-export function ParentMark() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-    >
-      <circle cx="8" cy="7" r="2.25" />
-      <circle cx="16" cy="17" r="2.25" />
-      <path d="M9.5 8.5 14.5 15" />
-    </svg>
-  );
-}
-
-export function BoardGlyph() {
-  return (
-    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface text-muted-foreground">
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      >
-        <rect x="4" y="5" width="16" height="14" rx="2" />
-        <path d="M10 5v14M4 10h16" />
-      </svg>
-    </span>
   );
 }
 

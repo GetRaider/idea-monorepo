@@ -47,25 +47,15 @@ export function TaskFields({ editor, names, className }: TaskFieldsProps) {
   const isInbox = useIsInboxTask(editor.task);
 
   return (
-    <dl
-      className={cn(
-        "grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-3 text-[13px]",
-        className,
-      )}
-    >
+    <dl className={cn(pageFieldsClassName, className)}>
       {names
         .filter((name) => isApplicable(name, editor.task, isInbox))
         .map((name) => {
           const { label, control: Control } = FIELDS[name];
           return (
-            <div key={name} className="contents">
-              <dt className="flex min-h-[34px] items-center text-muted-foreground">
-                {label}
-              </dt>
-              <dd className="flex min-h-[34px] min-w-0 items-center">
-                <Control editor={editor} />
-              </dd>
-            </div>
+            <PageField key={name} label={label}>
+              <Control editor={editor} />
+            </PageField>
           );
         })}
     </dl>
@@ -78,57 +68,86 @@ export function TaskPanelFields({ editor }: FieldProps) {
   const isInbox = useIsInboxTask(task);
 
   return (
-    <dl className="flex flex-col border-b border-[#222226] pb-2.5 pt-2 text-[13px]">
+    <dl className={panelFieldsClassName}>
       {PANEL_FIELDS.filter((name) => isApplicable(name, task, isInbox)).map(
         (name) => {
           const { label, icon: Icon, control: Control } = FIELDS[name];
           return (
-            <div
+            <PanelField
               key={name}
-              className="grid min-h-[34px] grid-cols-[132px_minmax(0,1fr)] items-center"
+              label={label}
+              className={cn(name === "status" && "[&_svg]:hidden")}
+              icon={
+                name === "status" ? (
+                  <StatusGlyph status={task.status} />
+                ) : name === "priority" ? (
+                  <PriorityFieldMark priority={task.priority} />
+                ) : (
+                  <Icon size={15} />
+                )
+              }
             >
-              <dt className="flex items-center gap-2.5 text-muted-foreground">
-                <span className="grid size-[15px] shrink-0 place-items-center">
-                  {name === "status" ? (
-                    <StatusGlyph status={task.status} />
-                  ) : name === "priority" ? (
-                    <span
-                      className={cn(
-                        "size-3 rounded-full",
-                        PRIORITY_DOT[task.priority],
-                      )}
-                    />
-                  ) : (
-                    <Icon size={15} />
-                  )}
+              <Control editor={editor} />
+              {name === "estimate" && task.actualTime > 0 ? (
+                <span className="shrink-0 text-xs text-[#6f6f76]">
+                  · {formatDuration(task.actualTime)} used
                 </span>
-                {label}
-              </dt>
-              <dd
-                className={cn(
-                  "flex min-w-0 items-center justify-end gap-1 text-right",
-                  name === "status" && "[&_svg]:hidden",
-                )}
-              >
-                <Control editor={editor} />
-                {name === "estimate" && task.actualTime > 0 ? (
-                  <span className="shrink-0 text-xs text-[#6f6f76]">
-                    · {formatDuration(task.actualTime)} used
-                  </span>
-                ) : null}
-                {name === "space" && !isInbox ? (
-                  <span className="flex max-w-48 shrink-0 items-center gap-1 text-xs [&_button]:mx-0 [&_button]:px-0 text-[#6f6f76] [&_button]:text-xs [&_button]:text-[#8d8d93]">
-                    ·
-                    <SectionField editor={editor} />
-                  </span>
-                ) : null}
-              </dd>
-            </div>
+              ) : null}
+              {name === "space" && !isInbox ? (
+                <span className="flex max-w-48 shrink-0 items-center gap-1 text-xs text-[#6f6f76] [&_button]:mx-0 [&_button]:px-0 [&_button]:text-xs [&_button]:text-[#8d8d93]">
+                  ·
+                  <SectionField editor={editor} />
+                </span>
+              ) : null}
+            </PanelField>
           );
         },
       )}
     </dl>
   );
+}
+
+/** A row of the Full view's fields: label left, value next to it. */
+export function PageField({ label, children }: PageFieldProps) {
+  return (
+    <div className="contents">
+      <dt className="flex min-h-[34px] items-center text-muted-foreground">
+        {label}
+      </dt>
+      <dd className="flex min-h-[34px] min-w-0 items-center">{children}</dd>
+    </div>
+  );
+}
+
+/** A row of the Short view's fields: icon and label left, value right. */
+export function PanelField({
+  icon,
+  label,
+  className,
+  children,
+}: PanelFieldProps) {
+  return (
+    <div className="grid min-h-[34px] grid-cols-[132px_minmax(0,1fr)] items-center">
+      <dt className="flex items-center gap-2.5 text-muted-foreground">
+        <span className="grid size-[15px] shrink-0 place-items-center">
+          {icon}
+        </span>
+        {label}
+      </dt>
+      <dd
+        className={cn(
+          "flex min-w-0 items-center justify-end gap-1 text-right",
+          className,
+        )}
+      >
+        {children}
+      </dd>
+    </div>
+  );
+}
+
+export function PriorityFieldMark({ priority }: Pick<Task, "priority">) {
+  return <span className={cn("size-3 rounded-full", PRIORITY_DOT[priority])} />;
 }
 
 function useIsInboxTask(task: Task) {
@@ -145,22 +164,29 @@ function isApplicable(name: TaskFieldName, task: Task, isInbox: boolean) {
   return true;
 }
 
+export function StatusSelect({ status, onSelect }: StatusSelectProps) {
+  return (
+    <FieldSelect
+      label="Status"
+      value={status}
+      onChange={(next) => onSelect(next as Task["status"])}
+      options={STATUS_ORDER.map((option) => ({
+        value: option,
+        label: STATUS_LABEL[option],
+        mark: <StatusGlyph status={option} />,
+      }))}
+    />
+  );
+}
+
 function StatusField({ editor }: FieldProps) {
   const {
     actions: { updateTaskStatus },
   } = useTasks();
   return (
-    <FieldSelect
-      label="Status"
-      value={editor.task.status}
-      onChange={(status) =>
-        updateTaskStatus(editor.task.id, status as Task["status"])
-      }
-      options={STATUS_ORDER.map((status) => ({
-        value: status,
-        label: STATUS_LABEL[status],
-        mark: <StatusGlyph status={status} />,
-      }))}
+    <StatusSelect
+      status={editor.task.status}
+      onSelect={(status) => updateTaskStatus(editor.task.id, status)}
     />
   );
 }
@@ -392,7 +418,13 @@ function RepeatField({ editor }: FieldProps) {
   );
 }
 
-function FieldSelect({ label, value, options, onChange }: FieldSelectProps) {
+/** A value that opens the list of what it can be. */
+export function FieldSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: FieldSelectProps) {
   const selected = options.find((option) => option.value === value);
   return (
     <Select
@@ -430,6 +462,12 @@ function FieldSelect({ label, value, options, onChange }: FieldSelectProps) {
     </Select>
   );
 }
+
+export const pageFieldsClassName =
+  "grid grid-cols-[96px_minmax(0,1fr)] items-start gap-x-3 text-[13px]";
+
+export const panelFieldsClassName =
+  "flex flex-col border-b border-[#222226] pb-2.5 pt-2 text-[13px]";
 
 const NONE = "none";
 
@@ -488,4 +526,19 @@ interface FieldSelectProps {
   value: string | null;
   options: { value: string | null; label: string; mark?: ReactNode }[];
   onChange: (value: string | null) => void;
+}
+
+interface PageFieldProps {
+  label: string;
+  children: ReactNode;
+}
+
+interface PanelFieldProps extends PageFieldProps {
+  icon: ReactNode;
+  className?: string;
+}
+
+interface StatusSelectProps {
+  status: Task["status"];
+  onSelect: (status: Task["status"]) => void;
 }

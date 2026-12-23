@@ -22,6 +22,7 @@ import {
   statusAfterDoneToggle,
   normalizeDescriptionHtml,
   projectCompletedTask,
+  withMovedTask,
   isoToDateInput,
   localDayScheduleQuery,
   scheduleBoards,
@@ -588,5 +589,19 @@ describe("newestCachedTask", () => {
         "t",
       )?.version,
     ).toBe(7);
+  });
+});
+
+describe("withMovedTask", () => {
+  it("moves the task in a list", () => {
+    const moved = withMovedTask([task({ id: "a" })], "a", {
+      status: TaskStatus.IN_PROGRESS,
+    });
+    expect(moved).toMatchObject([{ id: "a", status: TaskStatus.IN_PROGRESS }]);
+  });
+
+  it("leaves the calendar's entry alone", () => {
+    const entry = { tasks: [task({ id: "a" })], previews: [] };
+    expect(withMovedTask(entry, "a", { status: TaskStatus.DONE })).toBe(entry);
   });
 });

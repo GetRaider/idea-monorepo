@@ -285,6 +285,49 @@ function placeCompletedTask(
   return applyRootMove(staged, task.id, TaskStatus.DONE, index);
 }
 
+/**
+ * A cached entry under the tasks key after a drop. Not every entry is a list:
+ * the calendar keeps its tasks next to previews, and those stay as they are.
+ */
+export function withMovedTask(
+  current: unknown,
+  taskId: string,
+  move: { status: Task["status"]; index?: number },
+): unknown {
+  if (!Array.isArray(current)) return current;
+  const tasks: Task[] = current;
+  const task = tasks.find((item) => item.id === taskId);
+  if (!task || task.parentTaskId) return current;
+  if (move.status === TaskStatus.DONE && task.status !== TaskStatus.DONE) {
+    return projectCompletedTask(tasks, taskId);
+  }
+  const index =
+    move.index ??
+    tasks.filter(
+      (item) =>
+        item.parentTaskId == null &&
+        item.spaceId === task.spaceId &&
+        item.status === move.status &&
+        item.id !== task.id,
+    ).length;
+  return clearRecurrenceOnCancel(
+    applyRootMove(tasks, taskId, move.status, index),
+    taskId,
+    move.status,
+  );
+}
+
+export function clearRecurrenceOnCancel(
+  tasks: Task[],
+  taskId: string,
+  status: Task["status"],
+): Task[] {
+  if (status !== TaskStatus.CANCELLED) return tasks;
+  return tasks.map((task) =>
+    task.id === taskId ? { ...task, recurrence: null } : task,
+  );
+}
+
 export function applyRootMove(
   tasks: Task[],
   taskId: string,

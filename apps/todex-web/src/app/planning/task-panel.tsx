@@ -1,10 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useRef } from "react";
 import { cn } from "@repo/ui";
 
 import type { TaskViewMode } from "@/helpers/panel-layout";
 
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../knowledge/templates/template-menu";
 import { GrowingTextarea } from "./growing-textarea";
 import {
   TaskExecuteButton,
@@ -16,6 +20,7 @@ import { TaskLatestActivity } from "./task-activity";
 import { TaskBlockedNote } from "./task-blocked";
 import { TaskCriteria } from "./task-criteria";
 import { TaskDependencies, TaskDependencyActions } from "./task-dependencies";
+import { TaskDescriptionEditor } from "./task-description-editor";
 import { TaskPanelFields } from "./task-fields";
 import { criteriaCount, isClosedStatus } from "./task-helpers";
 import {
@@ -24,7 +29,7 @@ import {
   useTaskReferences,
 } from "./task-references";
 import { TaskTitle } from "./task-title";
-import { CompactTaskLines, TaskTextButton } from "./task-section.ui";
+import { PanelSection, TaskTextButton } from "./task-section.ui";
 import { SpaceTile } from "./space-tile";
 import { TaskSubtaskActions, TaskSubtasks } from "./task-subtasks";
 import { useTasks } from "./tasks-provider";
@@ -36,6 +41,7 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
   const {
     state: { boards },
   } = useTasks();
+  const descriptionRef = useRef<TemplateTarget>(null);
   const { task, subtasks } = editor;
   const { references } = useTaskReferences(task.id);
   const { dependencies } = useTaskRelations(task.id);
@@ -78,6 +84,18 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
             )}
             onChange={(event) => editor.changeOutcome(event.target.value)}
             onBlur={editor.flush}
+          />
+        </PanelSection>
+        <PanelSection
+          title="Description"
+          actions={<EditorTemplateButton editorRef={descriptionRef} />}
+        >
+          <TaskDescriptionEditor
+            ref={descriptionRef}
+            appearance="plain"
+            contentClassName="min-h-0"
+            content={editor.description}
+            onChange={editor.changeDescription}
           />
         </PanelSection>
         <PanelSection
@@ -138,38 +156,7 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
   );
 }
 
-function PanelSection({ title, count, actions, children }: PanelSectionProps) {
-  return (
-    <section
-      aria-label={title}
-      className="border-b border-[#222226] py-3.5 last:border-b-0"
-    >
-      <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-        <h2 className="flex items-center gap-2 text-[13.5px] font-semibold">
-          {title}
-          {count ? (
-            <span className="text-xs font-normal tabular-nums text-[#6a6a72]">
-              {count}
-            </span>
-          ) : null}
-        </h2>
-        {actions ? (
-          <div className="ml-auto flex items-center gap-3">{actions}</div>
-        ) : null}
-      </div>
-      <CompactTaskLines>{children}</CompactTaskLines>
-    </section>
-  );
-}
-
 interface TaskPanelProps {
   editor: TaskEditor;
   onMode: (mode: TaskViewMode) => void;
-}
-
-interface PanelSectionProps {
-  title: string;
-  count?: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
 }

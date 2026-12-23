@@ -9,6 +9,7 @@ import { ChevronIcon } from "@components/icons";
 
 import type { BoardDropData } from "./task-board-dnd";
 import { BoardDropZone, DraggableTask, TaskTitleInput } from "./task-board.ui";
+import { useSubtasksOf } from "./subtask-draft";
 import { TaskLock } from "./task-blocked";
 import {
   TaskDateChips,
@@ -18,7 +19,7 @@ import {
   TaskStageLabel,
 } from "./task-chips";
 import { TaskContextMenu } from "./task-context-menu";
-import type { NestedTask } from "./task-helpers";
+import { statusAfterDoneToggle, type NestedTask } from "./task-helpers";
 import { useTasks } from "./tasks-provider";
 import { useTaskItem } from "./use-task-item";
 
@@ -26,16 +27,14 @@ export function TaskRow({
   node,
   spaceName,
   depth = 0,
-  expanded = false,
-  onToggleExpanded,
-  onToggleDone,
-  onCreateSubtask,
   drop,
   spaceId,
 }: TaskRowProps) {
   const {
     state: { selectedTaskIds },
+    actions: { updateTaskStatus },
   } = useTasks();
+  const subtasks = useSubtasksOf(node.id);
   const item = useTaskItem(node);
 
   const row = (
@@ -44,7 +43,7 @@ export function TaskRow({
         data-task-id={node.id}
         aria-current={item.open || undefined}
         className={cn(
-          "group flex min-h-11 cursor-pointer [container-type:inline-size] items-center gap-2.5 border-b border-[#222226] pl-[var(--row-indent)] pr-4 text-[13.5px] transition-colors duration-fast hover:bg-white/[0.02] data-[state=open]:bg-surface",
+          "group flex min-h-11 cursor-pointer [container-type:inline-size] items-center gap-2.5 border-b border-[#222226] pl-[var(--row-indent)] pr-4 text-[13.5px] transition-[background-color,box-shadow] duration-base ease-out-soft hover:bg-white/[0.02] data-[state=open]:bg-surface",
           item.atCursor && "bg-[#17171a] shadow-[inset_2px_0_0_#e9e9ea]",
           item.open && "bg-surface shadow-[inset_2px_0_0_#e9e9ea]",
           item.selected && "bg-[#2a2a2f] hover:bg-[#2a2a2f]",
@@ -52,11 +51,37 @@ export function TaskRow({
         style={{ "--row-indent": `${depth * 20 + 8}px` } as CSSProperties}
         {...item.pointerProps}
       >
+        {node.children.length > 0 ? (
+          <button
+            type="button"
+            aria-expanded={subtasks.expanded}
+            aria-label={
+              subtasks.expanded ? "Collapse subtasks" : "Expand subtasks"
+            }
+            data-no-dnd=""
+            className="flex size-4 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              subtasks.toggleExpanded();
+            }}
+          >
+            <ChevronIcon
+              size={12}
+              className={cn(
+                "transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+                subtasks.expanded && "rotate-90",
+              )}
+            />
+          </button>
+        ) : (
+          <span className="size-4 shrink-0" />
+        )}
         <Checkbox
           data-no-dnd=""
           aria-label={`Select ${node.taskKey}`}
           className={cn(
-            "rounded-full opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+            "-mx-1 rounded-full opacity-0 transition-opacity duration-base focus-visible:opacity-100 group-hover:opacity-100",
             (selectedTaskIds.size > 0 || item.atCursor) && "opacity-100",
           )}
           checked={item.selected}
@@ -64,30 +89,6 @@ export function TaskRow({
           onClick={(event) => event.stopPropagation()}
           onCheckedChange={item.toggleSelected}
         />
-        {node.children.length > 0 ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={expanded ? "Collapse subtasks" : "Expand subtasks"}
-            data-no-dnd=""
-            className="flex size-4 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleExpanded?.();
-            }}
-          >
-            <ChevronIcon
-              size={12}
-              className={cn(
-                "transition-transform duration-base ease-out-soft motion-reduce:transition-none",
-                expanded && "rotate-90",
-              )}
-            />
-          </button>
-        ) : (
-          <span className="size-4 shrink-0" />
-        )}
         <span className="shrink-0 font-mono text-[11px] text-[#6f6f76]">
           {node.taskKey}
         </span>
@@ -97,7 +98,9 @@ export function TaskRow({
           checked={node.status === TaskStatus.DONE}
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
-          onCheckedChange={() => onToggleDone(node)}
+          onCheckedChange={() =>
+            updateTaskStatus(node.id, statusAfterDoneToggle(node.status))
+          }
         />
         <span className="flex min-w-0 flex-1 items-center gap-x-2 gap-y-1 py-1.5 [@container_(max-width:640px)]:flex-wrap">
           {item.renaming ? (
@@ -107,6 +110,7 @@ export function TaskRow({
               className="flex-1 font-medium [@container_(max-width:640px)]:basis-full"
               onSave={item.rename}
               onClose={item.stopRename}
+              onAddSubtask={subtasks.startSubtask}
             />
           ) : (
             <span
@@ -125,19 +129,21 @@ export function TaskRow({
           <TaskStageLabel task={node} />
           <TaskRepeatLabel task={node} />
         </span>
-        <button
-          type="button"
-          aria-label="Add subtask"
-          data-no-dnd=""
-          className="shrink-0 rounded-md px-1.5 text-xs text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@container_(max-width:640px)]:hidden"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onCreateSubtask(node.id);
-          }}
-        >
-          +
-        </button>
+        {depth === 0 ? (
+          <button
+            type="button"
+            aria-label="Add subtask"
+            data-no-dnd=""
+            className="shrink-0 rounded-md px-1.5 text-xs text-muted-foreground opacity-0 hover:text-foreground focus-visible:opacity-100 group-hover:opacity-100 [@container_(max-width:640px)]:hidden"
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => {
+              event.stopPropagation();
+              subtasks.startSubtask();
+            }}
+          >
+            +
+          </button>
+        ) : null}
         {spaceName ? (
           <span className="shrink-0 text-xs text-muted-foreground">
             {spaceName}
@@ -179,10 +185,6 @@ interface TaskRowProps {
   node: NestedTask;
   spaceName?: string;
   depth?: number;
-  expanded?: boolean;
-  onToggleExpanded?: () => void;
-  onToggleDone: (task: NestedTask) => void;
-  onCreateSubtask: (parentTaskId: string) => void;
   /** Lets a drop on this row change only the status. */
   drop?: Pick<BoardDropData, "status" | "combined">;
   spaceId?: string;

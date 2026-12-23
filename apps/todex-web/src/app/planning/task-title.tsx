@@ -6,7 +6,7 @@ import { GrowingTextarea } from "./growing-textarea";
 import { isClosedStatus } from "./task-helpers";
 import type { TaskEditor } from "./use-task-editor";
 
-/** The title wraps instead of being cut. Enter saves it. */
+/** The title wraps instead of being cut. Enter saves it, Shift+Enter adds a subtask. */
 export function TaskTitle({ editor, className }: TaskTitleProps) {
   return (
     <GrowingTextarea
@@ -22,6 +22,9 @@ export function TaskTitle({ editor, className }: TaskTitleProps) {
         if (event.key !== "Enter") return;
         event.preventDefault();
         event.currentTarget.blur();
+        if (event.shiftKey && editor.task.parentTaskId === null) {
+          editor.setSubtaskDraft("");
+        }
       }}
     />
   );

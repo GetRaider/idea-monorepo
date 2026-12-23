@@ -16,10 +16,20 @@ export function SpaceGoals({ space }: { space: Space }) {
     <section className={docsSectionClassName()}>
       <SpaceHeader
         space={space}
-        actions={<GoalPageActions goals={goals ?? []} spaceId={space.id} />}
+        actions={
+          <GoalPageActions
+            goals={goals ?? []}
+            spaceId={space.id}
+            canCreate={!space.isInbox}
+          />
+        }
       />
       {goals ? (
-        <GoalRows goals={goals} newGoalSpaceId={space.id} />
+        <GoalRows
+          goals={goals}
+          newGoalSpaceId={space.id}
+          canCreate={!space.isInbox}
+        />
       ) : isError ? (
         <p className="text-sm text-muted-foreground">Goals are unavailable.</p>
       ) : (

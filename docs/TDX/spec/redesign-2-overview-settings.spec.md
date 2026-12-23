@@ -16,9 +16,11 @@ Status: done
 
 Shown in v9, but nothing behind them exists yet. A control that does nothing is worse than none:
 
-- photo and logo upload (no file storage), delete account and delete workspace, inviting members;
-- light theme, start of the week, start page, notifications, default event length, "Skipped days", default chat mode, web search, "Ask before every change", where agents put tasks;
-- the Integrations section: GitHub and Slack do not exist, Google Calendar is in Calendar.
+- inviting members;
+- light theme: shown as an option, disabled;
+- GitHub and Slack: listed under Integrations as coming later.
+
+Photo and logo upload, deleting an account or a workspace, and the remaining Preferences, Calendar, AI & MCP and Shortcuts options were out at first and are built now. Images are small data URLs in the database, as there is no file storage.
 
 Also out:
 
@@ -32,7 +34,7 @@ Also out:
 
 ## Approach
 
-**The icon is a new nullable column, not `emoji`.** `spaces.emoji` is free text that clients may have filled. `icon` is an enum of v9's eight icons; a Space without one keeps the board icon. New Spaces start with `spark`.
+**The icon is a new nullable column, not `emoji`.** `spaces.emoji` is free text that clients may have filled. `icon` is an enum of a large set (`SpaceIconSchema`) without the icons the app's own pages use; a Space without one keeps the board icon. New Spaces start with `rocket`.
 
 **`SpaceTile` takes the Space.** Some 20 places draw a tile from a color. They pass the Space, or its icon next to the color, so an icon change shows everywhere.
 

@@ -39,6 +39,7 @@ import {
   type NestedTask,
 } from "./task-helpers";
 import { SpaceTile } from "./space-tile";
+import { TaskCard } from "./task-section.ui";
 import { TaskQuickAdd } from "./task-quick-add";
 import { useTasks } from "./tasks-provider";
 import { useBulkTasks } from "./use-bulk-tasks";
@@ -90,37 +91,46 @@ export function InboxList({ space }: InboxListProps) {
         />
         <div
           data-task-surface=""
-          className="mt-4 shrink-0 rounded-lg border border-border bg-panel p-2"
+          className="mt-4 shrink-0"
           onClick={(event) => {
             if (event.target === event.currentTarget) clearTaskSelection();
           }}
         >
-          <div className="flex items-center gap-2 px-2 py-1.5 text-sm">
-            <h2 className="font-semibold">To sort</h2>
-            <span className="tabular-nums text-muted-foreground">
-              {inboxTasks.length}
-            </span>
-            {targetSpaces.length > 0 ? (
-              <span className="ml-auto truncate text-[12.5px] text-muted-foreground">
-                Click a Space to move a task there
-              </span>
+          <TaskCard
+            label="To sort"
+            header={
+              <>
+                <h2 className="text-[15px] font-semibold leading-none">
+                  To sort
+                </h2>
+                <span className="ml-2 text-[13px] tabular-nums text-[#6f6f76]">
+                  {inboxTasks.length}
+                </span>
+                {targetSpaces.length > 0 ? (
+                  <span className="ml-auto truncate pl-3 text-[12.5px] text-muted-foreground">
+                    Click a Space to move a task there
+                  </span>
+                ) : null}
+              </>
+            }
+            contentClassName="divide-y divide-[#222226]"
+          >
+            {inboxTasks.map((task) => (
+              <InboxRow key={task.id} task={task} targetSpaces={targetSpaces} />
+            ))}
+            {inboxTasks.length === 0 ? (
+              <EmptyState
+                size="lg"
+                icon={query ? SearchIcon : InboxIcon}
+                title={query ? "No matching tasks" : "Inbox is empty"}
+                text={
+                  query
+                    ? `No tasks match “${query}”.`
+                    : "Tasks without a Space land here until you sort them."
+                }
+              />
             ) : null}
-          </div>
-          {inboxTasks.map((task) => (
-            <InboxRow key={task.id} task={task} targetSpaces={targetSpaces} />
-          ))}
-          {inboxTasks.length === 0 ? (
-            <EmptyState
-              size="lg"
-              icon={query ? SearchIcon : InboxIcon}
-              title={query ? "No matching tasks" : "Inbox is empty"}
-              text={
-                query
-                  ? `No tasks match “${query}”.`
-                  : "Tasks without a Space land here until you sort them."
-              }
-            />
-          ) : null}
+          </TaskCard>
         </div>
         <TaskBulkBarSpacer />
       </section>
@@ -150,7 +160,7 @@ function InboxRow({ task, targetSpaces }: InboxRowProps) {
         data-task-id={task.id}
         aria-current={item.open || undefined}
         className={cn(
-          "flex min-h-16 cursor-pointer items-center gap-3 rounded-[9px] px-2 [container-type:inline-size] hover:bg-surface data-[state=open]:bg-surface",
+          "flex min-h-16 cursor-pointer items-center gap-3 px-4 [container-type:inline-size] hover:bg-white/[0.02] data-[state=open]:bg-surface",
           item.atCursor && "bg-[#17171a] shadow-[inset_2px_0_0_#e9e9ea]",
           item.open && "bg-surface shadow-[inset_2px_0_0_#e9e9ea]",
           item.selected && "bg-[#2a2a2f] hover:bg-[#2a2a2f]",
@@ -180,7 +190,7 @@ function InboxRow({ task, targetSpaces }: InboxRowProps) {
             </span>
           )}
           <span className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <span className="text-[11px] tabular-nums text-[#6f6f76]">
+            <span className="font-mono text-[11px] text-[#6f6f76]">
               {task.taskKey}
             </span>
             <TaskPriorityChip

@@ -25,7 +25,8 @@ export function useGoalYears() {
 
   return {
     goalYears,
-    isSaving: save.isPending || !data,
+    isLoaded: Boolean(data),
+    isSaving: save.isPending,
     addYear: (year: number) =>
       save.mutate([...goalYears, year].sort((left, right) => left - right)),
     removeYear: (year: number) =>

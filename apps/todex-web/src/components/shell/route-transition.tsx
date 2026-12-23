@@ -4,6 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { Skeleton } from "@repo/ui";
 
+import { ListSkeleton } from "@components/list-skeleton";
+
 import { pageKind, routeKey } from "./shell-routes";
 
 const SKELETON_MS = 450;
@@ -57,15 +59,13 @@ function PageSkeleton() {
     <div
       aria-hidden
       data-page-skeleton=""
-      className="absolute inset-0 z-10 flex flex-col gap-4 bg-[#0f0f10] px-4 pt-5 xl:px-8"
+      className="absolute inset-0 z-10 flex flex-col gap-[22px] bg-[#0f0f10] px-4 pt-5 xl:px-8"
     >
-      <Skeleton className="h-[23px] w-40" />
-      <Skeleton className="h-8 w-full max-w-md" />
-      <div className="mt-2 flex flex-col gap-2.5">
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-10 w-full" />
-        ))}
+      <div className="flex flex-col gap-2.5">
+        <Skeleton className="h-[26px] w-44" />
+        <Skeleton className="h-3 w-32" />
       </div>
+      <ListSkeleton />
     </div>
   );
 }

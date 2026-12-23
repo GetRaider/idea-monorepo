@@ -104,7 +104,12 @@ export function TaskPanelFields({ editor }: FieldProps) {
                 </span>
                 {label}
               </dt>
-              <dd className="flex min-w-0 items-center justify-end gap-1 text-right">
+              <dd
+                className={cn(
+                  "flex min-w-0 items-center justify-end gap-1 text-right",
+                  name === "status" && "[&_svg]:hidden",
+                )}
+              >
                 <Control editor={editor} />
                 {name === "estimate" && task.actualTime > 0 ? (
                   <span className="shrink-0 text-xs text-[#6f6f76]">
@@ -112,7 +117,7 @@ export function TaskPanelFields({ editor }: FieldProps) {
                   </span>
                 ) : null}
                 {name === "space" && !isInbox ? (
-                  <span className="flex min-w-0 items-center gap-1 text-xs text-[#6f6f76] [&_button]:text-xs [&_button]:text-[#8d8d93]">
+                  <span className="flex max-w-48 shrink-0 items-center gap-1 text-xs [&_button]:mx-0 [&_button]:px-0 text-[#6f6f76] [&_button]:text-xs [&_button]:text-[#8d8d93]">
                     ·
                     <SectionField editor={editor} />
                   </span>

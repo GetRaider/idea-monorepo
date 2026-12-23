@@ -14,7 +14,7 @@ import { useGoalYears } from "./use-goal-years";
 /** New year and New goal, for the header of a goals page. */
 export function GoalPageActions({ goals, spaceId }: GoalPageActionsProps) {
   const createGoal = useCreateGoal();
-  const { goalYears, addYear, isSaving } = useGoalYears();
+  const { goalYears, addYear, isLoaded, isSaving } = useGoalYears();
   const currentYear = new Date().getFullYear();
   const shownYears = groupGoals(goals, goalYears).years.map(({ year }) => year);
 
@@ -31,6 +31,7 @@ export function GoalPageActions({ goals, spaceId }: GoalPageActionsProps) {
           {addableYears(currentYear, shownYears).map((year) => (
             <DropdownMenuItem
               key={year}
+              disabled={!isLoaded}
               className="tabular-nums"
               onSelect={() => addYear(year)}
             >

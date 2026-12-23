@@ -701,37 +701,39 @@ function ListSection({
   const [open, setOpen] = useState(defaultOpen);
   const emptyHint =
     showEmptyHint && status === TaskStatus.IN_PROGRESS ? (
-      <p className="flex min-h-12 items-center gap-2.5 px-2 text-[13px] text-[#6f6f76]">
+      <p className="flex min-h-12 items-center gap-2.5 px-4 text-[13px] text-[#6f6f76]">
         <PlayIcon size={14} className="shrink-0 text-[#ffd60a]/60" />
         Nothing in progress. Start a task in Execution or change its status.
       </p>
     ) : (
-      <p className="px-8 py-2 text-sm text-muted-foreground">No tasks</p>
+      <p className="flex min-h-12 items-center px-4 text-[13px] text-[#6f6f76]">
+        No tasks
+      </p>
     );
-  const sectionHeader = (
-    <>
+  const trigger = (
+    <CollapsibleTrigger className="group/section flex min-h-[46px] w-full items-center gap-2 rounded-t-2xl px-4 text-[15px] font-semibold leading-none">
+      {combined ? null : <StatusGlyph status={status} />}
+      <span>{label}</span>
+      <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
+        {nodes.length + epics.length}
+      </span>
       <ChevronIcon
-        size={14}
+        size={12}
         className={cn(
-          "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+          "ml-auto text-[#6f6f76] transition-transform duration-base ease-out-soft group-hover/section:text-foreground motion-reduce:transition-none",
           open && "rotate-90",
         )}
       />
-      {combined ? null : <StatusGlyph status={status} />}
-      <span>{label}</span>
-      <span className="text-muted-foreground">
-        {nodes.length + epics.length}
-      </span>
-    </>
-  );
-  const trigger = (
-    <CollapsibleTrigger className="flex w-full items-center gap-2 rounded-md px-1 py-2 text-sm font-semibold hover:bg-surface">
-      {sectionHeader}
     </CollapsibleTrigger>
   );
   return (
     <Collapsible open={open} onOpenChange={setOpen}>
-      <section className="shrink-0 rounded-lg border border-border bg-panel px-2 py-1">
+      <section
+        className={cn(
+          "shrink-0 rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-1.5",
+          (open || quickAdd) && "pb-1.5",
+        )}
+      >
         {open ? (
           trigger
         ) : (
@@ -745,17 +747,80 @@ function ListSection({
             {trigger}
           </BoardDropZone>
         )}
-        {quickAdd}
-        <CollapsibleContent>
-          {spaceId && spaceName && epics.length > 0 ? (
-            <EpicRows rows={epics} spaceName={spaceName} spaceId={spaceId} />
-          ) : null}
-          {reorderEnabled ? (
-            nodes.length === 0 && epics.length === 0 ? (
+        <div
+          className={cn(
+            (open || quickAdd) &&
+              "overflow-hidden rounded-[10px] border border-[#222226] bg-[#141416]",
+          )}
+        >
+          {quickAdd}
+          <CollapsibleContent>
+            {spaceId && spaceName && epics.length > 0 ? (
+              <div className="border-b border-[#222226] px-1.5 pt-1.5">
+                <EpicRows
+                  rows={epics}
+                  spaceName={spaceName}
+                  spaceId={spaceId}
+                />
+              </div>
+            ) : null}
+            {reorderEnabled ? (
+              nodes.length === 0 && epics.length === 0 ? (
+                <BoardDropZone
+                  kind="empty"
+                  status={status}
+                  index={0}
+                  spaceId={spaceId}
+                  combined={combined}
+                  compact
+                >
+                  {emptyHint}
+                </BoardDropZone>
+              ) : (
+                <div className="-mb-px">
+                  {nodes.map((node, index) => (
+                    <div key={node.id}>
+                      <BoardDropZone
+                        kind="gap"
+                        status={status}
+                        index={index}
+                        spaceId={spaceId}
+                        combined={combined}
+                        compact
+                      />
+                      <BoardDropZone
+                        kind="card"
+                        status={status}
+                        index={index}
+                        spaceId={spaceId}
+                        combined={combined}
+                      >
+                        <TaskTree
+                          nodes={[node]}
+                          spaceNameById={spaceNameById}
+                          showBoardName={showBoardName}
+                          spaceId={spaceId}
+                          onToggleDone={onToggleDone}
+                          onCreateSubtask={onCreateSubtask}
+                        />
+                      </BoardDropZone>
+                    </div>
+                  ))}
+                  <BoardDropZone
+                    kind="fill"
+                    status={status}
+                    index={nodes.length}
+                    spaceId={spaceId}
+                    combined={combined}
+                    compact
+                  />
+                </div>
+              )
+            ) : nodes.length === 0 && epics.length === 0 ? (
               <BoardDropZone
                 kind="empty"
                 status={status}
-                index={0}
+                index={null}
                 spaceId={spaceId}
                 combined={combined}
                 compact
@@ -763,68 +828,20 @@ function ListSection({
                 {emptyHint}
               </BoardDropZone>
             ) : (
-              <div>
-                {nodes.map((node, index) => (
-                  <div key={node.id}>
-                    <BoardDropZone
-                      kind="gap"
-                      status={status}
-                      index={index}
-                      spaceId={spaceId}
-                      combined={combined}
-                      compact
-                    />
-                    <BoardDropZone
-                      kind="card"
-                      status={status}
-                      index={index}
-                      spaceId={spaceId}
-                      combined={combined}
-                    >
-                      <TaskTree
-                        nodes={[node]}
-                        spaceNameById={spaceNameById}
-                        showBoardName={showBoardName}
-                        spaceId={spaceId}
-                        onToggleDone={onToggleDone}
-                        onCreateSubtask={onCreateSubtask}
-                      />
-                    </BoardDropZone>
-                  </div>
-                ))}
-                <BoardDropZone
-                  kind="fill"
-                  status={status}
-                  index={nodes.length}
+              <div className="-mb-px">
+                <TaskTree
+                  nodes={nodes}
+                  spaceNameById={spaceNameById}
+                  showBoardName={showBoardName}
                   spaceId={spaceId}
-                  combined={combined}
-                  compact
+                  drop={{ status, combined }}
+                  onToggleDone={onToggleDone}
+                  onCreateSubtask={onCreateSubtask}
                 />
               </div>
-            )
-          ) : nodes.length === 0 && epics.length === 0 ? (
-            <BoardDropZone
-              kind="empty"
-              status={status}
-              index={null}
-              spaceId={spaceId}
-              combined={combined}
-              compact
-            >
-              {emptyHint}
-            </BoardDropZone>
-          ) : (
-            <TaskTree
-              nodes={nodes}
-              spaceNameById={spaceNameById}
-              showBoardName={showBoardName}
-              spaceId={spaceId}
-              drop={{ status, combined }}
-              onToggleDone={onToggleDone}
-              onCreateSubtask={onCreateSubtask}
-            />
-          )}
-        </CollapsibleContent>
+            )}
+          </CollapsibleContent>
+        </div>
       </section>
     </Collapsible>
   );

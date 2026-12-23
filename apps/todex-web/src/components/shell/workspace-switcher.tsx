@@ -94,7 +94,7 @@ function WorkspaceIdentity({
 }: WorkspaceIdentityProps) {
   return (
     <span className={`flex min-w-0 flex-1 flex-col ${className}`}>
-      <b className="truncate text-[13.5px] font-semibold leading-[1.3] text-[#dedee2]">
+      <b className="truncate first-letter:uppercase text-[13.5px] font-semibold leading-[1.3] text-[#dedee2]">
         {name}
       </b>
       <small className="truncate text-[11.5px] leading-[1.3] text-[#8d8d93]">

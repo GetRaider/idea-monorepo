@@ -44,7 +44,7 @@ export function TaskRow({
         data-task-id={node.id}
         aria-current={item.open || undefined}
         className={cn(
-          "group flex min-h-11 cursor-pointer [container-type:inline-size] items-center gap-2.5 rounded-[9px] pl-[var(--row-indent)] pr-2 text-[13.5px] transition-colors duration-fast hover:bg-surface data-[state=open]:bg-surface",
+          "group flex min-h-11 cursor-pointer [container-type:inline-size] items-center gap-2.5 border-b border-[#222226] pl-[var(--row-indent)] pr-4 text-[13.5px] transition-colors duration-fast hover:bg-white/[0.02] data-[state=open]:bg-surface",
           item.atCursor && "bg-[#17171a] shadow-[inset_2px_0_0_#e9e9ea]",
           item.open && "bg-surface shadow-[inset_2px_0_0_#e9e9ea]",
           item.selected && "bg-[#2a2a2f] hover:bg-[#2a2a2f]",
@@ -88,7 +88,7 @@ export function TaskRow({
         ) : (
           <span className="size-4 shrink-0" />
         )}
-        <span className="shrink-0 text-xs tabular-nums text-[#6f6f76]">
+        <span className="shrink-0 font-mono text-[11px] text-[#6f6f76]">
           {node.taskKey}
         </span>
         <Checkbox

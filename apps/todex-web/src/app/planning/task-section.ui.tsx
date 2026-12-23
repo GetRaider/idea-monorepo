@@ -228,7 +228,7 @@ export function TaskLine({
   return (
     <div
       className={cn(
-        "group flex items-center gap-2.5",
+        "group relative flex items-center gap-2.5",
         compact
           ? "-mx-2 min-h-8 rounded-[6px] px-2 hover:bg-[#202023]"
           : "min-h-[46px] border-t border-[#222226] px-4 first:border-t-0 hover:bg-[#1c1c20]",

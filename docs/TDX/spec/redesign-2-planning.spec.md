@@ -54,7 +54,7 @@ Status: done
 
 **The Short panel stays docked and resizable.** v9 draws a 500px drawer over the board. This is a user decision: the board stays usable.
 
-**A ⋯ menu in the header** keeps the settings v9 does not draw: show epics, show tasks, stages, counter visibility.
+**The header has no ⋯ menu.** Filter holds Show epics and Progress stage. Tasks and tab counts always show. The New button opens a menu: task, epic, doc, goal, counter, section. A user decision that replaces the earlier ⋯ menu.
 
 ## Changes by area
 
@@ -74,7 +74,7 @@ Status: done
 - New `task-toolbar.tsx`, `task-filters.ts` (pure, with tests).
 - New `task-quick-add.tsx`, `task-bulk-bar.tsx`, `task-bulk.ts` (pure, with tests), `use-task-shortcuts.ts`, `inbox-list.tsx`.
 - New `task-page.tsx`, `task-panel.tsx`, `task-dependencies.tsx`, `task-activity.tsx`.
-- `ViewSettingsMenu` is deleted once the toolbar and ⋯ replace it.
+- `ViewSettingsMenu` is deleted once the toolbar replaces it.
 
 **Elsewhere in `apps/todex-web/src`**: `helpers/tasks-url.helper.ts`, `components/shell/shell-routes.ts`, `components/shell/keyboard-shortcuts-dialog.tsx`, `components/create-menu.tsx`, `lib/todex-client.ts`.
 
@@ -210,7 +210,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
 
 - Scope:
   - The header with tile, title, folder, open count and planned / allocated time today. The time is hidden without an allocation.
-  - Board / List, New task and the ⋯ menu.
+  - Board / List and the New menu.
   - Tabs Planning, Knowledge and Goals, their routes, breadcrumbs and tab labels.
   - Knowledge is the Space's tree with New doc and New folder. Goals is the Space's goals with New goal, created in that Space.
 - Out of scope: the Counters tab (Slice 3); Inbox, which has no tabs; restyling the lists.
@@ -353,7 +353,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - every field editable in the current task view is still editable;
   - debounced edits are saved when the page closes or another task opens;
   - Link existing offers only root tasks of the same Space without subtasks of their own, and a subtask cannot get subtasks;
-  - the pager, Duplicate and Delete still work, and an epic link opens the epic view.
+  - Previous / Next task, Duplicate and Delete work from the task's ⋯ menu, and an epic link opens the epic view.
 - Tests: `task-page.test.ts`: `offers only linkable tasks as subtasks`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
 - Status: done

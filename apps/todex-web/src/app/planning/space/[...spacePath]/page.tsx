@@ -66,7 +66,7 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
 function SpaceListSkeleton() {
   return (
     <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 pb-6 pt-5 xl:px-8"
       aria-busy="true"
       aria-label="Loading"
     >

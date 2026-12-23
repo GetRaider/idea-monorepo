@@ -1,9 +1,8 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Select, SelectValue, cn } from "@repo/ui";
+import { Select, SelectValue } from "@repo/ui";
 
 import {
   Button,
@@ -189,49 +188,6 @@ export function CreateKnowledgeItemDialog({
       </form>
     </Dialog>
   );
-}
-
-export function DocsBreadcrumb({
-  crumbs,
-  className,
-}: {
-  crumbs: DocsCrumb[];
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 items-center gap-3 text-2xl font-semibold tracking-tight",
-        className,
-      )}
-    >
-      {crumbs.map((crumb, index) => (
-        <span
-          key={`${crumb.label}-${index}`}
-          className="flex shrink-0 items-center gap-3"
-        >
-          {index > 0 ? (
-            <span className="shrink-0 text-muted-foreground">›</span>
-          ) : null}
-          {crumb.href ? (
-            <Link
-              href={crumb.href}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              {crumb.label}
-            </Link>
-          ) : (
-            <span className="shrink-0">{crumb.label}</span>
-          )}
-        </span>
-      ))}
-    </div>
-  );
-}
-
-interface DocsCrumb {
-  label: string;
-  href?: string;
 }
 
 const VIEW_OPTIONS = [

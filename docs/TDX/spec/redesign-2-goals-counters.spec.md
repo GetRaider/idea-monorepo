@@ -28,6 +28,8 @@ Status: done
 
 **Year and quarter are stored, not derived from the deadline.** v9 can plan "Q3 2027" without a date. They become two columns next to `goal_deadline`. A due date fills both, on the server, so the agent tools get it too. Goals without a deadline are in Backlog.
 
+**An empty year can stand on the page.** `workspaces.goal_years` keeps the years added with New year, so a year does not need a goal to show. Removing one only takes an empty year off the page.
+
 - Rejected: storing the last day of the quarter as the deadline. It would show a due date that nobody set.
 
 **"To Do" is a new goal status and the default.** Active, paused and done stay in the database and read "In Progress", "Postponed" and "Achieved".

@@ -27,6 +27,13 @@ describe("defaultCrumbs", () => {
     });
   });
 
+  it("names Inbox alone, as it has no tabs", () => {
+    const inbox = { ...work, id: "inbox", name: "Inbox", isInbox: true };
+    expect(defaultCrumbs("/planning/space/inbox", [inbox])).toEqual([
+      { label: "Inbox" },
+    ]);
+  });
+
   it("names Space tabs after the Space and others after the last crumb", () => {
     const spaceCrumbs = defaultCrumbs("/planning/space/work", [work]);
     expect(tabLabel(spaceCrumbs)).toBe("Work");

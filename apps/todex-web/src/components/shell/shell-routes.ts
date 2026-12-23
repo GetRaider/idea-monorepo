@@ -9,6 +9,7 @@ export function defaultCrumbs(pathname: string, spaces: Space[]): Crumb[] {
     const section = tab ? SPACE_TAB_LABELS[tab] : PLANNING_LABEL;
     const space = spaces.find((candidate) => candidate.id === spaceId);
     if (!space) return [{ label: section }];
+    if (space.isInbox) return [{ label: space.name }];
     return [spaceCrumb(space), { label: section }];
   }
   const route = ROUTE_LABELS.find(([prefix]) => isUnder(pathname, prefix));

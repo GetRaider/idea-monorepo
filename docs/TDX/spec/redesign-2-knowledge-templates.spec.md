@@ -40,7 +40,7 @@ Status: done
 
 - Rejected: templates as docs with a flag. Every list, search, agent tool and index would have to exclude them.
 
-**Built-in templates are code, your own are rows.** Built-in ones cannot be edited or deleted; "Duplicate" makes an own copy. This avoids seeding and migrating content in each workspace.
+**Built-in templates are code, your own are rows.** Editing a built-in one makes an own copy that replaces it; deleting one hides it for the workspace (`workspaces.hidden_templates`). This avoids seeding and migrating content in each workspace.
 
 **Event descriptions stay plain text.** They go to Google Calendar and are read back, and Todex adds its own block to them. A template is inserted as text ("- item", "[ ] item"), as v9 `tplText` does for text fields. "@" inserts the title with a link.
 
@@ -153,7 +153,7 @@ CREATE TABLE "doc_templates" (
 - Depends on: slice 3
 - Read first: `modules/docs/docs.service.ts` (`projectBody`), `modules/doc-databases/*.module.ts` as a pattern; the files of slice 3.
 - Acceptance:
-  - an own template can be created, renamed, edited with autosave, used and deleted; a built-in one can only be used and duplicated;
+  - an own template can be created, renamed, edited with autosave, used and deleted; a built-in one can be used, duplicated, replaced by an edited copy and hidden;
   - a template made from a doc shows "Made in <Space>" and holds no database blocks and no mentions;
   - templates of another workspace are not readable.
 - Tests: `doc-templates.db.test.ts`: `keeps templates inside a workspace`, `removes mentions and databases`.

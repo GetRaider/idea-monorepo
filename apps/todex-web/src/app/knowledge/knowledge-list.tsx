@@ -5,6 +5,7 @@ import Link from "next/link";
 import type { Space } from "@repo/api/todex";
 
 import { Button } from "@components/ui";
+import { useOpenCreateMenu } from "@components/create-menu";
 import { EmptyCard } from "@components/empty-state";
 import {
   ChevronIcon,
@@ -53,6 +54,7 @@ export function KnowledgeList({
 }
 
 function SpaceCards({ onAction }: Pick<KnowledgeListProps, "onAction">) {
+  const openCreateMenu = useOpenCreateMenu();
   const {
     state: { docs, folders, spaces },
   } = useDocs();
@@ -63,6 +65,18 @@ function SpaceCards({ onAction }: Pick<KnowledgeListProps, "onAction">) {
   }));
   const filled = groups.filter((group) => group.items.length > 0);
   const empty = groups.filter((group) => group.items.length === 0);
+
+  if (filled.length === 0) {
+    return (
+      <EmptyCard
+        icon={KnowledgeIcon}
+        title="No docs yet"
+        text="Notes, research and specs live here, next to the tasks and goals that use them."
+      >
+        <Button onClick={() => openCreateMenu({ kind: "doc" })}>New doc</Button>
+      </EmptyCard>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">

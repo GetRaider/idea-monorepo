@@ -77,7 +77,7 @@ export function TaskQuickAdd({
         "group/quick flex shrink-0 gap-2",
         layout === "card"
           ? "flex-col rounded-[11px] border border-[#26262b] bg-[linear-gradient(180deg,#151518,#111113)] px-2.5 pb-[9px] pt-2.5 focus-within:border-[#3a3a40] focus-within:shadow-[0_0_0_3px_rgba(255,255,255,0.05)]"
-          : "flex-wrap items-center border-b border-[#222226] px-2 py-2",
+          : "flex-wrap items-center min-h-[42px] border-b border-[#222226] px-4 py-1.5",
       )}
     >
       <div className="flex min-h-[22px] min-w-40 flex-1 items-center gap-2 text-[#6f6f76]">

@@ -15,6 +15,7 @@ import {
   collectMentions,
   emptyCommonDocBody,
   emptyGoalDocBody,
+  goalPeriodOf,
   projectProse,
   readGoalDocBody,
   storedGoalDocBody,
@@ -30,6 +31,7 @@ import type {
   GoalDocBody,
   DocDatabaseCellValue,
   ListDocsQuery,
+  PlanningProgress,
   ProseDoc,
   UpdateCommonDocBody,
   UpdateDocBody,
@@ -113,6 +115,8 @@ export class DocsService {
         body: docs.body,
         goalStatus: docs.goalStatus,
         goalDeadline: docs.goalDeadline,
+        goalYear: docs.goalYear,
+        goalQuarter: docs.goalQuarter,
         createdAt: docs.createdAt,
         updatedAt: docs.updatedAt,
       })
@@ -304,7 +308,8 @@ export class DocsService {
       return ids;
     });
     await this.workspaceService.bumpUpdatedAt(workspaceId);
-    for (const id of removedIds) await this.scheduleIndex(workspaceId, id, true);
+    for (const id of removedIds)
+      await this.scheduleIndex(workspaceId, id, true);
   }
 
   /**
@@ -395,8 +400,9 @@ export class DocsService {
       `Path: ${description.path}`,
       ...Object.entries(description.properties)
         .filter(([, value]) => value !== null && value !== "")
-        .map(([name, value]) =>
-          `${name}: ${Array.isArray(value) ? value.join(", ") : String(value)}`,
+        .map(
+          ([name, value]) =>
+            `${name}: ${Array.isArray(value) ? value.join(", ") : String(value)}`,
         ),
       row.plainText.content,
       row.plainText.why,
@@ -421,7 +427,7 @@ export class DocsService {
   }
 
   private async progressByGoal(goalIds: string[]) {
-    const progress = new Map<string, number>();
+    const progress = new Map<string, PlanningProgress>();
     if (goalIds.length === 0) return progress;
     const links = await this.db
       .select({ docId: docTasks.docId, status: tasks.status })
@@ -435,10 +441,7 @@ export class DocsService {
       statusesByGoal.set(link.docId, statuses);
     }
     for (const goalId of goalIds) {
-      progress.set(
-        goalId,
-        planningProgress(statusesByGoal.get(goalId) ?? []).progressPercent,
-      );
+      progress.set(goalId, planningProgress(statusesByGoal.get(goalId) ?? []));
     }
     return progress;
   }
@@ -512,6 +515,8 @@ export class DocsService {
       readGoalDocBody(existing.body, {
         status: existing.goalStatus,
         deadline: existing.goalDeadline,
+        year: existing.goalYear,
+        quarter: existing.goalQuarter,
       }),
       parsed.data,
     );
@@ -749,6 +754,8 @@ function applyProjectedFields(
     preconditions: body.preconditions,
     status: body.status,
     deadline: body.deadline,
+    year: body.year,
+    quarter: body.quarter,
   };
 }
 
@@ -775,16 +782,18 @@ function fieldText(fields: ProjectedField[], key: ProseFieldKey) {
 
 /**
  * A goal's body is stored in two places: its prose in `docs.body`, its state in the
- * `goal_status` / `goal_deadline` columns. This is the split, in one place.
+ * `goal_*` columns. This is the split, in one place.
  */
 function splitDocBody(body: DocBody) {
   if ("content" in body) {
-    return { body, goalStatus: null, goalDeadline: null };
+    return { body, goalStatus: null };
   }
   return {
     body: storedGoalDocBody(body),
     goalStatus: body.status,
     goalDeadline: body.deadline,
+    goalYear: body.year,
+    goalQuarter: body.year === null ? null : body.quarter,
   };
 }
 
@@ -807,6 +816,23 @@ function mergeGoalBody(
     preconditions: patch.preconditions ?? existing.preconditions,
     status: patch.status ?? existing.status,
     deadline: patch.deadline === undefined ? existing.deadline : patch.deadline,
+    ...goalPeriod(existing, patch),
+  };
+}
+
+/** A new due date plans the goal, unless the same change says when itself. */
+function goalPeriod(existing: GoalDocBody, patch: UpdateGoalDocBody) {
+  if (
+    patch.deadline &&
+    patch.deadline !== existing.deadline &&
+    patch.year === undefined &&
+    patch.quarter === undefined
+  ) {
+    return goalPeriodOf(patch.deadline);
+  }
+  return {
+    year: patch.year === undefined ? existing.year : patch.year,
+    quarter: patch.quarter === undefined ? existing.quarter : patch.quarter,
   };
 }
 

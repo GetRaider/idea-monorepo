@@ -24,6 +24,7 @@ import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
+import { GOAL_STATUS_LABEL } from "./goals/goal.ui";
 import { TaskComposer } from "./task-composer";
 import {
   INBOX_BOARD_NAME,
@@ -298,8 +299,8 @@ function GoalsSection({
                     <span className="min-w-0 flex-1 truncate">
                       {goal.title}
                     </span>
-                    <span className="w-16 shrink-0 text-muted-foreground">
-                      {GOAL_STATUS_LABEL[goal.goalStatus ?? GoalStatus.ACTIVE]}
+                    <span className="w-20 shrink-0 text-muted-foreground">
+                      {GOAL_STATUS_LABEL[goal.goalStatus ?? GoalStatus.TODO]}
                     </span>
                     <span className="w-12 shrink-0 text-right tabular-nums text-muted-foreground">
                       {goal.progressPercent ?? 0}%
@@ -380,12 +381,6 @@ function HubTaskSection({
 
 const RECENT_LIMIT = 5;
 const SLICE_LIMIT = 8;
-
-const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
-  [GoalStatus.ACTIVE]: "Active",
-  [GoalStatus.PAUSED]: "Paused",
-  [GoalStatus.DONE]: "Done",
-};
 
 function recentGoals(goals: DocSummary[], query: string) {
   const matched = query

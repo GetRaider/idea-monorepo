@@ -24,11 +24,12 @@ describe("mapDocSummary", () => {
           },
           { goalStatus: GoalStatus.DONE, goalDeadline: "2026-04-01" },
         ),
-        50,
+        { totalTasks: 4, completedTasks: 2, progressPercent: 50 },
       ),
     ).toMatchObject({
       goalStatus: GoalStatus.DONE,
       goalDeadline: "2026-04-01",
+      goalTasks: { total: 4, done: 2 },
       progressPercent: 50,
     });
   });
@@ -57,6 +58,8 @@ function row(
     body,
     goalStatus: goal.goalStatus ?? null,
     goalDeadline: goal.goalDeadline ?? null,
+    goalYear: null,
+    goalQuarter: null,
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     updatedAt: new Date("2026-01-02T00:00:00.000Z"),
   };

@@ -11,12 +11,17 @@ import { DocDatabasePropertyValuesSchema } from "./doc-database.ts";
 const TitleSchema = z.string().trim().min(1).max(TEXT_LIMITS.name);
 
 const GoalStatusSchema = z.enum([
+  GoalStatus.TODO,
   GoalStatus.ACTIVE,
   GoalStatus.PAUSED,
   GoalStatus.DONE,
 ]);
 
 const GoalDeadlineSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+
+const GoalYearSchema = z.number().int().min(2000).max(2100);
+
+const GoalQuarterSchema = z.number().int().min(1).max(4);
 
 const LinkedTaskIdsSchema = z
   .array(z.string().trim().min(1).max(128))
@@ -48,6 +53,10 @@ export const GoalDocBodySchema = z
     preconditions: AcceptanceCriteriaSchema,
     status: GoalStatusSchema,
     deadline: GoalDeadlineSchema.nullable(),
+    /** When the goal is planned for; null keeps it in Backlog. */
+    year: GoalYearSchema.nullable(),
+    /** Null without a year. */
+    quarter: GoalQuarterSchema.nullable(),
   })
   .strict();
 
@@ -64,6 +73,8 @@ export const UpdateGoalDocBodySchema = z
     preconditions: AcceptanceCriteriaSchema.optional(),
     status: GoalStatusSchema.optional(),
     deadline: GoalDeadlineSchema.nullable().optional(),
+    year: GoalYearSchema.nullable().optional(),
+    quarter: GoalQuarterSchema.nullable().optional(),
   })
   .strict();
 
@@ -91,6 +102,15 @@ export const DocSummarySchema = z.object({
   type: z.enum([DocType.COMMON, DocType.GOAL]),
   goalStatus: GoalStatusSchema.nullable(),
   goalDeadline: GoalDeadlineSchema.nullable(),
+  goalYear: GoalYearSchema.nullable(),
+  goalQuarter: GoalQuarterSchema.nullable(),
+  /** Linked tasks of a goal. */
+  goalTasks: z
+    .object({
+      total: z.number().int().nonnegative(),
+      done: z.number().int().nonnegative(),
+    })
+    .nullable(),
   progressPercent: z.number().int().min(0).max(100).nullable(),
   /** True when the doc hosts at least one database. */
   hostsDatabase: z.boolean(),
@@ -168,24 +188,41 @@ export function emptyGoalDocBody(): GoalDocBody {
     why: EMPTY_PROSE_DOC,
     successCriteria: [],
     preconditions: [],
-    status: GoalStatus.ACTIVE,
+    status: GoalStatus.TODO,
     deadline: null,
+    year: null,
+    quarter: null,
   };
 }
 
-/** What `docs.body` holds for a goal: its prose. `status` and `deadline` are columns. */
+/** The year and quarter a due date (YYYY-MM-DD) falls in. */
+export function goalPeriodOf(deadline: string): GoalPeriod {
+  return {
+    year: Number(deadline.slice(0, 4)),
+    quarter: Math.ceil(Number(deadline.slice(5, 7)) / 3),
+  };
+}
+
+/** What `docs.body` holds for a goal: its prose. Its state is stored in columns. */
 export const StoredGoalDocBodySchema = GoalDocBodySchema.omit({
   status: true,
   deadline: true,
+  year: true,
+  quarter: true,
 });
 
 /**
  * Builds the wire body of a goal from the two halves it is stored as: the prose in `docs.body`
- * and the state in `docs.goal_status` / `docs.goal_deadline`.
+ * and the state in the `docs.goal_*` columns.
  */
 export function readGoalDocBody(
   value: unknown,
-  state: { status?: GoalStatus | null; deadline?: string | null } = {},
+  state: Partial<
+    Record<"year" | "quarter", number | null> & {
+      status: GoalStatus | null;
+      deadline: string | null;
+    }
+  > = {},
 ): GoalDocBody {
   const record =
     value && typeof value === "object"
@@ -193,12 +230,16 @@ export function readGoalDocBody(
       : {};
   const status = GoalStatusSchema.safeParse(state.status);
   const deadline = GoalDeadlineSchema.safeParse(state.deadline);
+  const year = GoalYearSchema.safeParse(state.year);
+  const quarter = GoalQuarterSchema.safeParse(state.quarter);
   const parsed = GoalDocBodySchema.safeParse({
     why: record.why ?? EMPTY_PROSE_DOC,
     successCriteria: record.successCriteria ?? [],
     preconditions: record.preconditions ?? [],
-    status: status.success ? status.data : GoalStatus.ACTIVE,
+    status: status.success ? status.data : GoalStatus.TODO,
     deadline: deadline.success ? deadline.data : null,
+    year: year.success ? year.data : null,
+    quarter: year.success && quarter.success ? quarter.data : null,
   });
   return parsed.success ? parsed.data : emptyGoalDocBody();
 }
@@ -226,6 +267,11 @@ export type Doc = z.infer<typeof DocSchema>;
 export type ListDocsQuery = z.infer<typeof ListDocsQuerySchema>;
 export type CreateDocBody = z.infer<typeof CreateDocBodySchema>;
 export type UpdateDocBody = z.infer<typeof UpdateDocBodySchema>;
+
+export interface GoalPeriod {
+  year: number;
+  quarter: number;
+}
 
 export interface DocPlainText {
   content?: string;

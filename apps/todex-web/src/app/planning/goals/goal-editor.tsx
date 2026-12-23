@@ -9,7 +9,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { DocType, GoalStatus } from "@repo/api/todex";
+import { DocType, goalPeriodOf, GoalStatus } from "@repo/api/todex";
 import type {
   AcceptanceCriterion,
   GoalDoc,
@@ -40,6 +40,7 @@ import { docsSectionClassName } from "../../knowledge/doc-collection";
 import { DocsBreadcrumb } from "../../knowledge/docs-header";
 import { TaskDescriptionEditor } from "../task-description-editor";
 import { goalProgress, goalProgressLabel } from "./goal-progress";
+import { GOAL_STATUS_LABEL } from "./goal.ui";
 
 export function GoalEditor({ goalId }: { goalId: string }) {
   const router = useRouter();
@@ -284,7 +285,7 @@ function GoalFields({
             onChange={(event) =>
               onChange((current) =>
                 current
-                  ? { ...current, deadline: event.target.value || null }
+                  ? { ...current, ...dueDateChange(event.target.value) }
                   : current,
               )
             }
@@ -591,6 +592,12 @@ function withParagraph(document: ProseDoc): ProseDoc {
   return { type: "doc", content: [{ type: "paragraph" }] };
 }
 
+function dueDateChange(deadline: string) {
+  return deadline
+    ? { deadline, ...goalPeriodOf(deadline) }
+    : { deadline: null };
+}
+
 function sameGoalDraft(left: GoalDraft, right: GoalDraft) {
   return JSON.stringify(left) === JSON.stringify(right);
 }
@@ -613,6 +620,8 @@ function draftFromGoal(goal: GoalDoc): GoalDraft {
     preconditions: goal.body.preconditions,
     status: goal.body.status,
     deadline: goal.body.deadline,
+    year: goal.body.year,
+    quarter: goal.body.quarter,
     linkedTaskIds: goal.linkedTaskIds,
   };
 }
@@ -626,26 +635,18 @@ function patchFromDraft(draft: GoalDraft) {
       preconditions: draft.preconditions,
       status: draft.status,
       deadline: draft.deadline,
+      year: draft.year,
+      quarter: draft.quarter,
     },
     linkedTaskIds: draft.linkedTaskIds,
   };
 }
 
-const GOAL_STATUS_OPTIONS = [
-  GoalStatus.ACTIVE,
-  GoalStatus.PAUSED,
-  GoalStatus.DONE,
-] as const;
+const GOAL_STATUS_OPTIONS = Object.values(GoalStatus);
 
 function isGoalStatus(value: string): value is GoalStatus {
   return GOAL_STATUS_OPTIONS.some((status) => status === value);
 }
-
-const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
-  [GoalStatus.ACTIVE]: "Active",
-  [GoalStatus.PAUSED]: "Paused",
-  [GoalStatus.DONE]: "Done",
-};
 
 interface GoalDraft {
   title: string;
@@ -654,5 +655,7 @@ interface GoalDraft {
   preconditions: AcceptanceCriterion[];
   status: GoalStatus;
   deadline: string | null;
+  year: number | null;
+  quarter: number | null;
   linkedTaskIds: string[];
 }

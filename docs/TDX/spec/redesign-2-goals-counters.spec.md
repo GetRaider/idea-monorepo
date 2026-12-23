@@ -121,7 +121,7 @@ bestStreak: number; // never below the current streak
   - goals that had a deadline before the migration are in its quarter.
 - Tests: `goal-periods.test.ts`: `groups goals by year and quarter`, `averages progress of a year`; API `goal-period.db.test.ts`: `fills year and quarter from a deadline`, `clears the quarter with the year`, `counts linked tasks`.
 - Verify: `pnpm --filter todex-web test && pnpm --filter todex-api test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 2: Goal page
 

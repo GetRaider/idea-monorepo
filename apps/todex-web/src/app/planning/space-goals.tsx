@@ -29,7 +29,7 @@ export function SpaceGoals({ space }: { space: Space }) {
         }
       />
       {goals ? (
-        <GoalRows goals={goals} emptyLabel="No goals yet." />
+        <GoalRows goals={goals} />
       ) : isError ? (
         <p className="text-sm text-muted-foreground">Goals are unavailable.</p>
       ) : (

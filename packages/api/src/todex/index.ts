@@ -69,6 +69,7 @@ export {
   UpdateGoalDocBodySchema,
   emptyCommonDocBody,
   emptyGoalDocBody,
+  goalPeriodOf,
   readGoalDocBody,
   storedGoalDocBody,
   StoredGoalDocBodySchema,

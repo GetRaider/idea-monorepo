@@ -109,6 +109,7 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 export const docTypeEnum = pgEnum("doc_type", [DocType.COMMON, DocType.GOAL]);
 
 export const goalStatusEnum = pgEnum("goal_status", [
+  GoalStatus.TODO,
   GoalStatus.ACTIVE,
   GoalStatus.PAUSED,
   GoalStatus.DONE,
@@ -762,6 +763,9 @@ export const docs = pgTable(
     goalStatus: goalStatusEnum("goal_status"),
     /** Goals only, and a day rather than an instant. */
     goalDeadline: date("goal_deadline", { mode: "string" }),
+    /** Goals only: when it is planned for. No year means Backlog. */
+    goalYear: integer("goal_year"),
+    goalQuarter: integer("goal_quarter"),
     plainText: jsonb("plain_text").$type<DocPlainText>().notNull(),
     researchName: text("research_name"),
     researchUrl: text("research_url"),
@@ -785,6 +789,14 @@ export const docs = pgTable(
     check(
       "docs_goal_deadline_requires_goal",
       sql`${table.goalDeadline} is null OR ${table.type} = 'goal'`,
+    ),
+    check(
+      "docs_goal_period_requires_goal",
+      sql`(${table.goalYear} is null AND ${table.goalQuarter} is null) OR ${table.type} = 'goal'`,
+    ),
+    check(
+      "docs_goal_quarter_requires_year",
+      sql`${table.goalQuarter} is null OR (${table.goalYear} is not null AND ${table.goalQuarter} between 1 and 4)`,
     ),
     check(
       "docs_database_doc_has_no_folder",

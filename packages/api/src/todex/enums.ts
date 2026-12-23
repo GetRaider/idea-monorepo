@@ -18,6 +18,7 @@ export const DocType = {
 } as const;
 
 export const GoalStatus = {
+  TODO: "todo",
   ACTIVE: "active",
   PAUSED: "paused",
   DONE: "done",
@@ -75,7 +76,8 @@ export type GoalStatus = (typeof GoalStatus)[keyof typeof GoalStatus];
 export type DocMentionTarget =
   (typeof DocMentionTarget)[keyof typeof DocMentionTarget];
 export type RelationKind = (typeof RelationKind)[keyof typeof RelationKind];
-export type RelationOrigin = (typeof RelationOrigin)[keyof typeof RelationOrigin];
+export type RelationOrigin =
+  (typeof RelationOrigin)[keyof typeof RelationOrigin];
 export type RelationEntityType =
   (typeof RelationEntityType)[keyof typeof RelationEntityType];
 export type WorkspaceMemberRole =

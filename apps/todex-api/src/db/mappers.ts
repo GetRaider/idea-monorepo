@@ -13,6 +13,7 @@ import {
   type ExecutionQueueTask,
   type ExecutionSession,
   type DocFolder,
+  type PlanningProgress,
   type SpaceFolder,
   type Task,
   type Space,
@@ -132,7 +133,7 @@ export function mapSpaceProgressStage(
 
 export function mapDocSummary(
   row: DocSummaryRow,
-  progressPercent: number | null = null,
+  progress: PlanningProgress | null = null,
   hostsDatabase = false,
 ): DocSummary {
   const summary = {
@@ -158,6 +159,9 @@ export function mapDocSummary(
       ...summary,
       goalStatus: null,
       goalDeadline: null,
+      goalYear: null,
+      goalQuarter: null,
+      goalTasks: null,
       progressPercent: null,
     };
   }
@@ -166,7 +170,13 @@ export function mapDocSummary(
     // Columns, so a list can filter by status or sort by deadline in SQL.
     goalStatus: row.goalStatus,
     goalDeadline: row.goalDeadline,
-    progressPercent: progressPercent ?? 0,
+    goalYear: row.goalYear,
+    goalQuarter: row.goalQuarter,
+    goalTasks: {
+      total: progress?.totalTasks ?? 0,
+      done: progress?.completedTasks ?? 0,
+    },
+    progressPercent: progress?.progressPercent ?? 0,
   };
 }
 
@@ -185,6 +195,8 @@ export function mapDoc(row: DocRow, linkedTaskIds: string[]): Doc {
     body: readGoalDocBody(row.body, {
       status: row.goalStatus,
       deadline: row.goalDeadline,
+      year: row.goalYear,
+      quarter: row.goalQuarter,
     }),
     linkedTaskIds: [...linkedTaskIds].sort(),
   };
@@ -342,6 +354,8 @@ interface DocSummaryRow {
   body: unknown;
   goalStatus: DocRow["goalStatus"];
   goalDeadline: DocRow["goalDeadline"];
+  goalYear: DocRow["goalYear"];
+  goalQuarter: DocRow["goalQuarter"];
   createdAt: Date;
   updatedAt: Date;
 }

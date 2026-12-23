@@ -8,11 +8,12 @@ import {
 } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger, cn } from "@repo/ui";
 
-import { CloseIcon } from "@components/icons";
+import { ChevronIcon, CloseIcon } from "@components/icons";
 
 /** Outer card with a header line and the content on a lighter inner card. */
 export function TaskCard({
   title,
+  label = title,
   header,
   className,
   contentClassName,
@@ -20,7 +21,7 @@ export function TaskCard({
 }: TaskCardProps) {
   return (
     <section
-      aria-label={title}
+      aria-label={label}
       className={cn(
         "rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-1.5 pb-1.5",
         className,
@@ -41,6 +42,55 @@ export function TaskCard({
         {children}
       </div>
     </section>
+  );
+}
+
+/** A card whose header folds its content away. */
+export function CollapsibleCard({
+  title,
+  count,
+  badge,
+  aside,
+  open,
+  onToggle,
+  children,
+}: CollapsibleCardProps) {
+  return (
+    <TaskCard
+      label={title}
+      className={cn(!open && "pb-0")}
+      contentClassName={cn(!open && "hidden")}
+      header={
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            className="flex min-w-0 items-center gap-2 rounded"
+            onClick={onToggle}
+          >
+            <ChevronIcon
+              size={12}
+              className={cn(
+                "mx-0.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none",
+                open && "rotate-90",
+              )}
+            />
+            <h2 className="truncate text-[15px] font-semibold leading-tight">
+              {title}
+            </h2>
+            <span className="text-[13px] tabular-nums text-[#6f6f76]">
+              {count}
+            </span>
+          </button>
+          {badge}
+          <span className="ml-auto shrink-0 pl-3 text-[12.5px] tabular-nums text-muted-foreground">
+            {aside}
+          </span>
+        </>
+      }
+    >
+      {children}
+    </TaskCard>
   );
 }
 
@@ -237,8 +287,20 @@ export function TaskMeter({ label, value, percent, color }: TaskMeterProps) {
   );
 }
 
+interface CollapsibleCardProps {
+  title: string;
+  count: number;
+  badge?: ReactNode;
+  aside?: ReactNode;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}
+
 interface TaskCardProps {
   title?: string;
+  /** Names the card when its title is part of `header`. */
+  label?: string;
   header?: ReactNode;
   className?: string;
   contentClassName?: string;

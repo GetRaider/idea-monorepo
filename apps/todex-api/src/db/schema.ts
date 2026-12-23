@@ -20,6 +20,7 @@ import {
   type SpaceColor,
   type ExecutionInterval,
   ALLOCATION_TIERS,
+  SPACE_ICONS,
   AUTOSCALE_MODES,
   type SeriesTemplate,
   type ProseDoc,
@@ -159,6 +160,8 @@ export const seriesExceptionKindEnum = pgEnum("series_exception_kind", [
   "deleted",
 ]);
 
+export const spaceIconEnum = pgEnum("space_icon", SPACE_ICONS);
+
 export const allocationTierEnum = pgEnum("allocation_tier", ALLOCATION_TIERS);
 
 export const workspaces = pgTable(
@@ -261,6 +264,7 @@ export const spaces = pgTable(
       .$type<SpaceColor>()
       .notNull()
       .default(DEFAULT_SPACE_COLOR),
+    icon: spaceIconEnum("icon"),
     position: doublePrecision("position").notNull().default(0),
     /** Stable key prefix from the board name, assigned when the board is created. */
     taskKeyPrefix: text("task_key_prefix"),

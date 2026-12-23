@@ -37,7 +37,7 @@ export function CounterSettings({ counter }: { counter: CounterDetail }) {
             ? "No Space"
             : spaces.map((space) => (
                 <span key={space.id} className="flex items-center gap-1.5">
-                  <SpaceTile color={space.color} size={16} />
+                  <SpaceTile space={space} size={16} />
                   <span className="truncate">{space.name}</span>
                 </span>
               ))}

@@ -1,33 +1,40 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import {
   ContextMenu,
   ContextMenuContent,
   ContextMenuItem,
+  ContextMenuRadioGroup,
+  ContextMenuRadioItem,
   ContextMenuSeparator,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from "@repo/ui";
 import type { Space, SpaceFolder } from "@repo/api/todex";
 
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { useSpaceDialogs } from "@/app/planning/space-dialogs";
+import { SpaceGlyph } from "@/app/planning/space-tile";
 import {
   scheduleTasksQueryOptions,
   spaceTasksQueryOptions,
   useTasks,
 } from "@/app/planning/tasks-provider";
 import { localDayScheduleQuery } from "@/app/planning/task-helpers";
+import { useAfterMenuClose } from "@lib/use-after-menu-close";
 import { useExecution } from "@/app/execution/execution-provider";
 import { isFinishedTask } from "@/app/execution/execution-time";
 
-import { FolderIcon, InboxIcon, PlusIcon } from "../icons";
-import { SpaceSwatch } from "../space-swatch";
+import { FolderIcon, InboxIcon, PlusIcon, SparkleIcon } from "../icons";
 import { SpacesSidebarList } from "../spaces-sidebar";
 import { AccountMenu } from "./account-menu";
 import {
@@ -127,8 +134,9 @@ function SpacesSection({
 }) {
   const {
     state: { folders, boards },
-    actions: { openCreateDialog },
   } = useTasks();
+  const { openCreateSpace, openCreateFolder } = useSpaceDialogs();
+  const { afterClose, onCloseAutoFocus } = useAfterMenuClose();
   const activeSpaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
   const inbox = boards.find((board) => board.isInbox);
 
@@ -141,19 +149,31 @@ function SpacesSection({
         <span className="flex-1 group-data-[collapsed]/sidebar:hidden">
           Spaces
         </span>
-        <Tooltip>
-          <TooltipTrigger asChild>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
             <button
               type="button"
-              onClick={openCreateDialog}
-              aria-label="Create space or folder"
+              title="New Space or folder"
+              aria-label="New Space or folder"
               className="flex size-6 items-center justify-center rounded-md hover:bg-white/[0.05] hover:text-white group-data-[collapsed]/sidebar:h-7 group-data-[collapsed]/sidebar:w-8"
             >
               <PlusIcon size={14} />
             </button>
-          </TooltipTrigger>
-          <TooltipContent side="right">Create space or folder</TooltipContent>
-        </Tooltip>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="start"
+            onCloseAutoFocus={onCloseAutoFocus}
+          >
+            <DropdownMenuItem onSelect={afterClose(() => openCreateSpace())}>
+              <SparkleIcon size={14} />
+              New Space
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={afterClose(openCreateFolder)}>
+              <FolderIcon size={14} />
+              New folder
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       {inbox ? (
         <SpaceRowWithMenu space={inbox}>
@@ -182,7 +202,14 @@ function SpacesSection({
           content: (
             <SidebarLink
               href={tasksUrlHelper.routing.buildBoardUrl(space.id)}
-              icon={<SpaceSwatch color={space.color} />}
+              icon={
+                <span
+                  className="text-[color:var(--space-color)]"
+                  style={{ "--space-color": space.color } as CSSProperties}
+                >
+                  <SpaceGlyph space={space} size={16} />
+                </span>
+              }
               label={space.name}
               active={activeSpaceId === space.id}
               nested={nested}
@@ -236,11 +263,16 @@ function SpaceRowWithMenu({
 
 function SpaceMenu({ space }: { space: Space }) {
   const actions = useSpaceDialogs();
+  const { afterClose, onCloseAutoFocus } = useAfterMenuClose();
+  const {
+    state: { folders },
+    actions: { updateBoard },
+  } = useTasks();
   const {
     actions: { openInNewTab },
   } = useShell();
   return (
-    <ContextMenuContent>
+    <ContextMenuContent onCloseAutoFocus={onCloseAutoFocus}>
       <ContextMenuItem
         onSelect={() =>
           openInNewTab(
@@ -255,21 +287,42 @@ function SpaceMenu({ space }: { space: Space }) {
       >
         Open in a new tab
       </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem onSelect={() => actions.openRenameBoard(space)}>
-        Rename
-      </ContextMenuItem>
       {space.isInbox ? null : (
         <>
-          <ContextMenuItem onSelect={() => actions.openMoveBoard(space)}>
-            Move to folder
+          <ContextMenuSeparator />
+          <ContextMenuItem
+            onSelect={afterClose(() => actions.openEditSpace(space))}
+          >
+            Edit Space…
           </ContextMenuItem>
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>Move to folder</ContextMenuSubTrigger>
+            <ContextMenuSubContent>
+              <ContextMenuRadioGroup
+                value={space.folderId ?? NO_FOLDER}
+                onValueChange={(value) =>
+                  void updateBoard(space.id, {
+                    folderId: value === NO_FOLDER ? null : value,
+                  }).catch(() => undefined)
+                }
+              >
+                {folders.map((folder) => (
+                  <ContextMenuRadioItem key={folder.id} value={folder.id}>
+                    {folder.name}
+                  </ContextMenuRadioItem>
+                ))}
+                <ContextMenuRadioItem value={NO_FOLDER}>
+                  No folder
+                </ContextMenuRadioItem>
+              </ContextMenuRadioGroup>
+            </ContextMenuSubContent>
+          </ContextMenuSub>
           <ContextMenuSeparator />
           <ContextMenuItem
             className="text-destructive"
-            onSelect={() => actions.openDeleteBoard(space)}
+            onSelect={afterClose(() => actions.openDeleteSpace(space))}
           >
-            Delete
+            Delete Space…
           </ContextMenuItem>
         </>
       )}
@@ -279,18 +332,28 @@ function SpaceMenu({ space }: { space: Space }) {
 
 function FolderMenu({ folder }: { folder: SpaceFolder }) {
   const actions = useSpaceDialogs();
+  const { afterClose, onCloseAutoFocus } = useAfterMenuClose();
   return (
-    <ContextMenuContent>
-      <ContextMenuItem onSelect={() => actions.openRenameSpaceFolder(folder)}>
-        Rename
+    <ContextMenuContent onCloseAutoFocus={onCloseAutoFocus}>
+      <ContextMenuItem
+        onSelect={afterClose(() => actions.openEditFolder(folder))}
+      >
+        Edit folder…
+      </ContextMenuItem>
+      <ContextMenuItem
+        onSelect={afterClose(() => actions.openCreateSpace(folder.id))}
+      >
+        New Space in folder
       </ContextMenuItem>
       <ContextMenuSeparator />
       <ContextMenuItem
         className="text-destructive"
-        onSelect={() => actions.openDeleteSpaceFolder(folder)}
+        onSelect={afterClose(() => actions.openDeleteFolder(folder))}
       >
-        Delete
+        Delete folder…
       </ContextMenuItem>
     </ContextMenuContent>
   );
 }
+
+const NO_FOLDER = "none";

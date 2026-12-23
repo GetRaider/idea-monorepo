@@ -30,15 +30,12 @@ import { todexClient } from "@lib/todex-client";
 import { spaceCrumb, usePageCrumbs, type Crumb } from "@/components/shell";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
+import { SpaceTile } from "../planning/space-tile";
 import { MetaDot } from "../planning/goals/goal.ui";
 import { GrowingTextarea } from "../planning/growing-textarea";
 import { docsSectionClassName } from "./doc-collection";
 import { DocSide } from "./doc-side";
-import {
-  KnowledgeSpaceTile,
-  ResearchLink,
-  formatUpdated,
-} from "./knowledge.ui";
+import { ResearchLink, formatUpdated } from "./knowledge.ui";
 import { folderPath } from "./knowledge-tree";
 import { useDocs } from "./docs-provider";
 import {
@@ -325,7 +322,7 @@ function DocMeta({ doc, space, folderNames }: DocMetaProps) {
     <div className="mb-6 mt-2 flex shrink-0 flex-wrap items-center gap-2 border-b border-white/[0.06] pb-5 text-[13px] text-muted-foreground">
       {space ? (
         <>
-          <KnowledgeSpaceTile space={space} size={18} />
+          <SpaceTile space={space} size={18} />
           <span>{space.name}</span>
           <MetaDot />
         </>

@@ -9,9 +9,10 @@ import { OpenMenu } from "@/components/shell";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
 
+import { SpaceTile } from "../planning/space-tile";
 import { StatusGlyph } from "../planning/task-board.ui";
 import { DocResearchValue } from "./doc-research";
-import { KnowledgeSpaceTile, formatUpdated } from "./knowledge.ui";
+import { formatUpdated } from "./knowledge.ui";
 import { MoveDialog } from "./knowledge-tree-dialogs";
 
 /** The tasks a doc is used in and where the doc is kept. */
@@ -95,7 +96,7 @@ function DocDetails({ doc, space, folderNames }: DocSideProps) {
             ? place(
                 `Space: ${space.name}`,
                 <>
-                  <KnowledgeSpaceTile space={space} size={16} />
+                  <SpaceTile space={space} size={16} />
                   <span className="truncate">{space.name}</span>
                 </>,
               )

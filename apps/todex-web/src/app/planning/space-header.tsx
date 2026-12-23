@@ -43,7 +43,7 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
   return (
     <header className="mb-6 flex shrink-0 flex-col gap-4">
       <div className="-my-[5px] flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <SpaceTile color={space.color} size={30} />
+        <SpaceTile space={space} size={30} />
         <h1 className={pageTitleClassName}>{space.name}</h1>
         <div className="ml-2.5 flex flex-wrap items-center gap-1.5">
           {folder ? (

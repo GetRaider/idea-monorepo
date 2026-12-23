@@ -308,6 +308,8 @@ export function Dialog({
     document.body.style.overflow = "hidden";
 
     const focusFirst = () => {
+      // An autoFocus field already has the focus.
+      if (dialogEl.contains(document.activeElement)) return;
       const focusables = Array.from(
         dialogEl.querySelectorAll<HTMLElement>(focusSelectors),
       ).filter(

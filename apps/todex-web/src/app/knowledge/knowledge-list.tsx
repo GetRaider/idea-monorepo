@@ -12,6 +12,7 @@ import {
 } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
+import { SpaceTile } from "../planning/space-tile";
 import { MetaDot } from "../planning/goals/goal.ui";
 import {
   TaskCard,
@@ -21,7 +22,6 @@ import {
 import { useDocs } from "./docs-provider";
 import {
   KnowledgeItemMenu,
-  KnowledgeSpaceTile,
   ResearchLink,
   UNTITLED_DOC,
   formatUpdated,
@@ -69,7 +69,7 @@ function SpaceCards({ onAction }: Pick<KnowledgeListProps, "onAction">) {
           label={space.name}
           header={
             <CardTitle
-              icon={<KnowledgeSpaceTile space={space} size={20} />}
+              icon={<SpaceTile space={space} size={20} />}
               title={space.name}
               count={items.length}
               aside={
@@ -99,7 +99,7 @@ function SpaceCards({ onAction }: Pick<KnowledgeListProps, "onAction">) {
                   href={href}
                   className="flex min-h-[58px] items-center gap-3 px-4 py-2 hover:bg-white/[0.02]"
                 >
-                  <KnowledgeSpaceTile space={space} size={20} />
+                  <SpaceTile space={space} size={20} />
                   <span className="flex min-w-0 flex-col gap-1">
                     <span className="truncate text-[13.5px] font-medium leading-tight">
                       {space.name}

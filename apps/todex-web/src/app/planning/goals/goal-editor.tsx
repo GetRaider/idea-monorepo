@@ -20,7 +20,7 @@ import {
   SpinnerRing,
 } from "@repo/ui";
 
-import { EllipsisIcon, InboxIcon, PlusIcon } from "@components/icons";
+import { EllipsisIcon, PlusIcon } from "@components/icons";
 import { usePageCrumbs } from "@/components/shell";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
@@ -304,7 +304,7 @@ function GoalSpaceMenu({ space, spaces, onSelect }: GoalSpaceMenuProps) {
           aria-label={`Space: ${space.name}. Move to another Space`}
           className="flex min-w-0 items-center gap-2 rounded-md hover:text-foreground"
         >
-          <GoalSpaceTile space={space} size={18} />
+          <SpaceTile space={space} size={18} />
           <span className="truncate">{space.name}</span>
         </button>
       </DropdownMenuTrigger>
@@ -315,20 +315,12 @@ function GoalSpaceMenu({ space, spaces, onSelect }: GoalSpaceMenuProps) {
             disabled={item.id === space.id}
             onSelect={() => onSelect(item.id)}
           >
-            <GoalSpaceTile space={item} size={16} />
+            <SpaceTile space={item} size={16} />
             {item.name}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
-  );
-}
-
-function GoalSpaceTile({ space, size }: { space: Space; size: number }) {
-  return (
-    <SpaceTile color={space.color} size={size}>
-      {space.isInbox ? <InboxIcon size={Math.round(size * 0.6)} /> : null}
-    </SpaceTile>
   );
 }
 

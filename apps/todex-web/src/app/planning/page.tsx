@@ -35,6 +35,7 @@ import {
   tasksByCompletedDescending,
   tasksByCreatedAtDescending,
 } from "./task-helpers";
+import { useSpaceDialogs } from "./space-dialogs";
 import { useTasks } from "./tasks-provider";
 
 export default function TasksRootPage() {
@@ -42,9 +43,10 @@ export default function TasksRootPage() {
   const queryClient = useQueryClient();
   const {
     state: { boards, tasks, search },
-    actions: { createTask, openCreateDialog },
+    actions: { createTask },
     meta: { isLoading, isTasksLoading, isTasksStale, createInputRef },
   } = useTasks();
+  const { openCreateSpace } = useSpaceDialogs();
   const [access, setAccess] = useState<QuickAccess | null>(null);
   const [isComposerOpen, setIsComposerOpen] = useState(false);
   const query = search.trim().toLowerCase();
@@ -100,7 +102,7 @@ export default function TasksRootPage() {
 
   function openComposer() {
     if (boards.length === 0) {
-      openCreateDialog();
+      openCreateSpace();
       return;
     }
     setIsComposerOpen(true);

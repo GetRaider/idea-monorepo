@@ -15,7 +15,7 @@ import {
   cn,
 } from "@repo/ui";
 
-import { InboxIcon, LayersIcon } from "@components/icons";
+import { LayersIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 import { SpaceSwatch } from "@components/space-swatch";
 import { staleContentClassName } from "@lib/stale-content";
@@ -66,9 +66,7 @@ export function InboxList({ space }: InboxListProps) {
         )}
       >
         <header className="mb-6 flex shrink-0 items-center gap-3">
-          <SpaceTile color={space.color} size={30}>
-            <InboxIcon size={18} />
-          </SpaceTile>
+          <SpaceTile space={space} size={30} />
           <h1 className={cn(pageTitleClassName, "shrink-0")}>{space.name}</h1>
           <p className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
             Tasks without a Space. Do them here or move each one to its Space.
@@ -222,7 +220,7 @@ function MoveToSpace({ taskKey, targetSpaces, onMove }: MoveToSpaceProps) {
               )}
               onClick={() => onMove(target)}
             >
-              <SpaceTile color={target.color} size={24} />
+              <SpaceTile space={target} size={24} />
             </button>
           </TooltipTrigger>
           <TooltipContent>{target.name}</TooltipContent>

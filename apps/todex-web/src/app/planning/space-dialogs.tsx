@@ -1,33 +1,21 @@
 "use client";
 
-import {
-  createContext,
-  use,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { createContext, use, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import type { Space, SpaceFolder } from "@repo/api/todex";
 import {
-  Button,
+  ConfirmDangerBtn,
   ConfirmDialog,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  useDialogClose,
 } from "@repo/ui";
-import type { Space, SpaceFolder } from "@repo/api/todex";
-import { DEFAULT_SPACE_COLOR } from "@repo/api/todex";
 
-import { SpaceColorPicker } from "@components/space-color-picker";
 import { todexClient } from "@lib/todex-client";
 
+import { FolderFormDialog } from "./folder-form-dialog";
+import { SpaceFormDialog, spaceInputClassName } from "./space-form-dialog";
 import { useTasks } from "./tasks-provider";
 
 const SpaceDialogsContext = createContext<SpaceDialogsContextValue | null>(
@@ -40,13 +28,14 @@ export function SpaceDialogsProvider({ children }: { children: ReactNode }) {
   return (
     <SpaceDialogsContext.Provider
       value={{
-        openRenameBoard: (board) => setDialog({ kind: "renameBoard", board }),
-        openMoveBoard: (board) => setDialog({ kind: "moveBoard", board }),
-        openDeleteBoard: (board) => setDialog({ kind: "deleteBoard", board }),
-        openRenameSpaceFolder: (folder) =>
-          setDialog({ kind: "renameSpaceFolder", folder }),
-        openDeleteSpaceFolder: (folder) =>
-          setDialog({ kind: "deleteSpaceFolder", folder }),
+        openCreateSpace: (folderId = null) =>
+          setDialog({ kind: "createSpace", folderId }),
+        openEditSpace: (space) => setDialog({ kind: "editSpace", space }),
+        openDeleteSpace: (space) => setDialog({ kind: "deleteSpace", space }),
+        openCreateFolder: () => setDialog({ kind: "createFolder" }),
+        openEditFolder: (folder) => setDialog({ kind: "editFolder", folder }),
+        openDeleteFolder: (folder) =>
+          setDialog({ kind: "deleteFolder", folder }),
       }}
     >
       {children}
@@ -65,396 +54,143 @@ export function useSpaceDialogs() {
 
 function SpaceDialogsHost({ dialog, onClose }: SpaceDialogsHostProps) {
   const {
-    state: { folders, isCreateDialogOpen },
-    actions: {
-      closeCreateDialog,
-      updateFolder,
-      updateBoard,
-      removeFolder,
-      removeBoard,
-    },
+    actions: { removeFolder },
   } = useTasks();
 
-  if (isCreateDialogOpen) {
-    return <CreateSpaceDialog onClose={closeCreateDialog} folders={folders} />;
+  switch (dialog?.kind) {
+    case "createSpace":
+      return <SpaceFormDialog folderId={dialog.folderId} onClose={onClose} />;
+    case "editSpace":
+      return <SpaceFormDialog space={dialog.space} onClose={onClose} />;
+    case "deleteSpace":
+      return <DeleteSpaceDialog space={dialog.space} onClose={onClose} />;
+    case "createFolder":
+      return <FolderFormDialog onClose={onClose} />;
+    case "editFolder":
+      return <FolderFormDialog folder={dialog.folder} onClose={onClose} />;
+    case "deleteFolder":
+      return (
+        <ConfirmDialog
+          title={`Delete folder ${dialog.folder.name}?`}
+          description="The Spaces inside move out of the folder. Nothing else is deleted."
+          confirmLabel="Delete folder"
+          onClose={onClose}
+          onConfirm={() => removeFolder(dialog.folder.id)}
+        />
+      );
+    default:
+      return null;
   }
-
-  if (dialog?.kind === "renameBoard") {
-    return (
-      <RenameSpaceDialog
-        board={dialog.board}
-        onClose={onClose}
-        onSubmit={(body) => updateBoard(dialog.board.id, body)}
-      />
-    );
-  }
-
-  if (dialog?.kind === "moveBoard") {
-    return (
-      <MoveBoardDialog
-        board={dialog.board}
-        folders={folders}
-        onClose={onClose}
-        onSubmit={(folderId) => updateBoard(dialog.board.id, { folderId })}
-      />
-    );
-  }
-
-  if (dialog?.kind === "deleteBoard") {
-    return (
-      <DeleteSpaceDialog
-        board={dialog.board}
-        onClose={onClose}
-        onConfirm={() => removeBoard(dialog.board.id)}
-      />
-    );
-  }
-
-  if (dialog?.kind === "renameSpaceFolder") {
-    return (
-      <NameDialog
-        title="Rename folder"
-        initialName={dialog.folder.name}
-        onClose={onClose}
-        onSubmit={(name) => updateFolder(dialog.folder.id, { name })}
-      />
-    );
-  }
-
-  if (dialog?.kind === "deleteSpaceFolder") {
-    return (
-      <ConfirmDialog
-        title="Delete folder"
-        description={`Delete folder "${dialog.folder.name}"? Spaces inside it stay and have no folder.`}
-        confirmLabel="Delete"
-        onClose={onClose}
-        onConfirm={() => removeFolder(dialog.folder.id)}
-      />
-    );
-  }
-
-  return null;
 }
 
-function DeleteSpaceDialog({
-  board,
-  onClose,
-  onConfirm,
-}: {
-  board: Space;
-  onClose: () => void;
-  onConfirm: () => Promise<void>;
-}) {
-  const previewQuery = useQuery({
-    queryKey: ["space-deletion", board.id],
-    queryFn: () => todexClient.spaces.deletionPreview(board.id),
-  });
-  const preview = previewQuery.data;
-  const counts = preview
-    ? `${preview.tasks} tasks, ${preview.goals} goals, ${preview.documents} documents, ${preview.epics} epics, ${preview.docFolders} document folders, ${preview.sessionCount} sessions`
-    : "its tasks, goals, documents, epics, and document folders";
-
+function DeleteSpaceDialog({ space, onClose }: DeleteSpaceDialogProps) {
   return (
-    <ConfirmDialog
-      title="Delete space"
-      description={`Delete space "${board.name}" and ${counts}? Calendar events and templates stay and lose this space.`}
-      confirmLabel="Delete"
-      onClose={onClose}
-      onConfirm={onConfirm}
-    />
+    <Dialog title={`Delete ${space.name}?`} maxWidth={460} onClose={onClose}>
+      <DeleteSpaceForm space={space} />
+    </Dialog>
   );
 }
 
-function CreateSpaceDialog({
-  onClose,
-  folders,
-}: {
-  onClose: () => void;
-  folders: SpaceFolder[];
-}) {
+function DeleteSpaceForm({ space }: { space: Space }) {
   const {
-    actions: { createFolder, createBoard },
+    actions: { removeBoard },
   } = useTasks();
-  const [kind, setKind] = useState<"board" | "folder">("board");
-  const [name, setName] = useState("");
-  const [color, setColor] = useState<Space["color"]>(DEFAULT_SPACE_COLOR);
-  const [folderId, setSpaceFolderId] = useState("");
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const close = useDialogClose();
+  const [typedName, setTypedName] = useState("");
+  const [isDeleting, setIsDeleting] = useState(false);
+  const { data: preview, isError } = useQuery({
+    queryKey: ["space-deletion", space.id],
+    queryFn: () => todexClient.spaces.deletionPreview(space.id),
+    staleTime: 0,
+  });
+  const sessionCount = preview?.sessionCount ?? 0;
 
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-    setIsSubmitting(true);
-    try {
-      if (kind === "folder") {
-        await createFolder(name.trim());
-      } else {
-        await createBoard(name.trim(), folderId || null, color);
-      }
-      onClose();
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
+  if (sessionCount > 0) {
+    return (
+      <>
+        <p className="text-[13px] leading-relaxed text-[#cfcfd3]">
+          {space.name} has {sessionCount} execution{" "}
+          {sessionCount === 1 ? "session" : "sessions"}. Delete them in
+          Execution first, then the Space.
+        </p>
+        <DialogActions>
+          <DialogCancelButton>Close</DialogCancelButton>
+        </DialogActions>
+      </>
+    );
+  }
 
   return (
-    <Dialog title="Create space or folder" onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label="Type">
-          <div className="flex gap-2">
-            {(["board", "folder"] as const).map((option) => (
-              <button
-                key={option}
-                type="button"
-                aria-pressed={kind === option}
-                className={`h-9 flex-1 rounded-md border text-sm ${
-                  kind === option
-                    ? "border-foreground bg-surface text-foreground"
-                    : "border-border text-muted-foreground hover:text-foreground"
-                }`}
-                onClick={() => setKind(option)}
-              >
-                {option === "board" ? "Space" : "Folder"}
-              </button>
-            ))}
-          </div>
-        </Field>
-        <Field label="Name">
-          <div className="flex items-center gap-2">
-            {kind === "board" ? (
-              <span
-                className="h-4 w-4 shrink-0 rounded-full bg-[var(--todex-swatch)]"
-                style={{ ["--todex-swatch" as string]: color }}
-              />
-            ) : null}
-            <Input
-              autoFocus
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-            />
-          </div>
-        </Field>
-        {kind === "board" ? (
-          <Field label="Color">
-            <SpaceColorPicker value={color} onChange={setColor} />
-          </Field>
-        ) : null}
-        {kind === "board" ? (
-          <Field label="Folder">
-            <Select
-              value={folderId || "root"}
-              onValueChange={(value) =>
-                setSpaceFolderId(value === "root" ? "" : value)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="z-[5000]">
-                <SelectItem value="root">No Folder</SelectItem>
-                {folders.map((folder) => (
-                  <SelectItem key={folder.id} value={folder.id}>
-                    {folder.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-        ) : null}
-        <DialogActions>
-          <DialogCancelButton />
-          <Button type="submit" loading={isSubmitting} disabled={!name.trim()}>
-            Create
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+    <form
+      className="flex flex-col gap-3.5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (typedName !== space.name) return;
+        setIsDeleting(true);
+        removeBoard(space.id).then(close, () => setIsDeleting(false));
+      }}
+    >
+      <p className="text-[13px] leading-relaxed text-[#cfcfd3]">
+        {isError
+          ? "This deletes the Space with its tasks, epics, docs and goals."
+          : preview
+            ? `This deletes the Space with its ${counted(preview.tasks, "task")}, ${counted(preview.epics, "epic")}, ${counted(preview.documents, "doc")} and ${counted(preview.goals, "goal")}.`
+            : "Counting what is in this Space…"}{" "}
+        Counters, events and templates stay and lose the Space. This can’t be
+        undone.
+      </p>
+      <label className="flex flex-col gap-1.5 text-xs font-medium text-muted-foreground">
+        <span>
+          Type <b className="text-foreground">{space.name}</b> to confirm
+        </span>
+        <input
+          autoFocus
+          value={typedName}
+          className={spaceInputClassName}
+          onChange={(event) => setTypedName(event.target.value)}
+        />
+      </label>
+      <DialogActions className="mt-2">
+        <DialogCancelButton />
+        <ConfirmDangerBtn
+          type="submit"
+          pending={isDeleting}
+          disabled={typedName !== space.name || (!preview && !isError)}
+        >
+          Delete Space
+        </ConfirmDangerBtn>
+      </DialogActions>
+    </form>
   );
 }
 
-function RenameSpaceDialog({
-  board,
-  onClose,
-  onSubmit,
-}: {
-  board: Space;
-  onClose: () => void;
-  onSubmit: (body: { name: string; color: Space["color"] }) => Promise<Space>;
-}) {
-  const [name, setName] = useState(board.name);
-  const [color, setColor] = useState<Space["color"]>(board.color);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  return (
-    <Dialog title="Rename space" onClose={onClose}>
-      <form
-        className="space-y-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          if (!name.trim()) return;
-          setIsSubmitting(true);
-          void onSubmit({ name: name.trim(), color }).finally(() => {
-            setIsSubmitting(false);
-            onClose();
-          });
-        }}
-      >
-        <div className="flex items-center gap-2">
-          <span
-            className="h-4 w-4 shrink-0 rounded-full bg-[var(--todex-swatch)]"
-            style={{ ["--todex-swatch" as string]: color }}
-          />
-          <Input
-            autoFocus
-            aria-label="Name"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
-        <SpaceColorPicker value={color} onChange={setColor} />
-        <DialogActions>
-          <DialogCancelButton />
-          <Button type="submit" loading={isSubmitting} disabled={!name.trim()}>
-            Save
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
-  );
-}
-
-function NameDialog({
-  title,
-  initialName,
-  onClose,
-  onSubmit,
-}: {
-  title: string;
-  initialName: string;
-  onClose: () => void;
-  onSubmit: (name: string) => Promise<unknown>;
-}) {
-  const [name, setName] = useState(initialName);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!name.trim()) return;
-    setIsSubmitting(true);
-    try {
-      await onSubmit(name.trim());
-      onClose();
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  return (
-    <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label="Name">
-          <Input
-            autoFocus
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </Field>
-        <DialogActions>
-          <DialogCancelButton />
-          <Button type="submit" loading={isSubmitting} disabled={!name.trim()}>
-            Save
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
-  );
-}
-
-function MoveBoardDialog({
-  board,
-  folders,
-  onClose,
-  onSubmit,
-}: {
-  board: Space;
-  folders: SpaceFolder[];
-  onClose: () => void;
-  onSubmit: (folderId: string | null) => Promise<unknown>;
-}) {
-  const [folderId, setSpaceFolderId] = useState(board.folderId ?? "");
-  const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const submit = async (event: FormEvent) => {
-    event.preventDefault();
-    setIsSubmitting(true);
-    try {
-      await onSubmit(folderId || null);
-      onClose();
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  return (
-    <Dialog title={`Move "${board.name}"`} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <Field label="Folder">
-          <Select
-            value={folderId || "root"}
-            onValueChange={(value) =>
-              setSpaceFolderId(value === "root" ? "" : value)
-            }
-          >
-            <SelectTrigger>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent className="z-[5000]">
-              <SelectItem value="root">No Folder</SelectItem>
-              {folders.map((folder) => (
-                <SelectItem key={folder.id} value={folder.id}>
-                  {folder.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-        <DialogActions>
-          <DialogCancelButton />
-          <Button type="submit" loading={isSubmitting}>
-            Move
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <Label className="text-muted-foreground">{label}</Label>
-      {children}
-    </div>
-  );
+function counted(count: number, noun: string) {
+  return `${count} ${count === 1 ? noun : `${noun}s`}`;
 }
 
 type SpaceDialog =
-  | { kind: "renameBoard"; board: Space }
-  | { kind: "moveBoard"; board: Space }
-  | { kind: "deleteBoard"; board: Space }
-  | { kind: "renameSpaceFolder"; folder: SpaceFolder }
-  | { kind: "deleteSpaceFolder"; folder: SpaceFolder }
+  | { kind: "createSpace"; folderId: string | null }
+  | { kind: "editSpace" | "deleteSpace"; space: Space }
+  | { kind: "createFolder" }
+  | { kind: "editFolder" | "deleteFolder"; folder: SpaceFolder }
   | null;
 
 interface SpaceDialogsContextValue {
-  openRenameBoard: (board: Space) => void;
-  openMoveBoard: (board: Space) => void;
-  openDeleteBoard: (board: Space) => void;
-  openRenameSpaceFolder: (folder: SpaceFolder) => void;
-  openDeleteSpaceFolder: (folder: SpaceFolder) => void;
+  /** `folderId`: the folder it starts in. */
+  openCreateSpace: (folderId?: string | null) => void;
+  openEditSpace: (space: Space) => void;
+  openDeleteSpace: (space: Space) => void;
+  openCreateFolder: () => void;
+  openEditFolder: (folder: SpaceFolder) => void;
+  openDeleteFolder: (folder: SpaceFolder) => void;
 }
 
 interface SpaceDialogsHostProps {
   dialog: SpaceDialog;
+  onClose: () => void;
+}
+
+interface DeleteSpaceDialogProps {
+  space: Space;
   onClose: () => void;
 }

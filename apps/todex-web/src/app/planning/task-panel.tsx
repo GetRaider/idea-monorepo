@@ -44,7 +44,7 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
     <>
       <header className="flex h-[52px] shrink-0 items-center gap-2 border-b border-[#222226] pl-4 pr-2">
         <span className="flex min-w-0 flex-1 items-center gap-2 text-[13px] text-muted-foreground">
-          {space ? <SpaceTile color={space.color} size={18} /> : null}
+          {space ? <SpaceTile space={space} size={18} /> : null}
           <span className="truncate">{space?.name}</span>
           <span aria-hidden>›</span>
           <span className="shrink-0 tabular-nums">{task.taskKey}</span>

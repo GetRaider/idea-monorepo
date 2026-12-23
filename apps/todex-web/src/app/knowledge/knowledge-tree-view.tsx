@@ -14,11 +14,11 @@ import { cn } from "@repo/ui";
 
 import { ChevronIcon, FileTextIcon, FolderIcon } from "@components/icons";
 
+import { SpaceTile } from "../planning/space-tile";
 import { TaskCard } from "../planning/task-section.ui";
 import { useDocs } from "./docs-provider";
 import {
   KnowledgeItemMenu,
-  KnowledgeSpaceTile,
   ResearchLink,
   UNTITLED_DOC,
   formatUpdated,
@@ -304,7 +304,7 @@ function branch(row: BranchRow) {
         id: row.space.id,
         spaceId: row.space.id,
         name: row.space.name,
-        icon: <KnowledgeSpaceTile space={row.space} size={18} />,
+        icon: <SpaceTile space={row.space} size={18} />,
       }
     : {
         id: row.folder.id,

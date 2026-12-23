@@ -172,6 +172,7 @@ export class SpacesService {
           name: body.name,
           emoji: body.emoji ?? null,
           color: body.color ?? DEFAULT_SPACE_COLOR,
+          icon: body.icon ?? null,
           position,
           taskKeyPrefix: uniqueTaskKeyPrefix(
             body.name,
@@ -184,15 +185,17 @@ export class SpacesService {
         })
         .returning();
       if (!board) throw new ForbiddenException();
-      await tx.insert(spaceSections).values({
-        id: randomUUID(),
-        spaceId: board.id,
-        name: DEFAULT_SECTION_NAME,
-        position: 0,
-        isDefault: true,
-        createdAt: now,
-        updatedAt: now,
-      });
+      await tx.insert(spaceSections).values(
+        (body.sections ?? [DEFAULT_SECTION_NAME]).map((name, index) => ({
+          id: randomUUID(),
+          spaceId: board.id,
+          name,
+          position: index,
+          isDefault: index === 0,
+          createdAt: now,
+          updatedAt: now,
+        })),
+      );
       return board;
     });
     await this.workspaceService.bumpUpdatedAt(workspaceId);
@@ -225,6 +228,7 @@ export class SpacesService {
           : {}),
         ...(body.emoji !== undefined ? { emoji: body.emoji } : {}),
         ...(body.color !== undefined ? { color: body.color } : {}),
+        ...(body.icon !== undefined ? { icon: body.icon } : {}),
         ...(body.position !== undefined && !existing.isInbox
           ? { position: body.position }
           : {}),

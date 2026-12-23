@@ -100,6 +100,7 @@ export function mapSpace(row: SpaceRow): Space {
     emoji: row.emoji,
     // `spaces_color_known` makes the stored value one of the list, so no coercion here.
     color: row.color,
+    icon: row.icon,
     position: row.position,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),

@@ -26,8 +26,8 @@ import type {
   Task,
   Space,
   SpaceFolder,
+  CreateSpaceBody,
   UpdateSpaceBody,
-  UpdateSpaceFolderBody,
   UpdateTaskBody,
 } from "@repo/api/todex";
 
@@ -72,7 +72,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const renameDraftRef = useRef<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const [search, setSearch] = useState("");
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [scheduleTargetBoardId, setScheduleTargetBoardId] = useState<
     string | null
   >(null);
@@ -268,27 +267,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     void queryClient.invalidateQueries({ queryKey: ["boards"] });
   };
 
-  const createFolder = useMutation({
-    mutationFn: (name: string) => todexClient.spaceFolders.create({ name }),
-    onSuccess: (folder) => {
-      queryClient.setQueryData<SpaceFolder[]>(["space-folders"], (current) =>
-        current ? [...current, folder] : [folder],
-      );
-      toast.success(`Folder "${folder.name}" created`);
-    },
-    onError: () => toast.error("Could not create folder"),
-  });
-
-  const updateFolder = useMutation({
-    mutationFn: (input: { folderId: string; body: UpdateSpaceFolderBody }) =>
-      todexClient.spaceFolders.update(input.folderId, input.body),
-    onSuccess: (folder) => {
-      invalidateSpaces();
-      toast.success(`Folder "${folder.name}" saved`);
-    },
-    onError: () => toast.error("Could not save folder"),
-  });
-
   const removeFolder = useMutation({
     mutationFn: (folderId: string) => todexClient.spaceFolders.remove(folderId),
     onSuccess: () => {
@@ -299,29 +277,15 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   });
 
   const createBoard = useMutation({
-    mutationFn: (input: {
-      name: string;
-      folderId: string | null;
-      quiet?: boolean;
-      color?: string;
-    }) =>
-      todexClient.spaces.create({
-        name: input.name,
-        folderId: input.folderId,
-        ...(input.color ? { color: input.color as Space["color"] } : {}),
-      }),
-    onSuccess: (board, input) => {
+    mutationFn: (body: CreateSpaceBody) => todexClient.spaces.create(body),
+    onSuccess: (board) => {
       queryClient.setQueryData<Space[]>(["boards"], (current) =>
         current ? [...current, board] : [board],
       );
-      if (input.quiet) return;
       toast.success(`Space "${board.name}" created`);
       router.push(tasksUrlHelper.routing.buildBoardUrl(board.id));
     },
-    onError: (_error, input) => {
-      if (input.quiet) didEnsureInboxRef.current = false;
-      toast.error("Could not create space");
-    },
+    onError: () => toast.error("Could not create the Space"),
   });
 
   useEffect(() => {
@@ -346,7 +310,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     boardsQuery.data,
     boardsQuery.isError,
     boardsQuery.isLoading,
-    createBoard,
+    queryClient,
   ]);
 
   const updateBoard = useMutation({
@@ -649,7 +613,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       cursorTaskId,
       search,
       createBoardId,
-      isCreateDialogOpen,
     },
     actions: {
       setSelectedTaskId,
@@ -662,16 +625,10 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       setCursorTaskId,
       setSearch,
       setScheduleTargetBoardId,
-      openCreateDialog: () => setIsCreateDialogOpen(true),
-      closeCreateDialog: () => setIsCreateDialogOpen(false),
-      createFolder: (name) => createFolder.mutateAsync(name),
-      updateFolder: (folderId, body) =>
-        updateFolder.mutateAsync({ folderId, body }),
       removeFolder: async (folderId) => {
         await removeFolder.mutateAsync(folderId);
       },
-      createBoard: (name, folderId, color) =>
-        createBoard.mutateAsync({ name, folderId, color }),
+      createBoard: (body) => createBoard.mutateAsync(body),
       updateBoard: (spaceId, body) =>
         updateBoard.mutateAsync({ spaceId, body }),
       removeBoard: async (spaceId) => {
@@ -896,7 +853,6 @@ interface TasksContextValue {
     cursorTaskId: string | null;
     search: string;
     createBoardId: string | null;
-    isCreateDialogOpen: boolean;
   };
   actions: {
     setSelectedTaskId: (taskId: string | null) => void;
@@ -913,19 +869,8 @@ interface TasksContextValue {
     setCursorTaskId: (taskId: string | null) => void;
     setSearch: (search: string) => void;
     setScheduleTargetBoardId: (spaceId: string) => void;
-    openCreateDialog: () => void;
-    closeCreateDialog: () => void;
-    createFolder: (name: string) => Promise<SpaceFolder>;
-    updateFolder: (
-      folderId: string,
-      body: UpdateSpaceFolderBody,
-    ) => Promise<SpaceFolder>;
     removeFolder: (folderId: string) => Promise<void>;
-    createBoard: (
-      name: string,
-      folderId: string | null,
-      color?: string,
-    ) => Promise<Space>;
+    createBoard: (body: CreateSpaceBody) => Promise<Space>;
     updateBoard: (spaceId: string, body: UpdateSpaceBody) => Promise<Space>;
     removeBoard: (spaceId: string) => Promise<void>;
     /** Resolves to false when the request failed; the error is already shown. */

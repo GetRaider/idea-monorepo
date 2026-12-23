@@ -155,6 +155,7 @@ export {
   SpaceDetailSchema,
   SpaceSchema,
   UpdateSpaceBodySchema,
+  MAX_INITIAL_SECTIONS,
 } from "./space.ts";
 export type {
   CreateSpaceBody,
@@ -169,6 +170,12 @@ export {
   SpaceColorSchema,
 } from "./space-colors.ts";
 export type { SpaceColor } from "./space-colors.ts";
+export {
+  DEFAULT_SPACE_ICON,
+  SPACE_ICONS,
+  SpaceIconSchema,
+} from "./space-icons.ts";
+export type { SpaceIcon } from "./space-icons.ts";
 export {
   SPACE_POSITION_GAP,
   positionAfterHighest,

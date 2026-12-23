@@ -67,7 +67,7 @@ icon: SpaceIcon | null; // null: the board icon
 
 // CreateSpaceBodySchema gains
 icon?: SpaceIcon | null;
-sections?: string[]; // 1..20 names of 1..200, unique; the first is the default section. Without it: "Regular".
+sections?: string[]; // 1..20 names of 1..200, unique; the first is the default section. Without it: "General".
 
 // UpdateSpaceBodySchema gains
 icon?: SpaceIcon | null;
@@ -96,7 +96,7 @@ goalMinutes: number | null;   // null: the sum of the estimates
   - deleting a Space asks for its name and says what goes with it.
 - Tests: `spaces.db.test.ts`: `creates a Space with its sections`, `changes the icon`.
 - Verify: `pnpm --filter todex-web test`, `pnpm --filter todex-api test`, `pnpm verify:affected --build`.
-- Status: todo
+- Status: done
 
 ### Slice 2: Overview
 

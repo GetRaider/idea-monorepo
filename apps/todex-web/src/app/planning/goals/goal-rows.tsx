@@ -7,7 +7,7 @@ import { GoalStatus } from "@repo/api/todex";
 import type { DocSummary, Space } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { ChevronIcon, InboxIcon } from "@components/icons";
+import { ChevronIcon } from "@components/icons";
 import { OpenMenu } from "@/components/shell";
 import { todexClient } from "@lib/todex-client";
 
@@ -178,9 +178,7 @@ function GoalRow({ goal, space, showSpace, currentYear }: GoalRowProps) {
           <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
             {showSpace && space ? (
               <>
-                <SpaceTile color={space.color} size={16}>
-                  {space.isInbox ? <InboxIcon size={10} /> : null}
-                </SpaceTile>
+                <SpaceTile space={space} size={16} />
                 <span className="truncate">{space.name}</span>
                 <MetaDot />
               </>

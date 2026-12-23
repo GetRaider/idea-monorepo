@@ -2,7 +2,7 @@
 
 import type { ReactElement } from "react";
 import { FolderInput, Pencil, Trash2 } from "lucide-react";
-import type { DocSummary, Space } from "@repo/api/todex";
+import type { DocSummary } from "@repo/api/todex";
 import {
   ContextMenu,
   ContextMenuContent,
@@ -13,9 +13,8 @@ import {
 } from "@repo/ui";
 
 import { OpenMenuItems } from "@/components/shell";
-import { InboxIcon, SparkleIcon } from "@components/icons";
+import { SparkleIcon } from "@components/icons";
 
-import { SpaceTile } from "../planning/space-tile";
 import type { TreeItem, TreeItemAction } from "./knowledge-tree-dialogs";
 
 export const UNTITLED_DOC = "Untitled";
@@ -55,14 +54,6 @@ export function KnowledgeItemMenu({
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>
-  );
-}
-
-export function KnowledgeSpaceTile({ space, size }: KnowledgeSpaceTileProps) {
-  return (
-    <SpaceTile color={space.color} size={size}>
-      {space.isInbox ? <InboxIcon size={Math.round(size * 0.6)} /> : null}
-    </SpaceTile>
   );
 }
 
@@ -109,11 +100,6 @@ interface KnowledgeItemMenuProps {
   item: TreeItem;
   onAction: (action: TreeItemAction) => void;
   children: ReactElement;
-}
-
-interface KnowledgeSpaceTileProps {
-  space: Space;
-  size: number;
 }
 
 interface ResearchLinkProps {

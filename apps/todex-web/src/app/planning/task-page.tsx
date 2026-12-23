@@ -56,7 +56,7 @@ export function TaskPage({ editor, actions }: TaskPageProps) {
         {space ? (
           <>
             <span aria-hidden>·</span>
-            <SpaceTile color={space.color} size={18} />
+            <SpaceTile space={space} size={18} />
             {space.name}
           </>
         ) : null}

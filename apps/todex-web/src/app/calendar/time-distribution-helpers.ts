@@ -95,7 +95,24 @@ export function setAllocationMinutes(
   return [...rest, next].sort((a, b) => a.weekday - b.weekday);
 }
 
-/** Sets a floor or cap, clamped so it never crosses the allocation. */
+/** The time a Space gets every day; null when the weekdays differ. */
+export function dailyMinutes(allocations: TimeAllocation[]): number | null {
+  const [first, ...rest] = WEEK_ORDER.map(
+    (weekday) =>
+      allocations.find((allocation) => allocation.weekday === weekday)
+        ?.minutes ?? 0,
+  );
+  return rest.every((minutes) => minutes === first) ? (first ?? 0) : null;
+}
+
+/** "1.5", "1,5" or "1:30" → 90. */
+export function parseDailyHours(text: string): number | null {
+  const decimal = /^(\d{1,2})[.,](\d{1,2})$/.exec(text.trim());
+  if (!decimal) return parseDuration(text);
+  const minutes = Math.round(Number(`${decimal[1]}.${decimal[2]}`) * 60);
+  return minutes <= MINUTES_PER_DAY ? minutes : null;
+}
+
 /** Derived sleep: from a day's end to the next day's start. */
 export function sleepMinutes(endMinute: number, nextStartMinute: number) {
   return MINUTES_PER_DAY - endMinute + nextStartMinute;
@@ -160,9 +177,10 @@ export function setAllocationLimit(
  * The draft with the workspace's current Spaces: new ones are added (as the
  * server has them), deleted ones dropped, and unsaved edits kept.
  */
-export function syncDraftSpaces<
-  T extends { spaces: SpaceDistribution[] },
->(draft: T, fresh: { spaces: SpaceDistribution[] }): T {
+export function syncDraftSpaces<T extends { spaces: SpaceDistribution[] }>(
+  draft: T,
+  fresh: { spaces: SpaceDistribution[] },
+): T {
   const edited = new Map(draft.spaces.map((space) => [space.spaceId, space]));
   return {
     ...draft,

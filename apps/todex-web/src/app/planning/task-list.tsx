@@ -84,6 +84,7 @@ import {
   type NestedTask,
 } from "./task-helpers";
 import { SpaceHeader } from "./space-header";
+import { useSpaceDialogs } from "./space-dialogs";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
 import { useTaskShortcuts } from "./use-task-shortcuts";
@@ -102,15 +103,10 @@ export function TaskList() {
       search,
       tasks,
     },
-    actions: {
-      createTask,
-      updateTask,
-      updateTaskStatus,
-      moveTask,
-      openCreateDialog,
-    },
+    actions: { createTask, updateTask, updateTaskStatus, moveTask },
     meta: { createInputRef, isTasksStale },
   } = useTasks();
+  const { openCreateSpace } = useSpaceDialogs();
   const updateEpic = useUpdateEpic();
   const [showEpics, setShowEpics] = useState(true);
   const [showTasks, setShowTasks] = useState(true);
@@ -522,7 +518,7 @@ export function TaskList() {
           {view.kind === "schedule" && boards.length === 0 ? (
             <div className="mb-3 flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2 text-sm text-muted-foreground">
               <span>Create a space to schedule tasks.</span>
-              <Button size="sm" onClick={openCreateDialog}>
+              <Button size="sm" onClick={() => openCreateSpace()}>
                 Create space
               </Button>
             </div>

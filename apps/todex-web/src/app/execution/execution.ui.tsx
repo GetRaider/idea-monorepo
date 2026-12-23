@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@repo/ui";
 
-import { InboxIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import {
@@ -58,11 +57,7 @@ export function ExecutionSpaceTile({
     queryFn: () => todexClient.spaces.list(),
   });
   const space = spaces.data?.find((item) => item.id === spaceId);
-  return (
-    <SpaceTile color={space?.color ?? "#a5a9b0"} size={size}>
-      {space?.isInbox ? <InboxIcon size={Math.round(size * 0.6)} /> : null}
-    </SpaceTile>
-  );
+  return <SpaceTile space={space} size={size} />;
 }
 
 export function SegmentedControl<Value extends string>({

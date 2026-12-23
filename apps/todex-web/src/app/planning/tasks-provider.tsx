@@ -33,7 +33,7 @@ import type {
 
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
-import { TASKS_ROOT_VIEW_ID, tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import {
   applyRootMove,
@@ -112,11 +112,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         ? resolvedScheduleBoardId
         : null;
 
-  const rootTasksQuery = useQuery({
-    ...allTasksQueryOptions(boards),
-    enabled: view.kind === "root" && boards.length > 0,
-    placeholderData: keepPreviousData,
-  });
   const boardTasksQuery = useQuery({
     ...spaceTasksQueryOptions(selectedBoardId),
     enabled: view.kind === "board" && !!selectedBoardId,
@@ -131,14 +126,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const loadedTasks = useMemo(() => {
     if (view.kind === "none") return [];
     if (view.kind === "schedule") return scheduleTasksQuery.data ?? [];
-    if (view.kind === "root") return rootTasksQuery.data ?? [];
     return boardTasksQuery.data ?? [];
-  }, [
-    view.kind,
-    scheduleTasksQuery.data,
-    rootTasksQuery.data,
-    boardTasksQuery.data,
-  ]);
+  }, [view.kind, scheduleTasksQuery.data, boardTasksQuery.data]);
 
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -154,15 +143,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const isTasksLoading =
     view.kind === "schedule"
       ? scheduleTasksQuery.isLoading
-      : view.kind === "root"
-        ? boards.length > 0 && rootTasksQuery.isLoading
-        : boardTasksQuery.isLoading;
+      : boardTasksQuery.isLoading;
   const isTasksStale =
     view.kind === "schedule"
       ? scheduleTasksQuery.isPlaceholderData
-      : view.kind === "root"
-        ? rootTasksQuery.isPlaceholderData
-        : boardTasksQuery.isPlaceholderData;
+      : boardTasksQuery.isPlaceholderData;
 
   const tree = useMemo(() => nestTasks(visibleTasks), [visibleTasks]);
   const groups = useMemo(() => groupRootsByStatus(tree), [tree]);
@@ -204,7 +189,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const previousPathname = pathnameRef.current;
     pathnameRef.current = pathname;
-    if (view.kind === "root" || view.kind === "none") {
+    if (view.kind === "none") {
       dismissedTaskKeyRef.current = null;
       setSelectedTaskIdState(null);
       return;
@@ -342,7 +327,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       toast.success("Space deleted");
       if (selectedBoardId === spaceId) {
         setSelectedTaskId(null);
-        router.push(tasksUrlHelper.routing.buildRootUrl());
+        router.push("/overview");
       }
     },
     onError: () => toast.error("Could not delete space"),
@@ -818,21 +803,17 @@ function hrefForTasksView(
 }
 
 function resolveTasksView(pathname: string, boards: Space[]): TasksView {
-  if (!/^\/planning(?:\/|$)/.test(pathname)) return { kind: "none" };
   const activeView = tasksUrlHelper.routing.getActiveViewFromPathname(pathname);
   if (activeView === "today" || activeView === "tomorrow") {
     return { kind: "schedule", schedule: activeView };
   }
-  if (activeView === TASKS_ROOT_VIEW_ID || activeView === "") {
-    return { kind: "root" };
-  }
+  if (!activeView) return { kind: "none" };
   const board = boards.find((item) => item.id === activeView);
   return { kind: "board", spaceId: board?.id ?? activeView };
 }
 
 export type TasksView =
   | { kind: "none" }
-  | { kind: "root" }
   | { kind: "board"; spaceId: string }
   | { kind: "schedule"; schedule: "today" | "tomorrow" };
 

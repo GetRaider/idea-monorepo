@@ -1,41 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import {
-  SPACE_TABS,
-  TASKS_ROOT_VIEW_ID,
-  tasksUrlHelper,
-} from "./tasks-url.helper";
-
-describe("tasksUrlHelper.routing.isRootPathname", () => {
-  it("treats /planning and trailing-slash variants as root", () => {
-    expect(tasksUrlHelper.routing.isRootPathname("/planning")).toBe(true);
-    expect(tasksUrlHelper.routing.isRootPathname("/planning/")).toBe(true);
-  });
-
-  it("does not treat board or schedule pages as root", () => {
-    expect(tasksUrlHelper.routing.isRootPathname("/planning/space/Inbox")).toBe(
-      false,
-    );
-    expect(
-      tasksUrlHelper.routing.isRootPathname("/planning/space/Inbox/T-1"),
-    ).toBe(false);
-    expect(
-      tasksUrlHelper.routing.isRootPathname("/planning/schedule/today"),
-    ).toBe(false);
-    expect(
-      tasksUrlHelper.routing.isRootPathname("/planning/schedule/tomorrow"),
-    ).toBe(false);
-  });
-});
+import { SPACE_TABS, tasksUrlHelper } from "./tasks-url.helper";
 
 describe("tasksUrlHelper.routing.getActiveViewFromPathname", () => {
-  it("returns the root view id only for /planning", () => {
-    expect(tasksUrlHelper.routing.getActiveViewFromPathname("/planning")).toBe(
-      TASKS_ROOT_VIEW_ID,
-    );
-    expect(
-      tasksUrlHelper.routing.getActiveViewFromPathname("/planning/space/Inbox"),
-    ).not.toBe(TASKS_ROOT_VIEW_ID);
+  it("returns the Space of a board and nothing for other pages", () => {
+    const viewOf = tasksUrlHelper.routing.getActiveViewFromPathname;
+    expect(viewOf("/planning/space/Inbox")).toBe("Inbox");
+    expect(viewOf("/planning/goals")).toBe("");
+    expect(viewOf("/overview")).toBe("");
   });
 
   it("returns today and tomorrow for schedule routes", () => {

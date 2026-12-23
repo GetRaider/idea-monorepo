@@ -112,7 +112,7 @@ goalMinutes: number | null;   // null: the sum of the estimates
   - empty, loading and failed states of each card are independent.
 - Tests: `overview-day.test.ts`: `sums the plan per Space`, `finds the next block`, `picks the goals in work`.
 - Verify: as slice 1.
-- Status: todo
+- Status: done
 
 ### Slice 3: Settings
 

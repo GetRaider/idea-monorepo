@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import type { Task } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
@@ -13,15 +12,14 @@ import {
   isRoot,
   isSubtask,
   planBulkChange,
-  queueMessage,
   runForTasks,
-  splitQueued,
   taskKeys,
   undoPatch,
   type BulkChange,
   type BulkPlan,
 } from "./task-bulk";
 import { useTasks } from "./tasks-provider";
+import { useEnqueueTasks } from "./use-enqueue-tasks";
 
 /** Changes several tasks and reports the result in one toast. */
 export function useBulkTasks() {
@@ -29,7 +27,7 @@ export function useBulkTasks() {
     state: { tasks, view },
     actions: { updateTask, selectTasks },
   } = useTasks();
-  const queryClient = useQueryClient();
+  const enqueue = useEnqueueTasks();
   const viewKey = JSON.stringify(view);
   const visibleViewKeyRef = useRef<string | null>(null);
 
@@ -112,38 +110,8 @@ export function useBulkTasks() {
     if (failed.length > 0) toast.error(`Could not undo ${taskKeys(failed)}`);
   }
 
-  async function enqueueTasks(taskIds: ReadonlySet<string>) {
-    const selected = tasks.filter((task) => taskIds.has(task.id));
-    if (selected.length === 0) return;
-    try {
-      const { queue } = await todexClient.execution.state();
-      const { toAdd, alreadyQueued } = splitQueued(
-        selected,
-        queue.map((item) => item.taskId),
-      );
-      const failed = await runForTasks(toAdd, (task) =>
-        todexClient.execution.enqueue({ taskId: task.id }),
-      );
-      const failure =
-        failed.length > 0 ? `Could not add ${taskKeys(failed)}` : undefined;
-      const added = toAdd.length - failed.length;
-      if (failure && added === 0) {
-        toast.error(failure);
-        return;
-      }
-      const show = failure
-        ? toast.error
-        : added > 0
-          ? toast.success
-          : toast.info;
-      show(queueMessage({ added, alreadyQueued: alreadyQueued.length }), {
-        description: failure,
-      });
-    } catch {
-      toast.error("Could not read the execution queue");
-    } finally {
-      void queryClient.invalidateQueries({ queryKey: ["execution"] });
-    }
+  function enqueueTasks(taskIds: ReadonlySet<string>) {
+    return enqueue(tasks.filter((task) => taskIds.has(task.id)));
   }
 
   return { changeTasks, enqueueTasks };

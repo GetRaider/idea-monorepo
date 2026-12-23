@@ -18,6 +18,8 @@ import { formatTimeOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
 import { useTimeFormat } from "@lib/use-time-format";
 
+import { deviceTimeZone } from "../calendar/calendar-datetime";
+import { nextEvent } from "../calendar/next-event";
 import { StatusGlyph } from "../planning/task-board.ui";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { ExecutionSpaceTile, SegmentedControl } from "./execution.ui";
@@ -259,22 +261,20 @@ function NextBlock({
     queryFn: () => todexClient.calendar.events.list(range),
     enabled,
   });
-  const next = (events.data ?? [])
-    .filter(
-      (event) =>
-        event.spaceId === spaceId &&
-        !event.allDay &&
-        !event.cancelled &&
-        Date.parse(event.start) > now.getTime(),
-    )
-    .sort((left, right) => Date.parse(left.start) - Date.parse(right.start))[0];
+  const next = nextEvent({
+    events: events.data ?? [],
+    spaces: [],
+    now,
+    until: dayEnd,
+    timeZone: deviceTimeZone(),
+    spaceId,
+  });
   if (!next) return null;
 
   return (
     <p className="flex items-center gap-2 text-[12.5px] text-muted-foreground">
       <CalendarIcon size={14} />
-      Next {spaceName} block at{" "}
-      {formatTimeOfDay(new Date(next.start), timeFormat)}
+      Next {spaceName} block at {formatTimeOfDay(next.start, timeFormat)}
     </p>
   );
 }

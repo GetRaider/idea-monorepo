@@ -13,8 +13,6 @@ import {
 import { TaskPriority, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
-
 import {
   boardDropId,
   type BoardDropData,
@@ -342,15 +340,8 @@ export function TasksBreadcrumb({
   } = useTasks();
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)}>
-      <Link
-        href={tasksUrlHelper.routing.buildRootUrl()}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
-      >
-        Planning
-      </Link>
       {spaceName ? (
         <>
-          <span className="shrink-0 text-muted-foreground">›</span>
           <span className="flex min-w-0 items-center gap-2 truncate">
             {trailing}
             {boardHref ? (

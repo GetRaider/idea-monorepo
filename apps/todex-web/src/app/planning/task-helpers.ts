@@ -579,15 +579,6 @@ export function sortNestedTasks(
   );
 }
 
-export function isInboxTask(task: Task): boolean {
-  return (
-    task.parentTaskId == null &&
-    task.status === TaskStatus.TODO &&
-    earliestActiveSlotStart(task) == null &&
-    task.dueDate == null
-  );
-}
-
 export function openInboxTasks(
   groups: Record<Task["status"], NestedTask[]>,
 ): NestedTask[] {
@@ -637,17 +628,6 @@ export function normalizeDescriptionHtml(html: string): string {
   return text.length === 0 ? "" : html;
 }
 
-export function isUnscheduledTask(task: Task): boolean {
-  return !isClosedStatus(task.status) && activeScheduleSlots(task).length === 0;
-}
-
-export function isOverdueTask(task: Task, now: Date): boolean {
-  if (isClosedStatus(task.status) || task.dueDate == null) return false;
-  const startOfToday = new Date(now);
-  startOfToday.setHours(0, 0, 0, 0);
-  return Date.parse(task.dueDate) < startOfToday.getTime();
-}
-
 export function dueChip(
   task: Pick<Task, "status" | "dueDate">,
   now: Date,
@@ -680,33 +660,6 @@ export function localDaysBetween(from: Date, to: Date): number {
   start.setHours(0, 0, 0, 0);
   end.setHours(0, 0, 0, 0);
   return Math.round((end.getTime() - start.getTime()) / DAY_MS);
-}
-
-export function tasksByCreatedAtDescending(
-  tasks: Task[],
-  limit: number,
-): Task[] {
-  return [...tasks]
-    .sort((left, right) => {
-      const createdDelta = right.createdAt.localeCompare(left.createdAt);
-      if (createdDelta !== 0) return createdDelta;
-      return right.taskKey.localeCompare(left.taskKey);
-    })
-    .slice(0, limit);
-}
-
-export function tasksByCompletedDescending(
-  tasks: Task[],
-  limit: number,
-): Task[] {
-  return [...tasks]
-    .filter((task) => task.status === TaskStatus.DONE)
-    .sort((left, right) => {
-      const updatedDelta = right.updatedAt.localeCompare(left.updatedAt);
-      if (updatedDelta !== 0) return updatedDelta;
-      return right.taskKey.localeCompare(left.taskKey);
-    })
-    .slice(0, limit);
 }
 
 export function sortGroupsByListSort(

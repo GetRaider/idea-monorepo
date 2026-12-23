@@ -220,7 +220,7 @@ function CreatePalette({
       router.push(
         board
           ? tasksUrlHelper.routing.buildBoardUrl(board.id, task.taskKey)
-          : "/planning",
+          : "/overview",
       );
       presence.requestClose();
     },

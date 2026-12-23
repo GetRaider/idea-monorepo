@@ -15,22 +15,17 @@ import {
   resolveCombinedOpenDrop,
   sameBoardDropIndex,
   groupRootsByStatus,
-  isInboxTask,
   nestTasks,
   openInboxTasks,
   openSpaceTaskCount,
   plannedMinutesToday,
-  isOverdueTask,
   statusAfterDoneToggle,
   normalizeDescriptionHtml,
   projectCompletedTask,
-  isUnscheduledTask,
   isoToDateInput,
   localDayScheduleQuery,
   scheduleBoards,
   sortNestedTasks,
-  tasksByCompletedDescending,
-  tasksByCreatedAtDescending,
   type NestedTask,
 } from "./task-helpers";
 
@@ -81,9 +76,7 @@ describe("date input local-day conversion", () => {
   });
 });
 
-describe("quick access", () => {
-  const now = new Date(2026, 8, 10, 15, 0, 0);
-
+describe("open tasks", () => {
   it("lists only open inbox tasks", () => {
     const groups = groupRootsByStatus(
       nestTasks([
@@ -98,35 +91,6 @@ describe("quick access", () => {
       "todo",
       "started",
     ]);
-  });
-
-  it("treats an untriaged todo as inbox and unscheduled", () => {
-    const untriaged = task({ id: "inbox" });
-    expect(isInboxTask(untriaged)).toBe(true);
-    expect(isUnscheduledTask(untriaged)).toBe(true);
-    expect(isOverdueTask(untriaged, now)).toBe(false);
-  });
-
-  it("keeps a dated todo out of inbox and marks a past due date overdue", () => {
-    const planned = task({
-      id: "planned",
-      scheduleSlots: [slot("2026-09-10T00:00:00.000Z")],
-      dueDate: "2026-09-09T00:00:00.000Z",
-    });
-    expect(isInboxTask(planned)).toBe(false);
-    expect(isUnscheduledTask(planned)).toBe(false);
-    expect(isOverdueTask(planned, now)).toBe(true);
-  });
-
-  it("excludes done tasks from inbox, unscheduled, and overdue", () => {
-    const done = task({
-      id: "done",
-      status: TaskStatus.DONE,
-      dueDate: "2026-09-01T00:00:00.000Z",
-    });
-    expect(isInboxTask(done)).toBe(false);
-    expect(isUnscheduledTask(done)).toBe(false);
-    expect(isOverdueTask(done, now)).toBe(false);
   });
 
   it("counts open root tasks in that space only", () => {
@@ -148,47 +112,10 @@ describe("quick access", () => {
     expect(openSpaceTaskCount(tasks, "inbox")).toBe(1);
   });
 
-  it("excludes cancelled tasks from inbox, unscheduled, and overdue", () => {
-    const cancelled = task({
-      id: "cancelled",
-      status: TaskStatus.CANCELLED,
-      dueDate: "2026-09-01T00:00:00.000Z",
-    });
-    expect(isInboxTask(cancelled)).toBe(false);
-    expect(isUnscheduledTask(cancelled)).toBe(false);
-    expect(isOverdueTask(cancelled, now)).toBe(false);
-  });
-
   it("reopens a cancelled task from the done checkbox", () => {
     expect(statusAfterDoneToggle(TaskStatus.CANCELLED)).toBe(TaskStatus.TODO);
     expect(statusAfterDoneToggle(TaskStatus.DONE)).toBe(TaskStatus.TODO);
     expect(statusAfterDoneToggle(TaskStatus.IN_PROGRESS)).toBe(TaskStatus.DONE);
-  });
-
-  it("orders recent and completed tasks", () => {
-    const older = task({
-      id: "older",
-      createdAt: "2026-09-01T00:00:00.000Z",
-      updatedAt: "2026-09-02T00:00:00.000Z",
-      status: TaskStatus.DONE,
-    });
-    const newer = task({
-      id: "newer",
-      createdAt: "2026-09-08T00:00:00.000Z",
-      updatedAt: "2026-09-09T00:00:00.000Z",
-      status: TaskStatus.DONE,
-    });
-    const open = task({ id: "open", createdAt: "2026-09-10T00:00:00.000Z" });
-    expect(
-      tasksByCreatedAtDescending([older, open, newer], 2).map(
-        (item) => item.id,
-      ),
-    ).toEqual(["open", "newer"]);
-    expect(
-      tasksByCompletedDescending([older, open, newer], 5).map(
-        (item) => item.id,
-      ),
-    ).toEqual(["newer", "older"]);
   });
 });
 

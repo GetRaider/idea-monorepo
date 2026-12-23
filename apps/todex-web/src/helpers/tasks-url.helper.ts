@@ -5,16 +5,10 @@ const VALID_SCHEDULE_DATES = ["today", "tomorrow"] as const;
 /** Second path segments that open a Space tab, so they never read as task keys. */
 export const SPACE_TABS = ["knowledge", "goals", "counters"] as const;
 
-export const TASKS_ROOT_VIEW_ID = "__tasks_root__";
-
 export const tasksUrlHelper = {
   routing: {
     isValidScheduleDate(value: string): value is ScheduleDate {
       return VALID_SCHEDULE_DATES.includes(value as ScheduleDate);
-    },
-
-    buildRootUrl(): string {
-      return TASKS_ROOT_PATH;
     },
 
     buildScheduleUrl(date: ScheduleDate, taskKey?: string): string {
@@ -95,15 +89,8 @@ export const tasksUrlHelper = {
       return undefined;
     },
 
-    isRootPathname(pathname: string): boolean {
-      const normalized = pathname.replace(/\/+$/, "") || "/";
-      return normalized === TASKS_ROOT_PATH;
-    },
-
+    /** "today", "tomorrow", a Space id, or "" on any other page. */
     getActiveViewFromPathname(pathname: string): string {
-      if (tasksUrlHelper.routing.isRootPathname(pathname)) {
-        return TASKS_ROOT_VIEW_ID;
-      }
       if (/^\/planning\/schedule\/today(?:\/|$)/.test(pathname)) return "today";
       if (/^\/planning\/schedule\/tomorrow(?:\/|$)/.test(pathname)) {
         return "tomorrow";

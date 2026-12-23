@@ -135,9 +135,9 @@ bestStreak: number; // never below the current streak
   - a due date fills year and quarter; Backlog clears both and disables Quarter;
   - criteria can be added, edited, checked and removed;
   - a linked task opens in the task panel or on its page.
-- Tests: `goal-periods.test.ts`: `fills the period from a due date`; `goal-tasks.test.ts`: `groups linked tasks by epic`, `links every open task of an epic once`.
+- Tests: `goal-periods.test.ts`: `fills the period from a due date`; `goal-links.test.ts`: `groups linked tasks by epic`, `links every task of an epic once, without cancelled ones and subtasks`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.
-- Status: todo
+- Status: done
 
 ### Slice 3: Goal comments and history
 

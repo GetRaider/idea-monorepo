@@ -23,9 +23,11 @@ const GoalYearSchema = z.number().int().min(2000).max(2100);
 
 const GoalQuarterSchema = z.number().int().min(1).max(4);
 
+export const GOAL_TASK_LIMIT = 100;
+
 const LinkedTaskIdsSchema = z
   .array(z.string().trim().min(1).max(128))
-  .max(100)
+  .max(GOAL_TASK_LIMIT)
   .superRefine((taskIds, context) => {
     const seen = new Set<string>();
     for (const [index, taskId] of taskIds.entries()) {

@@ -6,8 +6,10 @@ import { cn } from "@repo/ui";
 
 import { FocusIcon } from "@components/icons";
 
-import { TaskCard } from "../planning/task-section.ui";
-import { highlightedCardClassName } from "./execution.ui";
+import {
+  highlightedCardClassName,
+  TaskCard,
+} from "../planning/task-section.ui";
 import { useExecution } from "./execution-provider";
 import {
   extendGoalMinutes,

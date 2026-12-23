@@ -7,7 +7,10 @@ import { cn } from "@repo/ui";
 import { InboxIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
-import { TaskCard } from "../planning/task-section.ui";
+import {
+  highlightedCardClassName,
+  TaskCard,
+} from "../planning/task-section.ui";
 import { SpaceTile } from "../planning/space-tile";
 
 /** A column that fills the page and scrolls on its own. */
@@ -109,9 +112,6 @@ export function ColumnNote({ children }: { children: ReactNode }) {
     </div>
   );
 }
-
-export const highlightedCardClassName =
-  "border-white/[0.14] bg-[radial-gradient(90%_80%_at_50%_-10%,rgba(255,255,255,0.075),transparent_70%),linear-gradient(180deg,#17171a,#0f0f11)] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_14px_34px_-16px_rgba(0,0,0,0.9)]";
 
 interface ExecutionColumnProps {
   title: string;

@@ -287,6 +287,9 @@ export function TaskMeter({ label, value, percent, color }: TaskMeterProps) {
   );
 }
 
+export const highlightedCardClassName =
+  "border-white/[0.14] bg-[radial-gradient(90%_80%_at_50%_-10%,rgba(255,255,255,0.075),transparent_70%),linear-gradient(180deg,#17171a,#0f0f11)] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_14px_34px_-16px_rgba(0,0,0,0.9)]";
+
 interface CollapsibleCardProps {
   title: string;
   count: number;

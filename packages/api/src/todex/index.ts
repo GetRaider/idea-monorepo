@@ -60,6 +60,7 @@ export {
   CreateDocBodySchema,
   DocResearchSchema,
   DocSchema,
+  GOAL_TASK_LIMIT,
   DocSummarySchema,
   GoalDocBodySchema,
   GoalDocSchema,

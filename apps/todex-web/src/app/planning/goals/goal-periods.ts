@@ -1,3 +1,4 @@
+import { goalPeriodOf } from "@repo/api/todex";
 import type { DocSummary } from "@repo/api/todex";
 
 /** Goals under the year and quarter they are planned for, earliest first. */
@@ -37,6 +38,20 @@ export function formatGoalDate(date: string, currentYear: number): string {
 export function goalPeriodLabel(year: number | null, quarter: number | null) {
   if (year === null) return "Backlog";
   return quarter === null ? String(year) : `Q${quarter} ${year}`;
+}
+
+/** What picking a due date changes; clearing it leaves the period as it is. */
+export function dueDatePeriod(deadline: string) {
+  return deadline
+    ? { deadline, ...goalPeriodOf(deadline) }
+    : { deadline: null };
+}
+
+/** This year and the next two, and the goal's own year when it is another. */
+export function yearChoices(currentYear: number, year: number | null) {
+  const years = [currentYear, currentYear + 1, currentYear + 2];
+  if (year !== null && !years.includes(year)) years.push(year);
+  return years.sort((left, right) => left - right);
 }
 
 function averageProgress(goals: readonly DocSummary[]): number {

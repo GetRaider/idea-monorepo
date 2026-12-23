@@ -1,11 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { TaskStatus } from "@repo/api/todex";
 
-import { goalProgress, goalProgressLabel } from "./goal-progress";
+import { goalProgress } from "./goal-progress";
 
 describe("goalProgress", () => {
   it("is zero when nothing is linked", () => {
-    expect(goalProgressLabel(goalProgress([]))).toBe("0/0 · 0%");
+    expect(goalProgress([])).toEqual({
+      totalTasks: 0,
+      completedTasks: 0,
+      progressPercent: 0,
+    });
   });
 
   it("counts done tasks and ignores cancelled", () => {

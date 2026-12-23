@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DocType, GoalStatus, type DocSummary } from "@repo/api/todex";
 
-import { formatGoalDate, goalPeriodLabel, groupGoals } from "./goal-periods";
+import {
+  dueDatePeriod,
+  formatGoalDate,
+  goalPeriodLabel,
+  groupGoals,
+  yearChoices,
+} from "./goal-periods";
 
 describe("groupGoals", () => {
   it("groups goals by year and quarter", () => {
@@ -70,6 +76,26 @@ describe("goal dates", () => {
     expect(goalPeriodLabel(2027, 1)).toBe("Q1 2027");
     expect(goalPeriodLabel(2027, null)).toBe("2027");
     expect(goalPeriodLabel(null, null)).toBe("Backlog");
+  });
+});
+
+describe("planning a goal", () => {
+  it("fills the period from a due date", () => {
+    expect(dueDatePeriod("2027-02-15")).toEqual({
+      deadline: "2027-02-15",
+      year: 2027,
+      quarter: 1,
+    });
+    expect(dueDatePeriod("2026-12-31")).toMatchObject({ quarter: 4 });
+  });
+
+  it("keeps the period when the due date is cleared", () => {
+    expect(dueDatePeriod("")).toEqual({ deadline: null });
+  });
+
+  it("offers the goal's own year when it is out of range", () => {
+    expect(yearChoices(2026, 2027)).toEqual([2026, 2027, 2028]);
+    expect(yearChoices(2026, 2024)).toEqual([2024, 2026, 2027, 2028]);
   });
 });
 

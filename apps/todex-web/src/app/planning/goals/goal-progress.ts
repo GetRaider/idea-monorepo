@@ -9,11 +9,3 @@ export function goalProgress(statuses: readonly string[]) {
     totalTasks === 0 ? 0 : Math.round((completedTasks / totalTasks) * 100);
   return { totalTasks, completedTasks, progressPercent };
 }
-
-export function goalProgressLabel(progress: {
-  totalTasks: number;
-  completedTasks: number;
-  progressPercent: number;
-}) {
-  return `${progress.completedTasks}/${progress.totalTasks} · ${progress.progressPercent}%`;
-}

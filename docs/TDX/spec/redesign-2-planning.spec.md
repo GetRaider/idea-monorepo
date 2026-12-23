@@ -1,7 +1,7 @@
 # Redesign 2 — Planning: Tech Spec
 
 PRD: none (scope confirmed by the user on 2026-12-22) | Research: [redesign-2.research.md](../research/redesign-2.research.md) | UX Design: [`todex-v9.html`](../design/redesign-2.design.html). It is a single-file prototype with no `data-screen` markers, so this spec refers to its functions and CSS classes by name. When a function is defined twice, the later one wins (`kcard`, `oRow`, `qaHtml`). | System Design: none, because no service, boundary or datastore is added.
-Status: approved
+Status: done
 
 ## Scope
 

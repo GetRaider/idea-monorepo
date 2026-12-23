@@ -1,26 +1,57 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Button, Spinner } from "@repo/ui";
 
+import {
+  AuthError,
+  AuthShell,
+  authButtonClassName,
+} from "@components/auth-shell";
 import { signIn } from "@lib/auth-client";
 
 export default function DesktopSignInPage() {
-  const started = useRef(false);
+  const startedRef = useRef(false);
+  const [hasFailed, setHasFailed] = useState(false);
+
+  async function start() {
+    setHasFailed(false);
+    const state = crypto.randomUUID();
+    const result = await signIn
+      .social({
+        provider: "google",
+        callbackURL: `${window.location.origin}/desktop-handoff?state=${state}`,
+        errorCallbackURL: `${window.location.origin}/sign-in/restricted`,
+      })
+      .catch(() => null);
+    if (!result || result.error) setHasFailed(true);
+  }
 
   useEffect(() => {
-    if (started.current) return;
-    started.current = true;
-    const state = crypto.randomUUID();
-    void signIn.social({
-      provider: "google",
-      callbackURL: `${window.location.origin}/desktop-handoff?state=${state}`,
-      errorCallbackURL: `${window.location.origin}/sign-in/restricted`,
-    });
+    if (startedRef.current) return;
+    startedRef.current = true;
+    void start();
   }, []);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6">
-      <p className="text-sm text-muted-foreground">Redirecting to Google…</p>
-    </main>
+    <AuthShell
+      title="Signing in to the Todex app"
+      subtitle={
+        hasFailed
+          ? "You come back to the app once Google has confirmed it's you."
+          : "Redirecting to Google…"
+      }
+    >
+      {hasFailed ? (
+        <>
+          <AuthError>Could not reach Google. Try again.</AuthError>
+          <Button className={authButtonClassName} onClick={() => void start()}>
+            Try again
+          </Button>
+        </>
+      ) : (
+        <Spinner className="py-2" />
+      )}
+    </AuthShell>
   );
 }

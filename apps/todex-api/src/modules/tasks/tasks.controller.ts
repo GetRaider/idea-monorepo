@@ -106,6 +106,7 @@ export class TasksController {
       taskId,
       new Date(body.anchor),
     );
+    this.mirrorToGoogle(request, [taskId]);
     return { seriesId };
   }
 
@@ -241,7 +242,10 @@ export class TasksController {
 @Controller("series")
 @UseGuards(WorkspaceGuard)
 export class SeriesController {
-  constructor(private readonly recurrence: RecurrenceService) {}
+  constructor(
+    private readonly recurrence: RecurrenceService,
+    private readonly googleCalendar: GoogleCalendarService,
+  ) {}
 
   @Post(":seriesId/exceptions")
   async exception(
@@ -256,6 +260,7 @@ export class SeriesController {
       body.occurrenceKey,
       body.kind,
     );
+    this.refreshUpcoming(request);
     return { ok: true };
   }
 
@@ -266,6 +271,7 @@ export class SeriesController {
     @Body(zodPipe(StopSeriesBodySchema)) body: StopSeriesBody,
   ) {
     await this.recurrence.stop(request.workspaceId, seriesId, body.openTaskId);
+    this.refreshUpcoming(request);
     return { ok: true };
   }
 
@@ -274,6 +280,16 @@ export class SeriesController {
     @Req() request: WorkspaceRequest,
     @Param("seriesId") seriesId: string,
   ) {
-    return this.recurrence.deleteSeries(request.workspaceId, seriesId);
+    const result = await this.recurrence.deleteSeries(
+      request.workspaceId,
+      seriesId,
+    );
+    this.refreshUpcoming(request);
+    return result;
+  }
+
+  /** The series' coming dates in Google follow it; it runs after the response. */
+  private refreshUpcoming(request: WorkspaceRequest) {
+    void this.googleCalendar.syncUpcoming(request.userId, request.workspaceId);
   }
 }

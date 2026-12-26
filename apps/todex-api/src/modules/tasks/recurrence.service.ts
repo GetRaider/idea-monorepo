@@ -106,10 +106,13 @@ export class RecurrenceService {
         .from(tasks)
         .where(eq(tasks.seriesId, series.id))
         .orderBy(asc(tasks.occurrenceAnchor));
-      const openInstance = instances.findLast(
-        (row) =>
-          row.status !== TaskStatus.DONE && row.status !== TaskStatus.CANCELLED,
-      );
+      const openInstance = instances
+        .filter(
+          (row) =>
+            row.status !== TaskStatus.DONE &&
+            row.status !== TaskStatus.CANCELLED,
+        )
+        .at(-1);
       const exceptions = await this.db
         .select({ occurrenceKey: seriesExceptions.occurrenceKey })
         .from(seriesExceptions)

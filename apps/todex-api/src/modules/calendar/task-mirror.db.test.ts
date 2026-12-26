@@ -59,7 +59,19 @@ vi.mock("./google-calendar.map", async (importOriginal) => {
         return { status: 204, data: {}, etag: null };
       }
       const key = id ? decodeURIComponent(id) : randomUUID();
-      const next = { ...google.events.get(key), ...input.body, id: key };
+      const current = google.events.get(key);
+      const next = {
+        ...current,
+        ...input.body,
+        id: key,
+        // Google merges these on a patch.
+        extendedProperties: {
+          private: {
+            ...current?.extendedProperties?.private,
+            ...input.body?.extendedProperties?.private,
+          },
+        },
+      };
       google.events.set(key, next);
       return { status: 200, data: next, etag: null };
     },
@@ -138,6 +150,12 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
   function mirrors() {
     return [...google.events.values()].sort((left, right) =>
       String(left.start.dateTime).localeCompare(String(right.start.dateTime)),
+    );
+  }
+
+  function mirroredTaskIds() {
+    return mirrors().map(
+      (event) => event.extendedProperties.private.todexTaskId,
     );
   }
 
@@ -358,12 +376,6 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
       );
     }
 
-    function mirroredTaskIds() {
-      return mirrors().map(
-        (event) => event.extendedProperties.private.todexTaskId,
-      );
-    }
-
     it("keeps the following ones for this one only, also after a later move", async () => {
       const { first, nextId } = await twoOccurrences();
       await clear(first, { scheduleScope: "occurrence" });
@@ -409,6 +421,103 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
       expect((await tasksService.get(workspaceId, nextId)).status).toBe(
         "cancelled",
       );
+    });
+  });
+
+  describe("upcoming repeats", () => {
+    const hour = 60 * 60_000;
+    const day = 24 * hour;
+
+    /** A daily task that began an hour ago, and its Google events. */
+    async function dailyTask() {
+      const start = new Date(Date.now() - hour);
+      start.setUTCSeconds(0, 0);
+      const task = await tasksService.create(
+        workspaceId,
+        CreateTaskBodySchema.parse({
+          spaceId,
+          summary: "Read",
+          estimation: 30,
+          scheduleSlots: [
+            {
+              startAt: start.toISOString(),
+              endAt: new Date(start.getTime() + hour / 2).toISOString(),
+            },
+          ],
+          recurrence: {
+            frequency: "daily",
+            interval: 1,
+            timeZone: "UTC",
+            end: { type: "never" },
+          },
+        }),
+        userId,
+      );
+      await calendar.pushTasks(userId, workspaceId, [task.id]);
+      return { task: await tasksService.get(workspaceId, task.id), start };
+    }
+
+    function ofSeries(seriesId: string) {
+      return mirrors().filter((event) =>
+        event.extendedProperties.private.todexOccurrence?.startsWith(seriesId),
+      );
+    }
+
+    it("sends the next 14 days once and removes them when the repeat stops", async () => {
+      const { task, start } = await dailyTask();
+      const upcoming = ofSeries(task.seriesId!);
+      expect(upcoming).toHaveLength(14);
+      expect(upcoming[0]).toMatchObject({
+        summary: "[Task] Read",
+        start: { dateTime: new Date(start.getTime() + day).toISOString() },
+      });
+      const ids = upcoming.map((event) => event.id);
+      await calendar.syncUpcoming(userId, workspaceId);
+      expect(ofSeries(task.seriesId!).map((event) => event.id)).toEqual(ids);
+      expect(await calendar.pull(userId, workspaceId)).toEqual({ changed: 0 });
+
+      await recurrence.stop(workspaceId, task.seriesId!, task.id);
+      await calendar.syncUpcoming(userId, workspaceId);
+      expect(ofSeries(task.seriesId!)).toEqual([]);
+      expect(mirroredTaskIds()).toEqual([task.id]);
+    });
+
+    it("hands the event to the task the repeat becomes", async () => {
+      const { task } = await dailyTask();
+      const [tomorrow] = ofSeries(task.seriesId!);
+      const total = google.events.size;
+      const since = new Date();
+      await tasksService.move(workspaceId, task.id, {
+        status: "done",
+        version: task.version,
+        transitionId: randomUUID(),
+      });
+      const ids = await tasksService.changedOccurrenceIds(
+        workspaceId,
+        task.id,
+        since,
+      );
+      await calendar.pushTasks(userId, workspaceId, ids);
+      const nextId = ids.find((id) => id !== task.id);
+      expect(nextId).toBeDefined();
+      expect(google.events.size).toBe(total);
+      expect(
+        google.events.get(tomorrow!.id)!.extendedProperties.private,
+      ).toMatchObject({ todexTaskId: nextId, todexUpcoming: "" });
+      await recurrence.stop(workspaceId, task.seriesId!, nextId);
+    });
+
+    it("puts back an upcoming event moved in Google", async () => {
+      const { task } = await dailyTask();
+      const [first] = ofSeries(task.seriesId!);
+      google.events.set(first!.id, {
+        ...first,
+        start: { dateTime: "2030-01-04T14:00:00Z" },
+        end: { dateTime: "2030-01-04T15:00:00Z" },
+      });
+      await calendar.syncUpcoming(userId, workspaceId);
+      expect(google.events.get(first!.id)!.start).toEqual(first!.start);
+      await recurrence.stop(workspaceId, task.seriesId!, task.id);
     });
   });
 });

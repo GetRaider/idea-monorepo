@@ -298,6 +298,17 @@ export class CalendarEventsService {
         withEvents: false,
       });
     }
+    this.refreshUpcoming(userId, workspaceId, [...previousScope, ...scope]);
+  }
+
+  /** A repeating event that lists a task also stands for that task's coming dates. */
+  private refreshUpcoming(
+    userId: string,
+    workspaceId: string,
+    taskIds: string[],
+  ) {
+    if (taskIds.length === 0) return;
+    void this.googleCalendar.syncUpcoming(userId, workspaceId);
   }
 
   async update(
@@ -509,6 +520,7 @@ export class CalendarEventsService {
     for (const taskId of existingScope) {
       await this.googleCalendar.pushTask(userId, workspaceId, taskId);
     }
+    this.refreshUpcoming(userId, workspaceId, existingScope);
   }
 
   /**

@@ -298,16 +298,14 @@ export function readTaskMirror(
   item: GoogleCalendarApiEvent,
   timeZone: string,
 ): TaskMirror | null {
-  const startAt = item.start && readGoogleEndpoint(item.start, timeZone);
-  const endAt = item.end && readGoogleEndpoint(item.end, timeZone);
+  const times = googleEventTimes(item, timeZone);
   const saved = item.extendedProperties?.private;
-  if (!item.id || !saved?.todexTaskId || !startAt || !endAt) return null;
+  if (!item.id || !saved?.todexTaskId || !times) return null;
   return {
     id: item.id,
     taskId: saved.todexTaskId,
     slotId: saved.todexSlotId ?? null,
-    startAt,
-    endAt,
+    ...times,
     pushed:
       saved.todexStart && saved.todexEnd
         ? {
@@ -317,6 +315,15 @@ export function readTaskMirror(
         : null,
     updated: item.updated ? new Date(item.updated) : new Date(),
   };
+}
+
+export function googleEventTimes(
+  item: GoogleCalendarApiEvent,
+  timeZone: string,
+): TaskSlotTimes | null {
+  const startAt = item.start && readGoogleEndpoint(item.start, timeZone);
+  const endAt = item.end && readGoogleEndpoint(item.end, timeZone);
+  return startAt && endAt ? { startAt, endAt } : null;
 }
 
 export function sameTimes(left: TaskSlotTimes, right: TaskSlotTimes) {

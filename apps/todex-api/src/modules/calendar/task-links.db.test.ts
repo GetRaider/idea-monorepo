@@ -59,6 +59,7 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
         pushEvent: async () => {},
         pushTask: async (_user: string, _workspace: string, taskId: string) =>
           void pushedTasks.push(taskId),
+        syncUpcoming: async () => {},
         removeEvent: async () => {},
       } as never,
       { deleteTouching: async () => {} } as never,

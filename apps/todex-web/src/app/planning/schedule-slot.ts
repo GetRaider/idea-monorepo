@@ -81,6 +81,20 @@ export function withFirstSlot(
   return [first ? { id: first.id, ...times, retiredAt: null } : times, ...rest];
 }
 
+/** Whether an update takes the last time off a task that still repeats. */
+export function clearsRepeatingSchedule(
+  task: Pick<Task, "recurrence" | "seriesId" | "scheduleSlots">,
+  next: ScheduleSlotInput[] | undefined,
+): boolean {
+  return (
+    next !== undefined &&
+    task.recurrence !== null &&
+    task.seriesId !== null &&
+    task.scheduleSlots.some((slot) => slot.retiredAt == null) &&
+    next.every((slot) => slot.retiredAt != null)
+  );
+}
+
 function timeInput(iso: string) {
   return isoToLocalTimeInput(iso) || "00:00";
 }

@@ -18,6 +18,8 @@ export function TaskScheduleField({ editor }: { editor: TaskEditor }) {
   const saved = firstActiveSlot(task.scheduleSlots);
   const [draft, setDraft] = useState(() => scheduleDraft(saved));
   const isEditingTime = useRef(false);
+  const savedRef = useRef(saved);
+  savedRef.current = saved;
 
   useEffect(() => {
     if (isEditingTime.current || editor.isPending("scheduleSlots")) return;
@@ -27,7 +29,15 @@ export function TaskScheduleField({ editor }: { editor: TaskEditor }) {
   function change(next: ScheduleDraft) {
     const slot = slotFromDraft(next, task.estimation);
     setDraft(slot ? scheduleDraft(slot) : next);
-    editor.queue({ scheduleSlots: withFirstSlot(task.scheduleSlots, slot) });
+    const scheduleSlots = withFirstSlot(task.scheduleSlots, slot);
+    if (slot) {
+      editor.queue({ scheduleSlots });
+      return;
+    }
+    // A repeating task asks which ones to clear; the answer may be none.
+    void editor
+      .save({ scheduleSlots })
+      .then(() => setDraft(scheduleDraft(savedRef.current)));
   }
 
   return (

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  clearsRepeatingSchedule,
   isWholeDaySlot,
   scheduleDraft,
   slotFromDraft,
@@ -106,3 +107,36 @@ function slot(id: string, day: number) {
     retiredAt: null,
   };
 }
+
+describe("clearsRepeatingSchedule", () => {
+  const slot = {
+    id: "s1",
+    startAt: "2026-10-07T09:00:00.000Z",
+    endAt: "2026-10-07T10:00:00.000Z",
+    retiredAt: null,
+  };
+  const repeating = {
+    seriesId: "series",
+    recurrence: {
+      frequency: "daily" as const,
+      interval: 1,
+      timeZone: "UTC",
+      end: { type: "never" as const },
+    },
+    scheduleSlots: [slot],
+  };
+
+  it("asks only when a repeating task loses its last time", () => {
+    const retired = { ...slot, retiredAt: "2026-10-07T11:00:00.000Z" };
+    expect(clearsRepeatingSchedule(repeating, [])).toBe(true);
+    expect(clearsRepeatingSchedule(repeating, [retired])).toBe(true);
+    expect(clearsRepeatingSchedule(repeating, [slot])).toBe(false);
+    expect(clearsRepeatingSchedule(repeating, undefined)).toBe(false);
+    expect(
+      clearsRepeatingSchedule({ ...repeating, scheduleSlots: [retired] }, []),
+    ).toBe(false);
+    expect(
+      clearsRepeatingSchedule({ ...repeating, recurrence: null }, []),
+    ).toBe(false);
+  });
+});

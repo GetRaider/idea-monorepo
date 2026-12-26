@@ -13,6 +13,7 @@ Status: done
 - **Board:** Done and Cancelled collapse to narrow columns; In Progress has an empty state.
 - **Quick add:** always visible in To Do and Inbox, with priority, estimate and schedule or due date. In the list these show only while a title is being written.
 - **Schedule without a time:** a slot from local midnight to the next local midnight. It sits in the all-day row and goes to Google as an all-day event.
+- **Clearing the schedule of a repeating task:** asks "This task only", "This and following tasks" or "Stop repeating" (`scheduleScope` in `UpdateTaskBody`; without it, only this one). Every occurrence that changed is mirrored to Google, and a manual sync removes "[Task]" events whose task has no time left.
 - **Bulk bar:** Status, Priority, Move to, Add to queue.
 - **Keyboard:** J/K move, X select, E rename, Enter open, Esc clear.
 - **Inbox:** a "To sort" list with one-click Move to Space. It has no board.

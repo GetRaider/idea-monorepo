@@ -9,6 +9,7 @@ import { httpClient } from "@repo/api/helpers";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import {
   formatGoogleTaskDescription,
+  TaskStatus,
   type GooglePullResult,
 } from "@repo/api/todex";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
@@ -513,6 +514,13 @@ export class GoogleCalendarService {
     }
   }
 
+  /** One after the other, so a long series stays within Google's rate limit. */
+  async pushTasks(userId: string, workspaceId: string, taskIds: string[]) {
+    for (const taskId of taskIds) {
+      await this.pushTask(userId, workspaceId, taskId);
+    }
+  }
+
   private async pushScheduledTasks(
     accessToken: string,
     calendarId: string,
@@ -528,14 +536,60 @@ export class GoogleCalendarService {
           gt(taskScheduleSlots.endAt, new Date(Date.now() - TASK_SYNC_PAST_MS)),
         ),
       );
-    for (const row of rows) {
-      await this.syncTaskMirrors(
-        accessToken,
-        calendarId,
-        workspaceId,
-        row.taskId,
-      );
+    // Tasks that lost their times still have events in Google to take away.
+    const taskIds = new Set([
+      ...rows.map((row) => row.taskId),
+      ...(await this.mirroredTaskIds(accessToken, calendarId, workspaceId)),
+    ]);
+    for (const taskId of taskIds) {
+      await this.syncTaskMirrors(accessToken, calendarId, workspaceId, taskId);
     }
+  }
+
+  /** This workspace's tasks with a recent or coming "[Task]" event in Google. */
+  private async mirroredTaskIds(
+    accessToken: string,
+    calendarId: string,
+    workspaceId: string,
+  ) {
+    const mirroredIds = new Set<string>();
+    let pageToken: string | undefined;
+    do {
+      const response = await googleCalendarRequest<{
+        items?: GoogleCalendarApiEvent[];
+        nextPageToken?: string;
+      }>({
+        method: "get",
+        accessToken,
+        path: `/calendars/${encodeURIComponent(calendarId)}/events`,
+        query: {
+          privateExtendedProperty: `todexKind=${TASK_MIRROR_KIND}`,
+          timeMin: new Date(Date.now() - TASK_SYNC_PAST_MS).toISOString(),
+          showDeleted: "false",
+          maxResults: "250",
+          ...(pageToken ? { pageToken } : {}),
+        },
+      });
+      if (response.status >= 400) {
+        throw new Error(googleError(response.data, response.status));
+      }
+      for (const item of response.data.items ?? []) {
+        const taskId = item.extendedProperties?.private?.todexTaskId;
+        if (taskId) mirroredIds.add(taskId);
+      }
+      pageToken = response.data.nextPageToken;
+    } while (pageToken);
+    if (mirroredIds.size === 0) return [];
+    const rows = await this.db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.workspaceId, workspaceId),
+          inArray(tasks.id, [...mirroredIds]),
+        ),
+      );
+    return rows.map((row) => row.id);
   }
 
   /**
@@ -565,7 +619,9 @@ export class GoogleCalendarService {
       .from(tasks)
       .where(and(eq(tasks.id, taskId), eq(tasks.workspaceId, workspaceId)));
     const slots =
-      task && !(await this.linkedToEvent(workspaceId, taskId))
+      task &&
+      task.status !== TaskStatus.CANCELLED &&
+      !(await this.linkedToEvent(workspaceId, taskId))
         ? await this.db
             .select({
               id: taskScheduleSlots.id,

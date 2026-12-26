@@ -814,20 +814,26 @@ function ScheduleSubmenu({
           <ScheduleEditor
             slot={slot}
             estimation={single?.estimation ?? DEFAULT_ESTIMATION}
-            onChange={(times) =>
+            onChange={(times) => {
+              if (!times) closeContextMenu();
               onChange(
                 single
                   ? withFirstSlot(single.scheduleSlots, times)
                   : times
                     ? [times]
                     : [],
-              )
-            }
+              );
+            }}
           />
         </div>
       </ContextMenuSubContent>
     </ContextMenuSub>
   );
+}
+
+/** Radix has no way to close a context menu from code, but it listens for Escape. */
+function closeContextMenu() {
+  document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
 }
 
 const DEFAULT_ESTIMATION = 30;

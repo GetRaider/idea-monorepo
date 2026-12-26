@@ -50,11 +50,14 @@ export function TaskDateChips({
             </>
           }
         >
-          {() => (
+          {(close) => (
             <ScheduleEditor
               slot={firstActiveSlot(task.scheduleSlots)}
               estimation={task.estimation}
-              onChange={onSchedule}
+              onChange={(times) => {
+                if (!times) close();
+                onSchedule(times);
+              }}
             />
           )}
         </DateChip>

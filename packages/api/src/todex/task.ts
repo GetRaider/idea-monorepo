@@ -192,6 +192,11 @@ export const UpdateTaskBodySchema = z
   outcome: outcomeSchema.optional(),
   complexity: TaskComplexitySchema.nullable().optional(),
   scheduleSlots: z.array(ScheduleSlotInputSchema).max(10).optional(),
+  /**
+   * Which occurrences of a repeating task the slots apply to. Without it, new
+   * times move the following ones too, while clearing them touches only this one.
+   */
+  scheduleScope: z.enum(["occurrence", "following"]).optional(),
   estimation: estimationSchema.optional(),
   acceptanceCriteria: AcceptanceCriteriaSchema.optional(),
   recurrence: TaskRecurrenceSchema.nullable().optional(),

@@ -80,7 +80,7 @@ export class TasksController {
       body,
       request.userId,
     );
-    this.mirrorToGoogle(request, task.id);
+    this.mirrorToGoogle(request, [task.id]);
     return task;
   }
 
@@ -90,9 +90,9 @@ export class TasksController {
     @Param("id") taskId: string,
     @Body(zodPipe(MoveTaskBodySchema)) body: MoveTaskBody,
   ) {
-    const result = await this.tasksService.move(request.workspaceId, taskId, body);
-    this.mirrorToGoogle(request, taskId);
-    return result;
+    return this.withMirrors(request, taskId, () =>
+      this.tasksService.move(request.workspaceId, taskId, body),
+    );
   }
 
   @Post(":id/series")
@@ -115,7 +115,9 @@ export class TasksController {
     @Param("id") taskId: string,
     @Body(zodPipe(UpdateSeriesBodySchema)) body: UpdateSeriesBody,
   ) {
-    await this.recurrence.updateSeries(request.workspaceId, taskId, body);
+    await this.withMirrors(request, taskId, () =>
+      this.recurrence.updateSeries(request.workspaceId, taskId, body),
+    );
     return this.tasksService.get(request.workspaceId, taskId);
   }
 
@@ -187,9 +189,9 @@ export class TasksController {
     @Param("id") taskId: string,
     @Body(zodPipe(UpdateTaskBodySchema)) body: UpdateTaskBody,
   ) {
-    const task = await this.tasksService.update(request.workspaceId, taskId, body);
-    this.mirrorToGoogle(request, taskId);
-    return task;
+    return this.withMirrors(request, taskId, () =>
+      this.tasksService.update(request.workspaceId, taskId, body),
+    );
   }
 
   @Delete(":id")
@@ -198,14 +200,41 @@ export class TasksController {
     @Param("id") taskId: string,
     @Body(zodPipe(DeleteTaskBodySchema)) body: DeleteTaskBody,
   ) {
-    await this.tasksService.remove(request.workspaceId, taskId, body);
-    this.mirrorToGoogle(request, taskId);
+    const removedIds = await this.tasksService.remove(
+      request.workspaceId,
+      taskId,
+      body,
+    );
+    this.mirrorToGoogle(request, removedIds);
     return { ok: true };
   }
 
-  /** Keeps the task's "[Task]" events in Google in step; it runs after the response. */
-  private mirrorToGoogle(request: WorkspaceRequest, taskId: string) {
-    void this.googleCalendar.pushTask(request.userId, request.workspaceId, taskId);
+  /** Mirrors the task and every occurrence of its series that the change reached. */
+  private async withMirrors<Result>(
+    request: WorkspaceRequest,
+    taskId: string,
+    change: () => Promise<Result>,
+  ) {
+    const since = new Date();
+    const result = await change();
+    this.mirrorToGoogle(
+      request,
+      await this.tasksService.changedOccurrenceIds(
+        request.workspaceId,
+        taskId,
+        since,
+      ),
+    );
+    return result;
+  }
+
+  /** Keeps the tasks' "[Task]" events in Google in step; it runs after the response. */
+  private mirrorToGoogle(request: WorkspaceRequest, taskIds: string[]) {
+    void this.googleCalendar.pushTasks(
+      request.userId,
+      request.workspaceId,
+      taskIds,
+    );
   }
 }
 
@@ -236,11 +265,7 @@ export class SeriesController {
     @Param("seriesId") seriesId: string,
     @Body(zodPipe(StopSeriesBodySchema)) body: StopSeriesBody,
   ) {
-    await this.recurrence.stop(
-      request.workspaceId,
-      seriesId,
-      body.openTaskId,
-    );
+    await this.recurrence.stop(request.workspaceId, seriesId, body.openTaskId);
     return { ok: true };
   }
 

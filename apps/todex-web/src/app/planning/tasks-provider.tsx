@@ -51,7 +51,13 @@ import {
 } from "./task-helpers";
 import { COUNTERS_QUERY_KEY } from "./counters/use-counters";
 import { BLOCKED_TASKS_QUERY_KEY } from "./use-task-blockers";
+import {
+  ClearScheduleDialog,
+  clearSchedulePatch,
+  type ClearScheduleChoice,
+} from "./clear-schedule-dialog";
 import type { DeleteTaskScope } from "./delete-task-dialog";
+import { clearsRepeatingSchedule } from "./schedule-slot";
 import { applyTaskClick, selectionForContextTarget } from "./task-selection";
 
 const TasksContext = createContext<TasksContextValue | null>(null);
@@ -240,12 +246,20 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     viewHref,
   ]);
 
+  const [clearPrompt, setClearPrompt] = useState<ClearSchedulePrompt | null>(
+    null,
+  );
+  const clearAnswerRef = useRef<Promise<ClearScheduleChoice | null> | null>(
+    null,
+  );
+
   const invalidateTasks = () => {
     void queryClient.invalidateQueries({ queryKey: ["tasks"] });
     void queryClient.invalidateQueries({ queryKey: BLOCKED_TASKS_QUERY_KEY });
     void queryClient.invalidateQueries({ queryKey: ["relations"] });
     // The queue and the running session show the same tasks.
     void queryClient.invalidateQueries({ queryKey: ["execution"] });
+    void queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
     // Completing, reopening or deleting a Task changes linked Counters.
     void queryClient.invalidateQueries({ queryKey: COUNTERS_QUERY_KEY });
   };
@@ -560,6 +574,17 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     });
   }
 
+  /** Tasks cleared together share one question. */
+  function askClearSchedule() {
+    clearAnswerRef.current ??= new Promise<ClearScheduleChoice | null>(
+      (resolve) => setClearPrompt({ resolve }),
+    ).finally(() => {
+      clearAnswerRef.current = null;
+      setClearPrompt(null);
+    });
+    return clearAnswerRef.current;
+  }
+
   function removeTasks(taskIds: string[], scope?: DeleteTaskScope) {
     void Promise.all(
       taskIds.map((taskId) => {
@@ -629,13 +654,26 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           () => true,
           () => false,
         ),
-      updateTask: (taskId, body, options) =>
-        updateTask.mutateAsync({
+      updateTask: async (taskId, body, options) => {
+        const current = cachedTask(queryClient, taskId);
+        let patch = body;
+        if (current && clearsRepeatingSchedule(current, body.scheduleSlots)) {
+          const choice = await askClearSchedule();
+          if (choice) {
+            patch = { ...body, ...clearSchedulePatch(choice) };
+          } else {
+            const { scheduleSlots: _kept, ...rest } = body;
+            if (Object.keys(rest).length === 0) return current;
+            patch = rest;
+          }
+        }
+        return updateTask.mutateAsync({
           taskId,
-          body,
+          body: patch,
           optimistic: options?.quiet,
           silent: options?.silent,
-        }),
+        });
+      },
       updateTaskStatus: (taskId, status) => {
         const previousStatus = cachedTask(queryClient, taskId)?.status;
         withViewTransition(
@@ -677,7 +715,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <TasksContext.Provider value={value}>{children}</TasksContext.Provider>
+    <TasksContext.Provider value={value}>
+      {children}
+      {clearPrompt ? (
+        <ClearScheduleDialog onChoose={clearPrompt.resolve} />
+      ) : null}
+    </TasksContext.Provider>
   );
 }
 
@@ -770,7 +813,12 @@ function applyOptimisticTaskPatch(
 }
 
 function taskPatch(body: TaskPatch): Partial<Task> {
-  const { scheduleSlots, transitionId: _transitionId, ...rest } = body;
+  const {
+    scheduleSlots,
+    scheduleScope: _scheduleScope,
+    transitionId: _transitionId,
+    ...rest
+  } = body;
   return {
     ...rest,
     ...(scheduleSlots !== undefined
@@ -919,4 +967,9 @@ const MOVE_TASK_KEY = ["move-task"];
 
 type ScheduleRange = ReturnType<typeof localDayScheduleQuery>;
 type TaskPatch = Omit<UpdateTaskBody, "version"> & { version?: number };
+
+interface ClearSchedulePrompt {
+  resolve: (choice: ClearScheduleChoice | null) => void;
+}
+
 type TaskMove = Omit<MoveTaskBody, "version" | "transitionId">;

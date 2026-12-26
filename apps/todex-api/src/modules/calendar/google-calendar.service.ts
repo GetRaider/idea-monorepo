@@ -27,6 +27,7 @@ import {
 } from "../../db/schema";
 import type { CalendarEventRow } from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
+import { MIN_TIMED_SLOT_MINUTES } from "../tasks/task-slots";
 import { loadTaskLinks } from "./calendar-task-links";
 import {
   googleCalendarRequest,
@@ -34,10 +35,15 @@ import {
   googleEventDetails,
   googleScopeTasks,
   googleInstanceId,
+  googleTaskTimes,
   toGoogleRsvp,
   readGoogleEvent,
+  readTaskMirror,
+  sameTimes,
   type GoogleCalendarApiEvent,
   type GoogleEventDraft,
+  type TaskMirror,
+  type TaskSlotTimes,
 } from "./google-calendar.map";
 
 const TASK_MIRROR_KIND = "task";
@@ -86,7 +92,8 @@ export class GoogleCalendarService {
         this.logger.warn(`Google revoke failed (${response.status})`);
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : "Google revoke failed";
+      const message =
+        error instanceof Error ? error.message : "Google revoke failed";
       this.logger.warn(message);
     }
     await this.db
@@ -98,7 +105,9 @@ export class GoogleCalendarService {
         scope: null,
         updatedAt: new Date(),
       })
-      .where(and(eq(accounts.userId, userId), eq(accounts.providerId, "google")));
+      .where(
+        and(eq(accounts.userId, userId), eq(accounts.providerId, "google")),
+      );
     await this.db
       .update(googleCalendarIntegrations)
       .set({ enabled: false, syncToken: null, updatedAt: new Date() })
@@ -276,6 +285,7 @@ export class GoogleCalendarService {
     const collected: GoogleCalendarApiEvent[] = [];
     let pageToken: string | undefined;
     let nextSyncToken: string | null = null;
+    let timeZone = "UTC";
     do {
       const query: Record<string, string> = {
         singleEvents: "false",
@@ -288,6 +298,7 @@ export class GoogleCalendarService {
         items?: GoogleCalendarApiEvent[];
         nextPageToken?: string;
         nextSyncToken?: string;
+        timeZone?: string;
       }>({
         method: "get",
         accessToken,
@@ -310,12 +321,13 @@ export class GoogleCalendarService {
       }
       collected.push(...(response.data.items ?? []));
       pageToken = response.data.nextPageToken;
+      timeZone = response.data.timeZone ?? timeZone;
       if (response.data.nextSyncToken)
         nextSyncToken = response.data.nextSyncToken;
     } while (pageToken);
 
     const drafts = collected
-      // Task mirrors are written from tasks and never read back as events.
+      // Task mirrors belong to tasks and never become events.
       .filter((item) => !isTaskMirror(item))
       .map(readGoogleEvent)
       .filter((draft): draft is GoogleEventDraft => draft != null);
@@ -331,6 +343,13 @@ export class GoogleCalendarService {
       );
       await this.applyDraft(workspaceId, draft, master?.id ?? null);
     }
+    const movedTaskIds = await this.pullMovedMirrors(
+      accessToken,
+      calendarId,
+      workspaceId,
+      collected.filter(isTaskMirror),
+      timeZone,
+    );
     await this.db
       .update(googleCalendarIntegrations)
       .set({
@@ -341,7 +360,47 @@ export class GoogleCalendarService {
         updatedAt: new Date(),
       })
       .where(eq(googleCalendarIntegrations.userId, userId));
-    return drafts.length;
+    return drafts.length + movedTaskIds.length;
+  }
+
+  /** Syncs the tasks whose mirrors stand elsewhere than where Todex put them. */
+  private async pullMovedMirrors(
+    accessToken: string,
+    calendarId: string,
+    workspaceId: string,
+    items: GoogleCalendarApiEvent[],
+    timeZone: string,
+  ) {
+    const since = new Date(Date.now() - TASK_SYNC_PAST_MS);
+    const taskIds = new Set(
+      items
+        .filter((item) => item.status !== "cancelled")
+        .map((item) => readTaskMirror(item, timeZone))
+        .filter((mirror): mirror is TaskMirror => mirror !== null)
+        .filter((mirror) =>
+          mirror.pushed
+            ? !sameTimes(mirror, mirror.pushed)
+            : mirror.endAt > since,
+        )
+        .map((mirror) => mirror.taskId),
+    );
+    const moved: string[] = [];
+    for (const taskId of taskIds) {
+      try {
+        const changed = await this.syncTaskMirrors(
+          accessToken,
+          calendarId,
+          workspaceId,
+          taskId,
+        );
+        if (changed) moved.push(taskId);
+      } catch (error) {
+        this.logger.warn(
+          `Skipped the moved task ${taskId}: ${error instanceof Error ? error.message : error}`,
+        );
+      }
+    }
+    return moved;
   }
 
   private async applyDraft(
@@ -413,11 +472,6 @@ export class GoogleCalendarService {
   }
 
   /**
-   * Mirrors a task's scheduled slots as "[Task] …" events. Mirrors are found by a
-   * private property, so no ids are stored: slots pair with mirrors in start order,
-   * extra slots are added and extra mirrors deleted. Errors are logged, never thrown.
-   */
-  /**
    * Syncs a task's own mirrors and, unless the caller is that event's save
    * already pushing it, the events whose scope lists the task.
    */
@@ -484,6 +538,12 @@ export class GoogleCalendarService {
     }
   }
 
+  /**
+   * Mirrors a task's scheduled slots as "[Task] …" events. Mirrors are found by a
+   * private property, so no ids are stored: extra slots are added and extra mirrors
+   * deleted. A mirror moved in Google moves its slot first, unless the slot moved in
+   * Todex too. Returns whether a slot moved.
+   */
   private async syncTaskMirrors(
     accessToken: string,
     calendarId: string,
@@ -500,6 +560,7 @@ export class GoogleCalendarService {
         priority: tasks.priority,
         estimation: tasks.estimationMinutes,
         spaceId: tasks.spaceId,
+        updatedAt: tasks.updatedAt,
       })
       .from(tasks)
       .where(and(eq(tasks.id, taskId), eq(tasks.workspaceId, workspaceId)));
@@ -507,6 +568,7 @@ export class GoogleCalendarService {
       task && !(await this.linkedToEvent(workspaceId, taskId))
         ? await this.db
             .select({
+              id: taskScheduleSlots.id,
               startAt: taskScheduleSlots.startAt,
               endAt: taskScheduleSlots.endAt,
             })
@@ -522,6 +584,7 @@ export class GoogleCalendarService {
     const eventsPath = `/calendars/${encodeURIComponent(calendarId)}/events`;
     const listed = await googleCalendarRequest<{
       items?: GoogleCalendarApiEvent[];
+      timeZone?: string;
     }>({
       method: "get",
       accessToken,
@@ -535,9 +598,23 @@ export class GoogleCalendarService {
     if (listed.status >= 400) {
       throw new Error(googleError(listed.data, listed.status));
     }
+    const timeZone = listed.data.timeZone ?? "UTC";
     const mirrors = (listed.data.items ?? [])
-      .filter((item) => item.id && item.status !== "cancelled")
-      .sort((left, right) => mirrorStart(left) - mirrorStart(right));
+      .filter((item) => item.status !== "cancelled")
+      .map((item) => readTaskMirror(item, timeZone))
+      .filter((mirror): mirror is TaskMirror => mirror !== null)
+      .sort((left, right) => left.startAt.getTime() - right.startAt.getTime());
+    const mirrorOf = pairMirrors(slots, mirrors);
+    let moved = false;
+    for (const [index, slot] of slots.entries()) {
+      const mirror = mirrorOf.get(slot.id);
+      if (!mirror || !task || !movedInGoogle(mirror, slot, task.updatedAt)) {
+        continue;
+      }
+      slots[index] = { id: slot.id, ...atLeastMinimum(mirror) };
+      await this.moveSlot(taskId, slots[index]);
+      moved = true;
+    }
     const body = task
       ? {
           summary: `[Task] ${task.summary}`,
@@ -545,33 +622,54 @@ export class GoogleCalendarService {
             ...task,
             spaceName: await this.spaceName(workspaceId, task.spaceId),
           }),
-          extendedProperties: {
-            private: { todexKind: TASK_MIRROR_KIND, todexTaskId: taskId },
-          },
         }
       : null;
-    for (const [index, slot] of slots.entries()) {
-      const mirror = mirrors[index];
+    for (const slot of slots) {
+      const mirror = mirrorOf.get(slot.id);
       const response = await googleCalendarRequest<GoogleCalendarApiEvent>({
         method: mirror ? "patch" : "post",
         accessToken,
         path: mirror
-          ? `${eventsPath}/${encodeURIComponent(mirror.id!)}`
+          ? `${eventsPath}/${encodeURIComponent(mirror.id)}`
           : eventsPath,
         query: { sendUpdates: "none" },
         body: {
           ...body,
-          start: { dateTime: slot.startAt.toISOString() },
-          end: { dateTime: slot.endAt.toISOString() },
+          ...googleTaskTimes(slot, timeZone),
+          extendedProperties: {
+            private: {
+              todexKind: TASK_MIRROR_KIND,
+              todexTaskId: taskId,
+              todexSlotId: slot.id,
+              todexStart: slot.startAt.toISOString(),
+              todexEnd: slot.endAt.toISOString(),
+            },
+          },
         },
       });
       if (response.status >= 400) {
         throw new Error(googleError(response.data, response.status));
       }
     }
-    for (const mirror of mirrors.slice(slots.length)) {
-      await this.removeGoogle(accessToken, calendarId, mirror.id!);
+    const kept = new Set([...mirrorOf.values()].map((mirror) => mirror.id));
+    for (const mirror of mirrors) {
+      if (kept.has(mirror.id)) continue;
+      await this.removeGoogle(accessToken, calendarId, mirror.id);
     }
+    return moved;
+  }
+
+  private async moveSlot(taskId: string, slot: TaskSlotTimes & { id: string }) {
+    await this.db.transaction(async (tx) => {
+      await tx
+        .update(taskScheduleSlots)
+        .set({ startAt: slot.startAt, endAt: slot.endAt })
+        .where(eq(taskScheduleSlots.id, slot.id));
+      await tx
+        .update(tasks)
+        .set({ version: sql`${tasks.version} + 1`, updatedAt: new Date() })
+        .where(eq(tasks.id, taskId));
+    });
   }
 
   private async pushUnlinked(
@@ -1116,9 +1214,40 @@ function isTaskMirror(item: GoogleCalendarApiEvent) {
   return item.extendedProperties?.private?.todexKind === TASK_MIRROR_KIND;
 }
 
-function mirrorStart(item: GoogleCalendarApiEvent) {
-  const value = item.start?.dateTime ?? item.start?.date;
-  return value ? Date.parse(value) : 0;
+/** Pairs by slot id, then the mirrors without a known slot in start order. */
+function pairMirrors(slots: { id: string }[], mirrors: TaskMirror[]) {
+  const pairs = new Map<string, TaskMirror>();
+  for (const mirror of mirrors) {
+    const slot = slots.find((item) => item.id === mirror.slotId);
+    if (slot && !pairs.has(slot.id)) pairs.set(slot.id, mirror);
+  }
+  const paired = new Set([...pairs.values()].map((mirror) => mirror.id));
+  const free = mirrors.filter((mirror) => !paired.has(mirror.id));
+  for (const slot of slots) {
+    const mirror = pairs.has(slot.id) ? undefined : free.shift();
+    if (mirror) pairs.set(slot.id, mirror);
+  }
+  return pairs;
+}
+
+function movedInGoogle(
+  mirror: TaskMirror,
+  slot: TaskSlotTimes & { id: string },
+  taskUpdatedAt: Date,
+) {
+  if (sameTimes(mirror, slot)) return false;
+  if (!mirror.pushed) return mirror.updated > taskUpdatedAt;
+  // A new slot id is a new schedule, so what the mirror says is out of date.
+  return (
+    mirror.slotId === slot.id &&
+    !sameTimes(mirror, mirror.pushed) &&
+    sameTimes(slot, mirror.pushed)
+  );
+}
+
+function atLeastMinimum({ startAt, endAt }: TaskSlotTimes): TaskSlotTimes {
+  const minimumEnd = startAt.getTime() + MIN_TIMED_SLOT_MINUTES * 60_000;
+  return { startAt, endAt: new Date(Math.max(endAt.getTime(), minimumEnd)) };
 }
 
 function sendUpdates(options: GuestUpdates): GoogleSendUpdates {

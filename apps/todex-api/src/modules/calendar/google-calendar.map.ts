@@ -2,6 +2,7 @@ import { httpClient } from "@repo/api/helpers";
 import {
   findMeetingUrl,
   formatGoogleEventDescription,
+  formatOccurrenceLocalKey,
   formatWallDate,
   formatWallDateTime,
   parseGoogleEventDescription,
@@ -275,6 +276,56 @@ function readRsvp(status: string | undefined): CalendarRsvpStatus | null {
   return null;
 }
 
+/** A slot from midnight to midnight has no time, so Google shows it all day. */
+export function googleTaskTimes(slot: TaskSlotTimes, timeZone: string) {
+  const [start, end] = [slot.startAt, slot.endAt].map((instant) =>
+    formatOccurrenceLocalKey(instant, timeZone).slice(0, 16).split("T"),
+  );
+  // A patch keeps the other kind of time unless it is cleared.
+  return start?.[1] === "00:00" && end?.[1] === "00:00"
+    ? {
+        start: { date: start[0], dateTime: null },
+        end: { date: end[0], dateTime: null },
+      }
+    : {
+        start: { dateTime: slot.startAt.toISOString(), date: null },
+        end: { dateTime: slot.endAt.toISOString(), date: null },
+      };
+}
+
+/** Where a task mirror stands in Google, and where Todex last put it. */
+export function readTaskMirror(
+  item: GoogleCalendarApiEvent,
+  timeZone: string,
+): TaskMirror | null {
+  const startAt = item.start && readGoogleEndpoint(item.start, timeZone);
+  const endAt = item.end && readGoogleEndpoint(item.end, timeZone);
+  const saved = item.extendedProperties?.private;
+  if (!item.id || !saved?.todexTaskId || !startAt || !endAt) return null;
+  return {
+    id: item.id,
+    taskId: saved.todexTaskId,
+    slotId: saved.todexSlotId ?? null,
+    startAt,
+    endAt,
+    pushed:
+      saved.todexStart && saved.todexEnd
+        ? {
+            startAt: new Date(saved.todexStart),
+            endAt: new Date(saved.todexEnd),
+          }
+        : null,
+    updated: item.updated ? new Date(item.updated) : new Date(),
+  };
+}
+
+export function sameTimes(left: TaskSlotTimes, right: TaskSlotTimes) {
+  return (
+    left.startAt.getTime() === right.startAt.getTime() &&
+    left.endAt.getTime() === right.endAt.getTime()
+  );
+}
+
 function readGoogleEndpoint(
   endpoint: GoogleCalendarEndpoint,
   timeZone: string,
@@ -349,6 +400,20 @@ export interface GoogleEventDraft {
   etag: string | null;
   updated: Date;
   meetingUrl: string | null;
+}
+
+export interface TaskSlotTimes {
+  startAt: Date;
+  endAt: Date;
+}
+
+export interface TaskMirror extends TaskSlotTimes {
+  id: string;
+  taskId: string;
+  slotId: string | null;
+  /** Null on mirrors written before the times were kept. */
+  pushed: TaskSlotTimes | null;
+  updated: Date;
 }
 
 interface GoogleCalendarEndpoint {

@@ -429,7 +429,7 @@ export function TaskMeter({ label, value, percent, color }: TaskMeterProps) {
   );
 }
 
-const CompactLinesContext = createContext(false);
+export const CompactLinesContext = createContext(false);
 
 export const highlightedCardClassName = "highlighted-card";
 

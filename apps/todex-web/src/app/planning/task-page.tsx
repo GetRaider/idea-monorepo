@@ -117,7 +117,7 @@ function TaskLinksCard({ editor }: { editor: TaskEditor }) {
   const { references } = useTaskReferences(task.id);
   const canHaveSubtasks = task.parentTaskId == null;
   const { dependencies } = useTaskRelations(task.id);
-  const [tab, setTab] = useState("Dependencies");
+  const [tab, setTab] = useState(canHaveSubtasks ? "Subtasks" : "Dependencies");
 
   return (
     <TaskCard
@@ -127,10 +127,10 @@ function TaskLinksCard({ editor }: { editor: TaskEditor }) {
           active={tab}
           onChange={setTab}
           tabs={[
-            { id: "Dependencies", count: dependencies?.length ?? 0 },
             ...(canHaveSubtasks
               ? [{ id: "Subtasks", count: subtasks.length }]
               : []),
+            { id: "Dependencies", count: dependencies?.length ?? 0 },
             { id: "References", count: references?.length ?? 0 },
           ]}
         >

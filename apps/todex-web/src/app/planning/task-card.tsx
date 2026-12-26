@@ -25,6 +25,8 @@ import {
   taskChecklistProgress,
   type NestedTask,
 } from "./task-helpers";
+import { CompactLinesContext } from "./task-section.ui";
+import { LinkedTaskLine, SubtasksToggle } from "./task-subtasks";
 import { useTasks } from "./tasks-provider";
 import { useTaskItem } from "./use-task-item";
 
@@ -33,7 +35,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
     actions: { updateTaskStatus },
   } = useTasks();
   const item = useTaskItem(node);
-  const { startSubtask } = useSubtasksOf(node.id);
+  const { startSubtask, expanded, toggleExpanded } = useSubtasksOf(node.id);
   const progress = taskChecklistProgress({
     acceptanceCriteria: node.acceptanceCriteria,
     subtasks: node.children,
@@ -125,7 +127,29 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
               onSelect={item.setEstimation}
             />
             <TaskRepeatLabel task={node} />
+            {node.children.length > 0 ? (
+              <SubtasksToggle
+                expanded={expanded}
+                subtasks={node.children}
+                onToggle={toggleExpanded}
+              />
+            ) : null}
           </div>
+          {expanded && node.children.length > 0 ? (
+            <div
+              data-no-dnd=""
+              className="animate-in cursor-default border-t border-[#222226] pt-1.5 fade-in slide-in-from-top-1 duration-base ease-out-soft"
+              onPointerDown={(event) => event.stopPropagation()}
+              onClick={(event) => event.stopPropagation()}
+              onDoubleClick={(event) => event.stopPropagation()}
+            >
+              <CompactLinesContext.Provider value>
+                {node.children.map((subtask) => (
+                  <LinkedTaskLine key={subtask.id} task={subtask} />
+                ))}
+              </CompactLinesContext.Provider>
+            </div>
+          ) : null}
           <SubtaskDraftInput
             parentTaskId={node.id}
             className="-mx-3 -mb-1 border-t border-[#222226] px-3 pt-2.5"

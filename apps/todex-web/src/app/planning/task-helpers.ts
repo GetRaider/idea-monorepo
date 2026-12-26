@@ -566,6 +566,12 @@ function listSortValue(
   return date ? Date.parse(date) : null;
 }
 
+export function directSubtasks(tasks: Task[], taskId: string): Task[] {
+  return tasks
+    .filter((task) => task.parentTaskId === taskId)
+    .sort(compareTaskOrder);
+}
+
 export function sortNestedTasks(
   nodes: NestedTask[],
   sort: ListSortState,

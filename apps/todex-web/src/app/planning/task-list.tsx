@@ -63,12 +63,7 @@ import {
 import { ScheduleBoards } from "./schedule-boards";
 import { BoardAxes, StageNameProvider, useBoardAxes } from "./board-axes";
 import { EpicRows } from "./epic-row";
-import {
-  SubtaskDraftInput,
-  SubtaskTreeProvider,
-  useSubtaskTree,
-  useSubtasksOf,
-} from "./subtask-draft";
+import { SubtaskTreeProvider, useSubtaskTree } from "./subtask-draft";
 import {
   BoardDragContext,
   DragPreview,
@@ -84,7 +79,7 @@ import {
   hasActiveTaskFilters,
 } from "./task-filters";
 import { TaskQuickAdd } from "./task-quick-add";
-import { TaskRow } from "./task-row";
+import { TaskTree } from "./task-tree";
 import { TaskToolbar } from "./task-toolbar";
 import {
   STATUS_LABEL,
@@ -745,6 +740,7 @@ function ListSection({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const drag = useBoardDrag();
+  const rowSpaceNames = showBoardName ? spaceNameById : undefined;
   const emptyHint =
     showEmptyHint && status === TaskStatus.IN_PROGRESS ? (
       <p className="flex min-h-12 items-center gap-2.5 px-4 text-[13px] text-[#6f6f76]">
@@ -809,7 +805,7 @@ function ListSection({
             ))}
             {spaceId && epics.length > 0 ? (
               <div className="border-b border-[#222226] px-1.5 pt-1.5">
-                <EpicRows rows={epics} spaceId={spaceId} />
+                <EpicRows rows={epics} spaceId={spaceId} layout="row" />
               </div>
             ) : null}
             {reorderEnabled ? (
@@ -846,8 +842,7 @@ function ListSection({
                       >
                         <TaskTree
                           nodes={[node]}
-                          spaceNameById={spaceNameById}
-                          showBoardName={showBoardName}
+                          spaceNameById={rowSpaceNames}
                           spaceId={spaceId}
                         />
                       </BoardDropZone>
@@ -879,8 +874,7 @@ function ListSection({
               <div className="-mb-px">
                 <TaskTree
                   nodes={nodes}
-                  spaceNameById={spaceNameById}
-                  showBoardName={showBoardName}
+                  spaceNameById={rowSpaceNames}
                   spaceId={spaceId}
                   drop={{ status, combined }}
                 />
@@ -890,84 +884,6 @@ function ListSection({
         </div>
       </section>
     </Collapsible>
-  );
-}
-
-function TaskTree({
-  nodes,
-  spaceNameById,
-  showBoardName,
-  spaceId,
-  drop,
-  depth = 0,
-}: {
-  nodes: NestedTask[];
-  spaceNameById: Map<string, string>;
-  showBoardName: boolean;
-  spaceId?: string;
-  drop?: Pick<BoardDropData, "status" | "combined">;
-  depth?: number;
-}) {
-  return (
-    <ul>
-      {nodes.map((node) => (
-        <TaskTreeItem
-          key={node.id}
-          node={node}
-          spaceNameById={spaceNameById}
-          showBoardName={showBoardName}
-          spaceId={spaceId}
-          drop={drop}
-          depth={depth}
-        />
-      ))}
-    </ul>
-  );
-}
-
-function TaskTreeItem({
-  node,
-  spaceNameById,
-  showBoardName,
-  spaceId,
-  drop,
-  depth,
-}: {
-  node: NestedTask;
-  spaceNameById: Map<string, string>;
-  showBoardName: boolean;
-  spaceId?: string;
-  drop?: Pick<BoardDropData, "status" | "combined">;
-  depth: number;
-}) {
-  const { expanded } = useSubtasksOf(node.id);
-  return (
-    <li>
-      <TaskRow
-        node={node}
-        spaceName={showBoardName ? spaceNameById.get(node.spaceId) : undefined}
-        spaceId={spaceId}
-        depth={depth}
-        drop={drop}
-      />
-      {expanded ? (
-        <div className="animate-in fade-in slide-in-from-top-1 duration-base ease-out-soft">
-          {node.children.length > 0 ? (
-            <TaskTree
-              nodes={node.children}
-              spaceNameById={spaceNameById}
-              showBoardName={showBoardName}
-              spaceId={spaceId}
-              depth={depth + 1}
-            />
-          ) : null}
-          <SubtaskDraftInput
-            parentTaskId={node.id}
-            className="min-h-11 border-b border-[#222226] pl-[36px] pr-4"
-          />
-        </div>
-      ) : null}
-    </li>
   );
 }
 

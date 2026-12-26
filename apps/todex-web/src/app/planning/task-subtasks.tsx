@@ -1,10 +1,12 @@
 "use client";
 
+import { useState, type ReactNode } from "react";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
+import { cn } from "@repo/ui";
 
 import { Checkbox } from "@components/ui";
-import { LinkIcon, PlusSquareIcon } from "@components/icons";
+import { ChevronIcon, LinkIcon, PlusSquareIcon } from "@components/icons";
 
 import { SearchPicker } from "./search-picker";
 import { PRIORITY_DOT, StatusGlyph, StatusMenu } from "./task-board.ui";
@@ -81,6 +83,7 @@ export function LinkedTaskLine({
   task,
   removeLabel,
   onRemove,
+  children,
 }: LinkedTaskLineProps) {
   const {
     actions: { setSelectedTaskId, updateTaskStatus },
@@ -112,7 +115,66 @@ export function LinkedTaskLine({
       onOpen={() => setSelectedTaskId(task.id)}
       removeLabel={removeLabel}
       onRemove={onRemove}
-    />
+    >
+      {children}
+    </TaskLine>
+  );
+}
+
+/** A task line whose subtasks unfold under it. */
+export function LinkedTaskTree({ subtasks, ...line }: LinkedTaskTreeProps) {
+  const [expanded, setExpanded] = useState(false);
+  if (subtasks.length === 0) return <LinkedTaskLine {...line} />;
+  return (
+    <>
+      <LinkedTaskLine {...line}>
+        <SubtasksToggle
+          expanded={expanded}
+          subtasks={subtasks}
+          onToggle={() => setExpanded(!expanded)}
+        />
+      </LinkedTaskLine>
+      {expanded ? (
+        <div className="ml-6 animate-in fade-in slide-in-from-top-1 duration-base ease-out-soft">
+          {subtasks.map((subtask) => (
+            <LinkedTaskLine key={subtask.id} task={subtask} />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function SubtasksToggle({
+  expanded,
+  subtasks,
+  onToggle,
+}: SubtasksToggleProps) {
+  const doneCount = subtasks.filter(
+    (subtask) => subtask.status === TaskStatus.DONE,
+  ).length;
+  return (
+    <button
+      type="button"
+      data-no-dnd=""
+      aria-expanded={expanded}
+      aria-label={expanded ? "Collapse subtasks" : "Expand subtasks"}
+      className="flex shrink-0 items-center gap-1 rounded text-xs tabular-nums text-muted-foreground hover:text-foreground"
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onToggle();
+      }}
+    >
+      <ChevronIcon
+        size={12}
+        className={cn(
+          "transition-transform duration-base ease-out-soft motion-reduce:transition-none",
+          expanded && "rotate-90",
+        )}
+      />
+      {doneCount}/{subtasks.length}
+    </button>
   );
 }
 
@@ -158,6 +220,17 @@ export function TaskSubtaskActions({ editor }: { editor: TaskEditor }) {
 
 interface LinkedTaskLineProps {
   task: Task;
-  removeLabel: string;
-  onRemove: () => void;
+  removeLabel?: string;
+  onRemove?: () => void;
+  children?: ReactNode;
+}
+
+interface LinkedTaskTreeProps extends Omit<LinkedTaskLineProps, "children"> {
+  subtasks: Task[];
+}
+
+interface SubtasksToggleProps {
+  expanded: boolean;
+  subtasks: Task[];
+  onToggle: () => void;
 }

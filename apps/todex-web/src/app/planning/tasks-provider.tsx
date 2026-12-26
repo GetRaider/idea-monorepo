@@ -8,7 +8,9 @@ import {
   useRef,
   useState,
   type MutableRefObject,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
   type RefObject,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -79,6 +81,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   );
   const [renamingTaskId, setRenamingTaskId] = useState<string | null>(null);
   const [cursorTaskId, setCursorTaskId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
   const renameDraftRef = useRef<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const [search, setSearch] = useState("");
@@ -621,6 +626,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       selectedTaskIds,
       renamingTaskId,
       cursorTaskId,
+      expandedIds,
       search,
       createBoardId,
     },
@@ -633,6 +639,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       clearTaskSelection,
       selectTasks: (taskIds) => setSelectedTaskIds(new Set(taskIds)),
       setCursorTaskId,
+      setExpandedIds,
       setSearch,
       setScheduleTargetBoardId,
       removeFolder: async (folderId) => {
@@ -892,6 +899,8 @@ interface TasksContextValue {
     renamingTaskId: string | null;
     /** The task J/K, X, E and Enter act on. */
     cursorTaskId: string | null;
+    /** Unfolded tasks and epics; opening a task mounts the list again, this stays. */
+    expandedIds: ReadonlySet<string>;
     search: string;
     createBoardId: string | null;
   };
@@ -913,6 +922,7 @@ interface TasksContextValue {
     clearTaskSelection: () => void;
     selectTasks: (taskIds: readonly string[]) => void;
     setCursorTaskId: (taskId: string | null) => void;
+    setExpandedIds: Dispatch<SetStateAction<ReadonlySet<string>>>;
     setSearch: (search: string) => void;
     setScheduleTargetBoardId: (spaceId: string) => void;
     removeFolder: (folderId: string) => Promise<void>;

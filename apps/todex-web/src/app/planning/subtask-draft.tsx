@@ -10,12 +10,9 @@ import { useTasks } from "./tasks-provider";
 /** Which tasks show their subtasks, and the one a subtask is typed for. */
 export function useSubtaskTree(): SubtaskTree {
   const {
-    state: { tasks },
-    actions: { createTask },
+    state: { tasks, expandedIds },
+    actions: { createTask, setExpandedIds },
   } = useTasks();
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
-    () => new Set(),
-  );
   const [draftParentId, setDraftParentId] = useState<string | null>(null);
 
   return {

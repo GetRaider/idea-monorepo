@@ -104,15 +104,6 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
         >
           <TaskCriteria compact editor={editor} />
         </PanelSection>
-        {hasDependencies ? (
-          <PanelSection
-            title="Dependencies"
-            count={dependencies?.length}
-            actions={<TaskDependencyActions task={task} />}
-          >
-            <TaskDependencies taskId={task.id} />
-          </PanelSection>
-        ) : null}
         {canHaveSubtasks && hasSubtasks ? (
           <PanelSection
             title="Subtasks"
@@ -120,6 +111,15 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
             actions={<TaskSubtaskActions editor={editor} />}
           >
             <TaskSubtasks editor={editor} />
+          </PanelSection>
+        ) : null}
+        {hasDependencies ? (
+          <PanelSection
+            title="Dependencies"
+            count={dependencies?.length}
+            actions={<TaskDependencyActions task={task} />}
+          >
+            <TaskDependencies taskId={task.id} />
           </PanelSection>
         ) : null}
         <PanelSection
@@ -131,10 +131,10 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
         </PanelSection>
         {!hasDependencies || (canHaveSubtasks && !hasSubtasks) ? (
           <div className="flex flex-wrap gap-x-4 gap-y-2 border-b border-[#222226] py-3.5">
-            {hasDependencies ? null : <TaskDependencyActions task={task} />}
             {canHaveSubtasks && !hasSubtasks ? (
               <TaskSubtaskActions editor={editor} />
             ) : null}
+            {hasDependencies ? null : <TaskDependencyActions task={task} />}
           </div>
         ) : null}
         <PanelSection

@@ -1,6 +1,5 @@
 "use client";
 
-import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
@@ -10,38 +9,40 @@ import { Collapsible, CollapsibleContent, cn } from "@repo/ui";
 import { ChevronIcon, EpicIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
+import { useSubtasksOf } from "./subtask-draft";
 import type { BoardDropData } from "./task-board-dnd";
 import { InlineTitle } from "./task-board.ui";
 import { TaskCard } from "./task-card";
 import { TaskPriorityChip } from "./task-chips";
 import type { EpicColumn } from "./task-helpers";
 import { TaskQuickAdd } from "./task-quick-add";
+import { TaskTree } from "./task-tree";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
 
-export function EpicRows({
-  rows,
-  spaceId,
-}: {
-  rows: EpicColumn[];
-  spaceId: string;
-}) {
+export function EpicRows({ rows, spaceId, layout }: EpicRowsProps) {
   if (rows.length === 0) return null;
   return (
     <div className="mb-1.5 flex flex-col gap-1.5">
       {rows.map((row) => (
-        <EpicRow key={row.epic.id} row={row} spaceId={spaceId} />
+        <EpicRow
+          key={row.epic.id}
+          row={row}
+          spaceId={spaceId}
+          layout={layout}
+        />
       ))}
     </div>
   );
 }
 
-function EpicRow({ row, spaceId }: { row: EpicColumn; spaceId: string }) {
+function EpicRow({ row, spaceId, layout }: EpicRowProps) {
   const router = useRouter();
-  const [open, setOpen] = useState(false);
   const {
     state: { tasks },
   } = useTasks();
+  // Kept with the unfolded tasks, so opening a task leaves the epic open.
+  const { expanded: open, toggleExpanded } = useSubtasksOf(row.epic.id);
   const { active } = useDndContext();
   const draggingSelf = active?.id === `epic:${row.epic.id}`;
   const draggable = useDraggable({
@@ -117,7 +118,7 @@ function EpicRow({ row, spaceId }: { row: EpicColumn; spaceId: string }) {
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
-            setOpen((current) => !current);
+            toggleExpanded();
           }}
         >
           <ChevronIcon
@@ -131,16 +132,23 @@ function EpicRow({ row, spaceId }: { row: EpicColumn; spaceId: string }) {
       </div>
       <EpicProgress done={completedTasks} total={assigned.length} />
       <Collapsible open={open}>
-        <CollapsibleContent>
+        <CollapsibleContent className={cn(layout === "row" && "-mx-3 -mb-2.5")}>
           <div
-            className="mt-3 flex flex-col gap-2"
+            className={cn(
+              "mt-3 flex flex-col",
+              layout === "card" ? "gap-2" : "border-t border-[#222226]",
+            )}
             onClick={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}
           >
-            {row.tasks.map((task) => (
-              <TaskCard key={task.id} node={task} showStatus />
-            ))}
-            <EpicQuickAdd epic={row.epic} layout="card" />
+            {layout === "card" ? (
+              row.tasks.map((task) => (
+                <TaskCard key={task.id} node={task} showStatus />
+              ))
+            ) : (
+              <TaskTree nodes={row.tasks} spaceId={spaceId} showStatus />
+            )}
+            <EpicQuickAdd epic={row.epic} layout={layout} />
           </div>
         </CollapsibleContent>
       </Collapsible>
@@ -184,6 +192,17 @@ function EpicProgress({ done, total }: { done: number; total: number }) {
       </span>
     </div>
   );
+}
+
+interface EpicRowsProps {
+  rows: EpicColumn[];
+  spaceId: string;
+  /** Cards on the board, rows in the list. */
+  layout: "card" | "row";
+}
+
+interface EpicRowProps extends Omit<EpicRowsProps, "rows"> {
+  row: EpicColumn;
 }
 
 interface EpicQuickAddProps {

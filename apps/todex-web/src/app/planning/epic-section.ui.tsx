@@ -2,7 +2,8 @@
 
 import { GrowingTextarea } from "./growing-textarea";
 import { TaskLineNote } from "./task-section.ui";
-import { LinkedTaskLine } from "./task-subtasks";
+import { directSubtasks } from "./task-helpers";
+import { LinkedTaskTree } from "./task-subtasks";
 import { useTasks } from "./tasks-provider";
 import type { EpicEditor } from "./use-epic-editor";
 
@@ -26,15 +27,17 @@ export function EpicTitle({ editor, className }: EpicTitleProps) {
 
 export function EpicTasks({ editor }: EpicTasksProps) {
   const {
+    state: { tasks },
     actions: { updateTask },
   } = useTasks();
   if (editor.tasks.length === 0) {
     return <TaskLineNote>No tasks yet</TaskLineNote>;
   }
   return editor.tasks.map((task) => (
-    <LinkedTaskLine
+    <LinkedTaskTree
       key={task.id}
       task={task}
+      subtasks={directSubtasks(tasks, task.id)}
       removeLabel={`Take ${task.taskKey} out of the epic`}
       onRemove={() =>
         void updateTask(task.id, { epicId: null }, { quiet: true }).catch(

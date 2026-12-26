@@ -390,7 +390,7 @@ function PlanTask({ task, selected, selecting, onToggle }: PlanTaskProps) {
         selected={selected}
         visible={selecting}
         onToggle={onToggle}
-        className="z-10 w-[52px]"
+        className="z-10"
       />
       <Checkbox
         aria-label={`Complete ${task.taskKey}`}

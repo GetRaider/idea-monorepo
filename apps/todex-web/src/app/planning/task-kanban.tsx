@@ -149,6 +149,7 @@ export function TaskKanban({
                   <EpicRows
                     rows={epicColumns[status].epics}
                     spaceId={spaceId}
+                    layout="card"
                   />
                 ) : null}
                 {reorderEnabled ? (

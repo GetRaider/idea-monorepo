@@ -8,7 +8,12 @@ import { Checkbox } from "@components/ui";
 import { ChevronIcon } from "@components/icons";
 
 import type { BoardDropData } from "./task-board-dnd";
-import { BoardDropZone, DraggableTask, TaskTitleInput } from "./task-board.ui";
+import {
+  BoardDropZone,
+  DraggableTask,
+  StatusMenu,
+  TaskTitleInput,
+} from "./task-board.ui";
 import { useSubtasksOf } from "./subtask-draft";
 import { TaskLock } from "./task-blocked";
 import {
@@ -30,6 +35,7 @@ export function TaskRow({
   depth = 0,
   drop,
   spaceId,
+  showStatus,
 }: TaskRowProps) {
   const {
     state: { selectedTaskIds },
@@ -121,6 +127,12 @@ export function TaskRow({
             onSchedule={item.setSchedule}
             onDueDate={item.setDueDate}
           />
+          {showStatus ? (
+            <StatusMenu
+              status={node.status}
+              onSelect={(status) => updateTaskStatus(node.id, status)}
+            />
+          ) : null}
           <TaskStageLabel task={node} />
           <TaskRepeatLabel task={node} />
         </span>
@@ -183,4 +195,5 @@ interface TaskRowProps {
   /** Lets a drop on this row change only the status. */
   drop?: Pick<BoardDropData, "status" | "combined">;
   spaceId?: string;
+  showStatus?: boolean;
 }

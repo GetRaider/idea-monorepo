@@ -12,17 +12,12 @@ import Link from "next/link";
 import type { Space } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { EmptyState } from "@components/empty-state";
-import {
-  ChevronIcon,
-  FileTextIcon,
-  FolderIcon,
-  KnowledgeIcon,
-} from "@components/icons";
+import { ChevronIcon, FileTextIcon, FolderIcon } from "@components/icons";
 
 import { SpaceTile } from "../planning/space-tile";
 import { TaskCard } from "../planning/task-section.ui";
 import { useDocs } from "./docs-provider";
+import { KnowledgeEmpty } from "./knowledge-empty";
 import {
   KnowledgeItemMenu,
   ResearchLink,
@@ -244,6 +239,11 @@ export function KnowledgeTree({
     );
   }
 
+  const isEmpty = space
+    ? rows.length === 0
+    : docs.length === 0 && folders.length === 0;
+  if (isEmpty) return <KnowledgeEmpty space={space} folderId={folderId} />;
+
   return (
     <TaskCard
       label="Docs"
@@ -264,16 +264,7 @@ export function KnowledgeTree({
           <span role="columnheader">Used in</span>
           <span role="columnheader">Updated</span>
         </div>
-        {rows.length > 0 ? (
-          rows.map(renderRow)
-        ) : (
-          <EmptyState
-            size="lg"
-            icon={folderId ? FolderIcon : KnowledgeIcon}
-            title={folderId ? "This folder is empty" : "No docs yet"}
-            text="Create a doc or a folder with the buttons above."
-          />
-        )}
+        {rows.map(renderRow)}
       </div>
     </TaskCard>
   );

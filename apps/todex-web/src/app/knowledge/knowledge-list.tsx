@@ -4,14 +4,10 @@ import { Fragment, type ReactNode } from "react";
 import Link from "next/link";
 import type { Space } from "@repo/api/todex";
 
-import { Button } from "@components/ui";
-import { useOpenCreateMenu } from "@components/create-menu";
-import { EmptyCard } from "@components/empty-state";
 import {
   ChevronIcon,
   FileTextIcon,
   FolderIcon,
-  KnowledgeIcon,
   PlusIcon,
 } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
@@ -24,6 +20,7 @@ import {
   TaskTextButton,
 } from "../planning/task-section.ui";
 import { useDocs } from "./docs-provider";
+import { KnowledgeEmpty } from "./knowledge-empty";
 import {
   KnowledgeItemMenu,
   ResearchLink,
@@ -54,7 +51,6 @@ export function KnowledgeList({
 }
 
 function SpaceCards({ onAction }: Pick<KnowledgeListProps, "onAction">) {
-  const openCreateMenu = useOpenCreateMenu();
   const {
     state: { docs, folders, spaces },
   } = useDocs();
@@ -67,15 +63,7 @@ function SpaceCards({ onAction }: Pick<KnowledgeListProps, "onAction">) {
   const empty = groups.filter((group) => group.items.length === 0);
 
   if (filled.length === 0) {
-    return (
-      <EmptyCard
-        icon={KnowledgeIcon}
-        title="No docs yet"
-        text="Notes, research and specs live here, next to the tasks and goals that use them."
-      >
-        <Button onClick={() => openCreateMenu({ kind: "doc" })}>New doc</Button>
-      </EmptyCard>
-    );
+    return <KnowledgeEmpty folderId={null} />;
   }
 
   return (
@@ -148,24 +136,7 @@ function FolderCards({ space, folderId, onAction }: FolderCardsProps) {
   });
 
   if (groups.length === 0) {
-    return (
-      <EmptyCard
-        icon={folderId ? FolderIcon : KnowledgeIcon}
-        title={folderId ? "This folder is empty" : "No docs yet"}
-        text={
-          folderId
-            ? "Add a doc here, or move one in from the tree."
-            : "Keep briefs, notes and research next to the tasks they belong to."
-        }
-      >
-        <Button
-          loading={creatingDoc}
-          onClick={() => void createDoc({ spaceId: space.id, folderId })}
-        >
-          New doc
-        </Button>
-      </EmptyCard>
-    );
+    return <KnowledgeEmpty space={space} folderId={folderId} />;
   }
 
   return (

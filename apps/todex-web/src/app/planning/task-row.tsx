@@ -20,6 +20,7 @@ import {
 } from "./task-chips";
 import { TaskContextMenu } from "./task-context-menu";
 import { statusAfterDoneToggle, type NestedTask } from "./task-helpers";
+import { TaskKeySelect } from "./task-key-select";
 import { useTasks } from "./tasks-provider";
 import { useTaskItem } from "./use-task-item";
 
@@ -76,29 +77,12 @@ export function TaskRow({
             />
           </button>
         ) : null}
-        {/* The key gives its place to the select checkbox, so rows start at the "+". */}
-        <span className="relative flex min-w-4 shrink-0 items-center">
-          <Checkbox
-            data-no-dnd=""
-            aria-label={`Select ${node.taskKey}`}
-            className={cn(
-              "peer absolute left-0 rounded-full opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
-              showsSelect && "opacity-100",
-            )}
-            checked={item.selected}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
-            onCheckedChange={item.toggleSelected}
-          />
-          <span
-            className={cn(
-              "font-mono text-[11px] text-[#6f6f76] group-hover:opacity-0 peer-focus-visible:opacity-0",
-              showsSelect && "opacity-0",
-            )}
-          >
-            {node.taskKey}
-          </span>
-        </span>
+        <TaskKeySelect
+          taskKey={node.taskKey}
+          selected={item.selected}
+          visible={showsSelect}
+          onToggle={item.toggleSelected}
+        />
         <Checkbox
           data-no-dnd=""
           aria-label={`Complete ${node.taskKey}`}

@@ -4,7 +4,6 @@ import {
   applyTaskClick,
   applyTaskSelection,
   isToggleClick,
-  selectionForContextTarget,
 } from "./task-selection";
 
 const orderedIds = ["a", "b", "c", "d", "e"];
@@ -136,16 +135,5 @@ describe("isToggleClick", () => {
     expect(isToggleClick({ metaKey: false, ctrlKey: true }, "Win32")).toBe(
       true,
     );
-  });
-});
-
-describe("selectionForContextTarget", () => {
-  it("keeps the selection when the target is already in it", () => {
-    const selectedIds = new Set(["a", "b"]);
-    expect(selectionForContextTarget(selectedIds, "b")).toBe(selectedIds);
-  });
-
-  it("clears the selection when the target is outside it", () => {
-    expect(selectionForContextTarget(new Set(["a", "b"]), "c").size).toBe(0);
   });
 });

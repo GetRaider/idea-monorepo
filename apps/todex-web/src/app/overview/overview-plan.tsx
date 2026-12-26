@@ -8,7 +8,7 @@ import type { Task } from "@repo/api/todex";
 import { cn, Skeleton } from "@repo/ui";
 
 import { Checkbox } from "@components/ui";
-import { SunIcon } from "@components/icons";
+import { PlanningIcon, SunIcon } from "@components/icons";
 import { useOpenCreateMenu } from "@components/create-menu";
 import { EmptyState } from "@components/empty-state";
 import { Button } from "@components/ui";
@@ -34,6 +34,7 @@ import {
   localDayScheduleQuery,
   statusAfterDoneToggle,
 } from "../planning/task-helpers";
+import { TaskKeySelect } from "../planning/task-key-select";
 import {
   TaskCard,
   TaskLineNote,
@@ -107,10 +108,13 @@ export function OverviewPlan({ now }: { now: Date }) {
 
   return (
     <TaskCard
-      label="Plan"
+      label="Planning"
       header={
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-5 gap-y-2 py-2">
-          <h2 className="text-[15px] font-semibold leading-none">Plan</h2>
+          <h2 className="flex items-center gap-2 text-[15px] font-semibold leading-none">
+            <PlanningIcon size={15} className="shrink-0 text-[#8d8d93]" />
+            Planning
+          </h2>
           <div
             role="group"
             aria-label="Day"
@@ -367,18 +371,13 @@ function PlanTask({ task, selected, selecting, onToggle }: PlanTaskProps) {
         selected && "bg-[#232328] hover:bg-[#232328]",
       )}
     >
-      <Checkbox
-        aria-label={`Select ${task.taskKey}`}
-        checked={selected}
-        className={cn(
-          "relative z-10 rounded-full opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
-          selecting && "opacity-100",
-        )}
-        onCheckedChange={onToggle}
+      <TaskKeySelect
+        taskKey={task.taskKey}
+        selected={selected}
+        visible={selecting}
+        onToggle={onToggle}
+        className="z-10 w-[52px]"
       />
-      <span className="w-[52px] shrink-0 truncate text-xs tabular-nums text-[#6f6f76]">
-        {task.taskKey}
-      </span>
       <Checkbox
         aria-label={`Complete ${task.taskKey}`}
         checked={isDone}

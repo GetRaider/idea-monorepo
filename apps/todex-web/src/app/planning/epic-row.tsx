@@ -79,6 +79,7 @@ function EpicRow({ row, spaceId }: { row: EpicColumn; spaceId: string }) {
   return (
     <div
       ref={setCardRef}
+      data-epic-id={row.epic.id}
       className={cn(
         "cursor-pointer rounded-[10px] border border-[#222226] bg-gradient-to-b from-[#17171a] to-[#141416] px-3 py-2.5 transition-colors duration-150 hover:border-[#34343a]",
         draggable.isDragging && "opacity-40",

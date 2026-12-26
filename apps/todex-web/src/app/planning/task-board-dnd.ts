@@ -3,7 +3,6 @@ import {
   type Collision,
   type CollisionDetection,
   type DroppableContainer,
-  type Modifier,
 } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
@@ -40,22 +39,6 @@ export const boardCollisionDetection: CollisionDetection = (args) => {
   return [pastCardMiddle(args, closestToPointer(args, pool))];
 };
 
-/** Keeps the dragged chip under the pointer, wherever the card was grabbed. */
-export const chipAtPointer: Modifier = ({
-  activatorEvent,
-  activeNodeRect,
-  transform,
-}) => {
-  if (!(activatorEvent instanceof MouseEvent) || !activeNodeRect) {
-    return transform;
-  }
-  return {
-    ...transform,
-    x: transform.x + activatorEvent.clientX - activeNodeRect.left - CHIP_GRIP,
-    y: transform.y + activatorEvent.clientY - activeNodeRect.top - CHIP_GRIP,
-  };
-};
-
 /** A combined list section keeps the status of a task it already holds. */
 export function dropStatus(
   status: Task["status"],
@@ -68,51 +51,75 @@ export function dropStatus(
 }
 
 /**
- * The move a drop inside one Space asks for, or null when nothing changes.
- * Without reordering the shown order is not the saved one, so only the status
- * is sent.
+ * The moves a drop inside one Space asks for, in the order to send them; the
+ * tasks end up next to each other. Without reordering the shown order is not
+ * the saved one, so only the status is sent.
  */
-export function resolveTaskDrop({
-  task,
+export function resolveTaskDrops({
+  tasks,
   drop,
   columns,
   reorderEnabled,
 }: {
-  task: Pick<Task, "id" | "spaceId" | "status">;
+  tasks: Pick<Task, "id" | "spaceId" | "status">[];
   drop: BoardDropData;
   columns: Record<Task["status"], BoardDropNode[]>;
   reorderEnabled: boolean;
-}): { status: Task["status"]; index?: number } | null {
-  if (!reorderEnabled || drop.index == null) {
-    const status = dropStatus(task.status, drop);
-    return status === task.status ? null : { status };
+}): TaskDropMove[] {
+  const [first, ...rest] = tasks;
+  const dropIndex = drop.index;
+  if (!first) return [];
+  if (!reorderEnabled || dropIndex == null) {
+    return tasks.flatMap((task) => {
+      const status = dropStatus(task.status, drop);
+      return status === task.status ? [] : [{ taskId: task.id, status }];
+    });
   }
-  const spaceNodes = (status: Task["status"]) =>
-    columns[status].filter((node) => node.spaceId === task.spaceId);
-  const move =
+  const { spaceId } = first;
+  const inSpace = (status: Task["status"]) =>
+    columns[status].filter((node) => node.spaceId === spaceId);
+  const { status, index } =
     drop.combined === "open"
       ? resolveCombinedOpenDrop(
-          spaceNodes(TaskStatus.TODO),
-          spaceNodes(TaskStatus.IN_PROGRESS),
-          task.id,
-          task.spaceId,
-          drop.index,
+          inSpace(TaskStatus.TODO),
+          inSpace(TaskStatus.IN_PROGRESS),
+          first.id,
+          spaceId,
+          dropIndex,
         )
       : {
           status: drop.status,
           index: sameBoardDropIndex(
-            spaceNodes(drop.status),
-            task.id,
-            task.spaceId,
-            drop.index,
+            inSpace(drop.status),
+            first.id,
+            spaceId,
+            dropIndex,
           ),
         };
-  const currentIndex = spaceNodes(task.status).findIndex(
-    (node) => node.id === task.id,
-  );
-  return move.status === task.status && move.index === currentIndex
-    ? null
-    : move;
+  const moves: TaskDropMove[] = [];
+  let destination = inSpace(status);
+
+  function place(task: Pick<Task, "id" | "status">, nextIndex: number) {
+    const currentIndex = destination.findIndex((node) => node.id === task.id);
+    if (task.status !== status || nextIndex !== currentIndex) {
+      moves.push({ taskId: task.id, status, index: nextIndex });
+    }
+    destination = destination.filter((node) => node.id !== task.id);
+    destination.splice(nextIndex, 0, { id: task.id, spaceId });
+  }
+
+  place(first, index);
+  let previousId = first.id;
+  for (const task of rest) {
+    const afterPrevious =
+      destination.findIndex((node) => node.id === previousId) + 1;
+    place(
+      task,
+      sameBoardDropIndex(destination, task.id, spaceId, afterPrevious),
+    );
+    previousId = task.id;
+  }
+  return moves;
 }
 
 function closestToPointer(
@@ -190,7 +197,6 @@ function dropData(
 
 /** Covers a column's header and the gap between columns, not the sidebar. */
 const NEAREST_ZONE_REACH = 120;
-const CHIP_GRIP = 14;
 
 const COMBINED_STATUSES: Record<CombinedSection, Task["status"][]> = {
   open: [TaskStatus.TODO, TaskStatus.IN_PROGRESS],
@@ -208,4 +214,10 @@ export interface BoardDropData {
   combined?: CombinedSection;
   epicId?: string;
   kind: "gap" | "fill" | "empty" | "column" | "row" | "card" | "epic";
+}
+
+export interface TaskDropMove {
+  taskId: string;
+  status: Task["status"];
+  index?: number;
 }

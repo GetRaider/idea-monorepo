@@ -38,6 +38,7 @@ import {
   PlusSquareIcon,
   RepeatIcon,
   RowsIcon,
+  CloseIcon,
   StatusDoneIcon,
   TrashIcon,
 } from "@components/icons";
@@ -73,7 +74,7 @@ export function TaskContextMenu({
 }) {
   const {
     state: { tasks, selectedTaskIds },
-    actions: { focusTaskSelection, removeTasks },
+    actions: { removeTasks },
   } = useTasks();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const targets = resolveMenuTargets(tasks, selectedTaskIds, taskId);
@@ -84,11 +85,7 @@ export function TaskContextMenu({
 
   return (
     <>
-      <ContextMenu
-        onOpenChange={(open) => {
-          if (open) focusTaskSelection(taskId);
-        }}
-      >
+      <ContextMenu>
         <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
         <ContextMenuContent
           className="w-56"
@@ -98,6 +95,7 @@ export function TaskContextMenu({
         >
           <TaskContextMenuItems
             targets={targets}
+            taskId={taskId}
             onDelete={() => setDeleteOpen(true)}
           />
         </ContextMenuContent>
@@ -121,14 +119,23 @@ export function TaskContextMenu({
 
 function TaskContextMenuItems({
   targets,
+  taskId,
   onDelete,
 }: {
   targets: Task[];
+  /** The task under the pointer. */
+  taskId: string;
   onDelete: () => void;
 }) {
   const {
-    state: { tasks, boards },
-    actions: { updateTask, updateTaskStatus, createTask },
+    state: { tasks, boards, selectedTaskIds },
+    actions: {
+      updateTask,
+      updateTaskStatus,
+      createTask,
+      clickTask,
+      clearTaskSelection,
+    },
   } = useTasks();
   const { execute, enqueue } = useExecutionCommands();
   const {
@@ -450,6 +457,19 @@ function TaskContextMenuItems({
         {single ? single.taskKey : `${targets.length} tasks`}
       </ContextMenuLabel>
       <ContextMenuSeparator />
+      {selectedTaskIds.has(taskId) ? (
+        <ContextMenuItem onSelect={clearTaskSelection}>
+          <CloseIcon />
+          Clear selection
+        </ContextMenuItem>
+      ) : (
+        <ContextMenuItem
+          onSelect={() => clickTask(taskId, { shift: false, toggle: true }, [])}
+        >
+          <StatusDoneIcon />
+          Select
+        </ContextMenuItem>
+      )}
       {single ? (
         <ContextMenuItem
           onSelect={() =>

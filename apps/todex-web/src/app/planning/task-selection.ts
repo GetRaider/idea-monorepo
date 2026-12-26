@@ -51,14 +51,6 @@ export function applyTaskClick(
   };
 }
 
-export function selectionForContextTarget(
-  selectedIds: ReadonlySet<string>,
-  taskId: string,
-): ReadonlySet<string> {
-  if (selectedIds.has(taskId)) return selectedIds;
-  return new Set();
-}
-
 export function orderedTaskIds(surface: Element | null): string[] {
   if (!surface) return [];
   const taskIds: string[] = [];

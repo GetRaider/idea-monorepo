@@ -58,7 +58,7 @@ import {
 } from "./clear-schedule-dialog";
 import type { DeleteTaskScope } from "./delete-task-dialog";
 import { clearsRepeatingSchedule } from "./schedule-slot";
-import { applyTaskClick, selectionForContextTarget } from "./task-selection";
+import { applyTaskClick } from "./task-selection";
 
 const TasksContext = createContext<TasksContextValue | null>(null);
 
@@ -556,11 +556,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     setRenamingTaskId(taskId);
   }
 
-  function focusTaskSelection(taskId: string) {
-    setSelectedTaskIds((current) => selectionForContextTarget(current, taskId));
-    anchorIdRef.current = taskId;
-  }
-
   function clearTaskSelection() {
     anchorIdRef.current = selectedTaskId;
     setSelectedTaskIds(new Set());
@@ -634,7 +629,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       extendTaskSelection,
       startRename,
       stopRename: () => setRenamingTaskId(null),
-      focusTaskSelection,
       clearTaskSelection,
       selectTasks: (taskIds) => setSelectedTaskIds(new Set(taskIds)),
       setCursorTaskId,
@@ -900,7 +894,6 @@ interface TasksContextValue {
     ) => void;
     startRename: (taskId: string) => void;
     stopRename: () => void;
-    focusTaskSelection: (taskId: string) => void;
     clearTaskSelection: () => void;
     selectTasks: (taskIds: readonly string[]) => void;
     setCursorTaskId: (taskId: string | null) => void;

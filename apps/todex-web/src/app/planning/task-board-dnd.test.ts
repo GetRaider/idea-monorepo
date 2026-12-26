@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   boardCollisionDetection,
   boardDropId,
-  resolveTaskDrop,
+  resolveTaskDrops,
   type BoardDropData,
 } from "./task-board-dnd";
 
@@ -70,7 +70,7 @@ describe("boardCollisionDetection", () => {
   }
 });
 
-describe("resolveTaskDrop", () => {
+describe("resolveTaskDrops", () => {
   const columns = {
     [TaskStatus.TODO]: [node("todo-1"), node("todo-2")],
     [TaskStatus.IN_PROGRESS]: [node("doing-1")],
@@ -81,47 +81,74 @@ describe("resolveTaskDrop", () => {
 
   it("drops on a sorted board change only the status", () => {
     const resolve = (target: Partial<BoardDropData>) =>
-      resolveTaskDrop({
-        task,
+      resolveTaskDrops({
+        tasks: [task],
         drop: drop(target),
         columns,
         reorderEnabled: false,
       });
-    expect(resolve({ status: TaskStatus.IN_PROGRESS, index: 0 })).toEqual({
-      status: TaskStatus.IN_PROGRESS,
-    });
-    expect(resolve({ status: TaskStatus.TODO, index: 0 })).toBeNull();
+    expect(resolve({ status: TaskStatus.IN_PROGRESS, index: 0 })).toEqual([
+      { taskId: "todo-2", status: TaskStatus.IN_PROGRESS },
+    ]);
+    expect(resolve({ status: TaskStatus.TODO, index: 0 })).toEqual([]);
   });
 
   it("saves the position when the board is not sorted", () => {
     const resolve = (target: Partial<BoardDropData>) =>
-      resolveTaskDrop({
-        task,
+      resolveTaskDrops({
+        tasks: [task],
         drop: drop(target),
         columns,
         reorderEnabled: true,
       });
-    expect(resolve({ status: TaskStatus.TODO, index: 0 })).toEqual({
-      status: TaskStatus.TODO,
-      index: 0,
-    });
-    expect(resolve({ status: TaskStatus.TODO, index: 1 })).toBeNull();
-    expect(resolve({ status: TaskStatus.IN_PROGRESS, index: 1 })).toEqual({
-      status: TaskStatus.IN_PROGRESS,
-      index: 1,
-    });
+    expect(resolve({ status: TaskStatus.TODO, index: 0 })).toEqual([
+      { taskId: "todo-2", status: TaskStatus.TODO, index: 0 },
+    ]);
+    expect(resolve({ status: TaskStatus.TODO, index: 1 })).toEqual([]);
+    expect(resolve({ status: TaskStatus.IN_PROGRESS, index: 1 })).toEqual([
+      { taskId: "todo-2", status: TaskStatus.IN_PROGRESS, index: 1 },
+    ]);
+  });
+
+  it("puts several tasks next to each other, in their order", () => {
+    const resolve = (target: Partial<BoardDropData>, taskIds: string[]) =>
+      resolveTaskDrops({
+        tasks: taskIds.map((id) => ({
+          ...node(id),
+          status: id.startsWith("todo")
+            ? TaskStatus.TODO
+            : TaskStatus.IN_PROGRESS,
+        })),
+        drop: drop(target),
+        columns,
+        reorderEnabled: true,
+      });
+    expect(
+      resolve({ status: TaskStatus.IN_PROGRESS, index: 0 }, [
+        "todo-1",
+        "todo-2",
+      ]),
+    ).toEqual([
+      { taskId: "todo-1", status: TaskStatus.IN_PROGRESS, index: 0 },
+      { taskId: "todo-2", status: TaskStatus.IN_PROGRESS, index: 1 },
+    ]);
+    expect(
+      resolve({ status: TaskStatus.TODO, index: 1 }, ["todo-1", "doing-1"]),
+    ).toEqual([{ taskId: "doing-1", status: TaskStatus.TODO, index: 1 }]);
   });
 
   it("keeps the status inside a combined section", () => {
     const resolve = (status: typeof task.status | "cancelled") =>
-      resolveTaskDrop({
-        task: { ...task, status },
+      resolveTaskDrops({
+        tasks: [{ ...task, status }],
         drop: drop({ status: TaskStatus.DONE, combined: "closed" }),
         columns,
         reorderEnabled: false,
       });
-    expect(resolve(TaskStatus.CANCELLED)).toBeNull();
-    expect(resolve(TaskStatus.TODO)).toEqual({ status: TaskStatus.DONE });
+    expect(resolve(TaskStatus.CANCELLED)).toEqual([]);
+    expect(resolve(TaskStatus.TODO)).toEqual([
+      { taskId: "todo-2", status: TaskStatus.DONE },
+    ]);
   });
 });
 

@@ -15,6 +15,7 @@ Status: done
 - **Schedule without a time:** a slot from local midnight to the next local midnight. It sits in the all-day row and goes to Google as an all-day event.
 - **Clearing the schedule of a repeating task:** asks "This task only", "This and following tasks" or "Stop repeating" (`scheduleScope` in `UpdateTaskBody`; without it, only this one). Every occurrence that changed is mirrored to Google, and a manual sync removes "[Task]" events whose task has no time left.
 - **Bulk bar:** Status, Priority, Move to, Add to queue.
+- **Dragging:** the card or row itself follows the pointer and a placeholder of its size opens where it lands. Dragging a selected task takes the whole selection, placed together in board order, one move request per task. "Select" in the right-click menu adds a task to the selection.
 - **Keyboard:** J/K move, X select, E rename, Enter open, Esc clear.
 - **Inbox:** a "To sort" list with one-click Move to Space. It has no board.
 - **⌘K palette:** 780px wide.

@@ -42,9 +42,8 @@ import { todexClient } from "@/lib/todex-client";
 
 import {
   boardCollisionDetection,
-  chipAtPointer,
   dropStatus,
-  resolveTaskDrop,
+  resolveTaskDrops,
   type BoardDropData,
   type CombinedSection,
 } from "./task-board-dnd";
@@ -70,6 +69,14 @@ import {
   useSubtaskTree,
   useSubtasksOf,
 } from "./subtask-draft";
+import {
+  BoardDragContext,
+  DragPreview,
+  IDLE_DRAG,
+  isOwnPlace,
+  startBoardDrag,
+  useBoardDrag,
+} from "./task-drag";
 import { TaskKanban } from "./task-kanban";
 import {
   DEFAULT_TASK_FILTERS,
@@ -94,6 +101,7 @@ import {
 } from "./task-helpers";
 import { SpaceHeader } from "./space-header";
 import { SpaceNewMenu } from "./space-new-menu";
+import { orderedTaskIds } from "./task-selection";
 import { useSpaceDialogs } from "./space-dialogs";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
@@ -111,13 +119,14 @@ export function TaskList() {
       boards,
       search,
       tasks,
+      selectedTaskIds,
     },
     actions: { createTask, updateTask, moveTask },
     meta: { createInputRef, isTasksStale },
   } = useTasks();
   const { openCreateSpace } = useSpaceDialogs();
   const updateEpic = useUpdateEpic();
-  const [activeTaskId, setActiveTaskId] = useState<string | null>(null);
+  const [drag, setDrag] = useState(IDLE_DRAG);
   const [areaFilter, setAreaFilter] = useState<string | null>(null);
   const boardDetail = useBoardAxes(
     view.kind === "board" ? (selectedBoard?.id ?? null) : null,
@@ -234,19 +243,40 @@ export function TaskList() {
     !listSort.enabled &&
     !filtersActive;
   const showEmptyHint = !filtersActive && !search.trim();
-  const activeTask = tasks.find((task) => task.id === activeTaskId) ?? null;
-  const draggingEpicId = activeTaskId?.startsWith("epic:")
-    ? activeTaskId.slice("epic:".length)
-    : null;
-  const draggingEpic =
-    epicsQuery.data?.find((epic) => epic.id === draggingEpicId) ?? null;
 
   const handleDragStart = (event: DragStartEvent) => {
-    setActiveTaskId(String(event.active.id));
+    const surface = surfaceRef.current;
+    if (!surface) return;
+    const activeId = String(event.active.id);
+    if (activeId.startsWith("epic:")) {
+      const card = surface.querySelector<HTMLElement>(
+        `[data-epic-id="${CSS.escape(activeId.slice("epic:".length))}"]`,
+      );
+      if (card) setDrag(startBoardDrag([], [card]));
+      return;
+    }
+    const rootIds = new Set(
+      tasks.filter((task) => !task.parentTaskId).map((task) => task.id),
+    );
+    const taskIds = selectedTaskIds.has(activeId)
+      ? orderedTaskIds(surface).filter(
+          (taskId) => selectedTaskIds.has(taskId) && rootIds.has(taskId),
+        )
+      : [activeId];
+    const elements = [
+      activeId,
+      ...taskIds.filter((taskId) => taskId !== activeId),
+    ].flatMap((taskId) => {
+      const element = surface.querySelector<HTMLElement>(
+        `[data-task-id="${CSS.escape(taskId)}"]`,
+      );
+      return element ? [element] : [];
+    });
+    setDrag(startBoardDrag(taskIds, elements));
   };
 
   const handleDragEnd = (event: DragEndEvent) => {
-    setActiveTaskId(null);
+    setDrag(IDLE_DRAG);
     const drop = event.over?.data.current as BoardDropData | undefined;
     if (!drop || drop.type !== "reorder") return;
     const activeId = String(event.active.id);
@@ -259,30 +289,40 @@ export function TaskList() {
       updateEpic.mutate({ epicId, body: { status } });
       return;
     }
-    const task = tasks.find((item) => item.id === activeId);
-    if (drop.kind === "epic" && drop.epicId) {
-      if (!task || task.parentTaskId) return;
-      if (drop.spaceId && drop.spaceId !== task.spaceId) return;
-      if (task.epicId === drop.epicId) return;
-      updateTask(task.id, { epicId: drop.epicId }, { quiet: true });
+    const dragged = drag.taskIds.flatMap(
+      (taskId) =>
+        tasks.find((task) => task.id === taskId && !task.parentTaskId) ?? [],
+    );
+    const fromSpace = dragged.filter(
+      (task) => !drop.spaceId || drop.spaceId === task.spaceId,
+    );
+    if (drop.kind === "epic") {
+      const { epicId } = drop;
+      if (!epicId) return;
+      for (const task of fromSpace) {
+        if (task.epicId === epicId) continue;
+        updateTask(task.id, { epicId }, { quiet: true });
+      }
       return;
     }
-    if (!task || task.parentTaskId) return;
-    if (drop.spaceId && drop.spaceId !== task.spaceId) {
+    for (const task of dragged) {
+      if (fromSpace.includes(task)) continue;
       updateTask(
         task.id,
         { spaceId: drop.spaceId, status: dropStatus(task.status, drop) },
         { quiet: true },
       );
-      return;
     }
-    const move = resolveTaskDrop({
-      task,
+    const moves = resolveTaskDrops({
+      tasks: fromSpace,
       drop,
       columns: columnTasks,
       reorderEnabled,
     });
-    if (move) withViewTransition(() => moveTask(task.id, move));
+    if (moves.length === 0) return;
+    withViewTransition(() => {
+      for (const { taskId, ...move } of moves) moveTask(taskId, move);
+    });
   };
 
   const showEmptySchedule =
@@ -519,28 +559,24 @@ export function TaskList() {
             <DndContext
               sensors={sensors}
               collisionDetection={boardCollisionDetection}
-              measuring={{ droppable: { strategy: MeasuringStrategy.Always } }}
+              measuring={{
+                droppable: {
+                  strategy: MeasuringStrategy.Always,
+                  frequency: REMEASURE_MS,
+                },
+              }}
               autoScroll={{ threshold: { x: 0, y: 0.15 } }}
               onDragStart={handleDragStart}
-              onDragCancel={() => setActiveTaskId(null)}
+              onDragCancel={() => setDrag(IDLE_DRAG)}
               onDragEnd={handleDragEnd}
             >
-              <SubtaskTreeProvider tree={subtaskTree}>
-                {renderBoardSurface()}
-              </SubtaskTreeProvider>
-              <DragOverlay dropAnimation={null} modifiers={[chipAtPointer]}>
-                {activeTask ? (
-                  <DragChip label={activeTask.summary}>
-                    <StatusGlyph status={activeTask.status} />
-                    <span className="shrink-0 font-mono text-[11px] text-[#6f6f76]">
-                      {activeTask.taskKey}
-                    </span>
-                  </DragChip>
-                ) : draggingEpic ? (
-                  <DragChip label={draggingEpic.name}>
-                    <LayersIcon size={13} className="text-muted-foreground" />
-                  </DragChip>
-                ) : null}
+              <BoardDragContext.Provider value={drag}>
+                <SubtaskTreeProvider tree={subtaskTree}>
+                  {renderBoardSurface()}
+                </SubtaskTreeProvider>
+              </BoardDragContext.Provider>
+              <DragOverlay dropAnimation={null}>
+                {drag.previews.length > 0 ? <DragPreview drag={drag} /> : null}
               </DragOverlay>
             </DndContext>
           )}
@@ -557,15 +593,6 @@ export function TaskList() {
         <TaskBulkBar />
       </div>
     </StageNameProvider>
-  );
-}
-
-function DragChip({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex h-9 w-max max-w-[260px] cursor-grabbing items-center gap-2 rounded-[10px] border border-[#3a3a40] bg-[#1b1b1f] px-3 text-[13px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.55)]">
-      {children}
-      <span className="truncate">{label}</span>
-    </div>
   );
 }
 
@@ -620,6 +647,8 @@ function ListSections({
       className="flex flex-col gap-3"
       onClick={(event) => {
         if (!(event.target instanceof Element)) return;
+        // Menus and dialogs of a task bubble here from outside the board.
+        if (!event.currentTarget.contains(event.target)) return;
         if (
           event.target.closest(
             "[data-task-id], input, textarea, button, a, [contenteditable='true']",
@@ -682,6 +711,7 @@ function ListSection({
   combined?: CombinedSection;
 }) {
   const [open, setOpen] = useState(defaultOpen);
+  const drag = useBoardDrag();
   const emptyHint =
     showEmptyHint && status === TaskStatus.IN_PROGRESS ? (
       <p className="flex min-h-12 items-center gap-2.5 px-4 text-[13px] text-[#6f6f76]">
@@ -713,27 +743,26 @@ function ListSection({
     <Collapsible open={open} onOpenChange={setOpen}>
       <section
         className={cn(
-          "shrink-0 rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-1.5",
+          "shrink-0 rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] px-1.5 transition-[padding] duration-base",
           (open || quickAdd) && "pb-1.5",
         )}
       >
-        {open ? (
-          trigger
-        ) : (
-          <BoardDropZone
-            kind="column"
-            status={status}
-            index={reorderEnabled ? nodes.length : null}
-            spaceId={spaceId}
-            combined={combined}
-          >
-            {trigger}
-          </BoardDropZone>
-        )}
+        <BoardDropZone
+          kind="column"
+          status={status}
+          index={reorderEnabled ? nodes.length : null}
+          spaceId={spaceId}
+          combined={combined}
+          disabled={open}
+        >
+          {trigger}
+        </BoardDropZone>
         <div
           className={cn(
-            (open || quickAdd) &&
-              "overflow-hidden rounded-[10px] border border-[#222226] bg-[#141416]",
+            "overflow-hidden rounded-[10px] border transition-colors duration-base",
+            open || quickAdd
+              ? "border-[#222226] bg-[#141416]"
+              : "border-transparent",
           )}
         >
           {quickAdd}
@@ -765,6 +794,7 @@ function ListSection({
                         index={index}
                         spaceId={spaceId}
                         combined={combined}
+                        ownPlace={isOwnPlace(drag, nodes, index)}
                         compact
                       />
                       <BoardDropZone
@@ -789,6 +819,7 @@ function ListSection({
                     index={nodes.length}
                     spaceId={spaceId}
                     combined={combined}
+                    ownPlace={isOwnPlace(drag, nodes, nodes.length)}
                     compact
                   />
                 </div>
@@ -919,6 +950,9 @@ function ViewModeSwitch({
     />
   );
 }
+
+/** Zones move while a placeholder opens, and the pointer may stand still. */
+const REMEASURE_MS = 50;
 
 class BoardPointerSensor extends PointerSensor {
   static activators = [

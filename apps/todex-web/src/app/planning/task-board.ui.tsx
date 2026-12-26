@@ -1,6 +1,11 @@
 "use client";
 
-import { useState, type MutableRefObject, type ReactNode } from "react";
+import {
+  useState,
+  type CSSProperties,
+  type MutableRefObject,
+  type ReactNode,
+} from "react";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
 import { TaskPriority, TaskStatus } from "@repo/api/todex";
@@ -12,6 +17,12 @@ import {
   type BoardDropData,
   type CombinedSection,
 } from "./task-board-dnd";
+import {
+  CARD_GAP,
+  DropPlaceholder,
+  placeholderHeight,
+  useBoardDrag,
+} from "./task-drag";
 import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "./task-helpers";
 
 export function BoardDropZone({
@@ -22,6 +33,8 @@ export function BoardDropZone({
   combined,
   taskId,
   compact,
+  ownPlace,
+  disabled,
   className,
   children,
 }: {
@@ -32,9 +45,13 @@ export function BoardDropZone({
   combined?: CombinedSection;
   taskId?: string;
   compact?: boolean;
+  /** A drop here changes nothing, so no placeholder opens. */
+  ownPlace?: boolean;
+  disabled?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
+  const drag = useBoardDrag();
   const data: BoardDropData = {
     type: "reorder",
     status,
@@ -46,6 +63,7 @@ export function BoardDropZone({
   const { setNodeRef, isOver } = useDroppable({
     id: boardDropId({ ...data, taskId }),
     data,
+    disabled,
   });
   const { active, over } = useDndContext();
   const overData = over?.data.current as BoardDropData | undefined;
@@ -58,49 +76,65 @@ export function BoardDropZone({
   const showIndicator =
     Boolean(active) &&
     kind !== "card" &&
+    !ownPlace &&
     (isOver || (kind === "gap" && sameSlot));
   const isEmptyTarget = kind === "empty" && Boolean(active);
   const seamTarget = compact && (kind === "gap" || kind === "fill");
+  // Zones between cards open to the placeholder's height; others grow with it.
+  const opens = kind === "gap" || seamTarget;
+  const openHeight =
+    placeholderHeight(drag) +
+    (compact ? 0 : index === 0 ? CARD_GAP : CARD_GAP * 2);
   return (
     <div
       ref={seamTarget ? undefined : setNodeRef}
       className={cn(
-        kind === "gap" &&
-          "pointer-events-none relative w-full shrink-0 transition-[height,margin] duration-150",
-        kind === "gap" && (compact ? "h-0" : "h-1.5"),
+        opens &&
+          "pointer-events-none relative w-full shrink-0 transition-[height] duration-200 ease-out-soft motion-reduce:transition-none",
+        opens && (compact || index === 0 ? "h-0" : "h-1.5"),
         kind === "empty" && (compact ? "relative" : "relative min-h-9 flex-1"),
         kind === "fill" &&
-          (compact
-            ? "relative h-0 shrink-0"
-            : cn("relative flex-1", active && "mt-1 min-h-16")),
+          !compact &&
+          cn("relative flex-1", active && "min-h-16 pt-1.5"),
         kind === "column" && "relative",
-        showIndicator && kind === "gap" && "my-1 h-14",
-        showIndicator && compact && kind === "fill" && "min-h-14",
         compact && isEmptyTarget && "min-h-14",
         className,
+        opens && showIndicator && "h-[var(--drop-height)]",
       )}
+      style={
+        opens
+          ? ({ "--drop-height": `${openHeight}px` } as CSSProperties)
+          : undefined
+      }
     >
       {seamTarget ? (
         <div
           ref={setNodeRef}
           className={cn(
-            "pointer-events-none absolute inset-x-0 h-6",
-            kind === "gap"
-              ? "top-1/2 -translate-y-1/2"
-              : "bottom-0 translate-y-1/2",
+            "pointer-events-none absolute inset-x-0",
+            showIndicator
+              ? "inset-y-0"
+              : cn(
+                  "h-6",
+                  kind === "gap"
+                    ? "top-1/2 -translate-y-1/2"
+                    : "bottom-0 translate-y-1/2",
+                ),
           )}
         />
       ) : null}
       {showIndicator ? (
-        <span
-          className={cn(
-            "pointer-events-none absolute z-10 rounded-lg border border-dotted border-muted-foreground/80",
-            kind === "column" &&
-              "inset-0 rounded-2xl border-solid border-[#8a8a92] bg-white/[0.07]",
-            kind === "gap" && "inset-x-1 inset-y-1",
-            kind !== "column" && kind !== "gap" && "inset-x-1 top-1 h-12",
-          )}
-        />
+        kind === "column" || kind === "row" ? (
+          <span className="pointer-events-none absolute inset-0 z-10 rounded-2xl border border-[#8a8a92] bg-white/[0.07]" />
+        ) : (
+          <DropPlaceholder
+            className={cn(
+              "animate-in fade-in duration-200",
+              opens && "absolute inset-x-0",
+              opens && (compact ? "bottom-0" : "bottom-1.5"),
+            )}
+          />
+        )
       ) : null}
       {isEmptyTarget ? null : children}
     </div>
@@ -116,7 +150,8 @@ export function DraggableTask({
   className?: string;
   children: ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { taskIds } = useBoardDrag();
+  const { attributes, listeners, setNodeRef } = useDraggable({
     id: taskId,
     data: { taskId },
   });
@@ -125,8 +160,9 @@ export function DraggableTask({
       ref={setNodeRef}
       className={cn(
         "cursor-grab active:cursor-grabbing",
+        "transition-opacity duration-200",
         className,
-        isDragging && "opacity-0",
+        taskIds.includes(taskId) && "opacity-40",
       )}
       {...listeners}
       {...attributes}

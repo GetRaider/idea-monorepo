@@ -22,7 +22,9 @@ Status: approved
 
 - No data or backend exists: Google busy blocks, several Google calendars, block-start reminders, editing tracked time.
 - Other Redesign 2 areas: templates and "@" in descriptions (`redesign-2-knowledge-templates`), week starting on Sunday, a redesign of the Time distribution page.
-- Autoscale rules and Google sync do not change.
+- Autoscale rules do not change.
+- **Colors in Google:** events, "[Task]" events and upcoming repeats take the Google color closest to their Space's (`GOOGLE_COLOR_ID`; Google allows only its own 11). An event without a Space keeps its Google color. A new Space color reaches Google with the next sync.
+- **Loading:** the calendar loads at least two weeks on both sides of the shown days (`calendar-window.ts`), so moving by days or a week mostly asks for nothing.
 - Features that v9 does not draw stay: copy, cut, paste, multi-select, copy link, keyboard shortcuts, participants, buffers, autoscale locks, meeting links, rescale preview, session details.
 
 ### Feature-level acceptance

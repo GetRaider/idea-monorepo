@@ -30,7 +30,7 @@ Spaces have `emoji` and no color. Events, templates, and tasks each store their 
 - Keeping `tasks.color`, `calendar_events.color`, or `calendar_event_templates.color`, or accepting `color` on those write bodies.
 - A compatibility layer, a legacy color fallback, or a backfill that preserves local rows by rewriting history.
 - Deleting `spaces.emoji` or its create/update API. Todex web still does not show an emoji picker, and Calendar does not render emoji.
-- Writing Space color into Google Calendar, or exporting sessions as Google events.
+- Exporting sessions as Google events. (Space color goes to Google since redesign 2, see `redesign-2-calendar.spec.md`.)
 - A freeform color input. The palette is the eight presets below.
 - Replacing FullCalendar, or adding `@fullcalendar/resource`.
 

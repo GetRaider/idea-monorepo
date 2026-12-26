@@ -11,6 +11,7 @@ import {
   wallTimeToUtc,
   type AutoscaleMode,
   type GoogleScopeTask,
+  type SpaceColor,
   type CalendarEvent,
   type CalendarRsvpStatus,
   type TaskRecurrence,
@@ -50,6 +51,8 @@ export function googleEventBody(
   scopeTasks: GoogleScopeTask[],
   selfEmail: string,
   details: string[] = [],
+  /** Null puts back the calendar's own color; undefined leaves the color alone. */
+  colorId?: string | null,
 ): Record<string, unknown> {
   const description = formatGoogleEventDescription({
     details,
@@ -76,6 +79,7 @@ export function googleEventBody(
   return {
     summary: event.title,
     description,
+    colorId,
     ...when,
     ...(recurrence ? { recurrence } : {}),
     attendees,
@@ -134,6 +138,22 @@ export function googleEventDetails(
     ...(buffers.length > 0 ? [`Buffer: ${buffers.join(" · ")}`] : []),
   ];
 }
+
+/** Google events take only its own 11 colors, so each Space color has its closest one. */
+export function googleColorId(spaceColor: string): string | undefined {
+  return GOOGLE_COLOR_ID[spaceColor as SpaceColor];
+}
+
+const GOOGLE_COLOR_ID: Record<SpaceColor, string> = {
+  "#B8A4D1": "3", // Grape
+  "#AD8570": "6", // Tangerine
+  "#93B7CC": "7", // Peacock
+  "#A1B6A1": "2", // Sage
+  "#C9A2AD": "4", // Flamingo
+  "#CEBD8C": "5", // Banana
+  "#8FBAB5": "10", // Basil
+  "#A5A9B0": "8", // Graphite
+};
 
 const RSVP_LABEL: Record<CalendarRsvpStatus, string> = {
   yes: "Yes",

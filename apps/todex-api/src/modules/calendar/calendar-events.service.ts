@@ -319,7 +319,12 @@ export class CalendarEventsService {
   ) {
     const existing = await this.require(workspaceId, eventId);
     this.assertWritable(existing, body);
-    const guests = { notify: body.notifyGuests === true };
+    const guests = {
+      notify: body.notifyGuests === true,
+      ...(body.spaceId === null && existing.spaceId !== null
+        ? { leftSpace: true }
+        : {}),
+    };
     if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
     const nextAllDay = body.allDay ?? existing.allDay;
     const nextStart = body.start ? new Date(body.start) : existing.startAt;

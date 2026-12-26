@@ -32,6 +32,7 @@ import { MIN_TIMED_SLOT_MINUTES } from "../tasks/task-slots";
 import { loadTaskLinks } from "./calendar-task-links";
 import {
   googleCalendarRequest,
+  googleColorId,
   googleEventBody,
   googleEventDetails,
   googleScopeTasks,
@@ -257,7 +258,7 @@ export class GoogleCalendarService {
     userId: string,
     workspaceId: string,
     eventId: string,
-    options: GuestUpdates = {},
+    options: EventPush = {},
   ) {
     const status = await this.status(userId);
     if (!status.enabled || status.needsConsent) return;
@@ -283,7 +284,7 @@ export class GoogleCalendarService {
         email,
         workspaceId,
         row,
-        sendUpdates(options),
+        options,
       );
     } catch (error) {
       const message =
@@ -601,6 +602,7 @@ export class GoogleCalendarService {
         body: {
           summary: slot.summary,
           description: slot.description,
+          colorId: slot.colorId,
           ...googleTaskTimes(slot, timeZone),
           extendedProperties: {
             private: {
@@ -783,13 +785,15 @@ export class GoogleCalendarService {
       await this.moveSlot(taskId, slots[index]);
       moved = true;
     }
+    const space = task ? await this.spaceOf(workspaceId, task.spaceId) : null;
     const body = task
       ? {
           summary: `[Task] ${task.summary}`,
           description: formatGoogleTaskDescription({
             ...task,
-            spaceName: await this.spaceName(workspaceId, task.spaceId),
+            spaceName: space?.name ?? null,
           }),
+          colorId: space ? googleColorId(space.color) : undefined,
         }
       : null;
     for (const slot of slots) {
@@ -889,7 +893,7 @@ export class GoogleCalendarService {
           isNull(calendarEvents.seriesEventId),
         ),
       );
-    // Only events with tasks need their description refreshed. Others may be
+    // Only events with a Space or tasks have something to refresh. Others may be
     // Google-only kinds (e.g. birthdays) that reject our edits.
     const scoped = await this.db
       .select({ seriesEventId: calendarEvents.seriesEventId })
@@ -911,7 +915,8 @@ export class GoogleCalendarService {
     const current = rows.filter(
       (row) =>
         (row.endAt > since || Boolean(row.recurrence || row.rawRrule)) &&
-        ((scopes.get(row.id)?.length ?? 0) > 0 ||
+        (row.spaceId !== null ||
+          (scopes.get(row.id)?.length ?? 0) > 0 ||
           withScopedExceptions.has(row.id)),
     );
     for (const row of current) {
@@ -931,8 +936,9 @@ export class GoogleCalendarService {
     email: string,
     workspaceId: string,
     row: CalendarEventRow,
-    updates: GoogleSendUpdates = "none",
+    options: EventPush = {},
   ) {
+    const updates = sendUpdates(options);
     if (row.cancelled) {
       const targetId = await this.googleIdForRow(workspaceId, row);
       if (targetId) {
@@ -941,7 +947,7 @@ export class GoogleCalendarService {
       return;
     }
     if (!row.organizerSelf) {
-      await this.pushRsvp(accessToken, calendarId, email, row);
+      await this.pushRsvp(accessToken, calendarId, email, row, options);
       return;
     }
     const event = mapCalendarEvent(row, await this.scopeOf(row.id));
@@ -949,11 +955,14 @@ export class GoogleCalendarService {
       await this.scopeTasks(workspaceId, event.taskScope),
       Boolean(event.recurrence || event.rawRrule),
     );
-    const details = googleEventDetails(
+    const space = await this.spaceOf(workspaceId, event.spaceId);
+    const body = googleEventBody(
       event,
-      await this.spaceName(workspaceId, event.spaceId),
+      scopeTasks,
+      email,
+      googleEventDetails(event, space?.name ?? null),
+      eventColorId(space, options),
     );
-    const body = googleEventBody(event, scopeTasks, email, details);
     const pathId = await this.googleIdForRow(workspaceId, row);
     const path = pathId
       ? `/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(pathId)}`
@@ -1008,6 +1017,7 @@ export class GoogleCalendarService {
     calendarId: string,
     email: string,
     row: CalendarEventRow,
+    options: EventPush,
   ) {
     const targetId = await this.googleIdForRow(row.workspaceId, row);
     if (!targetId) return;
@@ -1021,6 +1031,7 @@ export class GoogleCalendarService {
       throw new Error(googleError(current.data, current.status));
     }
     const responseStatus = toGoogleRsvp(row.rsvpStatus);
+    const space = await this.spaceOf(row.workspaceId, row.spaceId);
     const attendees = (current.data.attendees ?? []).map((attendee) =>
       attendee.self || attendee.email?.toLowerCase() === email.toLowerCase()
         ? { ...attendee, responseStatus }
@@ -1031,7 +1042,10 @@ export class GoogleCalendarService {
       accessToken,
       path,
       query: { sendUpdates: "all" },
-      body: { attendees },
+      body: {
+        attendees,
+        colorId: eventColorId(space, options),
+      },
     });
     if (response.status >= 400) {
       throw new Error(googleError(response.data, response.status));
@@ -1048,13 +1062,13 @@ export class GoogleCalendarService {
       .where(eq(calendarEvents.id, row.id));
   }
 
-  private async spaceName(workspaceId: string, spaceId: string | null) {
+  private async spaceOf(workspaceId: string, spaceId: string | null) {
     if (!spaceId) return null;
     const [space] = await this.db
-      .select({ name: spaces.name })
+      .select({ name: spaces.name, color: spaces.color })
       .from(spaces)
       .where(and(eq(spaces.id, spaceId), eq(spaces.workspaceId, workspaceId)));
-    return space?.name ?? null;
+    return space ?? null;
   }
 
   async removeEvent(
@@ -1420,6 +1434,12 @@ function atLeastMinimum({ startAt, endAt }: TaskSlotTimes): TaskSlotTimes {
   return { startAt, endAt: new Date(Math.max(endAt.getTime(), minimumEnd)) };
 }
 
+/** An event without a Space keeps the color it has in Google, unless it just left one. */
+function eventColorId(space: { color: string } | null, options: EventPush) {
+  if (space) return googleColorId(space.color);
+  return options.leftSpace ? null : undefined;
+}
+
 function sendUpdates(options: GuestUpdates): GoogleSendUpdates {
   return options.notify ? "all" : "none";
 }
@@ -1429,4 +1449,9 @@ type GoogleSendUpdates = "all" | "none";
 export interface GuestUpdates {
   /** Email the guests about this change. */
   notify?: boolean;
+}
+
+interface EventPush extends GuestUpdates {
+  /** The change took the event out of its Space. */
+  leftSpace?: boolean;
 }

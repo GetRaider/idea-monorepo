@@ -23,6 +23,7 @@ import { SpacesService } from "../spaces/spaces.service";
 import { RecurrenceService } from "../tasks/recurrence.service";
 import { TasksService } from "../tasks/tasks.service";
 import { WorkspaceService } from "../workspace/workspace.service";
+import { CalendarEventsService } from "./calendar-events.service";
 import { GoogleCalendarService } from "./google-calendar.service";
 
 /** An in-memory Google calendar: events keyed by id, filtered by the private task property. */
@@ -62,7 +63,8 @@ vi.mock("./google-calendar.map", async (importOriginal) => {
       const current = google.events.get(key);
       const next = {
         ...current,
-        ...input.body,
+        // As JSON: a field left undefined is not sent.
+        ...JSON.parse(JSON.stringify(input.body ?? {})),
         id: key,
         // Google merges these on a patch.
         extendedProperties: {
@@ -120,6 +122,7 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
       scope: "calendar",
     });
     connected.accessToken = async () => "token";
+    connected.selfEmail = async () => "me@example.com";
     connected.ensureIntegration = async () => ({ calendarId: "primary" });
     userId = randomUUID();
     await database.insert(users).values({
@@ -137,8 +140,12 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
     );
     if (!member) throw new Error("Workspace seed failed");
     workspaceId = member.workspaceId;
-    spaceId = (await spacesService.create(workspaceId, { name: "Personal" }))
-      .id;
+    spaceId = (
+      await spacesService.create(workspaceId, {
+        name: "Personal",
+        color: "#93B7CC",
+      })
+    ).id;
   });
 
   beforeEach(() => google.events.clear());
@@ -187,6 +194,7 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
     ]);
     expect(mirrors()[0]!.description).toContain(`Key: ${task.taskKey}`);
     expect(mirrors()[0]!.description).toContain("Space: Personal");
+    expect(mirrors()[0]!.colorId).toBe("7");
     const firstId = mirrors()[0]!.id;
 
     await tasksService.update(workspaceId, task.id, {
@@ -424,6 +432,35 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
     });
   });
 
+  it("gives an event the color of its Space and takes it back", async () => {
+    const events = new CalendarEventsService(
+      database,
+      calendar,
+      new RelationsService(database),
+    );
+    const times = {
+      start: "2030-02-01T10:00:00.000Z",
+      end: "2030-02-01T11:00:00.000Z",
+      timeZone: "UTC",
+    };
+    const event = await events.create(workspaceId, userId, {
+      title: "Colored",
+      spaceId,
+      ...times,
+    });
+    expect(mirrors()[0]!.colorId).toBe("7");
+    await events.update(workspaceId, userId, event.id, { spaceId: null });
+    expect(mirrors()[0]!.colorId).toBeNull();
+
+    // A color picked in Google stays while the event has no Space.
+    mirrors()[0]!.colorId = "11";
+    await events.update(workspaceId, userId, event.id, { title: "Renamed" });
+    expect(mirrors()[0]).toMatchObject({
+      summary: "Renamed",
+      colorId: "11",
+    });
+  });
+
   describe("upcoming repeats", () => {
     const hour = 60 * 60_000;
     const day = 24 * hour;
@@ -467,6 +504,9 @@ describe.skipIf(!databaseUrl)("Google task mirrors (database)", () => {
       const { task, start } = await dailyTask();
       const upcoming = ofSeries(task.seriesId!);
       expect(upcoming).toHaveLength(14);
+      expect(new Set(upcoming.map((event) => event.colorId))).toEqual(
+        new Set(["7"]),
+      );
       expect(upcoming[0]).toMatchObject({
         summary: "[Task] Read",
         start: { dateTime: new Date(start.getTime() + day).toISOString() },

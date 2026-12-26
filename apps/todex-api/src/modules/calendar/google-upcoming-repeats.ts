@@ -7,6 +7,7 @@ import { spaces, tasks } from "../../db/schema";
 import { RecurrenceService } from "../tasks/recurrence.service";
 import { loadTaskLinks } from "./calendar-task-links";
 import {
+  googleColorId,
   googleEventTimes,
   sameTimes,
   type GoogleCalendarApiEvent,
@@ -37,10 +38,10 @@ export async function loadUpcomingRepeats(
       .map((link) => link.taskSeriesId),
   );
   const spaceRows = await db
-    .select({ id: spaces.id, name: spaces.name })
+    .select({ id: spaces.id, name: spaces.name, color: spaces.color })
     .from(spaces)
     .where(eq(spaces.workspaceId, workspaceId));
-  const spaceNames = new Map(spaceRows.map((space) => [space.id, space.name]));
+  const spaceById = new Map(spaceRows.map((space) => [space.id, space]));
   return previews
     .filter((preview) => !linkedSeries.has(preview.seriesId))
     .flatMap((preview) =>
@@ -51,9 +52,10 @@ export async function loadUpcomingRepeats(
         description: [
           "An upcoming repeat. It becomes a task in Todex when the current one is done or its time comes.",
           "",
-          `Space: ${spaceNames.get(preview.spaceId) ?? ""}`,
+          `Space: ${spaceById.get(preview.spaceId)?.name ?? ""}`,
           `Estimate: ${formatEstimation(preview.estimation)}`,
         ].join("\n"),
+        colorId: googleColorId(spaceById.get(preview.spaceId)?.color ?? ""),
         startAt: new Date(slot.startAt),
         endAt: new Date(slot.endAt),
       })),
@@ -145,6 +147,7 @@ function slotDigest(slot: UpcomingSlot) {
       JSON.stringify([
         slot.summary,
         slot.description,
+        slot.colorId,
         slot.startAt.toISOString(),
         slot.endAt.toISOString(),
       ]),
@@ -169,6 +172,7 @@ export interface UpcomingSlot extends TaskSlotTimes {
   slot: string;
   summary: string;
   description: string;
+  colorId: string | undefined;
 }
 
 interface UpcomingPlan {

@@ -5,7 +5,16 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
-import { and, asc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  sql,
+} from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -71,8 +80,9 @@ export class RecurrenceService {
             : []),
         ),
       );
+    const now = new Date();
     for (const series of rows) {
-      await this.materializeSeries(series.id);
+      if (!isCaughtUp(series, now)) await this.materializeSeries(series.id);
     }
   }
 
@@ -91,38 +101,9 @@ export class RecurrenceService {
           isNull(recurringSeries.stoppedAt),
         ),
       );
-    const previews = [];
-    for (const series of seriesRows) {
+    const comingSeries = seriesRows.flatMap((series) => {
       const rule = readTaskRecurrence(series.rule);
-      if (!rule) continue;
-      const versions = await this.versions(series.id);
-      const instances = await this.db
-        .select({
-          occurrenceAnchor: tasks.occurrenceAnchor,
-          taskKey: tasks.taskKey,
-          spaceId: tasks.spaceId,
-          status: tasks.status,
-        })
-        .from(tasks)
-        .where(eq(tasks.seriesId, series.id))
-        .orderBy(asc(tasks.occurrenceAnchor));
-      const openInstance = instances
-        .filter(
-          (row) =>
-            row.status !== TaskStatus.DONE &&
-            row.status !== TaskStatus.CANCELLED,
-        )
-        .at(-1);
-      const exceptions = await this.db
-        .select({ occurrenceKey: seriesExceptions.occurrenceKey })
-        .from(seriesExceptions)
-        .where(eq(seriesExceptions.seriesId, series.id));
-      const exceptionKeys = new Set(exceptions.map((row) => row.occurrenceKey));
-      const anchors = new Set(
-        instances
-          .filter((row) => row.occurrenceAnchor)
-          .map((row) => row.occurrenceAnchor!.getTime()),
-      );
+      if (!rule) return [];
       const starts = expandRecurrenceStarts({
         start: series.anchor,
         rule,
@@ -130,6 +111,56 @@ export class RecurrenceService {
         rangeEnd: windowEnd,
         limit: 40,
       }).filter((start) => start >= series.ruleEffectiveAt && start > now);
+      return starts.length > 0 ? [{ series, rule, starts }] : [];
+    });
+    if (comingSeries.length === 0) return [];
+    const seriesIds = comingSeries.map(({ series }) => series.id);
+    const [allVersions, allInstances, allExceptions] = await Promise.all([
+      this.db
+        .select()
+        .from(seriesTemplateVersions)
+        .where(inArray(seriesTemplateVersions.seriesId, seriesIds))
+        .orderBy(asc(seriesTemplateVersions.effectiveAt)),
+      this.db
+        .select({
+          seriesId: tasks.seriesId,
+          occurrenceAnchor: tasks.occurrenceAnchor,
+          taskKey: tasks.taskKey,
+          spaceId: tasks.spaceId,
+          status: tasks.status,
+        })
+        .from(tasks)
+        .where(inArray(tasks.seriesId, seriesIds))
+        .orderBy(asc(tasks.occurrenceAnchor)),
+      this.db
+        .select({
+          seriesId: seriesExceptions.seriesId,
+          occurrenceKey: seriesExceptions.occurrenceKey,
+        })
+        .from(seriesExceptions)
+        .where(inArray(seriesExceptions.seriesId, seriesIds)),
+    ]);
+    const versionsOf = groupBySeries(allVersions);
+    const instancesOf = groupBySeries(allInstances);
+    const exceptionsOf = groupBySeries(allExceptions);
+    const previews = [];
+    for (const { series, rule, starts } of comingSeries) {
+      const versions = versionsOf.get(series.id) ?? [];
+      const instances = instancesOf.get(series.id) ?? [];
+      const exceptions = exceptionsOf.get(series.id) ?? [];
+      const openInstance = instances
+        .filter(
+          (row) =>
+            row.status !== TaskStatus.DONE &&
+            row.status !== TaskStatus.CANCELLED,
+        )
+        .at(-1);
+      const exceptionKeys = new Set(exceptions.map((row) => row.occurrenceKey));
+      const anchors = new Set(
+        instances
+          .filter((row) => row.occurrenceAnchor)
+          .map((row) => row.occurrenceAnchor!.getTime()),
+      );
       for (const start of starts) {
         const key = occurrenceKey(series.ruleVersion, start, rule.timeZone);
         if (exceptionKeys.has(key) || anchors.has(start.getTime())) continue;
@@ -559,15 +590,7 @@ export class RecurrenceService {
       const rule = readTaskRecurrence(series.rule);
       if (!rule) return;
       if (series.cursorRuleVersion !== series.ruleVersion) return;
-      const starts = expandRecurrenceStarts({
-        start: series.anchor,
-        rule,
-        rangeStart: series.anchor,
-        rangeEnd: new Date(now.getTime() + 1),
-      }).filter(
-        (start) =>
-          start >= series.ruleEffectiveAt && start.getTime() <= now.getTime(),
-      );
+      const starts = dueStarts(series, rule, now);
       const candidates: DueCandidate[] = starts.map((anchor) => ({
         anchor,
         localKey: formatOccurrenceLocalKey(anchor, rule.timeZone),
@@ -1024,6 +1047,37 @@ export class RecurrenceService {
   }
 }
 
+function dueStarts(series: SeriesRow, rule: TaskRecurrence, now: Date) {
+  return expandRecurrenceStarts({
+    start: series.anchor,
+    rule,
+    rangeStart: series.anchor,
+    rangeEnd: new Date(now.getTime() + 1),
+  }).filter((start) => start >= series.ruleEffectiveAt && start <= now);
+}
+
+/** The cursor already stands at the last due date, so no occurrence is missing. */
+function isCaughtUp(series: SeriesRow, now: Date) {
+  const rule = readTaskRecurrence(series.rule);
+  if (!rule || series.cursorRuleVersion !== series.ruleVersion) return false;
+  const last = dueStarts(series, rule, now).at(-1);
+  return (
+    series.generatedThroughKey ===
+    (last ? formatOccurrenceLocalKey(last, rule.timeZone) : null)
+  );
+}
+
+function groupBySeries<Row extends { seriesId: string | null }>(rows: Row[]) {
+  const groups = new Map<string, Row[]>();
+  for (const row of rows) {
+    if (!row.seriesId) continue;
+    const group = groups.get(row.seriesId);
+    if (group) group.push(row);
+    else groups.set(row.seriesId, [row]);
+  }
+  return groups;
+}
+
 function templateAt(
   versions: Array<{ effectiveAt: Date; template: SeriesTemplate }>,
   anchor: Date,
@@ -1318,3 +1372,5 @@ function anchorFromKey(key: string, rule: TaskRecurrence): Date | null {
   if (!match || !match[1] || !match[2]) return null;
   return zonedLocalDateTime(match[1], match[2], rule.timeZone);
 }
+
+type SeriesRow = typeof recurringSeries.$inferSelect;

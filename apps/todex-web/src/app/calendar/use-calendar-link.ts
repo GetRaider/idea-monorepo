@@ -31,7 +31,6 @@ export function useCalendarLink({
       boards,
       range,
       dayCount,
-      preferencesReady,
       isLoading,
       showingPrevious,
     },
@@ -61,7 +60,7 @@ export function useCalendarLink({
     };
     if (link.failed) return fail();
     const calendar = calendarRef.current?.getApi();
-    if (!calendar || !preferencesReady) return;
+    if (!calendar) return;
     if (calendar.view.type !== calendarViewName(dayCount)) return;
     const visible = {
       from: calendar.view.activeStart,
@@ -105,7 +104,6 @@ export function useCalendarLink({
     boards,
     range,
     dayCount,
-    preferencesReady,
     isLoading,
     showingPrevious,
     calendarRef,

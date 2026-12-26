@@ -30,7 +30,9 @@ function CalendarModuleGuard({ children }: CalendarModuleGuardProps) {
   const router = useRouter();
   const isHydrated = useHydrated();
   const { enabled, isPending } = useCalendarEnabled();
-  const blocked = !isHydrated || (pathname === "/calendar" && !enabled);
+  // While the setting loads the calendar loads next to it, not after it.
+  const blocked =
+    !isHydrated || (pathname === "/calendar" && !isPending && !enabled);
 
   useEffect(() => {
     if (pathname !== "/calendar" || isPending || enabled) return;

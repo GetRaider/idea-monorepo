@@ -202,7 +202,6 @@ export function CalendarGrid() {
       dayCount,
       hourHeight,
       allDayCollapsed,
-      preferencesReady,
       rescale,
       isRangeLoaded,
       showingPrevious,
@@ -302,14 +301,13 @@ export function CalendarGrid() {
   }, []);
 
   useEffect(() => {
-    if (!preferencesReady) return;
     const view = calendarViewName(dayCount);
     return afterCommit(() => {
       const api = calendarRef.current?.getApi();
       if (!api || api.view.type === view) return;
       api.changeView(view);
     });
-  }, [dayCount, preferencesReady]);
+  }, [dayCount]);
 
   useEffect(() => {
     if (!preview) return;

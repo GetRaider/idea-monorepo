@@ -1,60 +1,40 @@
 "use client";
 
 import {
-  useEffect,
   useState,
   type CSSProperties,
-  type MouseEvent,
+  type MutableRefObject,
   type ReactNode,
 } from "react";
-import Link from "next/link";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
-import {
-  Checkbox,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  cn,
-} from "@repo/ui";
-import {
-  formatEstimation,
-  formatTaskRecurrence,
-  TaskPriority,
-  TaskStatus,
-} from "@repo/api/todex";
+import { DropdownMenu, DropdownMenuTrigger, cn } from "@repo/ui";
+import { TaskPriority, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 
-import { formatDuration } from "../execution/execution-time";
+import { DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import {
-  CalendarIcon,
-  ChevronIcon,
-  ClockIcon,
-  RepeatIcon,
-} from "@components/icons";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
-
-import { boardDropId, type BoardDropData } from "./task-board-dnd";
-import { TaskContextMenu } from "./task-context-menu";
-import { isToggleClick, orderedTaskIds } from "./task-selection";
-import { useTasks } from "./tasks-provider";
-import { useStageName } from "./board-axes";
-
+  boardDropId,
+  type BoardDropData,
+  type CombinedSection,
+} from "./task-board-dnd";
 import {
-  formatTaskDay,
-  STATUS_LABEL,
-  STATUS_ORDER,
-  type NestedTask,
-} from "./task-helpers";
+  CARD_GAP,
+  DropPlaceholder,
+  placeholderHeight,
+  useBoardDrag,
+} from "./task-drag";
+import { PRIORITY_LABEL, STATUS_LABEL, STATUS_ORDER } from "./task-helpers";
 
 export function BoardDropZone({
   status,
   index,
   kind,
   spaceId,
-  combinedOpen,
+  combined,
   taskId,
   compact,
+  ownPlace,
+  disabled,
   className,
   children,
 }: {
@@ -62,23 +42,28 @@ export function BoardDropZone({
   index: number | null;
   kind: BoardDropData["kind"];
   spaceId?: string;
-  combinedOpen?: boolean;
+  combined?: CombinedSection;
   taskId?: string;
   compact?: boolean;
+  /** A drop here changes nothing, so no placeholder opens. */
+  ownPlace?: boolean;
+  disabled?: boolean;
   className?: string;
   children?: ReactNode;
 }) {
+  const drag = useBoardDrag();
   const data: BoardDropData = {
     type: "reorder",
     status,
     index,
     kind,
     spaceId,
-    combinedOpen,
+    combined,
   };
   const { setNodeRef, isOver } = useDroppable({
     id: boardDropId({ ...data, taskId }),
     data,
+    disabled,
   });
   const { active, over } = useDndContext();
   const overData = over?.data.current as BoardDropData | undefined;
@@ -87,53 +72,71 @@ export function BoardDropZone({
     overData.status === status &&
     overData.index === index &&
     overData.spaceId === spaceId &&
-    Boolean(overData.combinedOpen) === Boolean(combinedOpen);
+    overData.combined === combined;
   const showIndicator =
     Boolean(active) &&
     kind !== "card" &&
+    !ownPlace &&
     (isOver || (kind === "gap" && sameSlot));
+  const isEmptyTarget = kind === "empty" && Boolean(active);
   const seamTarget = compact && (kind === "gap" || kind === "fill");
+  // Zones between cards open to the placeholder's height; others grow with it.
+  const opens = kind === "gap" || seamTarget;
+  const openHeight =
+    placeholderHeight(drag) +
+    (compact ? 0 : index === 0 ? CARD_GAP : CARD_GAP * 2);
   return (
     <div
       ref={seamTarget ? undefined : setNodeRef}
       className={cn(
-        kind === "gap" &&
-          "pointer-events-none relative w-full shrink-0 transition-[height,margin] duration-150",
-        kind === "gap" && (compact ? "h-0" : "h-3"),
-        kind === "empty" && (compact ? "relative" : "relative min-h-16 flex-1"),
+        opens &&
+          "pointer-events-none relative w-full shrink-0 transition-[height] duration-200 ease-out-soft motion-reduce:transition-none",
+        opens && (compact || index === 0 ? "h-0" : "h-1.5"),
+        kind === "empty" && (compact ? "relative" : "relative min-h-9 flex-1"),
         kind === "fill" &&
-          (compact ? "relative h-0 shrink-0" : "relative mt-1 min-h-16 flex-1"),
+          !compact &&
+          cn("relative flex-1", active && "min-h-16 pt-1.5"),
         kind === "column" && "relative",
-        showIndicator && kind === "gap" && "my-1 h-14",
-        showIndicator &&
-          compact &&
-          (kind === "fill" || kind === "empty") &&
-          "min-h-14",
+        compact && isEmptyTarget && "min-h-14",
         className,
+        opens && showIndicator && "h-[var(--drop-height)]",
       )}
+      style={
+        opens
+          ? ({ "--drop-height": `${openHeight}px` } as CSSProperties)
+          : undefined
+      }
     >
       {seamTarget ? (
         <div
           ref={setNodeRef}
           className={cn(
-            "pointer-events-none absolute inset-x-0 h-6",
-            kind === "gap"
-              ? "top-1/2 -translate-y-1/2"
-              : "bottom-0 translate-y-1/2",
+            "pointer-events-none absolute inset-x-0",
+            showIndicator
+              ? "inset-y-0"
+              : cn(
+                  "h-6",
+                  kind === "gap"
+                    ? "top-1/2 -translate-y-1/2"
+                    : "bottom-0 translate-y-1/2",
+                ),
           )}
         />
       ) : null}
       {showIndicator ? (
-        <span
-          className={cn(
-            "pointer-events-none absolute z-10 rounded-lg border border-dotted border-muted-foreground/80 bg-transparent",
-            kind === "column" && "inset-1",
-            kind === "gap" && "inset-x-1 inset-y-1",
-            kind !== "column" && kind !== "gap" && "inset-x-1 top-1 h-12",
-          )}
-        />
+        kind === "column" || kind === "row" ? (
+          <span className="pointer-events-none absolute inset-0 z-10 rounded-2xl border border-[#8a8a92] bg-white/[0.07]" />
+        ) : (
+          <DropPlaceholder
+            className={cn(
+              "animate-in fade-in duration-200",
+              opens && "absolute inset-x-0",
+              opens && (compact ? "bottom-0" : "bottom-1.5"),
+            )}
+          />
+        )
       ) : null}
-      {children}
+      {isEmptyTarget ? null : children}
     </div>
   );
 }
@@ -147,7 +150,8 @@ export function DraggableTask({
   className?: string;
   children: ReactNode;
 }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+  const { taskIds } = useBoardDrag();
+  const { attributes, listeners, setNodeRef } = useDraggable({
     id: taskId,
     data: { taskId },
   });
@@ -156,8 +160,9 @@ export function DraggableTask({
       ref={setNodeRef}
       className={cn(
         "cursor-grab active:cursor-grabbing",
+        "transition-opacity duration-200",
         className,
-        isDragging && "opacity-0",
+        taskIds.includes(taskId) && "opacity-40",
       )}
       {...listeners}
       {...attributes}
@@ -167,152 +172,13 @@ export function DraggableTask({
   );
 }
 
-export function TaskRow({
-  node,
-  spaceNameById,
-  showBoardName,
-  depth = 0,
-  expanded = false,
-  onToggleExpanded,
-  onToggleDone,
-  onCreateSubtask,
-  statusDrop,
-  spaceId,
-}: {
-  node: NestedTask;
-  spaceNameById: Map<string, string>;
-  showBoardName: boolean;
-  depth?: number;
-  expanded?: boolean;
-  onToggleExpanded?: () => void;
-  onToggleDone: (task: NestedTask) => void;
-  onCreateSubtask: (parentTaskId: string) => void;
-  statusDrop?: boolean;
-  spaceId?: string;
-}) {
-  const {
-    state: { selectedTaskIds },
-    actions: { selectTask, updateTask },
-  } = useTasks();
-  const hasChildren = node.children.length > 0;
-  const selected = selectedTaskIds.has(node.id);
-
-  function selectFromPointer(event: MouseEvent<HTMLElement>) {
-    selectTask(
-      node.id,
-      {
-        shift: event.shiftKey,
-        toggle: isToggleClick(event, navigator.platform),
-      },
-      orderedTaskIds(event.currentTarget.closest("[data-task-surface]")),
-    );
-  }
-
-  const row = (
-    <TaskContextMenu taskId={node.id}>
-      <div
-        data-task-id={node.id}
-        aria-selected={selected}
-        className={cn(
-          "group flex items-center gap-2 rounded-md py-1.5 pr-2 hover:bg-surface",
-          node.status === TaskStatus.DONE &&
-            "bg-black/30 text-muted-foreground",
-          node.status === TaskStatus.CANCELLED &&
-            "text-muted-foreground line-through",
-          selected && "bg-surface text-foreground",
-        )}
-        style={{ paddingLeft: `${depth * 16 + 8}px` } as CSSProperties}
-        onMouseDown={(event) => {
-          if (event.shiftKey) event.preventDefault();
-        }}
-        onClick={selectFromPointer}
-      >
-        {hasChildren ? (
-          <button
-            type="button"
-            aria-expanded={expanded}
-            aria-label={expanded ? "Collapse subtasks" : "Expand subtasks"}
-            data-no-dnd=""
-            className="flex h-4 w-4 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => {
-              event.stopPropagation();
-              onToggleExpanded?.();
-            }}
-          >
-            <ChevronIcon
-              size={12}
-              className={cn(
-                "transition-transform duration-base ease-out-soft motion-reduce:transition-none",
-                expanded && "rotate-90",
-              )}
-            />
-          </button>
-        ) : (
-          <span className="h-4 w-4 shrink-0" />
-        )}
-        <Checkbox
-          data-no-dnd=""
-          checked={node.status === TaskStatus.DONE}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={() => onToggleDone(node)}
-        />
-        <PriorityMenu
-          priority={node.priority}
-          onSelect={(priority) => updateTask(node.id, { priority })}
-        />
-        <span className="shrink-0 font-mono text-xs text-muted-foreground">
-          {node.taskKey}
-        </span>
-        <InlineTitle
-          value={node.summary}
-          className="flex-1"
-          onSave={(summary) => updateTask(node.id, { summary })}
-        />
-        {showBoardName ? (
-          <span className="shrink-0 text-xs text-muted-foreground">
-            {spaceNameById.get(node.spaceId)}
-          </span>
-        ) : null}
-        <TaskFacts task={node} />
-        <button
-          type="button"
-          data-no-dnd=""
-          className="invisible rounded-md px-1.5 text-xs text-muted-foreground group-hover:visible hover:text-foreground"
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => {
-            event.stopPropagation();
-            onCreateSubtask(node.id);
-          }}
-        >
-          +
-        </button>
-      </div>
-    </TaskContextMenu>
-  );
-  if (depth > 0) return row;
-  const draggable = <DraggableTask taskId={node.id}>{row}</DraggableTask>;
-  if (!statusDrop) return draggable;
-  return (
-    <BoardDropZone
-      kind="row"
-      status={node.status}
-      index={null}
-      taskId={node.id}
-      spaceId={spaceId}
-    >
-      {draggable}
-    </BoardDropZone>
-  );
-}
-
 export function TextMenu({
   label,
   trigger,
   ariaLabel,
   options,
   onSelect,
+  onCloseAutoFocus,
   className,
 }: {
   label?: string;
@@ -320,6 +186,7 @@ export function TextMenu({
   ariaLabel: string;
   options: ReadonlyArray<{ value: string; label: string }>;
   onSelect: (value: string) => void;
+  onCloseAutoFocus?: (event: Event) => void;
   className?: string;
 }) {
   return (
@@ -341,6 +208,7 @@ export function TextMenu({
       <DropdownMenuContent
         align="start"
         onClick={(event) => event.stopPropagation()}
+        onCloseAutoFocus={onCloseAutoFocus}
       >
         {options.map((option) => (
           <DropdownMenuItem
@@ -365,48 +233,14 @@ export function InlineTitle({
   className?: string;
 }) {
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(value);
-
-  useEffect(() => {
-    if (!editing) setDraft(value);
-  }, [editing, value]);
-
-  function save() {
-    const next = draft.trim();
-    setEditing(false);
-    if (!next || next === value) {
-      setDraft(value);
-      return;
-    }
-    onSave(next);
-  }
 
   if (editing) {
     return (
-      <input
-        autoFocus
-        aria-label="Title"
-        value={draft}
-        className={cn(
-          "min-w-0 bg-transparent text-left text-sm text-foreground outline-none",
-          className,
-        )}
-        onClick={(event) => event.stopPropagation()}
-        onPointerDown={(event) => event.stopPropagation()}
-        onKeyDown={(event) => {
-          event.stopPropagation();
-          if (event.key === "Enter") {
-            event.preventDefault();
-            save();
-          }
-          if (event.key === "Escape") {
-            event.preventDefault();
-            setDraft(value);
-            setEditing(false);
-          }
-        }}
-        onBlur={save}
-        onChange={(event) => setDraft(event.target.value)}
+      <TaskTitleInput
+        value={value}
+        className={cn("text-sm", className)}
+        onSave={onSave}
+        onClose={() => setEditing(false)}
       />
     );
   }
@@ -422,12 +256,73 @@ export function InlineTitle({
       onPointerDown={(event) => event.stopPropagation()}
       onClick={(event) => {
         event.stopPropagation();
-        setDraft(value);
         setEditing(true);
       }}
     >
       {value}
     </button>
+  );
+}
+
+/** Enter and blur save, Esc cancels. An empty title is never saved. */
+export function TaskTitleInput({
+  value,
+  onSave,
+  onClose,
+  onAddSubtask,
+  draftRef,
+  className,
+}: {
+  value: string;
+  onSave: (next: string) => void;
+  onClose: () => void;
+  /** Shift+Enter saves the title and goes on to a subtask. */
+  onAddSubtask?: () => void;
+  /** Holds the typed text when the input can remount while editing. */
+  draftRef?: MutableRefObject<string | null>;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState(draftRef?.current ?? value);
+
+  function save() {
+    const next = draft.trim();
+    onClose();
+    if (next && next !== value) onSave(next);
+  }
+
+  return (
+    <input
+      autoFocus
+      aria-label="Title"
+      value={draft}
+      className={cn(
+        "min-w-0 rounded-[5px] bg-[#1d1d21] text-left text-foreground outline-none ring-1 ring-[#45454c]",
+        className,
+      )}
+      onFocus={(event) => {
+        if (draft === value) event.target.select();
+      }}
+      onClick={(event) => event.stopPropagation()}
+      onDoubleClick={(event) => event.stopPropagation()}
+      onPointerDown={(event) => event.stopPropagation()}
+      onKeyDown={(event) => {
+        event.stopPropagation();
+        if (event.key === "Enter") {
+          event.preventDefault();
+          save();
+          if (event.shiftKey) onAddSubtask?.();
+        }
+        if (event.key === "Escape") {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+      onBlur={save}
+      onChange={(event) => {
+        setDraft(event.target.value);
+        if (draftRef) draftRef.current = event.target.value;
+      }}
+    />
   );
 }
 
@@ -448,170 +343,10 @@ export function TaskProgressBar({
       <span className="shrink-0 tabular-nums">{percent}%</span>
       <div className="h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-surface">
         <div
-          className="h-full rounded-full bg-emerald-500"
+          className="h-full rounded-full bg-[#8fe0a8]"
           style={{ width: `${percent}%` }}
         />
       </div>
-    </div>
-  );
-}
-
-export function TaskFacts({
-  task,
-  className,
-}: {
-  task: Pick<
-    Task,
-    | "scheduleSlots"
-    | "dueDate"
-    | "estimation"
-    | "actualTime"
-    | "recurrence"
-    | "progressStageId"
-    | "status"
-  >;
-  className?: string;
-}) {
-  const schedule = formatTaskDay(
-    task.scheduleSlots.find((slot) => slot.retiredAt == null)?.startAt ?? null,
-  );
-  const due = formatTaskDay(task.dueDate);
-  const estimate = formatEstimation(task.estimation);
-  const executed = task.actualTime > 0 ? formatDuration(task.actualTime) : null;
-  const recurrence = task.recurrence
-    ? formatTaskRecurrence(task.recurrence)
-    : null;
-  const resolvedStageName = useStageName(task.progressStageId);
-  const stageName =
-    task.status === TaskStatus.IN_PROGRESS ? resolvedStageName : null;
-  if (
-    !schedule &&
-    !due &&
-    !estimate &&
-    !executed &&
-    !recurrence &&
-    !stageName
-  ) {
-    return null;
-  }
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground",
-        className,
-      )}
-    >
-      {stageName ? <span>{stageName}</span> : null}
-      {schedule ? (
-        <span className="inline-flex items-center gap-1">
-          <CalendarIcon size={12} />
-          {schedule}
-        </span>
-      ) : null}
-      {due ? (
-        <span className="inline-flex items-center gap-1">
-          <CalendarIcon size={12} />
-          {due}
-        </span>
-      ) : null}
-      {estimate ? (
-        <span className="inline-flex items-center gap-1">
-          <ClockIcon size={12} />
-          {estimate}
-        </span>
-      ) : null}
-      {executed ? (
-        <span className="inline-flex items-center gap-1">
-          <ClockIcon size={12} />
-          {executed}
-        </span>
-      ) : null}
-      {recurrence ? (
-        <span className="inline-flex items-center gap-1">
-          <RepeatIcon size={12} />
-          {recurrence}
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
-export function TasksBreadcrumb({
-  spaceName,
-  boardHref,
-  taskKey,
-  parentTaskKey,
-  onOpenParent,
-  epicName,
-  trailing,
-  className,
-}: {
-  spaceName?: string;
-  boardHref?: string;
-  taskKey?: string;
-  parentTaskKey?: string;
-  onOpenParent?: () => void;
-  epicName?: string;
-  trailing?: ReactNode;
-  className?: string;
-}) {
-  const {
-    actions: { setSelectedTaskId },
-  } = useTasks();
-  return (
-    <div className={cn("flex min-w-0 items-center gap-3", className)}>
-      <Link
-        href={tasksUrlHelper.routing.buildRootUrl()}
-        className="shrink-0 text-muted-foreground hover:text-foreground"
-      >
-        Planning
-      </Link>
-      {spaceName ? (
-        <>
-          <span className="shrink-0 text-muted-foreground">›</span>
-          <span className="flex min-w-0 items-center gap-2 truncate">
-            {trailing}
-            {boardHref ? (
-              <Link
-                href={boardHref}
-                className="truncate text-muted-foreground hover:text-foreground"
-                onClick={(event) => {
-                  event.preventDefault();
-                  setSelectedTaskId(null);
-                }}
-              >
-                {spaceName}
-              </Link>
-            ) : (
-              <span className="truncate">{spaceName}</span>
-            )}
-          </span>
-        </>
-      ) : null}
-      {epicName ? (
-        <>
-          <span className="shrink-0 text-muted-foreground">›</span>
-          <span className="truncate">{epicName}</span>
-        </>
-      ) : null}
-      {parentTaskKey ? (
-        <>
-          <span className="shrink-0 text-muted-foreground">›</span>
-          <button
-            type="button"
-            className="truncate text-muted-foreground hover:text-foreground"
-            onClick={onOpenParent}
-          >
-            {parentTaskKey}
-          </button>
-        </>
-      ) : null}
-      {taskKey ? (
-        <>
-          <span className="shrink-0 text-muted-foreground">›</span>
-          <span className="truncate">{taskKey}</span>
-        </>
-      ) : null}
     </div>
   );
 }
@@ -623,43 +358,57 @@ export function StatusGlyph({
   status: Task["status"];
   large?: boolean;
 }) {
-  const glyph = STATUS_GLYPH[status];
+  const size = large ? 18 : 14;
   return (
-    <span
+    <svg
       aria-hidden
-      className={cn(
-        "inline-flex items-center justify-center leading-none",
-        large ? "h-6 w-6 text-xl" : "h-3.5 w-3.5 text-sm",
-        glyph.className,
-      )}
+      width={size}
+      height={size}
+      viewBox="0 0 14 14"
+      fill="none"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="shrink-0"
     >
-      {glyph.mark}
-    </span>
+      {STATUS_GLYPH[status]}
+    </svg>
   );
 }
 
 export function PriorityGlyph({ priority }: { priority: Task["priority"] }) {
   return (
-    <span aria-hidden className="inline-flex text-xs leading-none">
-      {PRIORITY_ICON[priority]}
-    </span>
+    <span
+      aria-hidden
+      className={cn(
+        "inline-block size-2 shrink-0 rounded-full",
+        PRIORITY_DOT[priority],
+      )}
+    />
   );
 }
 
 export function PriorityMenu({
   priority,
   onSelect,
+  onCloseAutoFocus,
+  trigger = <PriorityGlyph priority={priority} />,
+  className = "px-0.5",
 }: {
   priority: Task["priority"];
   onSelect: (priority: Task["priority"]) => void;
+  onCloseAutoFocus?: (event: Event) => void;
+  trigger?: ReactNode;
+  className?: string;
 }) {
   return (
     <TextMenu
       ariaLabel="Priority"
-      className="px-0.5"
-      trigger={<PriorityGlyph priority={priority} />}
+      className={className}
+      trigger={trigger}
       options={PRIORITY_MENU_OPTIONS}
       onSelect={(value) => onSelect(value as Task["priority"])}
+      onCloseAutoFocus={onCloseAutoFocus}
     />
   );
 }
@@ -684,94 +433,40 @@ export function StatusMenu({
   );
 }
 
-export function StageMark() {
-  return <span className="h-3.5 w-3.5 rounded-full border border-current" />;
-}
-
-export function AreaMark() {
-  return <span className="h-3 w-3 rounded-sm border border-current" />;
-}
-
-export function BoardMark() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-    >
-      <rect x="4" y="5" width="16" height="14" rx="2" />
-      <path d="M10 5v14" />
-    </svg>
-  );
-}
-
-export function ParentMark() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-    >
-      <circle cx="8" cy="7" r="2.25" />
-      <circle cx="16" cy="17" r="2.25" />
-      <path d="M9.5 8.5 14.5 15" />
-    </svg>
-  );
-}
-
-export function BoardGlyph() {
-  return (
-    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface text-muted-foreground">
-      <svg
-        width="14"
-        height="14"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.75"
-      >
-        <rect x="4" y="5" width="16" height="14" rx="2" />
-        <path d="M10 5v14M4 10h16" />
-      </svg>
-    </span>
-  );
-}
-
-const STATUS_GLYPH: Record<
-  Task["status"],
-  { mark: string; className: string }
-> = {
-  [TaskStatus.TODO]: { mark: "◯", className: "text-[#888]" },
-  [TaskStatus.IN_PROGRESS]: { mark: "◐", className: "text-amber-500" },
-  [TaskStatus.DONE]: { mark: "✓", className: "text-emerald-500" },
-  [TaskStatus.CANCELLED]: { mark: "—", className: "text-zinc-400" },
+const STATUS_GLYPH: Record<Task["status"], ReactNode> = {
+  [TaskStatus.TODO]: <circle cx="7" cy="7" r="5.5" stroke="#8a8a92" />,
+  [TaskStatus.IN_PROGRESS]: (
+    <>
+      <circle cx="7" cy="7" r="5.5" stroke="#ffd60a" />
+      <path d="M7 3.2a3.8 3.8 0 0 1 0 7.6z" fill="#ffd60a" />
+    </>
+  ),
+  [TaskStatus.DONE]: (
+    <>
+      <circle cx="7" cy="7" r="6.3" fill="#8fe0a8" />
+      <path d="M4.3 7.2l1.8 1.8 3.6-3.8" stroke="#080808" />
+    </>
+  ),
+  [TaskStatus.CANCELLED]: (
+    <>
+      <circle cx="7" cy="7" r="5.5" stroke="#6a6a72" />
+      <path d="M4.6 7h4.8" stroke="#6a6a72" />
+    </>
+  ),
 };
 
-export const PRIORITY_ICON: Record<Task["priority"], string> = {
-  [TaskPriority.LOW]: "🔵",
-  [TaskPriority.MEDIUM]: "🟡",
-  [TaskPriority.HIGH]: "🔴",
-  [TaskPriority.CRITICAL]: "🟣",
-};
-
-const PRIORITY_MENU_LABEL: Record<Task["priority"], string> = {
-  [TaskPriority.LOW]: "Low",
-  [TaskPriority.MEDIUM]: "Medium",
-  [TaskPriority.HIGH]: "High",
-  [TaskPriority.CRITICAL]: "Critical",
+export const PRIORITY_DOT: Record<Task["priority"], string> = {
+  [TaskPriority.LOW]: "bg-[#0a84ff]",
+  [TaskPriority.MEDIUM]: "bg-[#ffd60a]",
+  [TaskPriority.HIGH]: "bg-[#ff453a]",
+  [TaskPriority.CRITICAL]: "bg-[#bf5af2]",
 };
 
 const PRIORITY_MENU_OPTIONS = (
-  Object.keys(PRIORITY_MENU_LABEL) as Task["priority"][]
+  Object.keys(PRIORITY_LABEL) as Task["priority"][]
 ).map((priority) => ({
   value: priority,
-  label: PRIORITY_MENU_LABEL[priority],
+  label: PRIORITY_LABEL[priority],
 }));
 
 const STATUS_MENU_OPTIONS = STATUS_ORDER.map((status) => ({

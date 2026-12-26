@@ -2,9 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CalendarDays, UserCheck } from "lucide-react";
-import { Button } from "@repo/ui";
+
 import type { CalendarEvent, CalendarRsvpStatus } from "@repo/api/todex";
 
+import { Button } from "@components/ui";
 import { CalendarAutoscaleRows } from "./calendar-autoscale";
 import { blockTaskScope, type CalendarBlock } from "./calendar-blocks";
 import { deviceTimeZone } from "./calendar-datetime";
@@ -122,7 +123,7 @@ export function CalendarEventPreview({
             <Button
               type="submit"
               size="sm"
-              variant="solid"
+              variant="primary"
               loading={pending}
               disabled={!canSave}
             >

@@ -1,31 +1,24 @@
 "use client";
 
-import { useState, type ComponentProps, type MouseEvent } from "react";
+import type { ReactNode } from "react";
+import { useDndContext } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
-import { Checkbox, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 
-import { ChevronIcon } from "@components/icons";
+import { ChevronsLeftIcon, PlayIcon } from "@components/icons";
 
+import { BoardColumn } from "./board-column";
+import { useBoardPreferences } from "./board-preferences-provider";
 import { EpicRows } from "./epic-row";
-import { TaskComposer, type TaskComposerValues } from "./task-composer";
-import { TaskContextMenu } from "./task-context-menu";
-import { isToggleClick, orderedTaskIds } from "./task-selection";
+import { TaskCard } from "./task-card";
 import { useTasks } from "./tasks-provider";
-import {
-  BoardDropZone,
-  DraggableTask,
-  InlineTitle,
-  PriorityMenu,
-  StatusGlyph,
-  TaskFacts,
-  TaskProgressBar,
-} from "./task-board.ui";
+import { BoardDropZone, StatusGlyph } from "./task-board.ui";
+import { isOwnPlace, useBoardDrag } from "./task-drag";
 import {
   STATUS_LABEL,
   STATUS_ORDER,
-  statusAfterDoneToggle,
-  taskChecklistProgress,
+  isClosedStatus,
   type EpicColumn,
   type NestedTask,
 } from "./task-helpers";
@@ -33,11 +26,10 @@ import {
 export function TaskKanban({
   groups,
   epicColumns,
-  spaceName,
-  allowEpicTasks = true,
   spaceNameById,
   showBoardName,
-  fastCreate,
+  quickAdd,
+  showEmptyHint,
   reorderEnabled,
   spaceId,
   layout = "fill",
@@ -47,41 +39,34 @@ export function TaskKanban({
     Task["status"],
     { epics: EpicColumn[]; tasks: NestedTask[] }
   > | null;
-  spaceName?: string;
-  allowEpicTasks?: boolean;
   spaceNameById: Map<string, string>;
   showBoardName: boolean;
-  fastCreate?: FastCreate;
+  /** Shown at the top of To Do. */
+  quickAdd?: ReactNode;
+  /** Off when a filter or search can be what empties the column. */
+  showEmptyHint: boolean;
   reorderEnabled: boolean;
   spaceId?: string;
   layout?: "fill" | "stack";
 }) {
   const {
-    state: { selectedTaskIds },
-    actions: { updateTaskStatus, clearTaskSelection },
+    actions: { clearTaskSelection },
   } = useTasks();
-  const [collapsedStatuses, setCollapsedStatuses] = useState<
-    ReadonlySet<Task["status"]>
-  >(() => new Set());
-
-  function toggleCollapsed(status: Task["status"]) {
-    setCollapsedStatuses((current) => {
-      const next = new Set(current);
-      if (next.has(status)) next.delete(status);
-      else next.add(status);
-      return next;
-    });
-  }
+  const isDragging = useDndContext().active != null;
+  const drag = useBoardDrag();
+  const { collapsedColumns, toggleColumnCollapsed } = useBoardPreferences();
 
   return (
     <div
       data-task-surface=""
       className={cn(
-        "grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4",
+        "grid grid-cols-1 gap-4 md:grid-cols-2 lg:flex lg:overflow-x-auto",
         layout === "fill" ? "min-h-0 flex-1" : "shrink-0",
       )}
       onClick={(event) => {
         if (!(event.target instanceof Element)) return;
+        // Menus and dialogs of a task bubble here from outside the board.
+        if (!event.currentTarget.contains(event.target)) return;
         if (
           event.target.closest(
             "[data-task-id], input, textarea, button, a, [contenteditable='true']",
@@ -94,69 +79,60 @@ export function TaskKanban({
     >
       {STATUS_ORDER.map((status) => {
         const nodes = groups[status] ?? [];
-        const collapsed = collapsedStatuses.has(status);
         const count = nodes.length + (epicColumns?.[status].epics.length ?? 0);
+        const emptyHint =
+          showEmptyHint &&
+          !isDragging &&
+          status === TaskStatus.IN_PROGRESS &&
+          count === 0 ? (
+            <InProgressHint />
+          ) : null;
         return (
-          <section
+          <BoardColumn
             key={status}
-            className={cn(
-              "flex flex-col rounded-lg border border-border bg-panel p-2",
-              layout === "fill" && !collapsed && "min-h-0",
-            )}
+            status={status}
+            count={count}
+            spaceId={spaceId}
+            collapsed={collapsedColumns.includes(status)}
+            onExpand={() => toggleColumnCollapsed(status)}
           >
-            <button
-              type="button"
-              className="mb-2 flex w-full items-center gap-2 px-1 py-1 text-left text-sm font-semibold"
-              aria-expanded={!collapsed}
-              onClick={() => toggleCollapsed(status)}
+            <section
+              className={cn(
+                "flex min-w-0 flex-1 flex-col rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] bg-[linear-gradient(rgba(255,255,255,0.027),transparent_140px)] px-1.5 pb-1.5",
+                layout === "fill" && "max-h-full min-h-0",
+              )}
             >
-              <ChevronIcon
-                size={14}
-                className={cn(
-                  "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
-                  !collapsed && "rotate-90",
-                )}
-              />
-              <StatusGlyph status={status} />
-              <span>{STATUS_LABEL[status]}</span>
-              <span className="text-muted-foreground">{count}</span>
-            </button>
-            {collapsed ? (
-              <BoardDropZone
-                kind="column"
-                status={status}
-                index={null}
-                spaceId={spaceId}
-                className="min-h-8"
-              />
-            ) : null}
-            {!collapsed && status === TaskStatus.TODO && fastCreate ? (
-              <div className="mb-2">
-                <TaskComposer
-                  titleRef={fastCreate.titleRef}
-                  defaultBoardId={fastCreate.defaultBoardId}
-                  defaultScheduleDate={fastCreate.defaultScheduleDate}
-                  open={fastCreate.isOpen}
-                  onOpenChange={(next) =>
-                    next ? fastCreate.onOpen() : fastCreate.onClose()
-                  }
-                  onCreate={fastCreate.onCreate}
-                />
+              <div className="flex h-[46px] shrink-0 items-center gap-2 px-4 text-[15px] font-semibold">
+                <StatusGlyph status={status} />
+                <h2>{STATUS_LABEL[status]}</h2>
+                <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
+                  {count}
+                </span>
+                {isClosedStatus(status) ? (
+                  <button
+                    type="button"
+                    aria-label={`Collapse ${STATUS_LABEL[status]}`}
+                    title={`Collapse ${STATUS_LABEL[status]}`}
+                    className="ml-auto grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-surface hover:text-foreground"
+                    onClick={() => toggleColumnCollapsed(status)}
+                  >
+                    <ChevronsLeftIcon size={14} />
+                  </button>
+                ) : null}
               </div>
-            ) : null}
-            {!collapsed ? (
+              {status === TaskStatus.TODO && quickAdd ? (
+                <div className="mb-1.5">{quickAdd}</div>
+              ) : null}
               <div
                 className={cn(
-                  "flex min-h-24 flex-col",
+                  "flex flex-col",
                   layout === "fill" && "min-h-0 flex-1 overflow-auto",
                 )}
               >
-                {spaceId && spaceName && epicColumns ? (
+                {spaceId && epicColumns ? (
                   <EpicRows
                     rows={epicColumns[status].epics}
-                    spaceName={spaceName}
                     spaceId={spaceId}
-                    allowTasks={allowEpicTasks}
                   />
                 ) : null}
                 {reorderEnabled ? (
@@ -166,7 +142,9 @@ export function TaskKanban({
                       status={status}
                       index={0}
                       spaceId={spaceId}
-                    />
+                    >
+                      {emptyHint}
+                    </BoardDropZone>
                   ) : (
                     <>
                       {nodes.map((node, index) => (
@@ -176,6 +154,7 @@ export function TaskKanban({
                             status={status}
                             index={index}
                             spaceId={spaceId}
+                            ownPlace={isOwnPlace(drag, nodes, index)}
                           />
                           <BoardDropZone
                             kind="card"
@@ -183,16 +162,12 @@ export function TaskKanban({
                             index={index}
                             spaceId={spaceId}
                           >
-                            <KanbanCard
+                            <TaskCard
                               node={node}
-                              selected={selectedTaskIds.has(node.id)}
-                              spaceNameById={spaceNameById}
-                              showBoardName={showBoardName}
-                              onToggleDone={() =>
-                                updateTaskStatus(
-                                  node.id,
-                                  statusAfterDoneToggle(node.status),
-                                )
+                              spaceName={
+                                showBoardName
+                                  ? spaceNameById.get(node.spaceId)
+                                  : undefined
                               }
                             />
                           </BoardDropZone>
@@ -202,6 +177,7 @@ export function TaskKanban({
                         kind="fill"
                         status={status}
                         index={nodes.length}
+                        ownPlace={isOwnPlace(drag, nodes, nodes.length)}
                         spaceId={spaceId}
                       />
                     </>
@@ -212,131 +188,39 @@ export function TaskKanban({
                     status={status}
                     index={null}
                     spaceId={spaceId}
-                    className="flex min-h-24 flex-1 flex-col gap-1"
+                    className="flex min-h-9 flex-1 flex-col gap-1.5"
                   >
+                    {emptyHint}
                     {nodes.map((node) => (
-                      <KanbanCard
+                      <TaskCard
                         key={node.id}
                         node={node}
-                        selected={selectedTaskIds.has(node.id)}
-                        spaceNameById={spaceNameById}
-                        showBoardName={showBoardName}
-                        onToggleDone={() =>
-                          updateTaskStatus(
-                            node.id,
-                            statusAfterDoneToggle(node.status),
-                          )
+                        spaceName={
+                          showBoardName
+                            ? spaceNameById.get(node.spaceId)
+                            : undefined
                         }
                       />
                     ))}
                   </BoardDropZone>
                 )}
               </div>
-            ) : null}
-          </section>
+            </section>
+          </BoardColumn>
         );
       })}
     </div>
   );
 }
 
-export function KanbanCard({
-  node,
-  selected,
-  spaceNameById,
-  showBoardName,
-  onToggleDone,
-}: {
-  node: NestedTask;
-  selected: boolean;
-  spaceNameById: Map<string, string>;
-  showBoardName: boolean;
-  onToggleDone: () => void;
-}) {
-  const progress = taskChecklistProgress({
-    acceptanceCriteria: node.acceptanceCriteria,
-    subtasks: node.children,
-  });
-
-  const {
-    actions: { selectTask, updateTask },
-  } = useTasks();
-
-  function selectFromPointer(event: MouseEvent<HTMLElement>) {
-    selectTask(
-      node.id,
-      {
-        shift: event.shiftKey,
-        toggle: isToggleClick(event, navigator.platform),
-      },
-      orderedTaskIds(event.currentTarget.closest("[data-task-surface]")),
-    );
-  }
-
+function InProgressHint() {
   return (
-    <DraggableTask taskId={node.id}>
-      <TaskContextMenu taskId={node.id}>
-        <div
-          data-task-id={node.id}
-          className={cn(
-            "flex w-full items-start gap-2 rounded-md border border-border px-2.5 py-2 text-left transition-colors duration-150 hover:bg-surface",
-            node.status === TaskStatus.DONE &&
-              "bg-black/30 text-muted-foreground",
-            node.status === TaskStatus.CANCELLED &&
-              "text-muted-foreground line-through",
-            selected && "bg-surface text-foreground",
-          )}
-          onMouseDown={(event) => {
-            if (event.shiftKey) event.preventDefault();
-          }}
-          onClick={selectFromPointer}
-        >
-          <Checkbox
-            data-no-dnd=""
-            checked={node.status === TaskStatus.DONE}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => event.stopPropagation()}
-            onCheckedChange={onToggleDone}
-          />
-          <span className="flex min-w-0 flex-1 flex-col gap-1">
-            <span className="flex items-center gap-2">
-              <PriorityMenu
-                priority={node.priority}
-                onSelect={(priority) => updateTask(node.id, { priority })}
-              />
-              <span className="font-mono text-xs text-muted-foreground">
-                {node.taskKey}
-              </span>
-            </span>
-            <InlineTitle
-              value={node.summary}
-              className="w-full"
-              onSave={(summary) => updateTask(node.id, { summary })}
-            />
-            <TaskProgressBar
-              done={progress.done}
-              total={progress.total}
-              className="text-xs text-muted-foreground"
-            />
-            <TaskFacts task={node} />
-            {showBoardName ? (
-              <span className="text-xs text-muted-foreground">
-                {spaceNameById.get(node.spaceId)}
-              </span>
-            ) : null}
-          </span>
-        </div>
-      </TaskContextMenu>
-    </DraggableTask>
+    <div className="flex flex-col items-center gap-1.5 rounded-xl border border-dashed border-[#26262b] px-3 py-7 text-center text-[12.5px] leading-normal text-[#6f6f76]">
+      <PlayIcon size={16} className="text-[#ffd60a]/60" />
+      <b className="text-[13px] font-semibold text-muted-foreground">
+        Nothing in progress
+      </b>
+      <span>Move a task here or start one in Execution.</span>
+    </div>
   );
-}
-
-interface FastCreate {
-  isOpen: boolean;
-  titleRef: ComponentProps<"input">["ref"];
-  defaultBoardId?: string;
-  defaultScheduleDate?: string;
-  onOpen: () => void;
-  onClose: () => void;
-  onCreate: (values: TaskComposerValues) => void;
 }

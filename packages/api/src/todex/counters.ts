@@ -140,6 +140,8 @@ export const CounterSchema = z.object({
   stats: z.object({
     totalDays: z.number().int().nonnegative(),
     streak: z.number().int().nonnegative(),
+    /** Never below the current streak. */
+    bestStreak: z.number().int().nonnegative(),
   }),
   week: z.array(CounterDaySchema).length(7),
 });
@@ -158,16 +160,26 @@ export const CounterLinkSchema = z.object({
 export const CounterDetailSchema = CounterSchema.extend({
   links: z.array(CounterLinkSchema),
   history: z.array(CounterOccurrenceSchema),
+  /** Every day of the asked month. */
+  month: z.array(CounterDaySchema),
 });
 
 export const CounterDateSchema = localDateSchema;
 
-export const CounterDetailQuerySchema = z.object({
+const CounterWeekQuerySchema = z.object({
   /** Last day of the seven-day strip; today when omitted. */
   until: localDateSchema.optional(),
 });
 
-export const ListCountersQuerySchema = CounterDetailQuerySchema.extend({
+export const CounterDetailQuerySchema = CounterWeekQuerySchema.extend({
+  /** YYYY-MM; the month today is in when omitted. */
+  month: z
+    .string()
+    .regex(/^20\d{2}-(0[1-9]|1[0-2])$/)
+    .optional(),
+});
+
+export const ListCountersQuerySchema = CounterWeekQuerySchema.extend({
   status: CounterStatusSchema.default("active"),
 });
 
@@ -179,6 +191,7 @@ export const CreateCounterBodySchema = z
     showInToday: z.boolean().default(true),
     sectionId: idSchema.nullable().default(null),
     color: SpaceColorSchema.default(DEFAULT_SPACE_COLOR),
+    spaceIds: spaceIdsSchema.default([]),
   })
   .strict();
 
@@ -230,26 +243,34 @@ export const LinkCounterTaskBodySchema = z
   .object({ taskId: z.string().min(1) })
   .strict();
 
+/** "Daily", "Weekdays", "Mon, Wed", "Every 2 weeks on Mon", "Monthly on day 5". */
 export function formatCounterSchedule(schedule: CounterSchedule): string {
   if (schedule.frequency === "monthly") {
     return `Monthly on day ${schedule.monthDay}`;
   }
   if (schedule.frequency === "daily") {
     return schedule.interval === 1
-      ? "Every day"
+      ? "Daily"
       : `Every ${schedule.interval} days`;
   }
-  const days = COUNTER_WEEKDAYS.filter((day) =>
+  const chosen = COUNTER_WEEKDAYS.filter((day) =>
     schedule.weekdays.includes(day.code),
-  )
-    .map((day) => day.label)
-    .join(", ");
-  if (schedule.interval === 1) return `Every ${days}`;
-  return `Every ${schedule.interval} weeks on ${days}`;
+  );
+  const days = weekdaysLabel(chosen.map((day) => day.label));
+  if (schedule.interval === 1) return days;
+  return `Every ${schedule.interval} weeks on ${chosen.length === 7 ? "every day" : days}`;
 }
 
+/** "Once a day · Mon, Wed", "3× a day · Daily". */
 export function formatCounterRule(rule: CounterRule): string {
-  return `${formatCounterSchedule(rule.schedule)} · ${rule.target} per day`;
+  const times = rule.target === 1 ? "Once a day" : `${rule.target}× a day`;
+  return `${times} · ${formatCounterSchedule(rule.schedule)}`;
+}
+
+function weekdaysLabel(labels: string[]): string {
+  if (labels.length === 7) return "Daily";
+  if (labels.join() === "Mon,Tue,Wed,Thu,Fri") return "Weekdays";
+  return labels.join(", ");
 }
 
 export type CounterSchedule = z.infer<typeof CounterScheduleSchema>;

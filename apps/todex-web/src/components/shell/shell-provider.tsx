@@ -126,7 +126,7 @@ export function useShell() {
  */
 export function usePageCrumbs(
   crumbs: Crumb[] | null,
-  recent?: Pick<RecentItem, "kind" | "id">,
+  recent?: Pick<RecentItem, "kind" | "id" | "task">,
 ) {
   const {
     actions: { setPageCrumbs },
@@ -134,6 +134,8 @@ export function usePageCrumbs(
   const crumbsKey = crumbs ? JSON.stringify(crumbs) : null;
   const recentKind = recent?.kind;
   const recentId = recent?.id;
+  const recentTaskKey = recent?.task?.taskKey;
+  const recentTaskStatus = recent?.task?.status;
 
   useEffect(() => {
     if (!crumbsKey) return;
@@ -145,10 +147,20 @@ export function usePageCrumbs(
         id: recentId,
         label: parsed.at(-1)?.label ?? "Untitled",
         href: `${window.location.pathname}${window.location.search}`,
+        ...(recentTaskKey && recentTaskStatus
+          ? { task: { taskKey: recentTaskKey, status: recentTaskStatus } }
+          : {}),
       });
     }
     return () => setPageCrumbs(null);
-  }, [crumbsKey, recentKind, recentId, setPageCrumbs]);
+  }, [
+    crumbsKey,
+    recentKind,
+    recentId,
+    recentTaskKey,
+    recentTaskStatus,
+    setPageCrumbs,
+  ]);
 }
 
 function readStoredCollapsed() {

@@ -7,8 +7,9 @@ import { Plus, Table2 } from "lucide-react";
 import { applyDocDatabaseView } from "@repo/api/todex";
 import type { DocDatabase, DocDatabaseProperty } from "@repo/api/todex";
 
+import { EmptyState } from "@components/empty-state";
 import { toast } from "@lib/toast";
-import { FileTextIcon } from "@components/icons";
+import { FileTextIcon, FilterIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import { DocDatabaseCellEditor } from "./doc-database-cell";
@@ -249,9 +250,13 @@ export function DocDatabaseTable({
           </tbody>
         </table>
         {rows.length === 0 ? (
-          <p className="px-3 py-4 text-xs text-muted-foreground">
-            {database.docs.length ? "No docs match this view." : "No docs yet."}
-          </p>
+          <EmptyState
+            size="sm"
+            icon={database.docs.length ? FilterIcon : FileTextIcon}
+            title={
+              database.docs.length ? "No docs match this view" : "No docs yet"
+            }
+          />
         ) : null}
         <button
           type="button"

@@ -1,8 +1,16 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { usePathname } from "next/navigation";
 import { Skeleton } from "@repo/ui";
+
+import { ListSkeleton } from "@components/list-skeleton";
 
 import { pageKind, routeKey } from "./shell-routes";
 
@@ -22,7 +30,8 @@ export function RouteTransition({ children }: { children: ReactNode }) {
   const previousKeyRef = useRef(key);
   const [skeletonKind, setSkeletonKind] = useState<string | null>(null);
 
-  useEffect(() => {
+  // Before paint, or the page would flash under the skeleton.
+  useLayoutEffect(() => {
     if (markVisited(kind)) setSkeletonKind(kind);
   }, [kind]);
 
@@ -41,7 +50,10 @@ export function RouteTransition({ children }: { children: ReactNode }) {
       if (element.scrollTop > 0) element.scrollTop = 0;
     });
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    container.animate(FADE_IN, { duration: 180, easing: "ease-out" });
+    container.animate(FADE_IN, {
+      duration: 220,
+      easing: "cubic-bezier(0.32, 0.72, 0, 1)",
+    });
   }, [key]);
 
   return (
@@ -57,15 +69,13 @@ function PageSkeleton() {
     <div
       aria-hidden
       data-page-skeleton=""
-      className="absolute inset-0 z-10 mb-2 mr-2 flex flex-col gap-4 rounded-xl border border-white/[0.06] bg-[#131313] px-4 pt-5 xl:px-8"
+      className="pointer-events-none absolute inset-0 z-10 flex animate-[page-skeleton_450ms_ease-out_forwards] flex-col gap-[22px] bg-[#0f0f10] px-4 pt-5 xl:px-8"
     >
-      <Skeleton className="h-[23px] w-40" />
-      <Skeleton className="h-8 w-full max-w-md" />
-      <div className="mt-2 flex flex-col gap-2.5">
-        {Array.from({ length: 6 }, (_, index) => (
-          <Skeleton key={index} className="h-10 w-full" />
-        ))}
+      <div className="flex flex-col gap-2.5">
+        <Skeleton className="h-[26px] w-44" />
+        <Skeleton className="h-3 w-32" />
       </div>
+      <ListSkeleton />
     </div>
   );
 }

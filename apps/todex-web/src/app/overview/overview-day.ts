@@ -1,95 +1,169 @@
-import { TaskStatus } from "@repo/api/todex";
-import type { Task } from "@repo/api/todex";
+import { GoalStatus, TaskStatus } from "@repo/api/todex";
+import type {
+  CalendarEvent,
+  DocSummary,
+  Space,
+  SpaceDistribution,
+  Task,
+} from "@repo/api/todex";
 
-import { isClosedStatus, isUnscheduledTask } from "../planning/task-helpers";
+import { eventBlocks } from "../calendar/calendar-blocks";
+import { nextEvent } from "../calendar/next-event";
+import { groupGoals } from "../planning/goals/goal-periods";
+import {
+  activeScheduleSlots,
+  isMidnightSchedule,
+} from "../planning/task-helpers";
 
-export function upcomingBounds(today: Date): DayRange {
-  const start = startOfLocalDay(today);
-  const from = addLocalDays(start, 1);
-  const span = start.getDay() === 0 ? 1 : 7 - start.getDay();
-  return { from, to: addLocalDays(from, span) };
+/** The tasks of one day by Space, next to the time each Space has on that weekday. */
+export function planDay({
+  tasks,
+  spaces,
+  distribution,
+  weekday,
+}: PlanDayInput): DayPlan {
+  const allocated = new Map(
+    distribution.map((item) => [
+      item.spaceId,
+      item.allocations.find((allocation) => allocation.weekday === weekday)
+        ?.minutes ?? 0,
+    ]),
+  );
+  const groups = spaces
+    .toSorted((left, right) => Number(left.isInbox) - Number(right.isInbox))
+    .map((space) => {
+      const planned = tasks
+        .filter((task) => task.spaceId === space.id)
+        .sort((left, right) => scheduleTime(left) - scheduleTime(right));
+      return {
+        space,
+        tasks: planned,
+        plannedMinutes: sum(planned.map((task) => task.estimation)),
+        allocatedMinutes: allocated.get(space.id) ?? 0,
+      };
+    })
+    .filter((group) => group.tasks.length > 0);
+  return {
+    groups,
+    plannedMinutes: sum(groups.map((group) => group.plannedMinutes)),
+    allocatedMinutes: sum([...allocated.values()]),
+  };
 }
 
-export function localDays(from: Date, to: Date): Date[] {
-  const days: Date[] = [];
-  const cursor = startOfLocalDay(from);
-  const end = startOfLocalDay(to);
-  while (cursor < end) {
-    days.push(new Date(cursor));
-    cursor.setDate(cursor.getDate() + 1);
-  }
-  return days;
+export function plannedTasks(tasks: Task[]): Task[] {
+  return tasks.filter((task) => task.status !== TaskStatus.CANCELLED);
 }
 
-export function localDayKey(date: Date): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+/** The next event or scheduled task after `now`; all-day ones have no time to show. */
+export function nextBlock({
+  tasks,
+  ...eventInput
+}: NextBlockInput): NextBlock | null {
+  const { now, until } = eventInput;
+  const event = nextEvent(eventInput);
+  const [next] = [...(event ? [event] : []), ...scheduledTasks(tasks)]
+    .filter(({ start }) => start > now && start < until)
+    .sort((left, right) => left.start.getTime() - right.start.getTime());
+  return next ? { title: next.title, start: next.start } : null;
 }
 
-export function overviewTasks(tasks: Task[]): Task[] {
-  return tasks
-    .filter((task) => task.status !== TaskStatus.CANCELLED)
-    .sort((left, right) => scheduleTime(left) - scheduleTime(right));
+/** Events and scheduled tasks that started after `from`, up to and including `now`. */
+export function blocksStartedBetween({
+  tasks,
+  events,
+  spaces,
+  from,
+  now,
+  timeZone,
+}: StartedBlocksInput): NextBlock[] {
+  const until = new Date(now.getTime() + 1);
+  const started = eventBlocks(events, spaces, from, until, timeZone)
+    .filter((block) => !block.allDay)
+    .map(({ title, start }) => ({ title, start }));
+  return [...started, ...scheduledTasks(tasks)].filter(
+    ({ start }) => start > from && start <= now,
+  );
 }
 
-export function organizingTasks(
-  tasks: Task[],
-  inboxSpaceId: string | null,
-): OrganizingTasks {
-  const inbox = tasks
-    .filter(
-      (task) =>
-        inboxSpaceId !== null &&
-        task.spaceId === inboxSpaceId &&
-        !isClosedStatus(task.status),
-    )
-    .sort((left, right) => createdTime(right) - createdTime(left));
-  const unscheduled = tasks
-    .filter(
-      (task) => isUnscheduledTask(task) && task.spaceId !== inboxSpaceId,
-    )
-    .sort((left, right) => createdTime(right) - createdTime(left));
-  return { inbox, unscheduled };
+/** Unfinished goals of this year and the next one, earliest first. */
+export function goalsInWork(
+  goals: DocSummary[],
+  currentYear: number,
+): DocSummary[] {
+  const { years } = groupGoals(
+    goals.filter((goal) => goal.goalStatus !== GoalStatus.DONE),
+  );
+  return years
+    .filter(({ year }) => year === currentYear || year === currentYear + 1)
+    .flatMap(({ quarters }) => quarters.flatMap((quarter) => quarter.goals))
+    .slice(0, OVERVIEW_GOAL_LIMIT);
 }
 
-export const UPCOMING_PREVIEW_LIMIT = 5;
-export const ORGANIZING_PREVIEW_LIMIT = 8;
-export const RECENT_DOCS_LIMIT = 8;
+const OVERVIEW_GOAL_LIMIT = 5;
 
-function createdTime(task: Task): number {
-  const time = Date.parse(task.createdAt);
-  return Number.isNaN(time) ? 0 : time;
+/** Tasks with a time of day, once per slot. */
+function scheduledTasks(tasks: Task[]): NextBlock[] {
+  return tasks.flatMap((task) =>
+    activeScheduleSlots(task)
+      .filter((slot) => !isMidnightSchedule(slot.startAt))
+      .map((slot) => ({ title: task.summary, start: new Date(slot.startAt) })),
+  );
 }
 
 function scheduleTime(task: Task): number {
-  const start = task.scheduleSlots
-    .filter((slot) => slot.retiredAt == null)
-    .map((slot) => Date.parse(slot.startAt))
-    .sort((left, right) => left - right)[0];
-  if (start == null || Number.isNaN(start)) return Number.POSITIVE_INFINITY;
-  return start;
+  return Math.min(
+    ...task.scheduleSlots
+      .filter((slot) => slot.retiredAt == null)
+      .map((slot) => Date.parse(slot.startAt)),
+  );
 }
 
-function startOfLocalDay(date: Date): Date {
-  const next = new Date(date);
-  next.setHours(0, 0, 0, 0);
-  return next;
+function sum(values: number[]): number {
+  return values.reduce((total, value) => total + value, 0);
 }
 
-function addLocalDays(date: Date, days: number): Date {
-  const next = new Date(date);
-  next.setDate(next.getDate() + days);
-  return next;
+interface PlanDayInput {
+  tasks: Task[];
+  spaces: Space[];
+  /** Empty while Calendar is off. */
+  distribution: SpaceDistribution[];
+  /** 0 = Sunday. */
+  weekday: number;
 }
 
-interface DayRange {
+interface NextBlockInput {
+  tasks: Task[];
+  events: CalendarEvent[];
+  spaces: Space[];
+  now: Date;
+  until: Date;
+  timeZone: string;
+}
+
+interface StartedBlocksInput {
+  tasks: Task[];
+  events: CalendarEvent[];
+  spaces: Space[];
   from: Date;
-  to: Date;
+  now: Date;
+  timeZone: string;
 }
 
-interface OrganizingTasks {
-  inbox: Task[];
-  unscheduled: Task[];
+interface NextBlock {
+  title: string;
+  start: Date;
+}
+
+export interface DayPlan {
+  groups: PlanGroup[];
+  plannedMinutes: number;
+  /** 0 when no time is allocated on that weekday. */
+  allocatedMinutes: number;
+}
+
+export interface PlanGroup {
+  space: Space;
+  tasks: Task[];
+  plannedMinutes: number;
+  allocatedMinutes: number;
 }

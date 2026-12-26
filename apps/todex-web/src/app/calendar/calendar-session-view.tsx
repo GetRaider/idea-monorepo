@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input } from "@repo/ui";
+import { Input } from "@repo/ui";
 import type { ExecutionCalendar } from "@repo/api/todex";
 
+import { Button } from "@components/ui";
 import { useTimeFormat } from "@lib/use-time-format";
 
 import {
@@ -99,7 +100,7 @@ function SessionEditor({
         <Button
           type="submit"
           size="sm"
-          variant="solid"
+          variant="primary"
           loading={pending}
           className="w-fit"
         >

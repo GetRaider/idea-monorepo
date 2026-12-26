@@ -60,7 +60,9 @@ export {
   CreateDocBodySchema,
   DocResearchSchema,
   DocSchema,
+  GOAL_TASK_LIMIT,
   DocSummarySchema,
+  DocTaskSchema,
   GoalDocBodySchema,
   GoalDocSchema,
   ListDocsQuerySchema,
@@ -69,6 +71,7 @@ export {
   UpdateGoalDocBodySchema,
   emptyCommonDocBody,
   emptyGoalDocBody,
+  goalPeriodOf,
   readGoalDocBody,
   storedGoalDocBody,
   StoredGoalDocBodySchema,
@@ -82,6 +85,7 @@ export type {
   DocPlainText,
   DocResearch,
   DocSummary,
+  DocTask,
   GoalDoc,
   GoalDocBody,
   StoredGoalDocBody,
@@ -90,6 +94,20 @@ export type {
   UpdateDocBody,
   UpdateGoalDocBody,
 } from "./doc.ts";
+export {
+  BUILT_IN_TEMPLATES,
+  CreateDocTemplateBodySchema,
+  DocTemplateSchema,
+  UpdateDocTemplateBodySchema,
+  templateContent,
+  templateText,
+} from "./doc-template.ts";
+export type {
+  BuiltInTemplate,
+  CreateDocTemplateBody,
+  DocTemplate,
+  UpdateDocTemplateBody,
+} from "./doc-template.ts";
 export {
   CreateSpaceFolderBodySchema,
   SpaceFolderSchema,
@@ -115,6 +133,7 @@ export type {
   UpdateDocFolderBody,
 } from "./doc-folder.ts";
 export {
+  BlockedTaskSchema,
   CreateRelationBodySchema,
   ListRelationsQuerySchema,
   RelationEndpointSchema,
@@ -125,6 +144,7 @@ export type {
   CreateRelationBody,
   ListRelationsQuery,
   RelationEndpoint,
+  BlockedTask,
   RelationNeighbor,
   SpaceDeletionPreview,
 } from "./relation.ts";
@@ -135,6 +155,7 @@ export {
   SpaceDetailSchema,
   SpaceSchema,
   UpdateSpaceBodySchema,
+  MAX_INITIAL_SECTIONS,
 } from "./space.ts";
 export type {
   CreateSpaceBody,
@@ -149,6 +170,12 @@ export {
   SpaceColorSchema,
 } from "./space-colors.ts";
 export type { SpaceColor } from "./space-colors.ts";
+export {
+  DEFAULT_SPACE_ICON,
+  SPACE_ICONS,
+  SpaceIconSchema,
+} from "./space-icons.ts";
+export type { SpaceIcon } from "./space-icons.ts";
 export {
   SPACE_POSITION_GAP,
   positionAfterHighest,
@@ -350,8 +377,17 @@ export {
   hasOpenInterval,
   sumIntervalSeconds,
 } from "./intervals.ts";
+export { IMAGE_DATA_URL_MAX_LENGTH, ImageDataUrlSchema } from "./images.ts";
 export {
   UpdateUserPreferencesBodySchema,
+  AGENT_MODES,
+  AGENT_TASK_TARGETS,
+  COUNTER_SKIP_MODES,
+  DEFAULT_USER_PREFERENCES,
+  EVENT_AUTOSCALE_MODES,
+  EVENT_LENGTHS,
+  START_PAGES,
+  WEEK_STARTS,
   UserPreferencesSchema,
   SLEEP_MODES,
   TIME_FORMATS,
@@ -361,15 +397,22 @@ export {
 export type {
   UpdateUserPreferencesBody,
   UserPreferences,
+  AgentTaskTarget,
+  CounterSkipMode,
+  EventAutoscaleMode,
   SleepMode,
+  StartPage,
+  WeekStart,
   TimeFormat,
 } from "./user-preferences.ts";
 export {
+  UpdateWorkspaceBodySchema,
   WorkspaceMemberProfileSchema,
   WorkspaceMemberSchema,
   WorkspaceSchema,
 } from "./workspace.ts";
 export type {
+  UpdateWorkspaceBody,
   Workspace,
   WorkspaceMember,
   WorkspaceMemberProfile,
@@ -498,3 +541,17 @@ export type {
 } from "./time-overview.ts";
 export { applyDocDatabaseView } from "./knowledge-query.ts";
 export type { DocDatabaseViewItem } from "./knowledge-query.ts";
+export {
+  CreateGoalCommentBodySchema,
+  GoalActivitySchema,
+  GoalCommentSchema,
+  goalPeriodName,
+} from "./goal-activity.ts";
+export type {
+  CreateGoalCommentBody,
+  GoalActivity,
+  GoalChange,
+  GoalComment,
+} from "./goal-activity.ts";
+export { TaskActivitySchema } from "./task-activity.ts";
+export type { TaskActivity } from "./task-activity.ts";

@@ -14,7 +14,14 @@ describe("TaskToolHandler", () => {
       remove: vi.fn(),
     };
     const registry = new ToolRegistry();
-    registry.register(new TaskToolHandler(tasks as never).handlers());
+    registry.register(
+      new TaskToolHandler(
+        tasks as never,
+        {
+          routeAgentTask: async (_workspaceId, _userId, body) => body,
+        } as never,
+      ).handlers(),
+    );
     const runs = {
       findToolExecution: vi.fn(async () => null),
       insertToolExecution: vi.fn(),

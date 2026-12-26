@@ -2,85 +2,148 @@ import type { DocFolder, DocSummary, Space } from "@repo/api/todex";
 
 import { isTreeDoc } from "./tree-doc";
 
-export const INBOX_DOC_LIMIT = 10;
+/** Inbox first, then Spaces A–Z. */
+export function orderSpaces(spaces: Space[]): Space[] {
+  return [...spaces].sort((left, right) => {
+    if (left.isInbox !== right.isInbox) return left.isInbox ? -1 : 1;
+    return left.name.localeCompare(right.name);
+  });
+}
+
+/**
+ * Every Space with its tree below it. A closed Space is one row that keeps its
+ * place.
+ */
+export function buildKnowledgeRows({
+  spaces,
+  folders,
+  docs,
+  closed,
+}: BuildKnowledgeRowsInput): TreeRow[] {
+  return orderSpaces(spaces).flatMap((space) => {
+    const docCount = docs.filter(
+      (doc) => doc.spaceId === space.id && isTreeDoc(doc),
+    ).length;
+    const isOpen = !closed.has(space.id);
+    const spaceRow: TreeRow = {
+      kind: "space",
+      space,
+      docCount,
+      isOpen,
+      depth: 0,
+    };
+    if (!isOpen) return [spaceRow];
+    const children = buildTreeRows({
+      folders,
+      docs,
+      spaceId: space.id,
+      parentId: null,
+      closed,
+    }).map((row) => ({ ...row, depth: row.depth + 1 }));
+    return [spaceRow, ...children];
+  });
+}
 
 /**
  * Flattens one Space's tree below `parentId` (null = the Space root) into rows:
- * folders first, then docs, each A–Z; children follow an expanded folder.
+ * folders first, then docs, each A–Z; children follow an open folder.
  */
 export function buildTreeRows({
   folders,
   docs,
   spaceId,
   parentId,
-  expanded,
+  closed,
 }: BuildTreeRowsInput): TreeRow[] {
   const spaceFolders = folders.filter((folder) => folder.spaceId === spaceId);
   const spaceDocs = docs.filter(
     (doc) => doc.spaceId === spaceId && isTreeDoc(doc),
   );
-  const foldersByParent = groupBy(spaceFolders, (folder) => folder.parentId);
-  const docsByFolder = groupBy(spaceDocs, (doc) => doc.folderId);
   const rows: TreeRow[] = [];
 
   const visit = (folderId: string | null, depth: number) => {
     const childFolders = sortByName(
-      foldersByParent.get(folderId) ?? [],
+      spaceFolders.filter((folder) => folder.parentId === folderId),
       (folder) => folder.name,
     );
     for (const folder of childFolders) {
-      const hasChildren =
-        (foldersByParent.get(folder.id)?.length ?? 0) > 0 ||
-        (docsByFolder.get(folder.id)?.length ?? 0) > 0;
-      const isExpanded = hasChildren && expanded.has(folder.id);
+      const inside = new Set(subtreeIds(spaceFolders, folder.id));
+      const docCount = spaceDocs.filter(
+        (doc) => doc.folderId && inside.has(doc.folderId),
+      ).length;
+      const isOpen = !closed.has(folder.id);
       rows.push({
         kind: "folder",
-        id: folder.id,
-        name: folder.name,
-        updatedAt: folder.updatedAt,
+        folder,
+        docCount,
+        hasChildren: docCount > 0 || inside.size > 1,
+        isOpen,
         depth,
-        hasChildren,
-        expanded: isExpanded,
-        research: null,
       });
-      if (isExpanded) visit(folder.id, depth + 1);
+      if (isOpen) visit(folder.id, depth + 1);
     }
     const childDocs = sortByName(
-      docsByFolder.get(folderId) ?? [],
+      spaceDocs.filter((doc) => doc.folderId === folderId),
       (doc) => doc.title,
     );
-    for (const doc of childDocs) {
-      rows.push({
-        kind: "doc",
-        id: doc.id,
-        name: doc.title,
-        updatedAt: doc.updatedAt,
-        depth,
-        hostsDatabase: doc.hostsDatabase,
-        research: doc.research,
-      });
-    }
+    for (const doc of childDocs) rows.push({ kind: "doc", doc, depth });
   };
 
   visit(parentId, 0);
   return rows;
 }
 
-/** Inbox holds docs only: the most recently updated ones, newest first. */
-export function inboxRows(docs: DocSummary[], inboxId: string): TreeRow[] {
+/**
+ * The docs below `parentId`, by the first folder under it; docs in none come
+ * last. Empty folders are included. Newest first in a group.
+ */
+export function groupByTopFolder({
+  folders,
+  docs,
+  spaceId,
+  parentId,
+}: GroupByTopFolderInput): FolderGroup[] {
+  const spaceDocs = docs
+    .filter((doc) => doc.spaceId === spaceId && isTreeDoc(doc))
+    .sort(byUpdated);
+  const topFolders = sortByName(
+    folders.filter(
+      (folder) => folder.spaceId === spaceId && folder.parentId === parentId,
+    ),
+    (folder) => folder.name,
+  );
+  const groups: FolderGroup[] = topFolders.map((folder) => {
+    const inside = new Set(subtreeIds(folders, folder.id));
+    return {
+      folder,
+      docs: spaceDocs
+        .filter((doc) => doc.folderId && inside.has(doc.folderId))
+        .map((doc) => ({
+          doc,
+          path: pathBelow(folders, doc.folderId, folder.id),
+        })),
+    };
+  });
+  const loose = spaceDocs.filter((doc) => doc.folderId === parentId);
+  if (loose.length > 0) {
+    groups.push({
+      folder: null,
+      docs: loose.map((doc) => ({ doc, path: [] })),
+    });
+  }
+  return groups;
+}
+
+/** Docs of one Space with their folder path, newest first. */
+export function spaceDocItems(
+  folders: DocFolder[],
+  docs: DocSummary[],
+  spaceId: string,
+): DocListItem[] {
   return docs
-    .filter((doc) => doc.spaceId === inboxId && isTreeDoc(doc))
-    .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
-    .slice(0, INBOX_DOC_LIMIT)
-    .map((doc) => ({
-      kind: "doc",
-      id: doc.id,
-      name: doc.title,
-      updatedAt: doc.updatedAt,
-      depth: 0,
-      hostsDatabase: doc.hostsDatabase,
-      research: doc.research,
-    }));
+    .filter((doc) => doc.spaceId === spaceId && isTreeDoc(doc))
+    .sort(byUpdated)
+    .map((doc) => ({ doc, path: pathBelow(folders, doc.folderId, null) }));
 }
 
 /** The folder and its ancestors, root first. */
@@ -95,53 +158,6 @@ export function folderPath(folders: DocFolder[], folderId: string) {
     current = current.parentId ? byId.get(current.parentId) : undefined;
   }
   return path;
-}
-
-/** Docs and folders whose name matches, across Spaces, each with its "Space / Folder / …" path. */
-export function searchTree({
-  folders,
-  docs,
-  spaces,
-  query,
-}: SearchTreeInput): SearchResult[] {
-  const needle = query.trim().toLowerCase();
-  if (!needle) return [];
-  const spaceNames = new Map(spaces.map((space) => [space.id, space.name]));
-  const pathOf = (spaceId: string, folderId: string | null) =>
-    [
-      spaceNames.get(spaceId) ?? "Space",
-      ...(folderId ? folderPath(folders, folderId).map((f) => f.name) : []),
-    ].join(" / ");
-  const results: SearchResult[] = [];
-  for (const folder of folders) {
-    if (!folder.name.toLowerCase().includes(needle)) continue;
-    results.push({
-      kind: "folder",
-      id: folder.id,
-      name: folder.name,
-      path: pathOf(folder.spaceId, folder.parentId),
-      updatedAt: folder.updatedAt,
-      hostsDatabase: false,
-      research: null,
-    });
-  }
-  for (const doc of docs) {
-    if (!isTreeDoc(doc)) continue;
-    const matches =
-      doc.title.toLowerCase().includes(needle) ||
-      doc.docKey.toLowerCase().includes(needle);
-    if (!matches) continue;
-    results.push({
-      kind: "doc",
-      id: doc.id,
-      name: doc.title,
-      path: pathOf(doc.spaceId, doc.folderId),
-      updatedAt: doc.updatedAt,
-      hostsDatabase: doc.hostsDatabase,
-      research: doc.research,
-    });
-  }
-  return sortByName(results, (result) => result.name);
 }
 
 /**
@@ -210,14 +226,20 @@ export function subtreeIds(folders: DocFolder[], folderId: string) {
   return ids;
 }
 
-function groupBy<T>(items: T[], key: (item: T) => string | null) {
-  const groups = new Map<string | null, T[]>();
-  for (const item of items) {
-    const group = groups.get(key(item)) ?? [];
-    group.push(item);
-    groups.set(key(item), group);
-  }
-  return groups;
+/** Folder names from below `ancestorId` (null = the Space root) to `folderId`. */
+function pathBelow(
+  folders: DocFolder[],
+  folderId: string | null,
+  ancestorId: string | null,
+): string[] {
+  if (!folderId) return [];
+  const path = folderPath(folders, folderId);
+  const start = path.findIndex((folder) => folder.id === ancestorId) + 1;
+  return path.slice(start).map((folder) => folder.name);
+}
+
+function byUpdated(left: DocSummary, right: DocSummary) {
+  return right.updatedAt.localeCompare(left.updatedAt);
 }
 
 function sortByName<T>(items: T[], name: (item: T) => string) {
@@ -228,33 +250,33 @@ function sortByName<T>(items: T[], name: (item: T) => string) {
 
 export type TreeRow =
   | {
-      kind: "folder";
-      id: string;
-      name: string;
-      updatedAt: string;
+      kind: "space";
+      space: Space;
+      docCount: number;
+      isOpen: boolean;
       depth: number;
-      hasChildren: boolean;
-      expanded: boolean;
-      research: null;
     }
   | {
-      kind: "doc";
-      id: string;
-      name: string;
-      updatedAt: string;
+      kind: "folder";
+      folder: DocFolder;
+      /** Docs in the folder and all folders below it. */
+      docCount: number;
+      hasChildren: boolean;
+      isOpen: boolean;
       depth: number;
-      hostsDatabase: boolean;
-      research: DocSummary["research"];
-    };
+    }
+  | { kind: "doc"; doc: DocSummary; depth: number };
 
-export interface SearchResult {
-  kind: "folder" | "doc";
-  id: string;
-  name: string;
-  path: string;
-  updatedAt: string;
-  hostsDatabase: boolean;
-  research: DocSummary["research"];
+export interface DocListItem {
+  doc: DocSummary;
+  /** Folder names above the doc, as far as the list does not show them. */
+  path: string[];
+}
+
+export interface FolderGroup {
+  /** Null for docs that are in no folder. */
+  folder: DocFolder | null;
+  docs: DocListItem[];
 }
 
 export interface MoveDestination {
@@ -264,17 +286,18 @@ export interface MoveDestination {
   depth: number;
 }
 
-interface SearchTreeInput {
-  folders: DocFolder[];
-  docs: DocSummary[];
-  spaces: Space[];
-  query: string;
-}
-
 interface MoveDestinationsInput {
   spaces: Space[];
   folders: DocFolder[];
   item: { kind: "folder" | "doc"; id: string };
+}
+
+interface BuildKnowledgeRowsInput {
+  spaces: Space[];
+  folders: DocFolder[];
+  docs: DocSummary[];
+  /** Ids of closed Spaces and folders. */
+  closed: ReadonlySet<string>;
 }
 
 interface BuildTreeRowsInput {
@@ -282,5 +305,7 @@ interface BuildTreeRowsInput {
   docs: DocSummary[];
   spaceId: string;
   parentId: string | null;
-  expanded: ReadonlySet<string>;
+  closed: ReadonlySet<string>;
 }
+
+type GroupByTopFolderInput = Omit<BuildTreeRowsInput, "closed">;

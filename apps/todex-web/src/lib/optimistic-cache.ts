@@ -1,4 +1,4 @@
-import { DocType } from "@repo/api/todex";
+import { DocType, GoalStatus } from "@repo/api/todex";
 import type {
   CalendarEvent,
   Doc,
@@ -6,7 +6,6 @@ import type {
   Epic,
   EpicDetail,
   GoalDoc,
-  GoalStatus,
   ProseDoc,
   UpdateEpicBody,
 } from "@repo/api/todex";
@@ -123,6 +122,8 @@ function applyDocSummary(
     ...(patch.folderId !== undefined ? { folderId: patch.folderId } : {}),
     ...(goal.status !== undefined ? { goalStatus: goal.status } : {}),
     ...(goal.deadline !== undefined ? { goalDeadline: goal.deadline } : {}),
+    ...(goal.year !== undefined ? { goalYear: goal.year } : {}),
+    ...(goal.quarter !== undefined ? { goalQuarter: goal.quarter } : {}),
   };
 }
 
@@ -152,18 +153,17 @@ function applyDocDetail(doc: Doc, patch: DocCachePatch): Doc {
   return placed;
 }
 
-function goalBodyFields(body: unknown): {
-  status?: GoalStatus;
-  deadline?: string | null;
-} {
+function goalBodyFields(
+  body: unknown,
+): Partial<Pick<GoalDoc["body"], "status" | "deadline" | "year" | "quarter">> {
   if (!isRecord(body)) return {};
-  const status = body.status;
-  const deadline = body.deadline;
+  const { deadline, year, quarter } = body;
+  const status = Object.values(GoalStatus).find((item) => item === body.status);
   return {
-    ...(status === "active" || status === "paused" || status === "done"
-      ? { status }
-      : {}),
+    ...(status ? { status } : {}),
     ...(typeof deadline === "string" || deadline === null ? { deadline } : {}),
+    ...(typeof year === "number" || year === null ? { year } : {}),
+    ...(typeof quarter === "number" || quarter === null ? { quarter } : {}),
   };
 }
 
@@ -189,6 +189,8 @@ function goalBodyPatch(
     ...("deadline" in body
       ? { deadline: body.deadline as GoalDoc["body"]["deadline"] }
       : {}),
+    ...("year" in body ? { year: body.year as number | null } : {}),
+    ...("quarter" in body ? { quarter: body.quarter as number | null } : {}),
   };
 }
 

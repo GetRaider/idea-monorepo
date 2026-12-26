@@ -1,3 +1,12 @@
+"use client";
+
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
 import { cn } from "@repo/ui";
 
 export function SegmentedControl<Value extends string>({
@@ -8,24 +17,62 @@ export function SegmentedControl<Value extends string>({
   disabled = false,
   className,
 }: SegmentedControlProps<Value>) {
+  const groupRef = useRef<HTMLDivElement>(null);
+  const [thumb, setThumb] = useState<Thumb | null>(null);
+
+  useLayoutEffect(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const measure = () => {
+      const active = group.querySelector<HTMLElement>("[aria-pressed='true']");
+      setThumb(
+        active ? { left: active.offsetLeft, width: active.offsetWidth } : null,
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(group);
+    return () => observer.disconnect();
+  }, [value, options.length]);
+
   return (
     <div
+      ref={groupRef}
       role="group"
       aria-label={label}
-      className={cn(segmentedGroupClassName, className)}
+      className={cn("relative", segmentedGroupClassName, className)}
     >
+      {thumb ? (
+        <span
+          aria-hidden
+          className={cn(
+            "absolute left-0 top-[3px] h-[26px] w-[var(--thumb-width)] translate-x-[var(--thumb-left)] rounded-[7px] transition-[transform,width] duration-base ease-out-soft",
+            activeSegmentClassName,
+          )}
+          style={
+            {
+              "--thumb-left": `${thumb.left}px`,
+              "--thumb-width": `${thumb.width}px`,
+            } as CSSProperties
+          }
+        />
+      ) : null}
       {options.map((option) => (
         <button
           key={option.value}
           type="button"
           aria-pressed={option.value === value}
-          disabled={disabled}
+          disabled={disabled || option.disabled}
           onClick={() => onChange(option.value)}
           className={cn(
+            "relative",
             segmentClassName,
-            option.value === value && activeSegmentClassName,
+            option.value === value && "text-white",
+            // Until the thumb is measured, the segment is drawn active itself.
+            option.value === value && !thumb && activeSegmentClassName,
           )}
         >
+          {option.icon}
           {option.label}
         </button>
       ))}
@@ -42,9 +89,19 @@ export const segmentClassName =
 export const activeSegmentClassName =
   "bg-[linear-gradient(180deg,#2a2a2f,#1f1f23)] text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_0_0_1px_#34343a,0_2px_6px_rgba(0,0,0,0.5)]";
 
+interface Thumb {
+  left: number;
+  width: number;
+}
+
 interface SegmentedControlProps<Value extends string> {
   label: string;
-  options: { value: Value; label: string }[];
+  options: {
+    value: Value;
+    label: string;
+    icon?: ReactNode;
+    disabled?: boolean;
+  }[];
   value: Value;
   onChange: (value: Value) => void;
   disabled?: boolean;

@@ -8,26 +8,33 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
+import { Select, SelectValue, Spinner, cn } from "@repo/ui";
+
+import { EmptyState } from "@components/empty-state";
 import {
-  Collapsible,
-  CollapsibleContent,
-  Select,
+  Checkbox,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  Spinner,
-  SpinnerRing,
-  cn,
-} from "@repo/ui";
-
+} from "@components/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
-import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
+import {
+  FilterIcon,
+  PlusIcon,
+  SlidersIcon,
+  SparkleIcon,
+} from "@components/icons";
 
 import {
-  EMPTY_SUGGESTION_FILTERS,
+  ColumnNote,
+  ExecutionColumn,
+  ExecutionSpaceTile,
+} from "./execution.ui";
+import {
+  DEFAULT_SUGGESTION_FILTERS,
   applySuggestionFilters,
+  changedFilterCount,
   suggestionAreas,
   suggestionBoards,
   suggestionStages,
@@ -58,7 +65,7 @@ export function ExecutionSuggestionsPanel({
   });
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<SuggestionFilters>(
-    EMPTY_SUGGESTION_FILTERS,
+    DEFAULT_SUGGESTION_FILTERS,
   );
   const spaces = useQuery({
     queryKey: ["spaces"],
@@ -70,7 +77,6 @@ export function ExecutionSuggestionsPanel({
       queryFn: () => todexClient.spaces.get(space.id),
     })),
   });
-  const enqueueing = enqueue.isPending;
   const tasks = suggestions.data ?? [];
   const boards = suggestionBoards(tasks);
   const areas = suggestionAreas(tasks, filters.spaceId);
@@ -103,23 +109,36 @@ export function ExecutionSuggestionsPanel({
     setFilters((current) => ({ ...current, ...patch }));
   }
 
+  const changedCount = changedFilterCount(filters) + (showDone ? 1 : 0);
+
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-hidden rounded-xl border border-white/[0.06] bg-[#121212]">
-      <header className="flex items-center justify-between px-4 pt-3">
-        <h2 className="text-sm font-semibold text-[#f2f2f0]">Suggestions</h2>
+    <ExecutionColumn
+      title="Suggestions"
+      count={visible.length}
+      action={
         <button
           type="button"
           aria-expanded={filtersOpen}
-          className="flex h-7 items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 text-xs text-[#cfcfcc] hover:bg-white/[0.08]"
+          className={cn(
+            "flex h-[26px] items-center gap-1.5 rounded-[9px] border border-[#2a2a2f] bg-white/[0.04] px-2.5 text-xs text-[#e6e6e9] hover:border-[#35353b] hover:bg-white/[0.08]",
+            (filtersOpen || changedCount > 0) &&
+              "border-[#3a3a41] bg-white/[0.09]",
+          )}
           onClick={() => setFiltersOpen((open) => !open)}
         >
-          {filtersOpen ? "Hide" : "Show"}
-          <HeaderChevron open={filtersOpen} />
+          <SlidersIcon size={12} />
+          {filtersOpen ? "Hide" : "Filter"}
+          {changedCount > 0 ? (
+            <span className="flex h-4 min-w-4 items-center justify-center rounded-lg bg-[#dadadd] px-1 text-[10.5px] font-semibold text-[#080808]">
+              {changedCount}
+            </span>
+          ) : null}
         </button>
-      </header>
-      <Collapsible open={filtersOpen}>
-        <CollapsibleContent>
-          <div className="grid grid-cols-2 items-center gap-2 px-4 pb-1">
+      }
+    >
+      {filtersOpen ? (
+        <div className="border-b border-[#222226] px-3 pb-2.5 pt-3">
+          <div className="grid grid-cols-2 gap-1.5">
             <FilterSelect
               label="Sort"
               value={filters.sort}
@@ -195,112 +214,91 @@ export function ExecutionSuggestionsPanel({
               ]}
               onChange={(stage) => update({ stage })}
             />
-            <label className="col-span-2 flex cursor-pointer items-center gap-2 py-1 text-xs text-[#cfcfcc]">
-              <input
-                type="checkbox"
+          </div>
+          <div className="mt-2.5 flex items-center justify-between text-[12.5px] text-muted-foreground">
+            <label className="flex cursor-pointer items-center gap-2 hover:text-foreground">
+              <Checkbox
                 checked={showDone}
-                onChange={(event) => onShowDoneChange(event.target.checked)}
-                className="size-4 accent-white"
+                onCheckedChange={(checked) =>
+                  onShowDoneChange(checked === true)
+                }
               />
               Show completed tasks
             </label>
             <button
               type="button"
-              className="h-7 justify-self-start px-1 text-xs text-[#8f8f8c] hover:text-[#f2f2f0]"
+              className="hover:text-foreground"
               onClick={() => {
-                setFilters(EMPTY_SUGGESTION_FILTERS);
+                setFilters(DEFAULT_SUGGESTION_FILTERS);
                 onShowDoneChange(false);
               }}
             >
               Reset
             </button>
           </div>
-        </CollapsibleContent>
-      </Collapsible>
-      <div className="h-px w-full bg-white/[0.06]" />
+        </div>
+      ) : null}
       {suggestions.isLoading ? (
-        <Spinner delay={150} className="flex-1" />
+        <Spinner delay={150} className="py-10" />
       ) : suggestions.isError ? (
-        <p className="px-4 py-6 text-sm text-[#8f8f8c]">
-          Could not load suggestions.
-        </p>
+        <ColumnNote>Could not load suggestions.</ColumnNote>
       ) : visible.length === 0 ? (
-        <p className="px-4 py-6 text-sm text-[#8f8f8c]">
-          No tasks match these filters.
-        </p>
+        changedCount > 0 ? (
+          <EmptyState
+            size="lg"
+            icon={FilterIcon}
+            title="No matching tasks"
+            text="No tasks match these filters."
+          />
+        ) : (
+          <EmptyState
+            size="lg"
+            icon={SparkleIcon}
+            title="Nothing to suggest"
+            text="Everything planned for today is already in the queue."
+          />
+        )
       ) : (
-        <ol className="min-h-0 flex-1 overflow-auto px-2">
+        <ol>
           {visible.map((task) => (
             <li
               key={task.id}
-              className="flex items-center gap-2 rounded-md px-2 py-2 hover:bg-surface"
+              className="flex min-h-[60px] items-center gap-2.5 border-t border-[#222226] py-2.5 pl-4 pr-3 first:border-t-0 hover:bg-[#1c1c20]"
             >
               <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-1.5 text-sm font-medium text-[#f2f2f0]">
-                  <StatusGlyph status={task.status} />
-                  <PriorityGlyph priority={task.priority} />
-                  <span className="truncate">{task.summary}</span>
+                <p
+                  className={cn(
+                    "truncate text-[13.5px] font-medium",
+                    task.status === TaskStatus.DONE &&
+                      "text-muted-foreground line-through",
+                  )}
+                >
+                  {task.summary}
                 </p>
-                <p className="mt-0.5 truncate text-xs text-[#8f8f8c]">
-                  {task.spaceName}
-                  {task.isDefaultSection ? "" : ` · ${task.sectionName}`}
+                <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                  <ExecutionSpaceTile spaceId={task.spaceId} size={16} />
+                  <span className="truncate">{task.spaceName}</span>
+                  <span className="text-[#55555b]">·</span>
+                  <span className="tabular-nums">
+                    {formatEstimation(task.estimation)}
+                  </span>
                 </p>
               </div>
-              <span className="shrink-0 rounded-md bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-[#cfcfcc]">
-                {formatEstimation(task.estimation) || "—"}
-              </span>
               <button
                 type="button"
                 aria-label={`Add ${task.summary} to the queue`}
-                aria-busy={enqueueing || undefined}
-                className="flex size-7 shrink-0 items-center justify-center rounded-md border border-white/10 text-[#e6e6e3] hover:bg-white/10 disabled:opacity-40"
-                disabled={enqueueing}
+                title="Add to queue"
+                className="flex size-[26px] shrink-0 items-center justify-center rounded-[7px] border border-[#2a2a2f] bg-white/[0.04] hover:bg-white/10 disabled:opacity-40"
+                disabled={enqueue.isPending}
                 onClick={() => enqueue.mutate(task.id)}
               >
-                {enqueueing ? (
-                  <SpinnerRing className="size-4 border-2" />
-                ) : (
-                  <PlusIcon />
-                )}
+                <PlusIcon size={14} />
               </button>
             </li>
           ))}
         </ol>
       )}
-    </section>
-  );
-}
-
-function PlusIcon() {
-  return (
-    <svg viewBox="0 0 18 18" className="size-[18px]" aria-hidden>
-      <path
-        d="M9 3.5v11M3.5 9h11"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function HeaderChevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 14 14"
-      className={cn("size-3.5", open && "rotate-180")}
-      aria-hidden
-    >
-      <path
-        d="M3.5 5.25 7 8.75l3.5-3.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.4"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
+    </ExecutionColumn>
   );
 }
 
@@ -319,10 +317,10 @@ function FilterSelect({
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
         aria-label={label}
-        className="h-8 w-full min-w-0 gap-2 rounded-md border-white/10 bg-white/[0.04] px-2.5 text-xs text-[#e6e6e3] shadow-none focus:ring-0 [&>svg]:size-3"
+        className="h-8 w-full min-w-0 gap-1.5 rounded-lg border-[#26262b] bg-[#0b0b0d] px-2.5 text-[12.5px] shadow-none hover:border-[#37373b] focus:ring-0 [&>svg]:size-3"
       >
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-          <span className="shrink-0 text-[#8f8f8c]">{label}</span>
+          <span className="shrink-0 text-muted-foreground">{label}</span>
           <SelectValue />
         </div>
       </SelectTrigger>

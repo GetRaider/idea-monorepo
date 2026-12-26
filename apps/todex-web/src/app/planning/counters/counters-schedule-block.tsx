@@ -4,17 +4,12 @@ import { useMemo } from "react";
 import Link from "next/link";
 import { addDaysToDate } from "@repo/api/todex";
 import type { Counter } from "@repo/api/todex";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  cn,
-} from "@repo/ui";
 
-import { ChevronIcon } from "@components/icons";
+import { useWeekStart } from "@lib/use-week-start";
 
 import { useCountersEnabled } from "../../settings/use-counters-enabled";
-import { groupBySection, localToday } from "./counter-helpers";
+import { CollapsibleCard } from "../task-section.ui";
+import { endOfWeek, groupBySection, localToday } from "./counter-helpers";
 import { CounterRow } from "./counter-row";
 import { useCounterList, useCounterSections } from "./use-counters";
 
@@ -28,14 +23,21 @@ export function useScheduledCounters(schedule: "today" | "tomorrow" | null) {
   const sections = useCounterSections(active);
   const today = localToday();
   const date = schedule === "tomorrow" ? addDaysToDate(today, 1) : today;
-  const list = useCounterList("active", date, active);
+  const list = useCounterList(
+    "active",
+    endOfWeek(date, useWeekStart()),
+    active,
+  );
   const counters = useMemo(() => {
     if (!active || list.isPlaceholderData || sections.isLoading) return [];
     return groupBySection(list.data ?? [], sections.data ?? [])
       .flatMap((group) => group.counters)
-      .filter((counter) => counter.week[6]?.tracked);
+      .filter((counter) =>
+        counter.week.some((day) => day.date === date && day.tracked),
+      );
   }, [
     active,
+    date,
     list.data,
     list.isPlaceholderData,
     sections.data,
@@ -69,39 +71,25 @@ export function CountersScheduleBlock({
   if (counters.length === 0) return null;
 
   return (
-    <Collapsible open={!collapsed} onOpenChange={onToggleCollapsed} asChild>
-      <section
-        aria-labelledby="schedule-counters-heading"
-        className="mt-6 flex shrink-0 flex-col gap-2"
-      >
-        <div className="flex items-center gap-2">
-          <CollapsibleTrigger className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-1 py-1 text-left text-sm font-semibold hover:bg-surface">
-            <ChevronIcon
-              size={14}
-              className={cn(
-                "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
-                !collapsed && "rotate-90",
-              )}
-            />
-            <span id="schedule-counters-heading">Counters</span>
-            <span className="text-muted-foreground">{counters.length}</span>
-          </CollapsibleTrigger>
-          <Link
-            href="/planning/counters"
-            className="px-1 text-xs text-muted-foreground hover:text-foreground"
-          >
+    <div className="mt-4 shrink-0">
+      <CollapsibleCard
+        title="Counters"
+        count={counters.length}
+        aside={
+          <Link href="/planning/counters" className="hover:text-foreground">
             All
           </Link>
-        </div>
-        <CollapsibleContent>
-          <ul className="flex flex-col gap-2">
-            {counters.map((counter) => (
-              <CounterRow key={counter.id} counter={counter} />
-            ))}
-          </ul>
-        </CollapsibleContent>
-      </section>
-    </Collapsible>
+        }
+        open={!collapsed}
+        onToggle={onToggleCollapsed}
+      >
+        <ul>
+          {counters.map((counter) => (
+            <CounterRow key={counter.id} counter={counter} />
+          ))}
+        </ul>
+      </CollapsibleCard>
+    </div>
   );
 }
 

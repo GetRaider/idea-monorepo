@@ -16,6 +16,7 @@ export function MentionMenu({
   activeIndex,
   items,
   top,
+  bottom,
   left,
   emptyLabel,
   onSelect,
@@ -23,7 +24,7 @@ export function MentionMenu({
   return (
     <div
       className="absolute z-50 max-h-80 w-72 overflow-y-auto rounded-xl border border-border bg-popover p-1.5 shadow-md"
-      style={{ top, left }}
+      style={{ top, bottom, left }}
       onMouseDown={(event) => event.preventDefault()}
     >
       {items.length === 0 ? (
@@ -34,6 +35,7 @@ export function MentionMenu({
         items.map((item, itemIndex) => (
           <button
             key={mentionItemKey(item)}
+            ref={itemIndex === activeIndex ? scrollToItem : undefined}
             type="button"
             className={cn(
               "flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-popover-foreground hover:bg-surface",
@@ -111,6 +113,10 @@ export async function listWorkspaceTasks() {
   return groups.flat();
 }
 
+function scrollToItem(element: HTMLElement | null) {
+  element?.scrollIntoView({ block: "nearest" });
+}
+
 function mentionItemKey(item: MentionMenuEntry) {
   if (item.kind === "scope") return `scope:${item.token}`;
   return `${item.targetType}:${item.id}`;
@@ -119,7 +125,9 @@ function mentionItemKey(item: MentionMenuEntry) {
 interface MentionMenuProps {
   activeIndex: number;
   items: MentionMenuEntry[];
-  top: number;
+  top?: number;
+  /** Set instead of `top` to open upwards. */
+  bottom?: number;
   left: number;
   emptyLabel: string;
   onSelect: (item: MentionMenuEntry) => void;

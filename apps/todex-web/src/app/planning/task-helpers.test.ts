@@ -3,29 +3,29 @@ import { TaskPriority, TaskStatus } from "@repo/api/todex";
 
 import {
   newestCachedTask,
+  dueChip,
+  scheduleChip,
   acceptanceCriteriaAreMet,
   taskChecklistProgress,
-  taskProgressPercent,
   applyRootMove,
   compareTasksForListSort,
   dateInputToLocalDayStartIso,
-  nextScheduleSlots,
   filterStatusGroups,
   resolveCombinedOpenDrop,
   sameBoardDropIndex,
-  isInboxTask,
+  groupRootsByStatus,
+  nestTasks,
+  openInboxTasks,
   openSpaceTaskCount,
-  isOverdueTask,
+  plannedMinutesToday,
   statusAfterDoneToggle,
   normalizeDescriptionHtml,
   projectCompletedTask,
-  isUnscheduledTask,
+  withMovedTask,
   isoToDateInput,
   localDayScheduleQuery,
   scheduleBoards,
   sortNestedTasks,
-  tasksByCompletedDescending,
-  tasksByCreatedAtDescending,
   type NestedTask,
 } from "./task-helpers";
 
@@ -76,36 +76,21 @@ describe("date input local-day conversion", () => {
   });
 });
 
-describe("quick access", () => {
-  const now = new Date(2026, 8, 10, 15, 0, 0);
-
-  it("treats an untriaged todo as inbox and unscheduled", () => {
-    const untriaged = task({ id: "inbox" });
-    expect(isInboxTask(untriaged)).toBe(true);
-    expect(isUnscheduledTask(untriaged)).toBe(true);
-    expect(isOverdueTask(untriaged, now)).toBe(false);
-  });
-
-  it("keeps a dated todo out of inbox and marks a past due date overdue", () => {
-    const planned = task({
-      id: "planned",
-      scheduleSlots: [slot("2026-09-10T00:00:00.000Z")],
-      dueDate: "2026-09-09T00:00:00.000Z",
-    });
-    expect(isInboxTask(planned)).toBe(false);
-    expect(isUnscheduledTask(planned)).toBe(false);
-    expect(isOverdueTask(planned, now)).toBe(true);
-  });
-
-  it("excludes done tasks from inbox, unscheduled, and overdue", () => {
-    const done = task({
-      id: "done",
-      status: TaskStatus.DONE,
-      dueDate: "2026-09-01T00:00:00.000Z",
-    });
-    expect(isInboxTask(done)).toBe(false);
-    expect(isUnscheduledTask(done)).toBe(false);
-    expect(isOverdueTask(done, now)).toBe(false);
+describe("open tasks", () => {
+  it("lists only open inbox tasks", () => {
+    const groups = groupRootsByStatus(
+      nestTasks([
+        task({ id: "todo", status: TaskStatus.TODO }),
+        task({ id: "child", parentTaskId: "todo" }),
+        task({ id: "started", status: TaskStatus.IN_PROGRESS }),
+        task({ id: "done", status: TaskStatus.DONE }),
+        task({ id: "cancelled", status: TaskStatus.CANCELLED }),
+      ]),
+    );
+    expect(openInboxTasks(groups).map((item) => item.id)).toEqual([
+      "todo",
+      "started",
+    ]);
   });
 
   it("counts open root tasks in that space only", () => {
@@ -127,47 +112,10 @@ describe("quick access", () => {
     expect(openSpaceTaskCount(tasks, "inbox")).toBe(1);
   });
 
-  it("excludes cancelled tasks from inbox, unscheduled, and overdue", () => {
-    const cancelled = task({
-      id: "cancelled",
-      status: TaskStatus.CANCELLED,
-      dueDate: "2026-09-01T00:00:00.000Z",
-    });
-    expect(isInboxTask(cancelled)).toBe(false);
-    expect(isUnscheduledTask(cancelled)).toBe(false);
-    expect(isOverdueTask(cancelled, now)).toBe(false);
-  });
-
   it("reopens a cancelled task from the done checkbox", () => {
     expect(statusAfterDoneToggle(TaskStatus.CANCELLED)).toBe(TaskStatus.TODO);
     expect(statusAfterDoneToggle(TaskStatus.DONE)).toBe(TaskStatus.TODO);
     expect(statusAfterDoneToggle(TaskStatus.IN_PROGRESS)).toBe(TaskStatus.DONE);
-  });
-
-  it("orders recent and completed tasks", () => {
-    const older = task({
-      id: "older",
-      createdAt: "2026-09-01T00:00:00.000Z",
-      updatedAt: "2026-09-02T00:00:00.000Z",
-      status: TaskStatus.DONE,
-    });
-    const newer = task({
-      id: "newer",
-      createdAt: "2026-09-08T00:00:00.000Z",
-      updatedAt: "2026-09-09T00:00:00.000Z",
-      status: TaskStatus.DONE,
-    });
-    const open = task({ id: "open", createdAt: "2026-09-10T00:00:00.000Z" });
-    expect(
-      tasksByCreatedAtDescending([older, open, newer], 2).map(
-        (item) => item.id,
-      ),
-    ).toEqual(["open", "newer"]);
-    expect(
-      tasksByCompletedDescending([older, open, newer], 5).map(
-        (item) => item.id,
-      ),
-    ).toEqual(["newer", "older"]);
   });
 });
 
@@ -201,6 +149,32 @@ describe("list sort", () => {
       direction: "asc",
     });
     expect(sorted.map((node) => node.id)).toEqual(["sooner", "later", "none"]);
+  });
+
+  it("sorts undated tasks last", () => {
+    const nodes = [
+      task({ id: "undated" }),
+      task({ id: "later", dueDate: "2026-09-12T00:00:00.000Z" }),
+      task({ id: "sooner", dueDate: "2026-09-11T00:00:00.000Z" }),
+    ];
+    const sortedIds = (direction: "asc" | "desc") =>
+      sortNestedTasks(nodes, { enabled: true, field: "due", direction }).map(
+        (node) => node.id,
+      );
+    expect(sortedIds("asc")).toEqual(["sooner", "later", "undated"]);
+    expect(sortedIds("desc")).toEqual(["later", "sooner", "undated"]);
+  });
+
+  it("starts an ascending priority sort with critical", () => {
+    const sorted = sortNestedTasks(
+      [
+        task({ id: "low", priority: TaskPriority.LOW }),
+        task({ id: "critical", priority: TaskPriority.CRITICAL }),
+        task({ id: "high", priority: TaskPriority.HIGH }),
+      ],
+      { enabled: true, field: "priority", direction: "asc" },
+    );
+    expect(sorted.map((node) => node.id)).toEqual(["critical", "high", "low"]);
   });
 });
 
@@ -415,109 +389,6 @@ describe("filterStatusGroups", () => {
   });
 });
 
-describe("taskProgressPercent", () => {
-  it("splits subtasks and criteria evenly and ignores cancelled children", () => {
-    expect(
-      taskProgressPercent({
-        status: TaskStatus.TODO,
-        acceptanceCriteria: [{ done: true }, { done: false }],
-        subtasks: [
-          { status: TaskStatus.DONE },
-          { status: TaskStatus.TODO },
-          { status: TaskStatus.CANCELLED },
-        ],
-      }),
-    ).toBe(0.5);
-  });
-
-  it("is 100% for a done task with neither group and 0 otherwise", () => {
-    expect(
-      taskProgressPercent({
-        status: TaskStatus.DONE,
-        acceptanceCriteria: [],
-        subtasks: [],
-      }),
-    ).toBe(1);
-    expect(
-      taskProgressPercent({
-        status: TaskStatus.TODO,
-        acceptanceCriteria: [],
-        subtasks: [],
-      }),
-    ).toBe(0);
-  });
-});
-
-describe("nextScheduleSlots", () => {
-  it("keeps the other slots and the edited slot duration", () => {
-    const slots = [
-      {
-        id: "later",
-        startAt: "2026-09-11T07:00:00.000Z",
-        endAt: "2026-09-11T08:00:00.000Z",
-        retiredAt: null,
-      },
-      {
-        id: "earlier",
-        startAt: "2026-09-10T07:00:00.000Z",
-        endAt: "2026-09-10T09:30:00.000Z",
-        retiredAt: null,
-      },
-      {
-        id: "retired",
-        startAt: "2026-09-01T07:00:00.000Z",
-        endAt: "2026-09-01T08:00:00.000Z",
-        retiredAt: "2026-09-02T00:00:00.000Z",
-      },
-    ];
-
-    const next = nextScheduleSlots(slots, "2026-09-12T10:00:00.000Z");
-
-    expect(next[0]).toEqual({
-      id: "earlier",
-      startAt: "2026-09-12T10:00:00.000Z",
-      endAt: "2026-09-12T12:30:00.000Z",
-      retiredAt: null,
-    });
-    expect(next.map((item) => item.id)).toEqual([
-      "earlier",
-      "later",
-      "retired",
-    ]);
-  });
-
-  it("drops only the earliest active slot when the date is cleared", () => {
-    const next = nextScheduleSlots(
-      [slot("2026-09-10T07:00:00.000Z"), slot("2026-09-11T07:00:00.000Z")],
-      null,
-    );
-
-    expect(next.map((item) => item.id)).toEqual(["2026-09-11T07:00:00.000Z"]);
-  });
-
-  it("uses an explicit end instead of the previous duration", () => {
-    const next = nextScheduleSlots(
-      [slot("2026-09-10T07:00:00.000Z")],
-      "2026-09-12T10:00:00.000Z",
-      "2026-09-12T11:15:00.000Z",
-    );
-
-    expect(next[0]).toMatchObject({
-      startAt: "2026-09-12T10:00:00.000Z",
-      endAt: "2026-09-12T11:15:00.000Z",
-    });
-  });
-
-  it("adds a one hour slot when nothing is active", () => {
-    expect(nextScheduleSlots([], "2026-09-12T07:00:00.000Z")).toEqual([
-      {
-        startAt: "2026-09-12T07:00:00.000Z",
-        endAt: "2026-09-12T08:00:00.000Z",
-      },
-    ]);
-  });
-});
-
 function slot(startAt: string) {
   return {
     id: startAt,
@@ -566,13 +437,100 @@ function task(overrides: Partial<NestedTask>): NestedTask {
   };
 }
 
+describe("dueChip", () => {
+  const now = new Date(2026, 8, 10, 15, 0, 0);
+  const dueIn = (
+    days: number,
+    status: NestedTask["status"] = TaskStatus.TODO,
+  ) =>
+    dueChip(
+      task({ status, dueDate: new Date(2026, 8, 10 + days).toISOString() }),
+      now,
+    );
+
+  it("labels overdue and near due dates", () => {
+    expect(dueIn(-2)).toEqual({ label: "Overdue 2d", urgent: true });
+    expect(dueIn(0)).toEqual({ label: "Due today", urgent: true });
+    expect(dueIn(1)).toEqual({ label: "Due tomorrow", urgent: true });
+    expect(dueIn(3)).toEqual({ label: "Due in 3 days", urgent: false });
+  });
+
+  it("hides the due chip after three days", () => {
+    expect(dueIn(4)).toBeNull();
+    expect(dueChip(task({ dueDate: null }), now)).toBeNull();
+  });
+
+  it("hides the due chip on closed tasks", () => {
+    expect(dueIn(-2, TaskStatus.DONE)).toBeNull();
+    expect(dueIn(0, TaskStatus.CANCELLED)).toBeNull();
+  });
+});
+
+describe("scheduleChip", () => {
+  const now = new Date(2026, 8, 10, 15, 0, 0);
+  const localSlot = (day: number) =>
+    slot(new Date(2026, 8, day, 9).toISOString());
+
+  it("names only today and tomorrow, past slots included", () => {
+    expect(
+      scheduleChip(task({ scheduleSlots: [localSlot(8), localSlot(10)] }), now),
+    ).toBe("Today");
+    expect(scheduleChip(task({ scheduleSlots: [localSlot(11)] }), now)).toBe(
+      "Tomorrow",
+    );
+    expect(
+      scheduleChip(task({ scheduleSlots: [localSlot(12)] }), now),
+    ).toBeNull();
+  });
+});
+
+describe("plannedMinutesToday", () => {
+  it("sums estimates of the Space's open tasks scheduled today", () => {
+    const now = new Date(2026, 8, 10, 15, 0, 0);
+    const today = [slot(new Date(2026, 8, 10, 9).toISOString())];
+    const tomorrow = [slot(new Date(2026, 8, 11, 9).toISOString())];
+    const planned = (overrides: Parameters<typeof task>[0]) =>
+      task({ spaceId: "work", scheduleSlots: today, ...overrides });
+    expect(
+      plannedMinutesToday(
+        [
+          planned({ estimation: 30 }),
+          planned({ estimation: 45, status: TaskStatus.IN_PROGRESS }),
+          planned({ estimation: 60, status: TaskStatus.DONE }),
+          planned({ estimation: 60, status: TaskStatus.CANCELLED }),
+          planned({ estimation: 60, scheduleSlots: tomorrow }),
+          planned({ estimation: 60, spaceId: "home" }),
+        ],
+        "work",
+        now,
+      ),
+    ).toBe(75);
+  });
+});
+
 describe("newestCachedTask", () => {
   it("takes the highest version across cached lists, ignoring stale ones", () => {
     const stale = [{ id: "t", version: 3 }];
     const fresh = [{ id: "t", version: 7 }];
     expect(
-      newestCachedTask([stale, undefined, fresh, [{ id: "x", version: 9 }]], "t")
-        ?.version,
+      newestCachedTask(
+        [stale, undefined, fresh, [{ id: "x", version: 9 }]],
+        "t",
+      )?.version,
     ).toBe(7);
+  });
+});
+
+describe("withMovedTask", () => {
+  it("moves the task in a list", () => {
+    const moved = withMovedTask([task({ id: "a" })], "a", {
+      status: TaskStatus.IN_PROGRESS,
+    });
+    expect(moved).toMatchObject([{ id: "a", status: TaskStatus.IN_PROGRESS }]);
+  });
+
+  it("leaves the calendar's entry alone", () => {
+    const entry = { tasks: [task({ id: "a" })], previews: [] };
+    expect(withMovedTask(entry, "a", { status: TaskStatus.DONE })).toBe(entry);
   });
 });

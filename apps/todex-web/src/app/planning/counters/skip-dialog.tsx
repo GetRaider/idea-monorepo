@@ -1,16 +1,15 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Label, Textarea } from "@repo/ui";
+import { COUNTER_SKIP_REASON_MAX_LENGTH } from "@repo/api/todex";
+
 import {
   Button,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Label,
-  Textarea,
-} from "@repo/ui";
-import { COUNTER_SKIP_REASON_MAX_LENGTH } from "@repo/api/todex";
-
+} from "@components/ui";
 import { formatLocalDate } from "./counter-helpers";
 
 export function SkipDialog({
@@ -36,7 +35,7 @@ export function SkipDialog({
       // The dialog focuses its first control, which should be the reason.
       showCloseButton={false}
     >
-      <form className="space-y-2" onSubmit={submit}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
         <Label htmlFor="counter-skip-reason">Skip reason</Label>
         <Textarea
           id="counter-skip-reason"
@@ -49,7 +48,12 @@ export function SkipDialog({
         />
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" loading={isPending} disabled={!reason.trim()}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={isPending}
+            disabled={!reason.trim()}
+          >
             Skip
           </Button>
         </DialogActions>

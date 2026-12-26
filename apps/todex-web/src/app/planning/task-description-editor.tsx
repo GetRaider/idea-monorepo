@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { useEditor, EditorContent, type Editor } from "@tiptap/react";
 import { Node, mergeAttributes } from "@tiptap/core";
 import { TableKit } from "@tiptap/extension-table";
@@ -14,6 +22,9 @@ import { ProseDocSchema, type ProseDoc } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
+import { insertTemplate } from "../knowledge/templates/insert-template";
+import type { TemplateTarget } from "../knowledge/templates/template-menu";
+import { useTemplates } from "../knowledge/templates/use-templates";
 import { DocDatabaseNode } from "../knowledge/doc-database-node";
 import { MarkdownHeadingShortcuts } from "./markdown-heading-shortcuts";
 import { Details, ToggleSummaryEnter } from "./details-open-sync";
@@ -225,9 +236,12 @@ export function TaskDescriptionEditor({
   onDocumentChange,
   excludeDocId,
   appearance = "field",
+  placeholder = DESCRIPTION_PLACEHOLDER,
   contentClassName,
   knowledgeMode = false,
   knowledgeHostDocId,
+  canMention = true,
+  ref,
 }: TaskDescriptionEditorProps) {
   const [imageInsert, setImageInsert] = useState<
     ((src: string) => void) | null
@@ -241,6 +255,8 @@ export function TaskDescriptionEditor({
     };
   }, []);
   const rootRef = useRef<HTMLDivElement>(null);
+  const hasCursorRef = useRef(false);
+  const templates = useTemplates();
   const onChangeRef = useRef(onChange);
   const onDocumentChangeRef = useRef(onDocumentChange);
   const slashKeyDownRef = useRef<(event: KeyboardEvent) => boolean>(
@@ -294,13 +310,18 @@ export function TaskDescriptionEditor({
         placeholder: ({ node }) => {
           if (node.type.name === "detailsSummary") return "Toggle";
           return knowledgeMode
-            ? "Type / for blocks, @ to mention…"
-            : DESCRIPTION_PLACEHOLDER;
+            ? canMention
+              ? "Type / for blocks, @ to mention…"
+              : "Type / for blocks…"
+            : placeholder;
         },
       }),
     ],
     content: document ?? content,
     immediatelyRender: false,
+    onFocus: () => {
+      hasCursorRef.current = true;
+    },
     onUpdate: ({ editor: nextEditor }) => {
       const publishDocument = onDocumentChangeRef.current;
       if (publishDocument) {
@@ -323,6 +344,18 @@ export function TaskDescriptionEditor({
     },
   });
 
+  useImperativeHandle(
+    ref,
+    () => ({
+      insertTemplate: (template) => {
+        if (!editor) return;
+        if (!hasCursorRef.current) editor.commands.focus("end");
+        insertTemplate(editor, template);
+      },
+    }),
+    [editor],
+  );
+
   const visibleMentionItems = useMemo(
     () =>
       mentionMenu
@@ -334,7 +367,14 @@ export function TaskDescriptionEditor({
   );
 
   const slashCommands = useMemo(() => {
-    if (!knowledgeMode) return SLASH_COMMANDS;
+    const templateCommands = templates.map((template): SlashCommandItem => ({
+      title: template.name,
+      aliases: ["template"],
+      group: "Templates",
+      command: (currentEditor, range) =>
+        insertTemplate(currentEditor, template, range),
+    }));
+    if (!knowledgeMode) return [...SLASH_COMMANDS, ...templateCommands];
     const commands = [...SLASH_COMMANDS, ...DOCUMENT_SLASH_COMMANDS];
     if (knowledgeHostDocId)
       commands.push({
@@ -378,8 +418,8 @@ export function TaskDescriptionEditor({
             });
         },
       });
-    return commands;
-  }, [knowledgeMode, knowledgeHostDocId]);
+    return [...commands, ...templateCommands];
+  }, [knowledgeMode, knowledgeHostDocId, templates]);
   const visibleSlashItems = useMemo(() => {
     if (!slashMenu) return [];
     return slashCommands.filter((item) =>
@@ -500,7 +540,7 @@ export function TaskDescriptionEditor({
   }, [editor, slashCommands]);
 
   useEffect(() => {
-    if (!editor) return;
+    if (!editor || !canMention) return;
 
     const closeMentionMenu = () => setMentionMenu(null);
     const updateMentionMenu = () => {
@@ -529,7 +569,7 @@ export function TaskDescriptionEditor({
       editor.off("selectionUpdate", updateMentionMenu);
       editor.off("blur", closeMentionMenu);
     };
-  }, [editor]);
+  }, [editor, canMention]);
 
   useEffect(() => {
     setActiveSlashIndex(0);
@@ -577,11 +617,11 @@ export function TaskDescriptionEditor({
           ? "bg-transparent px-0 py-1"
           : "rounded-md border border-input bg-background px-3 py-2",
         "[&_.tiptap_p]:my-1",
-        "[&_.tiptap_p.is-editor-empty:first-child::before]:pointer-events-none",
-        "[&_.tiptap_p.is-editor-empty:first-child::before]:float-left",
-        "[&_.tiptap_p.is-editor-empty:first-child::before]:h-0",
-        "[&_.tiptap_p.is-editor-empty:first-child::before]:text-muted-foreground",
-        "[&_.tiptap_p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]",
+        "[&_.tiptap>p.is-editor-empty:first-child::before]:pointer-events-none",
+        "[&_.tiptap>p.is-editor-empty:first-child::before]:float-left",
+        "[&_.tiptap>p.is-editor-empty:first-child::before]:h-0",
+        "[&_.tiptap>p.is-editor-empty:first-child::before]:text-muted-foreground",
+        "[&_.tiptap>p.is-editor-empty:first-child::before]:content-[attr(data-placeholder)]",
         "[&_.tiptap_ul]:list-disc [&_.tiptap_ul]:pl-5",
         "[&_.tiptap_ol]:list-decimal [&_.tiptap_ol]:pl-5",
         "[&_.tiptap_ul[data-type='taskList']]:list-none [&_.tiptap_ul[data-type='taskList']]:pl-0",
@@ -589,6 +629,9 @@ export function TaskDescriptionEditor({
         "[&_.tiptap_ul[data-type='taskList']_li_label]:flex [&_.tiptap_ul[data-type='taskList']_li_label]:h-5 [&_.tiptap_ul[data-type='taskList']_li_label]:shrink-0 [&_.tiptap_ul[data-type='taskList']_li_label]:items-center",
         "[&_.tiptap_ul[data-type='taskList']_label_span]:hidden",
         "[&_.tiptap_ul[data-type='taskList']_input]:m-0 [&_.tiptap_ul[data-type='taskList']_input]:size-3.5",
+        "[&_.tiptap_ul[data-type='taskList']_input]:appearance-none [&_.tiptap_ul[data-type='taskList']_input]:rounded [&_.tiptap_ul[data-type='taskList']_input]:border-[1.5px] [&_.tiptap_ul[data-type='taskList']_input]:border-[#535359]",
+        "[&_.tiptap_ul[data-type='taskList']_input:checked]:border-[#8fe0a8] [&_.tiptap_ul[data-type='taskList']_input:checked]:bg-[#8fe0a8]",
+        "[&_.tiptap_li[data-checked='true']>div]:text-muted-foreground [&_.tiptap_li[data-checked='true']>div]:line-through",
         "[&_.tiptap_ul[data-type='taskList']_li_div]:min-w-0 [&_.tiptap_ul[data-type='taskList']_li_div]:flex-1",
         "[&_.tiptap_ul[data-type='taskList']_li_p]:my-0",
         "[&_.tiptap_blockquote]:border-l-2 [&_.tiptap_blockquote]:border-border [&_.tiptap_blockquote]:pl-3",
@@ -700,12 +743,15 @@ function getSlashMenuState(
   const query = match[1].toLowerCase();
   const coords = view.coordsAtPos(selection.from);
   const rootRect = root.getBoundingClientRect();
-  const visibleItemCount = commands.filter((item) =>
+  const visibleItems = commands.filter((item) =>
     matchesSlashQuery(item, query),
-  ).length;
+  );
+  const headingCount = new Set(visibleItems.flatMap((item) => item.group ?? []))
+    .size;
   const estimatedMenuHeight = Math.min(
     SLASH_MENU_MAX_HEIGHT,
-    Math.max(1, visibleItemCount) * SLASH_MENU_ITEM_HEIGHT + 12,
+    Math.max(1, visibleItems.length + headingCount) * SLASH_MENU_ITEM_HEIGHT +
+      12,
   );
   const spaceBelow = window.innerHeight - coords.bottom;
   const spaceAbove = coords.top;
@@ -916,34 +962,55 @@ function SlashCommandMenu({
       onMouseDown={(event) => event.preventDefault()}
     >
       {items.map((item, itemIndex) => (
-        <button
-          key={item.title}
-          type="button"
-          className={cn(
-            "flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-popover-foreground hover:bg-surface",
-            itemIndex === activeIndex && "bg-surface",
-          )}
-          onClick={() => onSelect(item)}
-        >
-          <span>{item.title}</span>
-          {item.shortcut ? (
-            <kbd className="text-xs text-muted-foreground">{item.shortcut}</kbd>
+        <Fragment key={`${item.group ?? "Blocks"}-${itemIndex}`}>
+          {item.group && item.group !== items[itemIndex - 1]?.group ? (
+            <p
+              className={cn(
+                "px-2.5 pb-1 pt-2 text-xs text-muted-foreground",
+                itemIndex > 0 && "mt-1.5 border-t border-border pt-3",
+              )}
+            >
+              {item.group}
+            </p>
           ) : null}
-        </button>
+          <button
+            ref={itemIndex === activeIndex ? scrollIntoMenu : undefined}
+            type="button"
+            className={cn(
+              "flex min-h-9 w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-left text-sm text-popover-foreground hover:bg-surface",
+              itemIndex === activeIndex && "bg-surface",
+            )}
+            onClick={() => onSelect(item)}
+          >
+            <span className="truncate">{item.title}</span>
+            {item.shortcut ? (
+              <kbd className="text-xs text-muted-foreground">
+                {item.shortcut}
+              </kbd>
+            ) : null}
+          </button>
+        </Fragment>
       ))}
     </div>
   );
 }
 
+function scrollIntoMenu(item: HTMLButtonElement | null) {
+  item?.scrollIntoView({ block: "nearest" });
+}
+
 interface TaskDescriptionEditorProps {
+  ref?: Ref<TemplateTarget>;
   content: string;
   document?: ProseDoc;
   onChange?: (html: string) => void;
   onDocumentChange?: (document: ProseDoc) => void;
   excludeDocId?: string;
   appearance?: "field" | "plain";
+  placeholder?: string;
   contentClassName?: string;
   knowledgeMode?: boolean;
+  canMention?: boolean;
   /** Lets /database create a database hosted by this doc; omit inside a database doc. */
   knowledgeHostDocId?: string;
 }
@@ -965,6 +1032,8 @@ interface SlashMenuState {
 interface SlashCommandItem {
   title: string;
   shortcut?: string;
+  /** Heading above the first item of the group. */
+  group?: string;
   aliases: string[];
   command: (editor: Editor, range: SlashMenuState["range"]) => void;
 }

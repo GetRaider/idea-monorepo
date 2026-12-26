@@ -3,13 +3,9 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
-  Button,
   Collapsible,
   CollapsibleContent,
   Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
   SelectValue,
   Spinner,
   cn,
@@ -24,15 +20,29 @@ import {
   type TimeDistribution,
 } from "@repo/api/todex";
 
+import {
+  Button,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@components/ui";
 import { toast } from "@lib/toast";
-import { ChevronIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import { ChevronIcon, LayersIcon } from "@components/icons";
+import {
+  pageCanvasClassName,
+  pageTitleClassName,
+  usePageCrumbs,
+} from "@components/shell";
 import { formatMinuteOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
+import { useWeekStart } from "@lib/use-week-start";
+import { orderWeek } from "@lib/week";
 import { useTimeFormat } from "@lib/use-time-format";
 
-import { DocsBreadcrumb } from "../knowledge/docs-header";
-
-import { SpaceDot } from "../planning/counters/space-dot";
+import { useSpaceDialogs } from "../planning/space-dialogs";
+import { SpaceTile } from "../planning/space-tile";
+import { TaskCard } from "../planning/task-section.ui";
 import { useUserPreferences } from "../settings/use-calendar-enabled";
 import { deviceTimeZone } from "./calendar-datetime";
 import {
@@ -68,6 +78,12 @@ const GRID_COLUMNS =
   "grid grid-cols-[minmax(180px,1.6fr)_120px_repeat(7,minmax(64px,1fr))_76px] items-center gap-x-2";
 
 export function TimeDistributionPage() {
+  usePageCrumbs([
+    { label: "Calendar", href: "/calendar" },
+    { label: "Time distribution" },
+  ]);
+  const weekOrder = useWeekOrder();
+  const { openCreateSpace } = useSpaceDialogs();
   const queryClient = useQueryClient();
   const distributionQuery = useQuery({
     queryKey: DISTRIBUTION_QUERY_KEY,
@@ -215,12 +231,12 @@ export function TimeDistributionPage() {
     >
       <SectionCard
         title="Plannable hours"
-        description="Autoscale only plans inside these hours. Anchor them to a repeating event, like Wake Up, to follow it."
+        description="Autoscale only plans inside these hours"
       >
         <div className={cn(GRID_COLUMNS, "pb-2 text-xs text-muted-foreground")}>
           <span />
           <span />
-          {WEEK_ORDER.map((weekday) => (
+          {weekOrder.map((weekday) => (
             <span key={weekday} className="text-center">
               {WEEKDAY_LABELS[weekday]}
             </span>
@@ -250,7 +266,7 @@ export function TimeDistributionPage() {
           }
           hint={(bounds) => (bounds.endMinute > MINUTES_PER_DAY ? "+1" : null)}
         />
-        <div className="flex flex-wrap items-center gap-3 px-1 py-1 text-xs text-muted-foreground">
+        <div className="mt-2 flex flex-wrap items-center gap-3 py-1 text-xs text-muted-foreground">
           <AnchorSelect
             label="Starts with"
             value={draft.dayBounds[0]?.startAnchorEventId ?? null}
@@ -277,19 +293,28 @@ export function TimeDistributionPage() {
         ) : null}
       </SectionCard>
       <SectionCard
-        title="Time allocations"
-        description="How much of each weekday every Space should get. New Spaces appear here automatically."
+        title="Hours per day"
+        description="Type hours, e.g. 1:30. New Spaces appear here on their own."
       >
         <div className={cn(GRID_COLUMNS, "pb-2 text-xs text-muted-foreground")}>
           <span>Space</span>
           <span>Tier</span>
-          {WEEK_ORDER.map((weekday) => (
+          {weekOrder.map((weekday) => (
             <span key={weekday} className="text-center">
               {WEEKDAY_LABELS[weekday]}
             </span>
           ))}
           <span className="text-right">Week</span>
         </div>
+        {draft.spaces.length === 0 ? (
+          <EmptyState
+            icon={LayersIcon}
+            title="No Spaces to share time between"
+            text="Create a Space and decide how much of each weekday it gets."
+          >
+            <Button onClick={() => openCreateSpace()}>New Space</Button>
+          </EmptyState>
+        ) : null}
         {draft.spaces.map((distribution) => (
           <SpaceRows
             key={distribution.spaceId}
@@ -307,11 +332,11 @@ export function TimeDistributionPage() {
           />
         ))}
 
-        <div className="my-2 border-t border-border" />
+        <div className="my-2 border-t border-[#222226]" />
         <div className={cn(GRID_COLUMNS, "py-1 font-medium")}>
           <span>Allocated</span>
           <span />
-          {WEEK_ORDER.map((weekday) => (
+          {weekOrder.map((weekday) => (
             <span key={weekday} className="text-center tabular-nums">
               {formatDuration(totals.byWeekday[weekday] ?? 0)}
             </span>
@@ -323,7 +348,7 @@ export function TimeDistributionPage() {
         <div className={cn(GRID_COLUMNS, "py-1 text-muted-foreground")}>
           <span>Unallocated of 24 h / 168 h</span>
           <span />
-          {WEEK_ORDER.map((weekday) => (
+          {weekOrder.map((weekday) => (
             <SignedDuration
               key={weekday}
               minutes={MINUTES_PER_DAY - (totals.byWeekday[weekday] ?? 0)}
@@ -336,6 +361,10 @@ export function TimeDistributionPage() {
   );
 }
 
+function useWeekOrder() {
+  return orderWeek(WEEK_ORDER, useWeekStart());
+}
+
 function PageShell({
   children,
   actions,
@@ -344,16 +373,20 @@ function PageShell({
   actions?: ReactNode;
 }) {
   return (
-    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto px-6 pb-6 pt-3">
-      <div className="mb-2 flex flex-wrap items-center justify-between gap-4">
-        <DocsBreadcrumb
-          className="min-w-0"
-          crumbs={[
-            { label: "Calendar", href: "/calendar" },
-            { label: "Time distribution" },
-          ]}
-        />
-        <div className="flex items-center gap-2">{actions}</div>
+    <section
+      className={cn(
+        "flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto",
+        pageCanvasClassName,
+      )}
+    >
+      <div className="mb-2 flex min-h-[30px] flex-wrap items-center gap-x-3.5 gap-y-2">
+        <h1 className={cn(pageTitleClassName, "shrink-0")}>
+          Time distribution
+        </h1>
+        <p className="min-w-0 flex-1 truncate text-[13px] text-muted-foreground">
+          How many hours each Space gets per weekday
+        </p>
+        <div className="flex shrink-0 items-center gap-2">{actions}</div>
       </div>
       {children}
     </section>
@@ -371,15 +404,23 @@ function SectionCard({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-2xl border border-border bg-popover">
-      <div className="flex flex-col gap-0.5 border-b border-border px-5 py-4">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        <p className="text-xs text-muted-foreground">{description}</p>
-      </div>
-      <div className="overflow-x-auto px-5 py-3">
-        <div className="min-w-[860px] text-sm">{children}</div>
-      </div>
-    </section>
+    <TaskCard
+      label={title}
+      className="shrink-0"
+      header={
+        <>
+          <h2 className="shrink-0 text-[15px] font-semibold leading-none">
+            {title}
+          </h2>
+          <p className="ml-auto truncate pl-4 text-[12.5px] text-muted-foreground">
+            {description}
+          </p>
+        </>
+      }
+      contentClassName="overflow-x-auto"
+    >
+      <div className="min-w-[860px] px-4 py-3 text-[13.5px]">{children}</div>
+    </TaskCard>
   );
 }
 
@@ -401,6 +442,7 @@ function SpaceRows({
   onToggle: () => void;
   onChange: (change: (space: SpaceDistribution) => SpaceDistribution) => void;
 }) {
+  const weekOrder = useWeekOrder();
   const name = space?.name ?? "Unknown space";
   const allocationOf = (weekday: number) =>
     distribution.allocations.find(
@@ -424,7 +466,7 @@ function SpaceRows({
               expanded && "rotate-90",
             )}
           />
-          <SpaceDot color={space?.color} />
+          {space ? <SpaceTile space={space} size={20} /> : null}
           <span className="truncate">{name}</span>
         </button>
         <Select
@@ -448,7 +490,7 @@ function SpaceRows({
             ))}
           </SelectContent>
         </Select>
-        {WEEK_ORDER.map((weekday) => (
+        {weekOrder.map((weekday) => (
           <DurationCell
             key={weekday}
             label={`${name} on ${WEEKDAY_LABELS[weekday]}`}
@@ -473,7 +515,7 @@ function SpaceRows({
         <div className={cn(GRID_COLUMNS, "text-xs text-muted-foreground")}>
           <span className="pl-9">Planned this week</span>
           <span />
-          {WEEK_ORDER.map((weekday) => {
+          {weekOrder.map((weekday) => {
             const minutes = planned.get(weekday) ?? 0;
             const plan = planStatus(
               minutes,
@@ -508,7 +550,7 @@ function SpaceRows({
                 {limit === "minMinutes" ? "Floor" : "Cap"}
               </span>
               <span />
-              {WEEK_ORDER.map((weekday) => {
+              {weekOrder.map((weekday) => {
                 const allocation = allocationOf(weekday);
                 if (!allocation)
                   return (
@@ -560,12 +602,13 @@ function BoundsRow({
   onChange: (weekday: number, minutes: number) => void;
   hint?: (bounds: DayBounds) => string | null;
 }) {
+  const weekOrder = useWeekOrder();
   const timeFormat = useTimeFormat();
   return (
     <div className={cn(GRID_COLUMNS, "py-0.5")}>
       <span className="text-muted-foreground">{label}</span>
       <span />
-      {WEEK_ORDER.map((weekday) => {
+      {weekOrder.map((weekday) => {
         const bounds = dayBounds.find((entry) => entry.weekday === weekday);
         if (!bounds) return <span key={weekday} />;
         return (
@@ -659,9 +702,9 @@ function TextCell({
         value={text}
         placeholder={placeholder}
         className={cn(
-          "w-full rounded-md border border-transparent bg-transparent px-1 text-center tabular-nums outline-none",
-          "hover:border-border focus:border-ring focus:bg-surface",
-          compact ? "h-7 text-xs" : "h-8",
+          "w-full rounded-lg border border-[#26262b] bg-[#0b0b0d] px-1 text-center tabular-nums outline-none placeholder:text-[#6f6f76]",
+          "hover:border-[#3a3a40] focus:border-[#535359]",
+          compact ? "h-7 text-xs" : "h-[30px]",
         )}
         onChange={(event) => setText(event.target.value)}
         onBlur={commit}
@@ -691,7 +734,7 @@ function SignedDuration({
     <span
       className={cn(
         "text-center tabular-nums",
-        over ? "text-destructive" : "",
+        over ? "text-[#f08a84]" : "",
         className,
       )}
     >

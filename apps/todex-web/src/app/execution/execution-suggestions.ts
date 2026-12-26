@@ -18,6 +18,13 @@ export function applySuggestionFilters(
     );
 }
 
+/** How many filters differ from what the panel opens with. */
+export function changedFilterCount(filters: SuggestionFilters) {
+  return (Object.keys(filters) as (keyof SuggestionFilters)[]).filter(
+    (key) => filters[key] !== DEFAULT_SUGGESTION_FILTERS[key],
+  ).length;
+}
+
 export function suggestionBoards(tasks: ExecutionSuggestion[]) {
   const boards = new Map<string, string>();
   for (const task of tasks) boards.set(task.spaceId, task.spaceName);
@@ -156,6 +163,12 @@ export const EMPTY_SUGGESTION_FILTERS: SuggestionFilters = {
   sort: "priority",
 };
 
+/** What the panel opens with and what Reset returns to. */
+export const DEFAULT_SUGGESTION_FILTERS: SuggestionFilters = {
+  ...EMPTY_SUGGESTION_FILTERS,
+  schedule: "today",
+};
+
 export interface SuggestionFilters {
   priority: "all" | ExecutionSuggestion["priority"];
   spaceId: string;
@@ -168,9 +181,4 @@ export interface SuggestionFilters {
 }
 
 type SuggestionSort =
-  | "priority"
-  | "board"
-  | "estimation"
-  | "schedule"
-  | "due"
-  | "stage";
+  "priority" | "board" | "estimation" | "schedule" | "due" | "stage";

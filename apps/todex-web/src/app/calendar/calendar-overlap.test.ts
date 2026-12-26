@@ -10,7 +10,13 @@ describe("lane placements", () => {
     const placements = lanePlacements(
       [
         block("planned-1", "planned", day, hours(day, 1), null),
-        block("actual-1", "actual", hours(day, 0.5), hours(day, 1.5), "session-1"),
+        block(
+          "actual-1",
+          "actual",
+          hours(day, 0.5),
+          hours(day, 1.5),
+          "session-1",
+        ),
       ],
       "both",
     );
@@ -27,8 +33,12 @@ describe("lane placements", () => {
       ],
       "actual",
     );
-    expect(placements.get("slice-a")?.left).toBe(placements.get("slice-b")?.left);
-    expect(placements.get("slice-a")?.left).not.toBe(placements.get("other")?.left);
+    expect(placements.get("slice-a")?.left).toBe(
+      placements.get("slice-b")?.left,
+    );
+    expect(placements.get("slice-a")?.left).not.toBe(
+      placements.get("other")?.left,
+    );
   });
 
   it("packs two overlapping planned events inside the left half", () => {

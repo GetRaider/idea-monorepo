@@ -1,21 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { TaskStatus } from "@repo/api/todex";
-import type { Counter, CounterDay, Task } from "@repo/api/todex";
+import { formatCounterRule, TaskStatus } from "@repo/api/todex";
+import type { Counter, CounterDay, Task, TaskWeekday } from "@repo/api/todex";
 
 import {
+  averageProgress,
   counterMove,
-  dayClickChange,
   dayLabel,
-  dayShare,
-  formatDayAndMonth,
+  dayState,
+  endOfWeek,
+  formatDateRange,
   formatLocalDate,
+  formatMonth,
   groupBySection,
   joinNames,
   linkCandidates,
+  dateWeekOffset,
   placeCounter,
   scheduleDraft,
   scheduleFromDraft,
   sectionMove,
+  shiftMonth,
+  weekSummary,
 } from "./counter-helpers";
 
 describe("scheduleDraft", () => {
@@ -85,7 +90,6 @@ describe("scheduleFromDraft", () => {
 describe("formatLocalDate", () => {
   it("never shifts the date by the viewer's time zone", () => {
     expect(formatLocalDate("2026-11-27", "en-US")).toBe("Fri, Nov 27");
-    expect(formatDayAndMonth("2026-11-27", "en-US")).toBe("Nov 27");
   });
 });
 
@@ -113,49 +117,129 @@ describe("dayLabel with a skip", () => {
   });
 });
 
-describe("dayClickChange", () => {
-  it("completes a day that has room, one step at a time", () => {
-    expect(dayClickChange(day({ canComplete: true }))).toEqual({
-      status: "completed",
-      count: 1,
-    });
-    expect(
-      dayClickChange(day({ canComplete: true, completed: 1, capacity: 2 })),
-    ).toEqual({ status: "completed", count: 2 });
-  });
-
-  it("clears a day that is already full", () => {
-    expect(dayClickChange(day({ completed: 1 }))).toEqual({
-      status: "empty",
-    });
-  });
-
-  it("does nothing on an untouched or locked day", () => {
-    expect(dayClickChange(day())).toBeNull();
-    expect(dayClickChange(day({ loggable: false, completed: 1 }))).toBeNull();
+describe("dayState", () => {
+  it("fails a day on one fail and skips it when the rest is skipped", () => {
+    expect(dayState(day({ fill: "partial", completed: 1, failed: 1 }))).toBe(
+      "failed",
+    );
+    expect(dayState(day({ fill: "partial", completed: 1, skipped: 2 }))).toBe(
+      "skipped",
+    );
+    expect(dayState(day({ fill: "partial", completed: 1 }))).toBe("partial");
+    expect(dayState(day({ fill: "filled", completed: 1 }))).toBe("passed");
+    expect(dayState(day())).toBe("none");
   });
 });
 
-describe("dayShare", () => {
-  const withDay = (overrides: Partial<CounterDay>) =>
-    counter({ week: [day(overrides)] });
+describe("weekSummary", () => {
+  it("counts scheduled days and those still to do", () => {
+    const week = [
+      day({ date: "2026-11-24", fill: "filled", completed: 1 }),
+      day({ date: "2026-11-25", failed: 1 }),
+      day({ date: "2026-11-26", tracked: false }),
+      day({ date: "2026-11-27" }),
+      day({ date: "2026-11-28", skipped: 1 }),
+      day({ date: "2026-11-29" }),
+    ];
+    expect(weekSummary(counter({ week }))).toEqual({
+      scheduled: 5,
+      passed: 1,
+      failed: 1,
+      left: 2,
+    });
+  });
+});
 
-  it("compares full days with the Counters scheduled that day", () => {
-    expect(
-      dayShare(
-        [
-          withDay({ fill: "filled" }),
-          withDay({ fill: "partial" }),
-          withDay({ tracked: false }),
-        ],
-        0,
-      ),
-    ).toBe(0.5);
+describe("months", () => {
+  it("steps across years", () => {
+    expect(shiftMonth("2026-01", -1)).toBe("2025-12");
+    expect(shiftMonth("2026-12", 1)).toBe("2027-01");
   });
 
-  it("is empty when nothing is tracked", () => {
-    expect(dayShare([withDay({ tracked: false })], 0)).toBeNull();
-    expect(dayShare([], 0)).toBeNull();
+  it("names the year only when it is another one", () => {
+    expect(formatMonth("2026-12", "2026", "en-US")).toBe("December");
+    expect(formatMonth("2025-12", "2026", "en-US")).toBe("December 2025");
+  });
+
+  it("counts days from the start of the week", () => {
+    expect(dateWeekOffset("2026-11-30", "monday")).toBe(0);
+    expect(dateWeekOffset("2026-11-29", "monday")).toBe(6);
+    expect(dateWeekOffset("2026-11-29", "sunday")).toBe(0);
+  });
+});
+
+describe("averageProgress", () => {
+  it("averages progress over scheduled days up to today", () => {
+    const half = counter({
+      week: [
+        day({ date: "2026-11-25", fill: "filled", completed: 1 }),
+        day({ date: "2026-11-26", tracked: false }),
+        day({ date: "2026-11-27" }),
+        day({ date: "2026-11-28" }),
+      ],
+    });
+    const full = counter({
+      week: [day({ date: "2026-11-27", fill: "filled", completed: 1 })],
+    });
+    expect(averageProgress([half], "neutral")).toBe(50);
+    expect(averageProgress([half, full], "neutral")).toBe(75);
+  });
+
+  it("counts a part-done day by its share and a skipped day as the account asks", () => {
+    const mixed = counter({
+      week: [
+        day({ date: "2026-11-25", skipped: 1 }),
+        day({ date: "2026-11-26", failed: 1 }),
+        day({ date: "2026-11-27", fill: "partial", completed: 1, capacity: 2 }),
+      ],
+    });
+    expect(averageProgress([mixed], "neutral")).toBe(25);
+    expect(averageProgress([mixed], "failed")).toBe(17);
+  });
+
+  it("is null while nothing was scheduled", () => {
+    expect(averageProgress([], "neutral")).toBeNull();
+    expect(
+      averageProgress(
+        [counter({ week: [day({ date: "2026-11-28" })] })],
+        "neutral",
+      ),
+    ).toBeNull();
+  });
+});
+
+describe("weeks", () => {
+  it("ends the week the day before it starts", () => {
+    expect(endOfWeek("2026-11-27", "monday")).toBe("2026-11-29");
+    expect(endOfWeek("2026-11-29", "monday")).toBe("2026-11-29");
+    expect(endOfWeek("2026-11-30", "monday")).toBe("2026-12-06");
+    expect(endOfWeek("2026-11-29", "sunday")).toBe("2026-12-05");
+  });
+
+  it("names a week by its first and last day", () => {
+    expect(formatDateRange("2026-12-21", "2026-12-27")).toBe("21 – 27 Dec");
+    expect(formatDateRange("2026-11-30", "2026-12-06")).toBe("30 Nov – 6 Dec");
+  });
+});
+
+describe("formatCounterRule", () => {
+  it("names the schedule", () => {
+    const weekly = (weekdays: TaskWeekday[], interval = 1) =>
+      formatCounterRule({
+        target: 1,
+        schedule: { frequency: "weekly", interval, weekdays },
+      });
+    expect(weekly(["MO", "WE"])).toBe("Once a day · Mon, Wed");
+    expect(weekly(["FR", "TH", "WE", "TU", "MO"])).toBe(
+      "Once a day · Weekdays",
+    );
+    expect(weekly(["MO"], 2)).toBe("Once a day · Every 2 weeks on Mon");
+    expect(
+      formatCounterRule({
+        target: 3,
+        schedule: { frequency: "daily", interval: 1 },
+      }),
+    ).toBe("3× a day · Daily");
   });
 });
 
@@ -329,7 +413,7 @@ function counter(overrides: Partial<Counter> = {}): Counter {
       nextDate: "2026-11-28",
     },
     pendingChange: null,
-    stats: { totalDays: 0, streak: 0 },
+    stats: { totalDays: 0, streak: 0, bestStreak: 0 },
     week: [],
     ...overrides,
   };

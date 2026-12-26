@@ -3,70 +3,44 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
-import { formatEstimation, TaskStatus } from "@repo/api/todex";
-import type { Task } from "@repo/api/todex";
-import { Checkbox, Collapsible, CollapsibleContent, cn } from "@repo/ui";
+import { TaskStatus } from "@repo/api/todex";
+import type { Epic } from "@repo/api/todex";
+import { Collapsible, CollapsibleContent, cn } from "@repo/ui";
 
-import { ChevronIcon, ClockIcon } from "@components/icons";
+import { ChevronIcon, EpicIcon } from "@components/icons";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import type { BoardDropData } from "./task-board-dnd";
-import {
-  DraggableTask,
-  InlineTitle,
-  PriorityMenu,
-  StatusMenu,
-} from "./task-board.ui";
-import { TaskComposer } from "./task-composer";
-import { TaskContextMenu } from "./task-context-menu";
-import { statusAfterDoneToggle, type EpicColumn } from "./task-helpers";
+import { InlineTitle } from "./task-board.ui";
+import { TaskCard } from "./task-card";
+import { TaskPriorityChip } from "./task-chips";
+import type { EpicColumn } from "./task-helpers";
+import { TaskQuickAdd } from "./task-quick-add";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
 
 export function EpicRows({
   rows,
-  spaceName,
   spaceId,
-  allowTasks = true,
 }: {
   rows: EpicColumn[];
-  spaceName: string;
   spaceId: string;
-  allowTasks?: boolean;
 }) {
   if (rows.length === 0) return null;
   return (
-    <div className="flex flex-col gap-2">
+    <div className="mb-1.5 flex flex-col gap-1.5">
       {rows.map((row) => (
-        <EpicRow
-          key={row.epic.id}
-          row={row}
-          spaceName={spaceName}
-          spaceId={spaceId}
-          allowTasks={allowTasks}
-        />
+        <EpicRow key={row.epic.id} row={row} spaceId={spaceId} />
       ))}
     </div>
   );
 }
 
-function EpicRow({
-  row,
-  spaceName,
-  spaceId,
-  allowTasks,
-}: {
-  row: EpicColumn;
-  spaceName: string;
-  spaceId: string;
-  allowTasks: boolean;
-}) {
+function EpicRow({ row, spaceId }: { row: EpicColumn; spaceId: string }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
   const {
     state: { tasks },
-    actions: { createTask },
   } = useTasks();
   const { active } = useDndContext();
   const draggingSelf = active?.id === `epic:${row.epic.id}`;
@@ -105,8 +79,9 @@ function EpicRow({
   return (
     <div
       ref={setCardRef}
+      data-epic-id={row.epic.id}
       className={cn(
-        "rounded-lg border border-border px-3 py-2.5 transition-colors duration-150",
+        "cursor-pointer rounded-[10px] border border-[#222226] bg-gradient-to-b from-[#17171a] to-[#141416] px-3 py-2.5 transition-colors duration-150 hover:border-[#34343a]",
         draggable.isDragging && "opacity-40",
         droppable.isOver && "bg-surface",
       )}
@@ -118,22 +93,22 @@ function EpicRow({
         className="flex items-center gap-2"
         aria-busy={updateEpic.isPending || undefined}
       >
-        <EpicMark />
-        <PriorityMenu
-          priority={row.epic.priority}
-          onSelect={(priority) =>
-            updateEpic.mutate({ epicId: row.epic.id, body: { priority } })
-          }
-        />
-        <div className="relative min-w-0 flex-1">
+        <EpicIcon size={15} className="shrink-0 text-[#8d8d93]" />
+        <div className="flex min-w-0 flex-1">
           <InlineTitle
             value={row.epic.name}
-            className="text-sm font-medium"
+            className="text-[13.5px] font-medium"
             onSave={(name) =>
               updateEpic.mutate({ epicId: row.epic.id, body: { name } })
             }
           />
         </div>
+        <TaskPriorityChip
+          priority={row.epic.priority}
+          onSelect={(priority) =>
+            updateEpic.mutate({ epicId: row.epic.id, body: { priority } })
+          }
+        />
         <button
           type="button"
           aria-expanded={open}
@@ -155,7 +130,7 @@ function EpicRow({
         </button>
       </div>
       <EpicProgress done={completedTasks} total={assigned.length} />
-      <Collapsible open={open && allowTasks}>
+      <Collapsible open={open}>
         <CollapsibleContent>
           <div
             className="mt-3 flex flex-col gap-2"
@@ -163,25 +138,9 @@ function EpicRow({
             onPointerDown={(event) => event.stopPropagation()}
           >
             {row.tasks.map((task) => (
-              <EpicTaskCard key={task.id} task={task} />
+              <TaskCard key={task.id} node={task} showStatus />
             ))}
-            <TaskComposer
-              open={adding}
-              defaultBoardId={spaceId}
-              onOpenChange={setAdding}
-              onCreate={(values) =>
-                createTask(values.summary, null, {
-                  estimation: values.estimation,
-                  status: values.status,
-                  priority: values.priority,
-                  spaceId,
-                  sectionId: row.epic.sectionId,
-                  epicId: row.epic.id,
-                  scheduleDate: values.scheduleDate,
-                  dueDate: values.dueDate,
-                })
-              }
-            />
+            <EpicQuickAdd epic={row.epic} layout="card" />
           </div>
         </CollapsibleContent>
       </Collapsible>
@@ -189,86 +148,24 @@ function EpicRow({
   );
 }
 
-export function EpicTaskCard({
-  task,
-  draggable = true,
-  onOpen,
-  onToggleDone,
-  onRename,
-  onPriority,
-}: {
-  task: Task;
-  draggable?: boolean;
-  onOpen?: () => void;
-  onToggleDone?: () => void;
-  onRename?: (summary: string) => void;
-  onPriority?: (priority: Task["priority"]) => void;
-}) {
+/** Adds tasks straight into the epic. */
+export function EpicQuickAdd({ epic, layout }: EpicQuickAddProps) {
   const {
-    actions: { setSelectedTaskId, updateTask, updateTaskStatus },
+    actions: { createTask },
   } = useTasks();
-  const estimate = formatEstimation(task.estimation);
-  const card = (
-    <div
-      data-task-id={task.id}
-      className={cn(
-        "rounded-lg border border-border px-3 py-2.5 transition-colors duration-150 hover:bg-surface",
-        task.status === TaskStatus.CANCELLED && "text-muted-foreground",
-      )}
-      onClick={() => (onOpen ? onOpen() : setSelectedTaskId(task.id))}
-    >
-      <div className="flex items-center gap-2">
-        <Checkbox
-          data-no-dnd=""
-          checked={task.status === TaskStatus.DONE}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={() =>
-            onToggleDone
-              ? onToggleDone()
-              : updateTaskStatus(task.id, statusAfterDoneToggle(task.status))
-          }
-        />
-        <PriorityMenu
-          priority={task.priority}
-          onSelect={(priority) =>
-            onPriority
-              ? onPriority(priority)
-              : updateTask(task.id, { priority })
-          }
-        />
-        <StatusMenu
-          status={task.status}
-          onSelect={(status) => updateTaskStatus(task.id, status)}
-        />
-        <span className="font-mono text-xs text-muted-foreground">
-          {task.taskKey}
-        </span>
-      </div>
-      <InlineTitle
-        value={task.summary}
-        className={cn(
-          "mt-2 block w-full text-sm font-medium",
-          task.status === TaskStatus.CANCELLED && "line-through",
-        )}
-        onSave={(summary) =>
-          onRename ? onRename(summary) : updateTask(task.id, { summary })
-        }
-      />
-      {estimate ? (
-        <span className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <ClockIcon size={12} />
-          {estimate}
-        </span>
-      ) : null}
-    </div>
-  );
-
-  if (!draggable) return card;
   return (
-    <DraggableTask taskId={task.id}>
-      <TaskContextMenu taskId={task.id}>{card}</TaskContextMenu>
-    </DraggableTask>
+    <TaskQuickAdd
+      target={epic.name}
+      layout={layout}
+      onCreate={({ summary, ...draft }) =>
+        createTask(summary, null, {
+          ...draft,
+          spaceId: epic.spaceId,
+          sectionId: epic.sectionId,
+          epicId: epic.id,
+        })
+      }
+    />
   );
 }
 
@@ -278,34 +175,18 @@ function EpicProgress({ done, total }: { done: number; total: number }) {
     <div className="mt-2.5 flex items-center gap-3">
       <div className="h-1 min-w-0 flex-1 overflow-hidden rounded-full bg-surface">
         <div
-          className="h-full rounded-full bg-emerald-500"
+          className="h-full rounded-full bg-[#8fe0a8] transition-[width] duration-slow ease-out-soft"
           style={{ width: `${percent}%` }}
         />
       </div>
       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-        {percent}%
+        {done} of {total}
       </span>
     </div>
   );
 }
 
-function EpicMark() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="16"
-      height="16"
-      aria-hidden
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0 text-muted-foreground"
-    >
-      <path d="M3.5 9.2 12 4.2l8.5 5-8.5 4.4-8.5-4.4Z" />
-      <path d="M5.5 14.2h13" />
-      <path d="M5.5 18h13" />
-    </svg>
-  );
+interface EpicQuickAddProps {
+  epic: Epic;
+  layout: "card" | "row";
 }

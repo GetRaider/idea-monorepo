@@ -54,17 +54,14 @@ export function reusableBlock(
   };
 }
 
-/** Where New task here and New event here start: an hour, within that day. */
-export function newSlotAt(start: Date) {
+/** Where New task here and New event here start, within that day. */
+export function newSlotAt(start: Date, minutes: number) {
   const midnight = new Date(
     start.getFullYear(),
     start.getMonth(),
     start.getDate() + 1,
   );
-  const end = Math.min(
-    start.getTime() + NEW_SLOT_MINUTES * 60_000,
-    midnight.getTime(),
-  );
+  const end = Math.min(start.getTime() + minutes * 60_000, midnight.getTime());
   return { start, end: new Date(end) };
 }
 
@@ -94,4 +91,3 @@ export function blockPath(block: CalendarBlock) {
 const CALENDAR_PATH = "/calendar";
 const MIN_BLOCK_MINUTES = 15;
 const MAX_BLOCK_MINUTES = 24 * 60;
-const NEW_SLOT_MINUTES = 60;

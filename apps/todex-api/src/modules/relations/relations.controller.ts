@@ -39,6 +39,11 @@ export class RelationsController {
     );
   }
 
+  @Get("blocked-tasks")
+  async blockedTasks(@Req() request: WorkspaceRequest) {
+    return this.relations.listBlockedTasks(request.workspaceId);
+  }
+
   @Post()
   async create(
     @Req() request: WorkspaceRequest,

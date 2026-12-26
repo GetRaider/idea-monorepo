@@ -1,6 +1,10 @@
 "use client";
 
 import {
+  createContext,
+  memo,
+  useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -8,7 +12,15 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import type { DatesSetArg, EventDropArg } from "@fullcalendar/core";
+import type {
+  DatesSetArg,
+  DayCellContentArg,
+  DayHeaderContentArg,
+  EventContentArg,
+  EventDropArg,
+  NowIndicatorContentArg,
+  SlotLabelContentArg,
+} from "@fullcalendar/core";
 import type { EventResizeDoneArg } from "@fullcalendar/interaction";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
@@ -18,6 +30,8 @@ import timeGridPlugin from "@fullcalendar/timegrid";
 import type { CalendarRsvpStatus, Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
+import { EmptyState } from "@components/empty-state";
+import { CalendarIcon, ClockIcon } from "@components/icons";
 import { toast } from "@lib/toast";
 import { staleContentClassName } from "@lib/stale-content";
 import {
@@ -36,6 +50,7 @@ import {
   collapseAllDay,
   unlinkedTasks,
   type CalendarBlock,
+  type CollapsedDay,
 } from "./calendar-blocks";
 import {
   blocksInSelection,
@@ -51,6 +66,7 @@ import {
   nextFreeSlot,
   taskPopoverBlock,
 } from "./calendar-popover";
+import { usePreference } from "../settings/use-preference";
 import { usePlannableShading } from "./calendar-day-bounds";
 import { deviceTimeZone, fullCalendarEventBounds } from "./calendar-datetime";
 import {
@@ -70,6 +86,7 @@ import {
 import {
   AllDayToggle,
   CalendarChip,
+  CollapsedDayChip,
   DayHeader,
   chipClassNames,
   scopeTaskIdAt,
@@ -90,6 +107,8 @@ import { CalendarSideSlot } from "./calendar-side-column";
 import { DISTRIBUTION_QUERY_KEY } from "./time-distribution-helpers";
 import { useCalendarBlocks } from "./use-calendar-blocks";
 import { useCalendarLink } from "./use-calendar-link";
+import { useStableHandlers } from "./use-stable-handlers";
+import type { CalendarMode } from "./calendar-blocks";
 import "./calendar.css";
 
 export function CalendarGrid() {
@@ -185,12 +204,13 @@ export function CalendarGrid() {
       allDayCollapsed,
       preferencesReady,
       rescale,
+      isRangeLoaded,
       showingPrevious,
     },
     actions: {
+      setDayCount,
       setRange,
       setHourHeight,
-      setAllDayCollapsed,
       clearLink,
       openTask,
       openSession,
@@ -204,6 +224,7 @@ export function CalendarGrid() {
       removeTask,
     },
   } = useCalendar();
+  const { value: eventMinutes } = usePreference("eventMinutes");
   const timeZone = deviceTimeZone();
   const distribution = useQuery({
     queryKey: DISTRIBUTION_QUERY_KEY,
@@ -220,16 +241,18 @@ export function CalendarGrid() {
         : null,
     [rescale, baseBlocks],
   );
-  const blocks = useMemo(() => {
-    const shown = [
+  const blocks = useMemo(
+    () => [
       ...baseBlocks,
       ...bufferBlocks(baseBlocks),
       ...(overlay ? overlay.ghosts : []),
-    ];
-    return allDayCollapsed
-      ? collapseAllDay(shown, new Date(range.from), new Date(range.to))
-      : shown;
-  }, [baseBlocks, overlay, allDayCollapsed, range.from, range.to]);
+    ],
+    [baseBlocks, overlay],
+  );
+  const collapsedDays = useMemo(
+    () => collapseAllDay(blocks, new Date(range.from), new Date(range.to)),
+    [blocks, range.from, range.to],
+  );
   const scopeRows = useMemo(() => {
     const rows = new Map<string, ScopeRow<Task>[]>();
     if (!filters.taskScope) return rows;
@@ -291,7 +314,7 @@ export function CalendarGrid() {
       // A dialog's backdrop closes only the dialog.
       const inside = Boolean(
         target.closest(
-          ".calendar-event-preview, .fc-event, [data-radix-popper-content-wrapper], [role='dialog']",
+          ".calendar-event-preview, .fc-event, .todex-cal-day-chip, [data-radix-popper-content-wrapper], [role='dialog']",
         ) ?? document.querySelector("[aria-modal='true']"),
       );
       if (closesOnOutsideClick({ dirty: popoverDirty, inside }))
@@ -357,7 +380,7 @@ export function CalendarGrid() {
       new Date(),
       timeZone,
     );
-    const slot = nextFreeSlot(planned, from, NEW_EVENT_MINUTES);
+    const slot = nextFreeSlot(planned, from, eventMinutes);
     scrollToHourBefore(slot.start);
     calendar.select({ ...slot, allDay: false });
   }
@@ -371,7 +394,7 @@ export function CalendarGrid() {
     draftKindRef.current = kind;
     calendarRef.current
       ?.getApi()
-      .select({ ...newSlotAt(anchor), allDay: false });
+      .select({ ...newSlotAt(anchor, eventMinutes), allDay: false });
     draftKindRef.current = "event";
   }
 
@@ -381,6 +404,58 @@ export function CalendarGrid() {
         `[data-todex-event-id="${CSS.escape(block.key)}"]`,
       ) ?? null
     );
+  }
+
+  function openBlock(
+    block: CalendarBlock,
+    element: Element,
+    click: Pick<globalThis.MouseEvent, "shiftKey" | "target">,
+  ) {
+    if (block.key === preview?.block.key && popoverDirty) return;
+    if (blockedByChanges()) return;
+    calendarRef.current?.getApi().unselect();
+    if (click.shiftKey) {
+      if (!selectable(block)) return;
+      closePreview();
+      setSelected((current) => toggled(current, block.key));
+      return;
+    }
+    if (selected.size > 0) setSelected(new Set());
+    const scopeTaskId = scopeTaskIdAt(click.target);
+    if (scopeTaskId) {
+      closePreview();
+      openTask(scopeTaskId);
+      return;
+    }
+    if (block.kind === "session" && block.sessionId) {
+      closePreview();
+      openSession(block.sessionId);
+      return;
+    }
+    if (block.kind === "task" ? !block.taskId : !block.eventId) {
+      const dueTask =
+        block.kind === "due" && tasks.find((task) => task.id === block.taskId);
+      if (!dueTask) {
+        closePreview();
+        return;
+      }
+      clearLink();
+      openPreview(
+        taskPopoverBlock({
+          task: dueTask,
+          boards,
+          visible: {
+            from: new Date(range.from),
+            to: new Date(range.to),
+          },
+          now: new Date(),
+        }),
+        element,
+      );
+      return;
+    }
+    clearLink();
+    openPreview(block, element);
   }
 
   function openPreview(
@@ -629,7 +704,7 @@ export function CalendarGrid() {
       return;
     }
     const key = target
-      .closest(".fc-event")
+      .closest(".fc-event, .todex-cal-day-chip")
       ?.getAttribute("data-todex-event-id");
     const block = key ? blocks.find((item) => item.key === key) : undefined;
     const anchor = dateAtPoint(event.clientX, event.clientY);
@@ -665,6 +740,10 @@ export function CalendarGrid() {
       return;
     }
     const command = event.metaKey || event.ctrlKey;
+    if (!command && !event.altKey && /^[1-7]$/.test(event.key)) {
+      setDayCount(Number(event.key));
+      return;
+    }
     if (!command && event.shiftKey && event.key.toLowerCase() === "n") {
       event.preventDefault();
       if (!blockedByChanges()) selectPrevious();
@@ -720,6 +799,231 @@ export function CalendarGrid() {
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  const previewKey = preview?.block.key;
+  const fullCalendarEvents = useMemo(
+    () =>
+      blocks.map((block) => ({
+        id: block.key,
+        title: block.title,
+        ...fullCalendarEventBounds(
+          block.start,
+          block.end,
+          block.allDay,
+          timeZone,
+        ),
+        allDay: block.allDay,
+        backgroundColor: "transparent",
+        borderColor: "transparent",
+        textColor: "var(--foreground)",
+        editable: !block.readOnly,
+        classNames: [
+          ...chipClassNames(block),
+          selected.has(block.key) || previewKey === block.key
+            ? "todex-cal-selected"
+            : "",
+          clipboard?.mode === "cut" &&
+          clipboard.blocks.some((item) => item.key === block.key)
+            ? "todex-cal-cut"
+            : "",
+          overlay?.changedKeys.has(block.key) ? "todex-cal-rescale-from" : "",
+        ].filter(Boolean),
+        extendedProps: {
+          ...block,
+          scopeRows: scopeRows.get(block.key),
+          order: block.kind === "due" ? 1 : 0,
+          hint: blockHint(
+            block,
+            boards,
+            distribution.data?.spaces ?? [],
+            timeZone,
+          ),
+        },
+      })),
+    [
+      blocks,
+      boards,
+      clipboard,
+      distribution.data,
+      overlay,
+      previewKey,
+      scopeRows,
+      selected,
+      timeZone,
+    ],
+  );
+  const slotLabelContent = useCallback(
+    (arg: SlotLabelContentArg) =>
+      formatMinuteOfDay(arg.time.milliseconds / 60_000, timeFormat),
+    [timeFormat],
+  );
+  const dayHeaderContent = useCallback(
+    (arg: DayHeaderContentArg) => (
+      <DayHeader
+        date={arg.date}
+        isToday={arg.isToday}
+        isPast={arg.isPast}
+        mode={mode}
+      />
+    ),
+    [mode],
+  );
+  const nowIndicatorContent = useCallback(
+    (arg: NowIndicatorContentArg) =>
+      arg.isAxis ? (
+        <span className="todex-now-pill">
+          {formatTimeOfDay(arg.date, timeFormat)}
+        </span>
+      ) : (
+        <>
+          <span aria-hidden className="todex-past-shade" />
+          <span aria-hidden className="todex-now-dot" />
+        </>
+      ),
+    [timeFormat],
+  );
+  const eventContent = useCallback(
+    (arg: EventContentArg) => (
+      <CalendarChip arg={arg} timeFormat={timeFormat} hourHeight={hourHeight} />
+    ),
+    [timeFormat, hourHeight],
+  );
+  const collapsedRow: CollapsedDays = {
+    days: collapsedDays,
+    isSelected: (block) => selected.has(block.key) || previewKey === block.key,
+    open: openBlock,
+  };
+  const handlers = useStableHandlers({
+    datesSet: (arg) => {
+      rememberRange(arg, setRange);
+      const axis = rootRef.current?.querySelector(
+        ".fc-col-header .fc-timegrid-axis",
+      );
+      if (axis) axis.textContent = shortZoneName();
+    },
+    select: (selection) => {
+      const frame = gridRef.current;
+      if (!frame) return;
+      // ⇧ + drag over the grid selects the events it covers.
+      if (selection.jsEvent?.shiftKey && !selection.allDay) {
+        const covered = blocksInSelection(
+          blocks.filter(selectable),
+          selection.start,
+          selection.end,
+        );
+        closePreview();
+        setSelected((current) => {
+          const next = new Set(current);
+          for (const block of covered) next.add(block.key);
+          return next;
+        });
+        calendarRef.current?.getApi().unselect();
+        return;
+      }
+      const keep = keepDraftFields.current;
+      keepDraftFields.current = false;
+      if (!keep) {
+        setDraftSession((session) => session + 1);
+        closePreview();
+      }
+      const point = selection.jsEvent;
+      const kind = draftKindRef.current;
+      const openDraft = () => {
+        // Moved to a date that is not shown: the card stays put.
+        if (keep && !frame.querySelector(".fc-highlight")) {
+          const { start, end, allDay } = selection;
+          setDraft((current) =>
+            current ? { ...current, start, end, allDay } : current,
+          );
+          return;
+        }
+        const origin = selectionOrigin(frame, point);
+        draftOriginRef.current = origin;
+        const anchor = menuAnchor(
+          frame,
+          origin,
+          DRAFT_MENU_WIDTH,
+          DRAFT_MENU_HEIGHT,
+        );
+        setDraft((current) => ({
+          start: selection.start,
+          end: selection.end,
+          allDay: selection.allDay,
+          kind: keep && current ? current.kind : kind,
+          left: anchor.left,
+          top: anchor.top,
+          maxHeight: anchor.maxHeight,
+        }));
+      };
+      if (point) openDraft();
+      else requestAnimationFrame(openDraft);
+    },
+    unselect: () => {
+      // Dragging a block also unselects, which must not lose a draft.
+      if (keepDraftFields.current || popoverDirty) return;
+      closeDraft();
+    },
+    eventClick: (arg) =>
+      openBlock(arg.event.extendedProps as CalendarBlock, arg.el, arg.jsEvent),
+    eventsSet: () => {
+      scheduleRepaintTimegridOverlapLayout(
+        rootRef.current,
+        blocksRef.current,
+        modeRef.current,
+      );
+    },
+    eventDidMount: (arg) => {
+      stampHarnessEvent(arg.el, arg.event.id);
+      // Outline styles (declined, rescale) need the colour on the event box itself.
+      const color = (arg.event.extendedProps as { color?: string }).color;
+      if (color) arg.el.style.setProperty("--todex-block-color", color);
+      scheduleRepaintTimegridOverlapLayout(
+        rootRef.current,
+        blocksRef.current,
+        modeRef.current,
+      );
+    },
+    eventDrop: (arg) => {
+      void moveBlock(arg, editEvent, updateTask);
+    },
+    eventResize: (arg) => {
+      void resizeBlock(arg, editEvent, updateTask);
+    },
+    eventReceive: (arg) => {
+      const taskId = arg.event.extendedProps.taskId as string | undefined;
+      const templateId = arg.event.extendedProps.templateId as
+        string | undefined;
+      const title = arg.event.title;
+      const start = arg.event.start;
+      const end = arg.event.end;
+      arg.event.remove();
+      if (!start || !end) return;
+      if (taskId) {
+        void updateTask(taskId, {
+          startAt: start.toISOString(),
+          endAt: end.toISOString(),
+        });
+        return;
+      }
+      if (!templateId) return;
+      const duration = end.getTime() - start.getTime();
+      if (!arg.event.allDay && duration < 15 * 60 * 1000) return;
+      void createEvent({
+        title,
+        start: start.toISOString(),
+        end: end.toISOString(),
+        allDay: arg.event.allDay,
+        timeZone,
+        spaceId:
+          (arg.event.extendedProps.spaceId as string | null | undefined) ??
+          null,
+        description:
+          (arg.event.extendedProps.description as string | undefined) ?? "",
+        taskScope:
+          (arg.event.extendedProps.taskScope as string[] | undefined) ?? [],
+      });
+    },
+  });
+
   return (
     <div
       ref={rootRef}
@@ -757,296 +1061,53 @@ export function CalendarGrid() {
         >
           <div className="min-w-0 flex-1 rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] p-[5px]">
             <div className="h-full overflow-hidden rounded-xl border border-[#222226] bg-[#141416]">
-              <FullCalendar
-                ref={calendarRef}
-                plugins={[timeGridPlugin, dayGridPlugin, interactionPlugin]}
-                initialView={calendarViewName(dayCount)}
-                initialDate={range.from}
-                headerToolbar={false}
-                height="100%"
-                nowIndicator
-                selectable={!popoverDirty}
-                unselectAuto={!popoverDirty}
-                selectMirror={false}
-                selectMinDistance={0}
-                unselectCancel=".calendar-draft,.calendar-event-preview,[data-radix-popper-content-wrapper],[role='dialog']"
-                droppable
-                editable
-                eventResizableFromStart
-                eventDurationEditable
-                slotEventOverlap={false}
-                firstDay={1}
-                slotDuration="00:30:00"
-                snapDuration="00:15:00"
-                slotLabelInterval="01:00:00"
-                slotLabelContent={(arg) =>
-                  formatMinuteOfDay(arg.time.milliseconds / 60_000, timeFormat)
-                }
-                scrollTime={scrollTime()}
-                allDaySlot
-                allDayContent={() => (
-                  <AllDayToggle
-                    collapsed={allDayCollapsed}
-                    onToggle={() => setAllDayCollapsed(!allDayCollapsed)}
-                  />
-                )}
-                businessHours={plannableShading ?? false}
-                eventOrder="start,order,-duration,allDay,title"
-                views={CALENDAR_VIEWS}
-                events={blocks.map((block) => ({
-                  id: block.key,
-                  title: block.title,
-                  ...fullCalendarEventBounds(
-                    block.start,
-                    block.end,
-                    block.allDay,
-                    timeZone,
-                  ),
-                  allDay: block.allDay,
-                  backgroundColor: "transparent",
-                  borderColor: "transparent",
-                  textColor: "var(--foreground)",
-                  editable: !block.readOnly,
-                  classNames: [
-                    ...chipClassNames(block),
-                    selected.has(block.key) || preview?.block.key === block.key
-                      ? "todex-cal-selected"
-                      : "",
-                    clipboard?.mode === "cut" &&
-                    clipboard.blocks.some((item) => item.key === block.key)
-                      ? "todex-cal-cut"
-                      : "",
-                    overlay?.changedKeys.has(block.key)
-                      ? "todex-cal-rescale-from"
-                      : "",
-                  ].filter(Boolean),
-                  extendedProps: {
-                    ...block,
-                    scopeRows: scopeRows.get(block.key),
-                    order: block.kind === "due" ? 1 : 0,
-                    hint: blockHint(
-                      block,
-                      boards,
-                      distribution.data?.spaces ?? [],
-                      timeZone,
-                    ),
-                  },
-                }))}
-                dayHeaderContent={(arg) => (
-                  <DayHeader
-                    date={arg.date}
-                    isToday={arg.isToday}
-                    isPast={arg.isPast}
-                    mode={mode}
-                  />
-                )}
-                nowIndicatorContent={(arg) =>
-                  arg.isAxis ? (
-                    <span className="todex-now-pill">
-                      {formatTimeOfDay(arg.date, timeFormat)}
-                    </span>
-                  ) : (
-                    <>
-                      <span aria-hidden className="todex-past-shade" />
-                      <span aria-hidden className="todex-now-dot" />
-                    </>
-                  )
-                }
-                eventContent={(arg) => (
-                  <CalendarChip
-                    arg={arg}
-                    timeFormat={timeFormat}
-                    hourHeight={hourHeight}
-                  />
-                )}
-                datesSet={(arg) => {
-                  rememberRange(arg, setRange);
-                  const axis = rootRef.current?.querySelector(
-                    ".fc-col-header .fc-timegrid-axis",
-                  );
-                  if (axis) axis.textContent = shortZoneName();
-                }}
-                select={(selection) => {
-                  const frame = gridRef.current;
-                  if (!frame) return;
-                  // ⇧ + drag over the grid selects the events it covers.
-                  if (selection.jsEvent?.shiftKey && !selection.allDay) {
-                    const covered = blocksInSelection(
-                      blocks.filter(selectable),
-                      selection.start,
-                      selection.end,
-                    );
-                    closePreview();
-                    setSelected((current) => {
-                      const next = new Set(current);
-                      for (const block of covered) next.add(block.key);
-                      return next;
-                    });
-                    calendarRef.current?.getApi().unselect();
-                    return;
-                  }
-                  const keep = keepDraftFields.current;
-                  keepDraftFields.current = false;
-                  if (!keep) {
-                    setDraftSession((session) => session + 1);
-                    closePreview();
-                  }
-                  const point = selection.jsEvent;
-                  const kind = draftKindRef.current;
-                  const openDraft = () => {
-                    // Moved to a date that is not shown: the card stays put.
-                    if (keep && !frame.querySelector(".fc-highlight")) {
-                      const { start, end, allDay } = selection;
-                      setDraft((current) =>
-                        current ? { ...current, start, end, allDay } : current,
-                      );
-                      return;
-                    }
-                    const origin = selectionOrigin(frame, point);
-                    draftOriginRef.current = origin;
-                    const anchor = menuAnchor(
-                      frame,
-                      origin,
-                      DRAFT_MENU_WIDTH,
-                      DRAFT_MENU_HEIGHT,
-                    );
-                    setDraft((current) => ({
-                      start: selection.start,
-                      end: selection.end,
-                      allDay: selection.allDay,
-                      kind: keep && current ? current.kind : kind,
-                      left: anchor.left,
-                      top: anchor.top,
-                      maxHeight: anchor.maxHeight,
-                    }));
-                  };
-                  if (point) openDraft();
-                  else requestAnimationFrame(openDraft);
-                }}
-                unselect={() => {
-                  // Dragging a block also unselects, which must not lose a draft.
-                  if (keepDraftFields.current || popoverDirty) return;
-                  closeDraft();
-                }}
-                eventClick={(arg) => {
-                  const block = arg.event.extendedProps as CalendarBlock;
-                  if (block.kind === "summary") {
-                    setAllDayCollapsed(false);
-                    return;
-                  }
-                  if (block.key === preview?.block.key && popoverDirty) return;
-                  if (blockedByChanges()) return;
-                  calendarRef.current?.getApi().unselect();
-                  if (arg.jsEvent.shiftKey) {
-                    if (!selectable(block)) return;
-                    closePreview();
-                    setSelected((current) => toggled(current, block.key));
-                    return;
-                  }
-                  if (selected.size > 0) setSelected(new Set());
-                  const scopeTaskId = scopeTaskIdAt(arg.jsEvent.target);
-                  if (scopeTaskId) {
-                    closePreview();
-                    openTask(scopeTaskId);
-                    return;
-                  }
-                  if (block.kind === "session" && block.sessionId) {
-                    closePreview();
-                    openSession(block.sessionId);
-                    return;
-                  }
-                  if (block.kind === "task" ? !block.taskId : !block.eventId) {
-                    const dueTask =
-                      block.kind === "due" &&
-                      tasks.find((task) => task.id === block.taskId);
-                    if (!dueTask) {
-                      closePreview();
-                      return;
-                    }
-                    clearLink();
-                    openPreview(
-                      taskPopoverBlock({
-                        task: dueTask,
-                        boards,
-                        visible: {
-                          from: new Date(range.from),
-                          to: new Date(range.to),
-                        },
-                        now: new Date(),
-                      }),
-                      arg.el,
-                    );
-                    return;
-                  }
-                  clearLink();
-                  openPreview(block, arg.el);
-                }}
-                eventsSet={() => {
-                  scheduleRepaintTimegridOverlapLayout(
-                    rootRef.current,
-                    blocksRef.current,
-                    modeRef.current,
-                  );
-                }}
-                eventDidMount={(arg) => {
-                  stampHarnessEvent(arg.el, arg.event.id);
-                  // Outline styles (declined, rescale) need the colour on the event box itself.
-                  const color = (arg.event.extendedProps as { color?: string })
-                    .color;
-                  if (color)
-                    arg.el.style.setProperty("--todex-block-color", color);
-                  scheduleRepaintTimegridOverlapLayout(
-                    rootRef.current,
-                    blocksRef.current,
-                    modeRef.current,
-                  );
-                }}
-                eventDrop={(arg) => {
-                  void moveBlock(arg, editEvent, updateTask);
-                }}
-                eventResize={(arg) => {
-                  void resizeBlock(arg, editEvent, updateTask);
-                }}
-                eventReceive={(arg) => {
-                  const taskId = arg.event.extendedProps.taskId as
-                    string | undefined;
-                  const templateId = arg.event.extendedProps.templateId as
-                    string | undefined;
-                  const title = arg.event.title;
-                  const start = arg.event.start;
-                  const end = arg.event.end;
-                  arg.event.remove();
-                  if (!start || !end) return;
-                  if (taskId) {
-                    void updateTask(taskId, {
-                      startAt: start.toISOString(),
-                      endAt: end.toISOString(),
-                    });
-                    return;
-                  }
-                  if (!templateId) return;
-                  const duration = end.getTime() - start.getTime();
-                  if (!arg.event.allDay && duration < 15 * 60 * 1000) return;
-                  void createEvent({
-                    title,
-                    start: start.toISOString(),
-                    end: end.toISOString(),
-                    allDay: arg.event.allDay,
-                    timeZone,
-                    spaceId:
-                      (arg.event.extendedProps.spaceId as
-                        string | null | undefined) ?? null,
-                    description:
-                      (arg.event.extendedProps.description as
-                        string | undefined) ?? "",
-                    taskScope:
-                      (arg.event.extendedProps.taskScope as
-                        string[] | undefined) ?? [],
-                  });
-                }}
-              />
+              <CollapsedDaysContext.Provider value={collapsedRow}>
+                <MemoFullCalendar
+                  ref={calendarRef}
+                  plugins={FULL_CALENDAR_PLUGINS}
+                  initialView={calendarViewName(dayCount)}
+                  initialDate={range.from}
+                  headerToolbar={false}
+                  height="100%"
+                  nowIndicator
+                  selectable={!popoverDirty}
+                  unselectAuto={!popoverDirty}
+                  selectMirror={false}
+                  selectMinDistance={0}
+                  unselectCancel=".calendar-draft,.calendar-event-preview,[data-radix-popper-content-wrapper],[role='dialog']"
+                  droppable
+                  editable
+                  eventResizableFromStart
+                  eventDurationEditable
+                  forceEventDuration
+                  slotEventOverlap={false}
+                  firstDay={1}
+                  slotDuration="00:30:00"
+                  snapDuration="00:15:00"
+                  slotLabelInterval="01:00:00"
+                  scrollTime={scrollTime()}
+                  allDaySlot
+                  businessHours={plannableShading ?? false}
+                  eventOrder="start,order,-duration,allDay,title"
+                  views={CALENDAR_VIEWS}
+                  events={fullCalendarEvents}
+                  slotLabelContent={slotLabelContent}
+                  allDayContent={allDayContent}
+                  dayCellContent={dayCellContent}
+                  dayHeaderContent={dayHeaderContent}
+                  nowIndicatorContent={nowIndicatorContent}
+                  eventContent={eventContent}
+                  {...handlers}
+                />
+              </CollapsedDaysContext.Provider>
             </div>
           </div>
+          {blocks.length === 0 &&
+          isRangeLoaded &&
+          !showingPrevious &&
+          !draft ? (
+            <EmptyRange mode={mode} />
+          ) : null}
           {menu ? (
             <PopupExit
               key={menu.id}
@@ -1207,6 +1268,56 @@ export function CalendarGrid() {
   );
 }
 
+/** Reads the state itself, so the option that draws it never changes. */
+function AllDayRowToggle() {
+  const {
+    state: { allDayCollapsed },
+    actions: { setAllDayCollapsed },
+  } = useCalendar();
+  return (
+    <AllDayToggle
+      collapsed={allDayCollapsed}
+      onToggle={() => setAllDayCollapsed(!allDayCollapsed)}
+    />
+  );
+}
+
+const allDayContent = () => <AllDayRowToggle />;
+
+/** In the DOM only while collapsed; the full row stays there, hidden by CSS. */
+function CollapsedDayCell({ date }: { date: Date }) {
+  const {
+    state: { allDayCollapsed },
+    actions: { setAllDayCollapsed },
+  } = useCalendar();
+  const collapsed = useContext(CollapsedDaysContext);
+  const day = collapsed?.days.get(date.toDateString());
+  if (!allDayCollapsed || !collapsed || !day) return null;
+  return (
+    <CollapsedDayChip
+      day={day}
+      selected={collapsed.isSelected(day.block)}
+      onOpen={collapsed.open}
+      onExpand={() => setAllDayCollapsed(false)}
+    />
+  );
+}
+
+const dayCellContent = (arg: DayCellContentArg) => (
+  <CollapsedDayCell date={arg.date} />
+);
+
+/** Every update makes FullCalendar draw all blocks again, so skip the idle ones. */
+const MemoFullCalendar = memo(FullCalendar);
+
+const FULL_CALENDAR_PLUGINS = [
+  timeGridPlugin,
+  dayGridPlugin,
+  interactionPlugin,
+];
+
+const CollapsedDaysContext = createContext<CollapsedDays | null>(null);
+
 async function moveBlock(
   arg: EventDropArg,
   editEvent: CalendarEditEvent,
@@ -1297,6 +1408,25 @@ async function resizeBlock(
   } catch {
     arg.revert();
   }
+}
+
+/** Floats over the empty hours; clicks go through to the grid. */
+function EmptyRange({ mode }: { mode: CalendarMode }) {
+  const isTracked = mode === "actual";
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[2] grid place-items-center pl-14">
+      <EmptyState
+        icon={isTracked ? ClockIcon : CalendarIcon}
+        title={isTracked ? "Nothing tracked yet" : "Nothing on these days"}
+        text={
+          isTracked
+            ? "Run a session in Execution and the time you spent shows up here."
+            : "Drag over the hours to add a block, or pull in a task from To schedule."
+        }
+        className="flex-none rounded-2xl border border-[#222226] bg-[#0b0b0d]/90 px-8 py-6"
+      />
+    </div>
+  );
 }
 
 function afterCommit(call: () => void): () => void {
@@ -1394,7 +1524,6 @@ function timeScroller(root: HTMLElement | null) {
 const MENU_GAP = 8;
 const DRAFT_MENU_WIDTH = 360;
 const DRAFT_MENU_HEIGHT = 280;
-const NEW_EVENT_MINUTES = 30;
 
 interface OpenPreview extends EventPreview {
   /** Opened from the address, so leaving that address closes it. */
@@ -1479,4 +1608,14 @@ function nowLineSpan(rangeFrom: string, dayCount: number) {
     ["--todex-days-before" as string]: String(index),
     ["--todex-days-after" as string]: String(dayCount - index - 1),
   };
+}
+
+interface CollapsedDays {
+  days: Map<string, CollapsedDay>;
+  isSelected: (block: CalendarBlock) => boolean;
+  open: (
+    block: CalendarBlock,
+    element: Element,
+    click: Pick<globalThis.MouseEvent, "shiftKey" | "target">,
+  ) => void;
 }

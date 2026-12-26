@@ -1,4 +1,5 @@
 import {
+  addDaysToDate,
   CounterScheduleSchema,
   positionForDrop,
   TASK_WEEKDAYS,
@@ -7,13 +8,17 @@ import {
 import type {
   Counter,
   CounterDay,
+  CounterDetail,
   CounterLink,
   CounterSchedule,
   CounterSection,
-  SetCounterDayBody,
   Task,
+  CounterSkipMode,
   TaskWeekday,
+  WeekStart,
 } from "@repo/api/todex";
+
+import { weekOffset } from "@lib/week";
 
 const LINK_CANDIDATE_LIMIT = 20;
 
@@ -74,9 +79,15 @@ export function formatLocalDate(date: string, locale?: string): string {
   });
 }
 
-/** Short enough for a stat tile. */
-export function formatDayAndMonth(date: string, locale?: string): string {
-  return formatDate(date, locale, { month: "short", day: "numeric" });
+/** "21 – 27 Dec", or with both months when they differ. */
+export function formatDateRange(from: string, until: string): string {
+  const last = formatDate(until, "en-GB", { month: "short", day: "numeric" });
+  const isSameMonth = from.slice(0, 7) === until.slice(0, 7);
+  const first = formatDate(from, "en-GB", {
+    day: "numeric",
+    ...(isSameMonth ? {} : { month: "short" }),
+  });
+  return `${first} – ${last}`;
 }
 
 export function weekdayName(date: string, locale?: string): string {
@@ -108,30 +119,93 @@ export function dayLabel(day: CounterDay, locale?: string): string {
   return `${formatLocalDate(day.date, locale)}: ${summary}`;
 }
 
-/**
- * What a plain click does: one more completion while there is room, otherwise
- * clear a completed day.
- */
-export function dayClickChange(day: CounterDay): SetCounterDayBody | null {
-  if (!day.loggable) return null;
-  if (day.canComplete) {
-    return { status: "completed", count: day.completed + 1 };
-  }
-  return day.completed > 0 ? { status: "empty" } : null;
+export function dayState(day: CounterDay): DayState {
+  if (day.fill === "filled") return "passed";
+  if (day.failed > 0) return "failed";
+  if (day.skipped > 0) return "skipped";
+  return day.completed > 0 ? "partial" : "none";
 }
 
-/** Share of the Counters scheduled on one column that are done, or null. */
-export function dayShare(
+/** The day holds something that can be cleared; a default fail cannot. */
+export function hasMarks(day: CounterDay): boolean {
+  return day.occurrences.some((occurrence) => occurrence.source !== "system");
+}
+
+/**
+ * The mean over Counters of how well their scheduled days up to today went, in
+ * percent. A part-done day counts by its share; a skipped day is left out or
+ * counts as a fail. Null when no day counts yet.
+ */
+export function averageProgress(
   counters: readonly Counter[],
-  column: number,
+  skip: CounterSkipMode,
 ): number | null {
-  const tracked = counters.flatMap((counter) => {
-    const day = counter.week[column];
-    return day?.tracked ? [day] : [];
+  const shares = counters.flatMap((counter) => {
+    const days = counter.week.filter(
+      (day) =>
+        day.tracked &&
+        day.date <= counter.today &&
+        (skip === "failed" || dayState(day) !== "skipped"),
+    );
+    if (days.length === 0) return [];
+    return [mean(days.map(dayShare))];
   });
-  if (tracked.length === 0) return null;
-  const done = tracked.filter((day) => day.fill === "filled").length;
-  return done / tracked.length;
+  return shares.length === 0 ? null : Math.round(mean(shares) * 100);
+}
+
+/** How the current week of a Counter goes, in days. */
+export function weekSummary(counter: Counter): WeekSummary {
+  const days = counter.week.filter((day) => day.tracked);
+  const count = (matches: (day: CounterDay) => boolean) =>
+    days.filter(matches).length;
+  return {
+    scheduled: days.length,
+    passed: count((day) => dayState(day) === "passed"),
+    failed: count((day) => dayState(day) === "failed"),
+    left: count(
+      (day) =>
+        day.date >= counter.today &&
+        (dayState(day) === "none" || dayState(day) === "partial"),
+    ),
+  };
+}
+
+/** What adds to a Counter besides marking a day by hand. */
+export function countsFrom(counter: CounterDetail): string {
+  if (counter.countsAnyTask) return "Any task of its Spaces";
+  const [first, ...others] = counter.links;
+  if (!first) return "Marked by hand";
+  if (others.length > 0) return countLabel(counter.links.length, "task");
+  return first.kind === "series" ? first.title : `Task ${first.taskKey}`;
+}
+
+/** Days from the start of the week to a date, 0 to 6. */
+export function dateWeekOffset(date: string, weekStart: WeekStart): number {
+  return weekOffset(new Date(`${date}T00:00:00Z`).getUTCDay(), weekStart);
+}
+
+/** Moves a YYYY-MM month by whole months. */
+export function shiftMonth(month: string, step: number): string {
+  const date = new Date(`${month}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + step);
+  return date.toISOString().slice(0, 7);
+}
+
+/** "December", with the year when it is not the given one. */
+export function formatMonth(
+  month: string,
+  currentYear: string,
+  locale?: string,
+): string {
+  return formatDate(`${month}-01`, locale, {
+    month: "long",
+    ...(month.startsWith(currentYear) ? {} : { year: "numeric" }),
+  });
+}
+
+/** The last day of the week a date is in. */
+export function endOfWeek(date: string, weekStart: WeekStart): string {
+  return addDaysToDate(date, 6 - dateWeekOffset(date, weekStart));
 }
 
 /**
@@ -245,6 +319,16 @@ export function linkCandidates(
     .slice(0, LINK_CANDIDATE_LIMIT);
 }
 
+function dayShare(day: CounterDay): number {
+  const state = dayState(day);
+  if (state === "passed") return 1;
+  return state === "partial" ? day.completed / day.capacity : 0;
+}
+
+function mean(values: readonly number[]): number {
+  return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
 function formatDate(
   date: string,
   locale: string | undefined,
@@ -268,6 +352,17 @@ function draftSchedule(draft: ScheduleDraft) {
     interval: draft.weekInterval,
     weekdays: draft.weekdays,
   };
+}
+
+/** One fail fails the day; a day with nothing marked is "none". */
+export type DayState = "passed" | "skipped" | "failed" | "partial" | "none";
+
+export interface WeekSummary {
+  scheduled: number;
+  passed: number;
+  failed: number;
+  /** Scheduled days from today on without a result. */
+  left: number;
 }
 
 export interface CounterGroup {

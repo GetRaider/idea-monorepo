@@ -1,24 +1,14 @@
 "use client";
 
-import type { ReactNode } from "react";
+import type { HTMLAttributes, ReactNode } from "react";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
-import { Button, cn } from "@repo/ui";
 import type { Counter } from "@repo/api/todex";
-
-import { PlusIcon } from "@components/icons";
+import { cn } from "@repo/ui";
 
 import { CounterRow } from "./counter-row";
 
 /** A row that can be dragged by its name, and dropped onto to go before it. */
-export function DraggableCounterRow({
-  groupId,
-  counter,
-  selectedDate,
-}: {
-  groupId: string;
-  counter: Counter;
-  selectedDate?: string;
-}) {
+export function DraggableCounterRow({ groupId, counter }: DraggableRowProps) {
   const isSectionDrag = useDragKind() === "section";
   const draggable = useDraggable({
     id: counter.id,
@@ -38,40 +28,37 @@ export function DraggableCounterRow({
         droppable.setNodeRef(node);
       }}
       counter={counter}
-      selectedDate={selectedDate}
       handleProps={draggable.listeners}
       className={cn(
         draggable.isDragging && "opacity-40",
         // The line marks where the dragged Counter will go.
         isTarget &&
-          "relative before:absolute before:inset-x-3 before:-top-[5px] before:h-0.5 before:rounded-full before:bg-foreground",
+          "before:absolute before:inset-x-3 before:top-0 before:h-0.5 before:rounded-full before:bg-foreground",
       )}
     />
   );
 }
 
 /**
- * A section heading. A Counter dropped on it goes to the section's end; the
- * user's own sections can be dragged by it onto one another.
+ * A section with the space under it. A Counter dropped here and not on a row goes to the
+ * section's end; the user's own sections are dragged by their title onto one another.
  */
-export function SectionHeader({
+export function SectionDropArea({
   groupId,
-  sectionId,
+  isFixed,
   children,
-  menu,
-}: {
-  groupId: string;
-  /** Null for the "No section" heading, which stays last. */
-  sectionId: string | null;
-  children: ReactNode;
-  menu?: ReactNode;
-}) {
+}: SectionDropAreaProps) {
+  const dragKind = useDragKind();
   const draggable = useDraggable({
     id: `section:${groupId}`,
     data: { kind: "section", sectionId: groupId } satisfies CounterDrag,
-    disabled: sectionId === null,
+    disabled: isFixed,
   });
-  const droppable = useSectionEnd("header", groupId, false);
+  const droppable = useDroppable({
+    id: `end:${groupId}`,
+    data: { groupId, beforeId: null } satisfies CounterDrop,
+  });
+  const isTarget = droppable.isOver && !draggable.isDragging;
 
   return (
     <div
@@ -79,76 +66,21 @@ export function SectionHeader({
         draggable.setNodeRef(node);
         droppable.setNodeRef(node);
       }}
-      className={cn(
-        "mb-2 flex items-center gap-1 rounded-xl",
-        droppable.isOver && !draggable.isDragging && "bg-surface",
-        draggable.isDragging && "opacity-40",
-      )}
+      className={cn("pb-4", draggable.isDragging && "opacity-40")}
     >
-      {/* The menu stays outside, so using it never starts a drag. */}
-      <div {...draggable.listeners} className="flex min-w-0 items-center">
-        {children}
-      </div>
-      {menu}
-    </div>
-  );
-}
-
-/**
- * The space under a section, which also takes a Counter at its end. It is
- * always there, so a drag never shifts the rows.
- */
-export function SectionEndZone({
-  groupId,
-  isEmpty,
-  onCreate,
-}: {
-  groupId: string;
-  isEmpty: boolean;
-  onCreate?: () => void;
-}) {
-  const isSectionDrag = useDragKind() === "section";
-  const { setNodeRef, isOver } = useSectionEnd("end", groupId, isSectionDrag);
-  if (isEmpty) {
-    return (
       <div
-        ref={setNodeRef}
         className={cn(
-          "mb-4 flex justify-center rounded-xl border border-dashed border-border py-1",
-          isOver && "bg-surface",
+          "relative rounded-2xl",
+          isTarget && dragKind === "section" && "ring-1 ring-foreground/60",
+          isTarget &&
+            dragKind === "counter" &&
+            "after:absolute after:inset-x-4 after:bottom-1 after:h-0.5 after:rounded-full after:bg-foreground",
         )}
       >
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-muted-foreground"
-          onClick={onCreate}
-        >
-          <PlusIcon size={14} />
-          New
-        </Button>
+        {children(isFixed ? undefined : draggable.listeners)}
       </div>
-    );
-  }
-  return (
-    <div ref={setNodeRef} className="flex h-4 items-center px-3">
-      {isOver ? (
-        <span className="h-0.5 w-full rounded-full bg-foreground" />
-      ) : null}
     </div>
   );
-}
-
-function useSectionEnd(
-  place: "header" | "end",
-  groupId: string,
-  disabled: boolean,
-) {
-  return useDroppable({
-    id: `${place}:${groupId}`,
-    data: { groupId, beforeId: null } satisfies CounterDrop,
-    disabled,
-  });
 }
 
 function useDragKind() {
@@ -157,10 +89,24 @@ function useDragKind() {
 }
 
 export type CounterDrag =
-  | { kind: "counter" }
-  | { kind: "section"; sectionId: string };
+  { kind: "counter" } | { kind: "section"; sectionId: string };
 
 export interface CounterDrop {
   groupId: string;
   beforeId: string | null;
+}
+
+interface DraggableRowProps {
+  groupId: string;
+  counter: Counter;
+}
+
+interface SectionDropAreaProps {
+  groupId: string;
+  /** Cannot be dragged: "No section" stays last. */
+  isFixed: boolean;
+  /** Gets the props that make the title a drag handle. */
+  children: (
+    handleProps: HTMLAttributes<HTMLButtonElement> | undefined,
+  ) => ReactNode;
 }

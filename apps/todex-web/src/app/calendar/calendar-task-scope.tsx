@@ -2,15 +2,10 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import { GripVertical, Link2, Plus, Search, X } from "lucide-react";
-import {
-  Checkbox,
-  cn,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@repo/ui";
+import { cn, Popover, PopoverTrigger } from "@repo/ui";
 import { TaskStatus, type Task } from "@repo/api/todex";
 
+import { Checkbox, PopoverContent } from "@components/ui";
 import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
 import { useBesideCard } from "./beside-card";
 import { deviceTimeZone } from "./calendar-datetime";
@@ -239,7 +234,8 @@ function TaskScopeAdd({
       <PopoverContent
         align="end"
         {...(open ? beside.placement() : null)}
-        className="flex w-96 flex-col gap-1 p-1.5"
+        className="w-96"
+        bodyClassName="flex flex-col gap-1"
       >
         {spaceId ? (
           <>

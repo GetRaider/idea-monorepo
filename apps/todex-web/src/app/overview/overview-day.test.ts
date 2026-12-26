@@ -1,80 +1,184 @@
 import { describe, expect, it } from "vitest";
-import { TaskPriority, TaskStatus } from "@repo/api/todex";
-import type { Task } from "@repo/api/todex";
+import { GoalStatus, TaskPriority, TaskStatus } from "@repo/api/todex";
+import type { CalendarEvent, DocSummary, Space, Task } from "@repo/api/todex";
 
 import {
-  localDayKey,
-  localDays,
-  organizingTasks,
-  overviewTasks,
-  upcomingBounds,
+  blocksStartedBetween,
+  goalsInWork,
+  nextBlock,
+  planDay,
+  plannedTasks,
 } from "./overview-day";
 
-describe("upcomingBounds", () => {
-  it("covers tomorrow through Sunday when today is midweek", () => {
-    const bounds = upcomingBounds(new Date(2026, 9, 8));
-    expect(localDayKey(bounds.from)).toBe("2026-10-09");
-    expect(localDayKey(bounds.to)).toBe("2026-10-12");
-    expect(localDays(bounds.from, bounds.to).map(localDayKey)).toEqual([
-      "2026-10-09",
-      "2026-10-10",
-      "2026-10-11",
-    ]);
-  });
-
-  it("includes only Sunday when today is Saturday", () => {
-    const bounds = upcomingBounds(new Date(2026, 9, 10));
-    expect(localDays(bounds.from, bounds.to).map(localDayKey)).toEqual([
-      "2026-10-11",
-    ]);
-  });
-
-  it("shows tomorrow when today is Sunday", () => {
-    const bounds = upcomingBounds(new Date(2026, 9, 11));
-    expect(localDays(bounds.from, bounds.to).map(localDayKey)).toEqual([
-      "2026-10-12",
-    ]);
-  });
-});
-
-describe("organizingTasks", () => {
-  it("puts Inbox-board tasks in Inbox and other unscheduled tasks with their board", () => {
-    const organized = organizingTasks(
-      [
-        task({ id: "inbox", spaceId: "inbox-board" }),
+describe("planDay", () => {
+  it("sums the plan per Space", () => {
+    const plan = planDay({
+      tasks: plannedTasks([
+        task({ id: "late", scheduleSlots: [slot("2026-10-08T15:00:00.000Z")] }),
         task({
-          id: "growth",
-          spaceId: "growth",
-          dueDate: "2026-10-20T00:00:00.000Z",
-        }),
-        task({
-          id: "scheduled",
-          spaceId: "growth",
+          id: "early",
+          estimation: 60,
           scheduleSlots: [slot("2026-10-08T09:00:00.000Z")],
         }),
-        task({ id: "done", spaceId: "inbox-board", status: TaskStatus.DONE }),
+        task({ id: "loose", spaceId: "inbox", estimation: 15 }),
+        task({ id: "cancelled", status: TaskStatus.CANCELLED }),
+      ]),
+      spaces: [space("inbox", true), space("board"), space("idle")],
+      distribution: [
+        {
+          spaceId: "board",
+          tier: null,
+          allocations: [allocation(4, 60), allocation(5, 240)],
+        },
+        { spaceId: "idle", tier: null, allocations: [allocation(4, 30)] },
       ],
-      "inbox-board",
-    );
-    expect(organized.inbox.map((item) => item.id)).toEqual(["inbox"]);
-    expect(organized.unscheduled.map((item) => item.id)).toEqual(["growth"]);
+      weekday: 4,
+    });
+
+    expect(
+      plan.groups.map((group) => ({
+        space: group.space.id,
+        tasks: group.tasks.map((item) => item.id),
+        planned: group.plannedMinutes,
+        allocated: group.allocatedMinutes,
+      })),
+    ).toEqual([
+      { space: "board", tasks: ["early", "late"], planned: 90, allocated: 60 },
+      { space: "inbox", tasks: ["loose"], planned: 15, allocated: 0 },
+    ]);
+    expect(plan.plannedMinutes).toBe(105);
+    expect(plan.allocatedMinutes).toBe(90);
   });
 });
 
-describe("overviewTasks", () => {
-  it("hides cancelled tasks and sorts by schedule", () => {
-    const tasks = overviewTasks([
-      task({ id: "later", scheduleSlots: [slot("2026-10-08T15:00:00.000Z")] }),
-      task({
-        id: "cancelled",
-        status: TaskStatus.CANCELLED,
-        scheduleSlots: [slot("2026-10-08T08:00:00.000Z")],
-      }),
-      task({ id: "earlier", scheduleSlots: [slot("2026-10-08T09:00:00.000Z")] }),
-    ]);
-    expect(tasks.map((item) => item.id)).toEqual(["earlier", "later"]);
+describe("nextBlock", () => {
+  it("finds the next block", () => {
+    const input = {
+      spaces: [],
+      now: new Date("2026-10-08T10:00:00.000Z"),
+      until: new Date("2026-10-09T00:00:00.000Z"),
+      timeZone: "UTC",
+    };
+    const events = [
+      event({ title: "Running", start: "2026-10-08T09:30:00.000Z" }),
+      event({ title: "Dinner", start: "2026-10-08T18:00:00.000Z" }),
+      event({ title: "Off", start: "2026-10-08T11:00:00.000Z", allDay: true }),
+    ];
+    const call = task({
+      summary: "Call",
+      scheduleSlots: [slot("2026-10-08T14:00:00.000Z")],
+    });
+
+    expect(nextBlock({ ...input, events, tasks: [call] })).toEqual({
+      title: "Call",
+      start: new Date("2026-10-08T14:00:00.000Z"),
+    });
+    expect(
+      nextBlock({
+        ...input,
+        events,
+        tasks: [{ ...call, status: TaskStatus.DONE }],
+      })?.title,
+    ).toBe("Dinner");
+    expect(nextBlock({ ...input, events: [], tasks: [] })).toBeNull();
   });
 });
+
+describe("blocksStartedBetween", () => {
+  it("finds what started since the last check, once", () => {
+    const input = {
+      spaces: [],
+      timeZone: "UTC",
+      events: [
+        event({ title: "Running", start: "2026-10-08T09:59:00.000Z" }),
+        event({ title: "Standup", start: "2026-10-08T10:00:00.000Z" }),
+        event({
+          title: "Off",
+          start: "2026-10-08T10:00:00.000Z",
+          allDay: true,
+        }),
+      ],
+      tasks: [
+        task({
+          summary: "Call",
+          scheduleSlots: [slot("2026-10-08T10:00:30.000Z")],
+        }),
+      ],
+    };
+    const at = (time: string) => new Date(`2026-10-08T${time}.000Z`);
+    const titles = (from: string, now: string) =>
+      blocksStartedBetween({ ...input, from: at(from), now: at(now) }).map(
+        ({ title }) => title,
+      );
+
+    expect(titles("09:59:10", "10:00:10")).toEqual(["Standup"]);
+    expect(titles("10:00:10", "10:01:10")).toEqual(["Call"]);
+    expect(titles("10:01:10", "10:02:10")).toEqual([]);
+  });
+});
+
+describe("goalsInWork", () => {
+  it("picks the goals in work", () => {
+    const goals = [
+      goal("next-year", 2027, 1),
+      goal("autumn", 2026, 4),
+      goal("spring", 2026, 2),
+      goal("reached", 2026, 1, GoalStatus.DONE),
+      goal("far", 2028, 1),
+      goal("backlog", null, null),
+    ];
+    expect(goalsInWork(goals, 2026).map((item) => item.id)).toEqual([
+      "spring",
+      "autumn",
+      "next-year",
+    ]);
+    expect(
+      goalsInWork(
+        Array.from({ length: 7 }, (_, index) => goal(`${index}`, 2026, 1)),
+        2026,
+      ),
+    ).toHaveLength(5);
+  });
+});
+
+function space(id: string, isInbox = false): Space {
+  return { id, name: id, isInbox, color: "#93B7CC" } as Space;
+}
+
+function allocation(weekday: number, minutes: number) {
+  return { weekday, minutes, minMinutes: minutes, maxMinutes: minutes };
+}
+
+function goal(
+  id: string,
+  goalYear: number | null,
+  goalQuarter: number | null,
+  goalStatus: GoalStatus = GoalStatus.TODO,
+): DocSummary {
+  return {
+    id,
+    goalYear,
+    goalQuarter,
+    goalStatus,
+    goalDeadline: null,
+    progressPercent: 0,
+    createdAt: "2026-10-08T00:00:00.000Z",
+  } as DocSummary;
+}
+
+function event(overrides: Partial<CalendarEvent> & { start: string }) {
+  return {
+    id: overrides.start,
+    seriesEventId: null,
+    end: new Date(Date.parse(overrides.start) + 60 * 60_000).toISOString(),
+    allDay: false,
+    recurrence: null,
+    spaceId: null,
+    cancelled: false,
+    organizerSelf: true,
+    ...overrides,
+  } as CalendarEvent;
+}
 
 function slot(startAt: string) {
   return {

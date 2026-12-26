@@ -9,6 +9,10 @@ import { ListSkeleton } from "@components/list-skeleton";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
+import { InboxList } from "../../inbox-list";
+import { SpaceCounters } from "../../space-counters";
+import { SpaceGoals } from "../../space-goals";
+import { SpaceKnowledge } from "../../space-knowledge";
 import { TaskList } from "../../task-list";
 import { useTasks } from "../../tasks-provider";
 
@@ -34,6 +38,9 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
     );
   }
 
+  // Inbox has no tabs.
+  if (parsed.kind === "tab" && selectedBoard.isInbox) notFound();
+
   return (
     <div
       className={cn(
@@ -41,7 +48,17 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
         gate.contentClassName,
       )}
     >
-      <TaskList />
+      {selectedBoard.isInbox ? (
+        <InboxList space={selectedBoard} />
+      ) : parsed.kind !== "tab" ? (
+        <TaskList />
+      ) : parsed.tab === "knowledge" ? (
+        <SpaceKnowledge space={selectedBoard} />
+      ) : parsed.tab === "goals" ? (
+        <SpaceGoals space={selectedBoard} />
+      ) : (
+        <SpaceCounters space={selectedBoard} />
+      )}
     </div>
   );
 }
@@ -49,7 +66,7 @@ export default function TasksSpacePage({ params }: TasksSpacePageProps) {
 function SpaceListSkeleton() {
   return (
     <section
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-6 pb-6 pt-3"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-auto px-4 pb-6 pt-5 xl:px-8"
       aria-busy="true"
       aria-label="Loading"
     >

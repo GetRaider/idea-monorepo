@@ -16,7 +16,7 @@ CREATE TYPE "public"."counter_occurrence_status" AS ENUM('completed', 'skipped',
 CREATE TYPE "public"."counter_status" AS ENUM('active', 'archived');--> statement-breakpoint
 CREATE TYPE "public"."doc_type" AS ENUM('common', 'goal');--> statement-breakpoint
 CREATE TYPE "public"."execution_executor_type" AS ENUM('human', 'ai');--> statement-breakpoint
-CREATE TYPE "public"."goal_status" AS ENUM('active', 'paused', 'done');--> statement-breakpoint
+CREATE TYPE "public"."goal_status" AS ENUM('todo', 'active', 'paused', 'done');--> statement-breakpoint
 CREATE TYPE "public"."task_lifecycle_action" AS ENUM('done', 'cancelled', 'delete');--> statement-breakpoint
 CREATE TYPE "public"."message_role" AS ENUM('user', 'assistant', 'tool');--> statement-breakpoint
 CREATE TYPE "public"."relation_entity_type" AS ENUM('task', 'doc', 'epic', 'event', 'space', 'doc_folder');--> statement-breakpoint
@@ -24,6 +24,7 @@ CREATE TYPE "public"."relation_kind" AS ENUM('references', 'related_to', 'depend
 CREATE TYPE "public"."relation_origin" AS ENUM('mention', 'explicit');--> statement-breakpoint
 CREATE TYPE "public"."series_exception_kind" AS ENUM('skipped', 'deleted');--> statement-breakpoint
 CREATE TYPE "public"."sleep_mode" AS ENUM('derived', 'blocks');--> statement-breakpoint
+CREATE TYPE "public"."space_icon" AS ENUM('briefcase', 'building', 'store', 'handshake', 'users', 'megaphone', 'presentation', 'chart', 'wallet', 'coins', 'piggyBank', 'cart', 'rocket', 'code', 'terminal', 'cpu', 'database', 'server', 'bug', 'wrench', 'hammer', 'palette', 'brush', 'camera', 'film', 'music', 'headphones', 'mic', 'gamepad', 'puzzle', 'graduation', 'flask', 'atom', 'microscope', 'lightbulb', 'newspaper', 'languages', 'heart', 'dumbbell', 'bike', 'stethoscope', 'apple', 'utensils', 'coffee', 'baby', 'dog', 'cat', 'leaf', 'tree', 'flower', 'mountain', 'plane', 'car', 'ship', 'compass', 'anchor', 'crown', 'trophy', 'gem', 'gift', 'shield', 'key', 'umbrella');--> statement-breakpoint
 CREATE TYPE "public"."task_complexity" AS ENUM('low', 'medium', 'high');--> statement-breakpoint
 CREATE TYPE "public"."task_priority" AS ENUM('low', 'medium', 'high', 'critical');--> statement-breakpoint
 CREATE TYPE "public"."task_status" AS ENUM('todo', 'in_progress', 'done', 'cancelled');--> statement-breakpoint
@@ -564,6 +565,19 @@ CREATE TABLE "doc_tasks" (
 	CONSTRAINT "doc_tasks_doc_id_task_id_pk" PRIMARY KEY("doc_id","task_id")
 );
 --> statement-breakpoint
+CREATE TABLE "doc_templates" (
+	"id" text PRIMARY KEY NOT NULL,
+	"workspace_id" text NOT NULL,
+	"space_id" text,
+	"name" text NOT NULL,
+	"description" text DEFAULT '' NOT NULL,
+	"content" jsonb NOT NULL,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "doc_templates_name_length" CHECK (length("doc_templates"."name") <= 200),
+	CONSTRAINT "doc_templates_description_length" CHECK (length("doc_templates"."description") <= 500)
+);
+--> statement-breakpoint
 CREATE TABLE "docs" (
 	"id" text PRIMARY KEY NOT NULL,
 	"workspace_id" text NOT NULL,
@@ -578,6 +592,8 @@ CREATE TABLE "docs" (
 	"body" jsonb NOT NULL,
 	"goal_status" "goal_status",
 	"goal_deadline" date,
+	"goal_year" integer,
+	"goal_quarter" integer,
 	"plain_text" jsonb NOT NULL,
 	"research_name" text,
 	"research_url" text,
@@ -586,6 +602,8 @@ CREATE TABLE "docs" (
 	CONSTRAINT "docs_title_length" CHECK (length("docs"."title") <= 200),
 	CONSTRAINT "docs_goal_status_matches_type" CHECK (("docs"."type" = 'goal') = ("docs"."goal_status" is not null)),
 	CONSTRAINT "docs_goal_deadline_requires_goal" CHECK ("docs"."goal_deadline" is null OR "docs"."type" = 'goal'),
+	CONSTRAINT "docs_goal_period_requires_goal" CHECK (("docs"."goal_year" is null AND "docs"."goal_quarter" is null) OR "docs"."type" = 'goal'),
+	CONSTRAINT "docs_goal_quarter_requires_year" CHECK ("docs"."goal_quarter" is null OR ("docs"."goal_year" is not null AND "docs"."goal_quarter" between 1 and 4)),
 	CONSTRAINT "docs_database_doc_has_no_folder" CHECK ("docs"."database_id" is null OR "docs"."folder_id" is null),
 	CONSTRAINT "docs_research_pair" CHECK (("docs"."research_name" is null) = ("docs"."research_url" is null)),
 	CONSTRAINT "docs_research_name_length" CHECK (length("docs"."research_name") <= 200),
@@ -649,6 +667,7 @@ CREATE TABLE "execution_sessions" (
 	"workspace_id" text NOT NULL,
 	"space_id" text NOT NULL,
 	"title" text NOT NULL,
+	"notes" text DEFAULT '' NOT NULL,
 	"started_at" timestamp with time zone NOT NULL,
 	"ended_at" timestamp with time zone,
 	"duration_seconds" integer,
@@ -656,6 +675,18 @@ CREATE TABLE "execution_sessions" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "execution_sessions_title_length" CHECK (length("execution_sessions"."title") <= 200)
+);
+--> statement-breakpoint
+CREATE TABLE "goal_activity" (
+	"id" text PRIMARY KEY NOT NULL,
+	"goal_id" text NOT NULL,
+	"kind" text NOT NULL,
+	"text" text,
+	"from_value" text,
+	"to_value" text,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "goal_activity_text_length" CHECK (length("goal_activity"."text") <= 4000),
+	CONSTRAINT "goal_activity_comment_has_text" CHECK (("goal_activity"."kind" = 'comment') = ("goal_activity"."text" is not null))
 );
 --> statement-breakpoint
 CREATE TABLE "google_calendar_integrations" (
@@ -761,6 +792,7 @@ CREATE TABLE "spaces" (
 	"name" text NOT NULL,
 	"emoji" text,
 	"color" text DEFAULT '#B8A4D1' NOT NULL,
+	"icon" "space_icon",
 	"position" double precision DEFAULT 0 NOT NULL,
 	"task_key_prefix" text,
 	"task_seq" integer DEFAULT 0 NOT NULL,
@@ -768,9 +800,9 @@ CREATE TABLE "spaces" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "spaces_color_known" CHECK ("spaces"."color" in ('#B8A4D1', '#AD8570', '#93B7CC', '#A1B6A1', '#C9A2AD', '#CEBD8C', '#8FBAB5', '#A5A9B0')),
+	CONSTRAINT "spaces_task_key_prefix_length" CHECK ("spaces"."task_key_prefix" is null OR length("spaces"."task_key_prefix") <= 16),
 	CONSTRAINT "spaces_name_length" CHECK (length("spaces"."name") <= 200),
-	CONSTRAINT "spaces_emoji_length" CHECK (length("spaces"."emoji") <= 16),
-	CONSTRAINT "spaces_task_key_prefix_length" CHECK ("spaces"."task_key_prefix" is null OR length("spaces"."task_key_prefix") <= 16)
+	CONSTRAINT "spaces_emoji_length" CHECK (length("spaces"."emoji") <= 16)
 );
 --> statement-breakpoint
 CREATE TABLE "task_agent_reports" (
@@ -881,7 +913,20 @@ CREATE TABLE "user_preferences" (
 	"sleep_mode" "sleep_mode" DEFAULT 'derived' NOT NULL,
 	"sleep_min_minutes" integer DEFAULT 480 NOT NULL,
 	"time_zone" text DEFAULT 'UTC' NOT NULL,
-	"time_format" text DEFAULT '24h' NOT NULL
+	"time_format" text DEFAULT '24h' NOT NULL,
+	"week_start" text DEFAULT 'monday' NOT NULL,
+	"start_page" text DEFAULT 'overview' NOT NULL,
+	"notify_block_start" boolean DEFAULT false NOT NULL,
+	"notify_counters" boolean DEFAULT false NOT NULL,
+	"show_busy" boolean DEFAULT true NOT NULL,
+	"event_minutes" integer DEFAULT 30 NOT NULL,
+	"event_autoscale" text DEFAULT 'flexible' NOT NULL,
+	"counters_on_overview" boolean DEFAULT true NOT NULL,
+	"counter_skip" text DEFAULT 'neutral' NOT NULL,
+	"agent_mode" text DEFAULT 'execute' NOT NULL,
+	"agent_asks_first" boolean DEFAULT true NOT NULL,
+	"agent_web_search" boolean DEFAULT false NOT NULL,
+	"agent_task_target" text DEFAULT 'named' NOT NULL
 );
 --> statement-breakpoint
 CREATE TABLE "workspace_members" (
@@ -895,10 +940,14 @@ CREATE TABLE "workspace_members" (
 CREATE TABLE "workspaces" (
 	"id" text PRIMARY KEY NOT NULL,
 	"name" text NOT NULL,
+	"logo" text,
+	"goal_years" integer[] DEFAULT '{}' NOT NULL,
+	"hidden_templates" text[] DEFAULT '{}' NOT NULL,
 	"doc_seq" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "workspaces_name_length" CHECK (length("workspaces"."name") <= 200)
+	CONSTRAINT "workspaces_name_length" CHECK (length("workspaces"."name") <= 200),
+	CONSTRAINT "workspaces_logo_length" CHECK (length("workspaces"."logo") <= 80000)
 );
 --> statement-breakpoint
 ALTER TABLE "accounts" ADD CONSTRAINT "accounts_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -970,6 +1019,8 @@ ALTER TABLE "doc_folders" ADD CONSTRAINT "doc_folders_space_id_spaces_id_fk" FOR
 ALTER TABLE "doc_folders" ADD CONSTRAINT "doc_folders_parent_id_doc_folders_id_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."doc_folders"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "doc_tasks" ADD CONSTRAINT "doc_tasks_doc_id_docs_id_fk" FOREIGN KEY ("doc_id") REFERENCES "public"."docs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "doc_tasks" ADD CONSTRAINT "doc_tasks_task_id_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "doc_templates" ADD CONSTRAINT "doc_templates_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "doc_templates" ADD CONSTRAINT "doc_templates_space_id_spaces_id_fk" FOREIGN KEY ("space_id") REFERENCES "public"."spaces"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "docs" ADD CONSTRAINT "docs_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "docs" ADD CONSTRAINT "docs_space_id_spaces_id_fk" FOREIGN KEY ("space_id") REFERENCES "public"."spaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "docs" ADD CONSTRAINT "docs_folder_id_doc_folders_id_fk" FOREIGN KEY ("folder_id") REFERENCES "public"."doc_folders"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
@@ -985,6 +1036,7 @@ ALTER TABLE "execution_session_tasks" ADD CONSTRAINT "execution_session_tasks_se
 ALTER TABLE "execution_session_tasks" ADD CONSTRAINT "execution_session_tasks_task_id_tasks_id_fk" FOREIGN KEY ("task_id") REFERENCES "public"."tasks"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "execution_sessions" ADD CONSTRAINT "execution_sessions_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "execution_sessions" ADD CONSTRAINT "execution_sessions_space_id_spaces_id_fk" FOREIGN KEY ("space_id") REFERENCES "public"."spaces"("id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "goal_activity" ADD CONSTRAINT "goal_activity_goal_id_docs_id_fk" FOREIGN KEY ("goal_id") REFERENCES "public"."docs"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "google_calendar_integrations" ADD CONSTRAINT "google_calendar_integrations_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "jobs" ADD CONSTRAINT "jobs_conversation_id_conversations_id_fk" FOREIGN KEY ("conversation_id") REFERENCES "public"."conversations"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "jobs" ADD CONSTRAINT "jobs_workspace_id_workspaces_id_fk" FOREIGN KEY ("workspace_id") REFERENCES "public"."workspaces"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -1083,6 +1135,7 @@ CREATE INDEX "doc_databases_host_doc_idx" ON "doc_databases" USING btree ("host_
 CREATE INDEX "doc_folders_space_id_idx" ON "doc_folders" USING btree ("space_id");--> statement-breakpoint
 CREATE INDEX "doc_folders_parent_id_idx" ON "doc_folders" USING btree ("parent_id");--> statement-breakpoint
 CREATE INDEX "doc_tasks_task_id_idx" ON "doc_tasks" USING btree ("task_id");--> statement-breakpoint
+CREATE INDEX "doc_templates_workspace_idx" ON "doc_templates" USING btree ("workspace_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "docs_workspace_doc_key_unique" ON "docs" USING btree ("workspace_id","doc_key");--> statement-breakpoint
 CREATE INDEX "docs_workspace_id_idx" ON "docs" USING btree ("workspace_id");--> statement-breakpoint
 CREATE INDEX "docs_space_id_idx" ON "docs" USING btree ("space_id");--> statement-breakpoint
@@ -1102,6 +1155,7 @@ CREATE INDEX "execution_session_tasks_task_id_idx" ON "execution_session_tasks" 
 CREATE UNIQUE INDEX "execution_sessions_open_workspace_unique" ON "execution_sessions" USING btree ("workspace_id") WHERE "execution_sessions"."ended_at" is null;--> statement-breakpoint
 CREATE INDEX "execution_sessions_workspace_started_idx" ON "execution_sessions" USING btree ("workspace_id","started_at");--> statement-breakpoint
 CREATE INDEX "execution_sessions_workspace_space_started_idx" ON "execution_sessions" USING btree ("workspace_id","space_id","started_at");--> statement-breakpoint
+CREATE INDEX "goal_activity_goal_created_idx" ON "goal_activity" USING btree ("goal_id","created_at");--> statement-breakpoint
 CREATE UNIQUE INDEX "jobs_conversation_idempotency_unique" ON "jobs" USING btree ("conversation_id","idempotency_key");--> statement-breakpoint
 CREATE INDEX "jobs_focal_task_id_idx" ON "jobs" USING btree ("focal_task_id");--> statement-breakpoint
 CREATE INDEX "jobs_focal_doc_id_idx" ON "jobs" USING btree ("focal_doc_id");--> statement-breakpoint

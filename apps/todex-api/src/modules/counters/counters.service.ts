@@ -22,6 +22,7 @@ import { addDaysToDate, positionAfterHighest } from "@repo/api/todex";
 import type {
   Counter,
   CounterDetail,
+  CounterDetailQuery,
   CounterLink,
   CounterStatus,
   CreateCounterBody,
@@ -56,6 +57,7 @@ import {
   applyRule,
   targetResolver,
   toCounter,
+  toCounterMonth,
   toCounterOccurrence,
 } from "./counter-view";
 
@@ -117,36 +119,43 @@ export class CountersService {
     workspaceId: string,
     counterId: string,
     now = new Date(),
-    until?: string,
+    range: CounterDetailQuery = {},
   ): Promise<CounterDetail> {
     await this.change(workspaceId, counterId, now, async () => undefined);
-    return this.detail(workspaceId, counterId, now, until);
+    return this.detail(workspaceId, counterId, now, range);
   }
 
   async create(
     workspaceId: string,
-    body: CreateCounterBody,
+    { spaceIds, ...body }: CreateCounterBody,
     now = new Date(),
   ): Promise<CounterDetail> {
     await this.requireSection(workspaceId, body.sectionId);
+    await this.requireSpaces(workspaceId, spaceIds);
     const today = localDate(now, body.timeZone);
     const id = randomUUID();
     const [last] = await this.db
       .select({ position: max(counters.position) })
       .from(counters)
       .where(eq(counters.workspaceId, workspaceId));
-    await this.db.insert(counters).values({
-      id,
-      workspaceId,
-      ...body,
-      // Zod infers optional keys without strict null checks.
-      schedule: body.schedule!,
-      position: positionAfterHighest(last?.position ?? null),
-      anchorDate: today,
-      closedThrough: addDaysToDate(today, -1),
-      status: "active",
-      createdAt: now,
-      updatedAt: now,
+    await this.db.transaction(async (tx) => {
+      const [counter] = await tx
+        .insert(counters)
+        .values({
+          id,
+          workspaceId,
+          ...body,
+          // Zod infers optional keys without strict null checks.
+          schedule: body.schedule!,
+          position: positionAfterHighest(last?.position ?? null),
+          anchorDate: today,
+          closedThrough: addDaysToDate(today, -1),
+          status: "active",
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      await this.linkSpaces(tx, counter!, spaceIds, now);
     });
     return this.detail(workspaceId, id, now);
   }
@@ -558,7 +567,7 @@ export class CountersService {
     workspaceId: string,
     counterId: string,
     now: Date,
-    until?: string,
+    { until, month }: CounterDetailQuery = {},
   ): Promise<CounterDetail> {
     const row = await this.requireCounter(this.db, workspaceId, counterId);
     const [occurrences, days, spaceIds, links] = await Promise.all([
@@ -574,15 +583,10 @@ export class CountersService {
     const history = occurrences.map((occurrence) =>
       toCounterOccurrence(row, occurrence),
     );
+    const data = { counter: row, occurrences: history, days, now };
     return {
-      ...toCounter({
-        counter: row,
-        occurrences: history,
-        days,
-        spaceIds,
-        until,
-        now,
-      }),
+      ...toCounter({ ...data, spaceIds, until }),
+      month: toCounterMonth(data, month),
       history,
       links: await this.describeLinks(workspaceId, links, spaceIds),
     };

@@ -91,6 +91,19 @@ describe.skipIf(!databaseUrl)("day overrides (database)", () => {
     expect((await days.get(workspaceId, "2026-12-10")).overridden).toBe(false);
   });
 
+  it("returns to the weekday default when the override is removed", async () => {
+    const workspaceId = await seedWorkspace(database);
+    await days.update(workspaceId, "2026-12-03", {
+      startMinute: 630,
+      endMinute: 1440,
+    });
+
+    expect(await days.remove(workspaceId, "2026-12-03")).toMatchObject({
+      startMinute: 510,
+      overridden: false,
+    });
+  });
+
   it("keeps each workspace's overrides apart", async () => {
     const mine = await seedWorkspace(database);
     const other = await seedWorkspace(database);

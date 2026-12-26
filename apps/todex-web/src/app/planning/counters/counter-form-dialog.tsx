@@ -1,22 +1,22 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { Select, SelectValue } from "@repo/ui";
+import { COUNTER_TARGET_MAX, DEFAULT_SPACE_COLOR } from "@repo/api/todex";
+import type { Counter, CounterRule, SpaceColor } from "@repo/api/todex";
+
 import {
   Button,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Input,
-  Label,
-  Select,
+  Field,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-} from "@repo/ui";
-import { COUNTER_TARGET_MAX, DEFAULT_SPACE_COLOR } from "@repo/api/todex";
-import type { Counter, CounterRule, SpaceColor } from "@repo/api/todex";
-
+  TextField,
+  TitleField,
+} from "@components/ui";
 import { SpaceColorPicker } from "@components/space-color-picker";
 
 import {
@@ -79,25 +79,18 @@ export function CounterFormDialog({
           : undefined
       }
       onClose={onClose}
-      // The dialog focuses its first control, which should be the name.
-      showCloseButton={false}
     >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="space-y-2">
-          <Label htmlFor="counter-name">Name</Label>
-          <Input
-            id="counter-name"
-            autoFocus
-            maxLength={200}
-            placeholder="Gym"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-          />
-        </div>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
+        <TitleField
+          aria-label="Name"
+          maxLength={200}
+          placeholder="Counter name"
+          value={name}
+          onChange={(event) => setName(event.target.value)}
+        />
         <ScheduleFields draft={draft} onChange={setDraft} />
-        <div className="space-y-2">
-          <Label htmlFor="counter-target">Times per day</Label>
-          <Input
+        <Field label="Times per day" htmlFor="counter-target">
+          <TextField
             id="counter-target"
             type="number"
             inputMode="numeric"
@@ -107,14 +100,13 @@ export function CounterFormDialog({
             value={target}
             onChange={(event) => setTarget(event.target.value)}
           />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="counter-section">Section</Label>
+        </Field>
+        <Field label="Section" htmlFor="counter-section">
           <Select value={sectionId} onValueChange={setSectionId}>
             <SelectTrigger id="counter-section">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="z-[5000]">
+            <SelectContent>
               <SelectItem value={NO_SECTION_ID}>No section</SelectItem>
               {sections.map((section) => (
                 <SelectItem key={section.id} value={section.id}>
@@ -123,14 +115,18 @@ export function CounterFormDialog({
               ))}
             </SelectContent>
           </Select>
-        </div>
-        <div className="space-y-2">
-          <p className="text-sm font-medium">Color</p>
+        </Field>
+        <Field label="Color">
           <SpaceColorPicker value={color} onChange={setColor} />
-        </div>
+        </Field>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" loading={isPending} disabled={!isValid}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={isPending}
+            disabled={!isValid}
+          >
             {counter ? "Save" : "Create"}
           </Button>
         </DialogActions>

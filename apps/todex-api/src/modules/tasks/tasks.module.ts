@@ -7,6 +7,8 @@ import { SpacesModule } from "../spaces/spaces.module";
 import { WorkspaceModule } from "../workspace/workspace.module";
 import { RecurrenceService } from "./recurrence.service";
 import { SeriesController, TasksController } from "./tasks.controller";
+import { TaskActivityService } from "./task-activity.service";
+import { TaskAgentReportsService } from "./task-agent-reports.service";
 import { TasksService } from "./tasks.service";
 
 @Module({
@@ -18,8 +20,13 @@ import { TasksService } from "./tasks.service";
     CalendarModule,
   ],
   controllers: [TasksController, SeriesController],
-  providers: [TasksService, RecurrenceService],
-  exports: [TasksService, RecurrenceService],
+  providers: [
+    TasksService,
+    RecurrenceService,
+    TaskActivityService,
+    TaskAgentReportsService,
+  ],
+  exports: [TasksService, RecurrenceService, TaskAgentReportsService],
 })
 export class TasksModule implements OnModuleInit, OnModuleDestroy {
   private timer: ReturnType<typeof setInterval> | null = null;

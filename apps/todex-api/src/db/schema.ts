@@ -2,6 +2,7 @@ import {
   DEFAULT_SPACE_COLOR,
   DocType,
   GoalStatus,
+  type GoalActivity,
   SPACE_COLORS,
   TEXT_LIMITS,
   RelationEntityType,
@@ -19,13 +20,24 @@ import {
   type SpaceColor,
   type ExecutionInterval,
   ALLOCATION_TIERS,
+  SPACE_ICONS,
   AUTOSCALE_MODES,
   type SeriesTemplate,
+  type ProseDoc,
   type TaskRecurrence,
   DEFAULT_SLEEP_MIN_MINUTES,
   DEFAULT_TIME_FORMAT,
+  AGENT_MODES,
+  AGENT_TASK_TARGETS,
+  COUNTER_SKIP_MODES,
+  DEFAULT_USER_PREFERENCES,
+  EVENT_AUTOSCALE_MODES,
+  IMAGE_DATA_URL_MAX_LENGTH,
   SLEEP_MODES,
+  START_PAGES,
+  WEEK_STARTS,
   TIME_FORMATS,
+  type UserPreferences,
 } from "@repo/api/todex";
 import { sql } from "drizzle-orm";
 import {
@@ -109,6 +121,7 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 export const docTypeEnum = pgEnum("doc_type", [DocType.COMMON, DocType.GOAL]);
 
 export const goalStatusEnum = pgEnum("goal_status", [
+  GoalStatus.TODO,
   GoalStatus.ACTIVE,
   GoalStatus.PAUSED,
   GoalStatus.DONE,
@@ -156,6 +169,8 @@ export const seriesExceptionKindEnum = pgEnum("series_exception_kind", [
   "deleted",
 ]);
 
+export const spaceIconEnum = pgEnum("space_icon", SPACE_ICONS);
+
 export const allocationTierEnum = pgEnum("allocation_tier", ALLOCATION_TIERS);
 
 export const workspaces = pgTable(
@@ -163,12 +178,19 @@ export const workspaces = pgTable(
   {
     id: text("id").primaryKey(),
     name: text("name").notNull(),
+    logo: text("logo"),
+    goalYears: integer("goal_years").array().notNull().default([]),
+    hiddenTemplates: text("hidden_templates").array().notNull().default([]),
     docSeq: integer("doc_seq").notNull().default(0),
     createdAt: createdAtColumn,
     updatedAt: updatedAtColumn,
   },
   (table) => [
     check("workspaces_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check(
+      "workspaces_logo_length",
+      maxLength(table.logo, IMAGE_DATA_URL_MAX_LENGTH),
+    ),
   ],
 );
 
@@ -216,6 +238,46 @@ export const userPreferences = pgTable("user_preferences", {
   timeFormat: text("time_format", { enum: TIME_FORMATS })
     .notNull()
     .default(DEFAULT_TIME_FORMAT),
+  weekStart: text("week_start", { enum: WEEK_STARTS })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.weekStart),
+  startPage: text("start_page", { enum: START_PAGES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.startPage),
+  notifyBlockStart: boolean("notify_block_start")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.notifyBlockStart),
+  notifyCounters: boolean("notify_counters")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.notifyCounters),
+  showBusy: boolean("show_busy")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.showBusy),
+  eventMinutes: integer("event_minutes")
+    .$type<UserPreferences["eventMinutes"]>()
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.eventMinutes),
+  eventAutoscale: text("event_autoscale", { enum: EVENT_AUTOSCALE_MODES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.eventAutoscale),
+  countersOnOverview: boolean("counters_on_overview")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.countersOnOverview),
+  counterSkip: text("counter_skip", { enum: COUNTER_SKIP_MODES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.counterSkip),
+  agentMode: text("agent_mode", { enum: AGENT_MODES })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentMode),
+  agentAsksFirst: boolean("agent_asks_first")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentAsksFirst),
+  agentWebSearch: boolean("agent_web_search")
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentWebSearch),
+  agentTaskTarget: text("agent_task_target", { enum: AGENT_TASK_TARGETS })
+    .notNull()
+    .default(DEFAULT_USER_PREFERENCES.agentTaskTarget),
 });
 
 export const spaceFolders = pgTable(
@@ -258,6 +320,7 @@ export const spaces = pgTable(
       .$type<SpaceColor>()
       .notNull()
       .default(DEFAULT_SPACE_COLOR),
+    icon: spaceIconEnum("icon"),
     position: doublePrecision("position").notNull().default(0),
     /** Stable key prefix from the board name, assigned when the board is created. */
     taskKeyPrefix: text("task_key_prefix"),
@@ -762,6 +825,9 @@ export const docs = pgTable(
     goalStatus: goalStatusEnum("goal_status"),
     /** Goals only, and a day rather than an instant. */
     goalDeadline: date("goal_deadline", { mode: "string" }),
+    /** Goals only: when it is planned for. No year means Backlog. */
+    goalYear: integer("goal_year"),
+    goalQuarter: integer("goal_quarter"),
     plainText: jsonb("plain_text").$type<DocPlainText>().notNull(),
     researchName: text("research_name"),
     researchUrl: text("research_url"),
@@ -785,6 +851,14 @@ export const docs = pgTable(
     check(
       "docs_goal_deadline_requires_goal",
       sql`${table.goalDeadline} is null OR ${table.type} = 'goal'`,
+    ),
+    check(
+      "docs_goal_period_requires_goal",
+      sql`(${table.goalYear} is null AND ${table.goalQuarter} is null) OR ${table.type} = 'goal'`,
+    ),
+    check(
+      "docs_goal_quarter_requires_year",
+      sql`${table.goalQuarter} is null OR (${table.goalYear} is not null AND ${table.goalQuarter} between 1 and 4)`,
     ),
     check(
       "docs_database_doc_has_no_folder",
@@ -910,6 +984,62 @@ export const docTasks = pgTable(
   (table) => [
     primaryKey({ columns: [table.docId, table.taskId] }),
     index("doc_tasks_task_id_idx").on(table.taskId),
+  ],
+);
+
+/** A workspace's own doc templates; the built-in ones are code. */
+export const docTemplates = pgTable(
+  "doc_templates",
+  {
+    id: text("id").primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaces.id, { onDelete: "cascade" }),
+    spaceId: text("space_id").references(() => spaces.id, {
+      onDelete: "set null",
+    }),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    content: jsonb("content").$type<ProseDoc>().notNull(),
+    createdAt: createdAtColumn,
+    updatedAt: updatedAtColumn,
+  },
+  (table) => [
+    index("doc_templates_workspace_idx").on(table.workspaceId),
+    check("doc_templates_name_length", maxLength(table.name, TEXT_LIMITS.name)),
+    check(
+      "doc_templates_description_length",
+      maxLength(table.description, TEXT_LIMITS.shortText),
+    ),
+  ],
+);
+
+/** Comments on a goal, and what changed in its status, deadline and period. */
+export const goalActivity = pgTable(
+  "goal_activity",
+  {
+    id: text("id").primaryKey(),
+    goalId: text("goal_id")
+      .notNull()
+      .references(() => docs.id, { onDelete: "cascade" }),
+    kind: text("kind")
+      .$type<Exclude<GoalActivity["kind"], "created">>()
+      .notNull(),
+    text: text("text"),
+    fromValue: text("from_value"),
+    toValue: text("to_value"),
+    createdAt: createdAtColumn,
+  },
+  (table) => [
+    index("goal_activity_goal_created_idx").on(table.goalId, table.createdAt),
+    check(
+      "goal_activity_text_length",
+      maxLength(table.text, TEXT_LIMITS.longText),
+    ),
+    check(
+      "goal_activity_comment_has_text",
+      sql`(${table.kind} = 'comment') = (${table.text} is not null)`,
+    ),
   ],
 );
 
@@ -1201,6 +1331,7 @@ export const executionSessions = pgTable(
       .references(() => spaces.id, { onDelete: "restrict" }),
     /** Always set: the API derives one from the space and the local start time. */
     title: text("title").notNull(),
+    notes: text("notes").notNull().default(""),
     startedAt: instant("started_at").notNull(),
     endedAt: instant("ended_at"),
     durationSeconds: integer("duration_seconds"),
@@ -1941,6 +2072,7 @@ export type CounterSectionRow = typeof counterSections.$inferSelect;
 export type CounterOccurrenceRow = typeof counterOccurrences.$inferSelect;
 export type CounterDayRow = typeof counterDays.$inferSelect;
 export type DocRow = typeof docs.$inferSelect;
+export type GoalActivityRow = typeof goalActivity.$inferSelect;
 export type CalendarEventRow = typeof calendarEvents.$inferSelect;
 export type CalendarEventTemplateRow =
   typeof calendarEventTemplates.$inferSelect;

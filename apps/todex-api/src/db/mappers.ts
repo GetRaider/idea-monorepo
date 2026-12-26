@@ -13,6 +13,7 @@ import {
   type ExecutionQueueTask,
   type ExecutionSession,
   type DocFolder,
+  type PlanningProgress,
   type SpaceFolder,
   type Task,
   type Space,
@@ -50,6 +51,9 @@ export function mapWorkspace(row: WorkspaceRow): Workspace {
   return {
     id: row.id,
     name: row.name,
+    logo: row.logo,
+    goalYears: row.goalYears,
+    hiddenTemplates: row.hiddenTemplates,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };
@@ -99,6 +103,7 @@ export function mapSpace(row: SpaceRow): Space {
     emoji: row.emoji,
     // `spaces_color_known` makes the stored value one of the list, so no coercion here.
     color: row.color,
+    icon: row.icon,
     position: row.position,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -132,8 +137,9 @@ export function mapSpaceProgressStage(
 
 export function mapDocSummary(
   row: DocSummaryRow,
-  progressPercent: number | null = null,
+  progress: PlanningProgress | null = null,
   hostsDatabase = false,
+  usedInTasks = 0,
 ): DocSummary {
   const summary = {
     id: row.id,
@@ -152,12 +158,16 @@ export function mapDocSummary(
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
     hostsDatabase,
+    usedInTasks,
   };
   if (row.type !== DocType.GOAL) {
     return {
       ...summary,
       goalStatus: null,
       goalDeadline: null,
+      goalYear: null,
+      goalQuarter: null,
+      goalTasks: null,
       progressPercent: null,
     };
   }
@@ -166,7 +176,13 @@ export function mapDocSummary(
     // Columns, so a list can filter by status or sort by deadline in SQL.
     goalStatus: row.goalStatus,
     goalDeadline: row.goalDeadline,
-    progressPercent: progressPercent ?? 0,
+    goalYear: row.goalYear,
+    goalQuarter: row.goalQuarter,
+    goalTasks: {
+      total: progress?.totalTasks ?? 0,
+      done: progress?.completedTasks ?? 0,
+    },
+    progressPercent: progress?.progressPercent ?? 0,
   };
 }
 
@@ -185,6 +201,8 @@ export function mapDoc(row: DocRow, linkedTaskIds: string[]): Doc {
     body: readGoalDocBody(row.body, {
       status: row.goalStatus,
       deadline: row.goalDeadline,
+      year: row.goalYear,
+      quarter: row.goalQuarter,
     }),
     linkedTaskIds: [...linkedTaskIds].sort(),
   };
@@ -287,6 +305,7 @@ export function mapExecutionSession(
     workspaceId: row.workspaceId,
     spaceId: row.spaceId,
     title: row.title,
+    notes: row.notes,
     tasks: sessionTasks,
     startedAt: row.startedAt.toISOString(),
     endedAt: toIso(row.endedAt),
@@ -341,6 +360,8 @@ interface DocSummaryRow {
   body: unknown;
   goalStatus: DocRow["goalStatus"];
   goalDeadline: DocRow["goalDeadline"];
+  goalYear: DocRow["goalYear"];
+  goalQuarter: DocRow["goalQuarter"];
   createdAt: Date;
   updatedAt: Date;
 }

@@ -13,10 +13,14 @@ export const MarkdownHeadingShortcuts = Extension.create({
   addInputRules() {
     const heading = this.editor.schema.nodes.heading;
     if (!heading) return [];
-    return [textblockTypeInputRule({
-      find: MARKDOWN_HEADING_PATTERN,
-      type: heading,
-      getAttributes: (match) => ({ level: markdownHeadingLevel(match[1] ?? "#") }),
-    })];
+    return [
+      textblockTypeInputRule({
+        find: MARKDOWN_HEADING_PATTERN,
+        type: heading,
+        getAttributes: (match) => ({
+          level: markdownHeadingLevel(match[1] ?? "#"),
+        }),
+      }),
+    ];
   },
 });

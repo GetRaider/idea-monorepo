@@ -8,6 +8,7 @@ import type {
   PendingToolCall,
 } from "../../../db/schema";
 import { env } from "../../../env/env";
+import { PreferencesService } from "../../preferences/preferences.service";
 import { ToolAllowsRepository } from "../allows/tool-allows.repository";
 import { isWriteTool, toolAllowKey } from "../allows/tool-allow-key";
 import { ContextService } from "../context/context.service";
@@ -43,6 +44,7 @@ export class AgentOrchestrator {
     private readonly allows: ToolAllowsRepository,
     @Inject(LLM_CLIENT) private readonly llm: LlmClient,
     private readonly events: JobEventBus,
+    private readonly preferences: PreferencesService,
   ) {}
 
   async execute(job: JobRow, run: AgentRunRow): Promise<void> {
@@ -211,11 +213,14 @@ export class AgentOrchestrator {
         job.userId,
         writes,
       );
-      const needsConfirmation = writes.some(
-        (toolCall) =>
-          !allowed.has(toolAllowKey(toolCall.name, toolCall.arguments)),
-      );
-      if (job.mode !== "ask" && needsConfirmation) {
+      const needsConfirmation =
+        job.mode !== "ask" &&
+        writes.some(
+          (toolCall) =>
+            !allowed.has(toolAllowKey(toolCall.name, toolCall.arguments)),
+        ) &&
+        (await this.preferences.get(job.userId)).agentAsksFirst;
+      if (needsConfirmation) {
         await this.finishRun(
           run.id,
           completion.content,

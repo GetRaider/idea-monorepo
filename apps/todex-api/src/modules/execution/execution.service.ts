@@ -60,6 +60,7 @@ import type {
   TaskRow,
 } from "../../db/schema";
 import { DRIZZLE_DB } from "../../db/tokens";
+import { sanitizeTaskHtml } from "../../helpers/sanitize-task-html.helper";
 import { assertOneSpace, lockWorkspaceTasks } from "../calendar/calendar-scope";
 import {
   allocateSessionSpans,
@@ -234,6 +235,75 @@ export class ExecutionService {
     return this.state(workspaceId);
   }
 
+  /** Starts time for one task and leaves the other tasks as they are. */
+  async track(workspaceId: string, taskId: string) {
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      const open = await this.lockOpenRow(tx, workspaceId);
+      await assertNoLiveLifecycleLock(tx, [taskId]);
+      const links = await this.sessionLinks(tx, open.id, true);
+      const target = links.find((link) => link.taskId === taskId);
+      if (!target) throw new BadRequestException("Task is not in this session");
+      if (hasOpenInterval(target.intervals)) return;
+      const eligible = await this.openTasks(tx, [target]);
+      if (eligible.length === 0) {
+        throw new BadRequestException("This task is already finished");
+      }
+      await tx
+        .update(executionSessionTasks)
+        .set({
+          intervals: [
+            ...target.intervals,
+            { startedAt: now.toISOString(), endedAt: null },
+          ],
+        })
+        .where(eq(executionSessionTasks.id, target.id));
+    });
+    return this.state(workspaceId);
+  }
+
+  /** Its time starts at once unless the session is paused. */
+  async addTask(workspaceId: string, taskId: string) {
+    const now = new Date();
+    await this.db.transaction(async (tx) => {
+      const open = await this.lockOpenRow(tx, workspaceId);
+      const [task] = await lockWorkspaceTasks(tx, workspaceId, [taskId]);
+      if (!task) throw new NotFoundException("Task");
+      if (task.spaceId !== open.spaceId) {
+        throw new BadRequestException("A session runs tasks from one Space");
+      }
+      await assertNoLiveLifecycleLock(tx, [taskId]);
+      const links = await this.sessionLinks(tx, open.id);
+      if (links.some((link) => link.taskId === taskId)) {
+        throw new BadRequestException("Task is already in this session");
+      }
+      const isTracking = links.some((link) => hasOpenInterval(link.intervals));
+      const link: ExecutionSessionTaskRow = {
+        id: randomUUID(),
+        sessionId: open.id,
+        taskId,
+        position: Math.max(-1, ...links.map((item) => item.position)) + 1,
+        active: true,
+        intervals: isTracking
+          ? [{ startedAt: now.toISOString(), endedAt: null }]
+          : [],
+      };
+      if ((await this.openTasks(tx, [link])).length === 0) {
+        throw new BadRequestException("This task is already finished");
+      }
+      await tx.insert(executionSessionTasks).values(link);
+      await tx
+        .delete(executionQueue)
+        .where(
+          and(
+            eq(executionQueue.workspaceId, workspaceId),
+            eq(executionQueue.taskId, taskId),
+          ),
+        );
+    });
+    return this.state(workspaceId);
+  }
+
   async release(workspaceId: string, taskId: string) {
     const now = new Date();
     await this.db.transaction(async (tx) => {
@@ -269,7 +339,7 @@ export class ExecutionService {
       const eligible = await this.openTasks(tx, links);
       if (eligible.length === 0)
         throw new BadRequestException("No unfinished task to resume");
-      for (const link of eligible) {
+      for (const link of lastTracked(eligible)) {
         await tx
           .update(executionSessionTasks)
           .set({
@@ -490,13 +560,13 @@ export class ExecutionService {
     sessionId: string,
     body: UpdateExecutionSessionBody,
   ) {
-    if (isTitleOnlySessionUpdate(body) && body.title !== undefined) {
+    if (isTextOnlySessionUpdate(body)) {
       await this.db.transaction(async (tx) => {
         const row = await this.sessionRow(tx, workspaceId, sessionId);
         await tx
           .update(executionSessions)
           .set({
-            title: await this.sessionTitle(tx, row, body.title),
+            ...(await this.sessionText(tx, row, body)),
             updatedAt: new Date(),
           })
           .where(eq(executionSessions.id, row.id));
@@ -592,9 +662,7 @@ export class ExecutionService {
           startedAt: started,
           endedAt: ended,
           durationSeconds: duration,
-          ...(body.title !== undefined
-            ? { title: await this.sessionTitle(tx, row, body.title) }
-            : {}),
+          ...(await this.sessionText(tx, row, body)),
           updatedAt: new Date(),
         })
         .where(eq(executionSessions.id, row.id));
@@ -694,6 +762,22 @@ export class ExecutionService {
     return row ?? null;
   }
 
+  /** Holds the session row, so two requests cannot both start the same time. */
+  private async lockOpenRow(tx: ExecutionDb, workspaceId: string) {
+    const [row] = await tx
+      .select()
+      .from(executionSessions)
+      .where(
+        and(
+          eq(executionSessions.workspaceId, workspaceId),
+          isNull(executionSessions.endedAt),
+        ),
+      )
+      .for("update");
+    if (!row) throw new BadRequestException("No active execution");
+    return row;
+  }
+
   private async sessionLinks(
     db: ExecutionDb,
     sessionId: string,
@@ -763,6 +847,21 @@ export class ExecutionService {
       .update(executionSessions)
       .set({ endedAt, durationSeconds: duration, updatedAt: endedAt })
       .where(eq(executionSessions.id, row.id));
+  }
+
+  private async sessionText(
+    db: ExecutionDb,
+    session: { id: string; spaceId: string },
+    body: Pick<UpdateExecutionSessionBody, "title" | "notes">,
+  ) {
+    return {
+      ...(body.title !== undefined
+        ? { title: await this.sessionTitle(db, session, body.title) }
+        : {}),
+      ...(body.notes !== undefined
+        ? { notes: sanitizeTaskHtml(body.notes) }
+        : {}),
+    };
   }
 
   /** An empty title is not stored; the session falls back to its derived one. */
@@ -1148,9 +1247,28 @@ type ExecutionDb = Pick<
   "select" | "insert" | "update" | "delete"
 >;
 
-export function isTitleOnlySessionUpdate(body: UpdateExecutionSessionBody) {
+/** The tasks whose time stopped last, so a pause keeps the chosen ones; all when none has time yet. */
+function lastTracked<Link extends { intervals: ExecutionInterval[] }>(
+  links: Link[],
+) {
+  const stoppedAt = links.map((link) =>
+    Math.max(
+      0,
+      ...link.intervals.map((interval) =>
+        interval.endedAt ? Date.parse(interval.endedAt) : 0,
+      ),
+    ),
+  );
+  const latest = Math.max(...stoppedAt);
+  return links.filter((_link, index) => stoppedAt[index] === latest);
+}
+
+/** Title and notes can change while the session runs; its time cannot. */
+export function isTextOnlySessionUpdate(body: UpdateExecutionSessionBody) {
   return (
-    body.title !== undefined && body.startedAt == null && body.endedAt == null
+    (body.title !== undefined || body.notes !== undefined) &&
+    body.startedAt == null &&
+    body.endedAt == null
   );
 }
 

@@ -32,6 +32,48 @@ export function formatDuration(totalSeconds: number | null) {
   return `${seconds}s`;
 }
 
+/** Time of one task: "5m 03s", from an hour on "1h 05m". */
+export function formatSpent(totalSeconds: number) {
+  const seconds = Math.max(0, Math.floor(totalSeconds));
+  const minutes = Math.floor(seconds / 60);
+  if (minutes >= 60) {
+    return `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, "0")}m`;
+  }
+  return `${minutes}m ${String(seconds % 60).padStart(2, "0")}s`;
+}
+
+export function isCountingTime(task: {
+  intervals: Array<{ endedAt: string | null }>;
+}) {
+  return task.intervals.some((interval) => interval.endedAt == null);
+}
+
+export function isFinishedTask(task: { status: string }) {
+  return (
+    task.status === TaskStatus.DONE || task.status === TaskStatus.CANCELLED
+  );
+}
+
+export function openEstimateMinutes(
+  tasks: Array<{ status: string; estimation: number }>,
+) {
+  return tasks
+    .filter((task) => !isFinishedTask(task))
+    .reduce((sum, task) => sum + task.estimation, 0);
+}
+
+/** The next unfinished task after `taskId`, starting over at the end. */
+export function nextOpenTask<Task extends { id: string; status: string }>(
+  tasks: Task[],
+  taskId: string,
+) {
+  const index = tasks.findIndex((task) => task.id === taskId);
+  return [
+    ...tasks.slice(index + 1),
+    ...tasks.slice(0, Math.max(0, index)),
+  ].find((task) => !isFinishedTask(task));
+}
+
 export function focusSeconds(input: {
   mode: FocusMode;
   elapsedSeconds: number;
@@ -47,10 +89,18 @@ export function sessionElapsedSeconds(
 ) {
   // Tasks within the same session may have overlapping active intervals.
   // Count the union of wall-clock time, not the sum of task-time intervals.
-  const spans = tasks.flatMap((task) => task.intervals).map((interval) => ({
-    start: Date.parse(interval.startedAt),
-    end: Date.parse(interval.endedAt ?? now.toISOString()),
-  })).filter((span) => Number.isFinite(span.start) && Number.isFinite(span.end) && span.end > span.start)
+  const spans = tasks
+    .flatMap((task) => task.intervals)
+    .map((interval) => ({
+      start: Date.parse(interval.startedAt),
+      end: Date.parse(interval.endedAt ?? now.toISOString()),
+    }))
+    .filter(
+      (span) =>
+        Number.isFinite(span.start) &&
+        Number.isFinite(span.end) &&
+        span.end > span.start,
+    )
     .sort((left, right) => left.start - right.start);
   let total = 0;
   let start = -1;
@@ -70,75 +120,17 @@ export function sessionElapsedSeconds(
   return total + (start < 0 ? 0 : Math.floor((end - start) / 1000));
 }
 
-export function queuedStartIds(
-  queueIds: string[],
-  selectedIds: string[],
-  explicit: boolean,
-) {
-  if (!explicit) return queueIds;
-  const selected = new Set(selectedIds);
-  return queueIds.filter((taskId) => selected.has(taskId));
-}
-
-export function sessionTaskPhase(status: string): ExecutionWorkPhase {
-  if (status === TaskStatus.DONE) return "completed";
-  if (status === TaskStatus.IN_PROGRESS) return "in_progress";
-  return "pending";
-}
-
-export function sessionCompletion(tasks: Array<{ status: string }>) {
-  const completed = tasks.filter(
-    (task) => task.status === TaskStatus.DONE,
-  ).length;
-  const total = tasks.length;
-  return {
-    completed,
-    total,
-    ratio: total === 0 ? 0 : completed / total,
-  };
-}
-
-export function selectedSessionTaskId(input: {
-  sessionId: string;
-  queryTaskId: string | null;
-  storedSessionId: string | null;
-  storedTaskId: string | null;
-  taskIds: string[];
-}) {
-  if (input.queryTaskId && input.taskIds.includes(input.queryTaskId)) {
-    return input.queryTaskId;
-  }
-  if (
-    input.storedSessionId === input.sessionId &&
-    input.storedTaskId &&
-    input.taskIds.includes(input.storedTaskId)
-  ) {
-    return input.storedTaskId;
-  }
-  return null;
-}
-
-export function executionWorkPhase(
-  status: string,
-  taskId: string,
-  focusedTaskId: string | null,
-): ExecutionWorkPhase {
-  if (status === TaskStatus.DONE || status === TaskStatus.CANCELLED) {
-    return "completed";
-  }
-  if (focusedTaskId != null && taskId === focusedTaskId) return "in_progress";
-  return "pending";
-}
-
-export function sessionClockSeconds(input: {
+/** Counts down in timer mode and shows overtime with a plus. */
+export function formatGoalClock(input: {
   mode: FocusMode;
   elapsedSeconds: number;
   goalMinutes: number | null;
 }) {
   if (input.mode === "stopwatch" || input.goalMinutes == null) {
-    return input.elapsedSeconds;
+    return formatSessionClock(input.elapsedSeconds);
   }
-  return Math.max(0, input.goalMinutes * 60 - input.elapsedSeconds);
+  const left = input.goalMinutes * 60 - input.elapsedSeconds;
+  return left < 0 ? `+${formatSessionClock(-left)}` : formatSessionClock(left);
 }
 
 export function sessionRingProgress(input: {
@@ -148,18 +140,6 @@ export function sessionRingProgress(input: {
 }) {
   if (input.goalMinutes == null || input.goalMinutes <= 0) return 0;
   return Math.min(1, input.elapsedSeconds / (input.goalMinutes * 60));
-}
-
-export function remainingWorkSeconds(input: {
-  mode: FocusMode;
-  goalMinutes: number | null;
-  elapsedSeconds: number;
-  incompleteEstimateMinutes: number;
-}) {
-  if (input.mode === "timer" && input.goalMinutes != null) {
-    return Math.max(0, input.goalMinutes * 60 - input.elapsedSeconds);
-  }
-  return Math.max(0, input.incompleteEstimateMinutes * 60);
 }
 
 const MAX_GOAL_MINUTES = 24 * 60;
@@ -178,10 +158,7 @@ export function extendGoalMinutes(input: {
   return Math.min(MAX_GOAL_MINUTES, base + Math.floor(input.addMinutes));
 }
 
-
 export type FocusMode = "timer" | "stopwatch";
-
-export type ExecutionWorkPhase = "completed" | "in_progress" | "pending";
 
 interface SessionInterval {
   startedAt: string;

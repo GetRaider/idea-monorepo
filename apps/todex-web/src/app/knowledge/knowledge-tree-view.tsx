@@ -1,397 +1,335 @@
 "use client";
 
-import { useState, type DragEvent, type ReactNode } from "react";
-import type { DocSummary } from "@repo/api/todex";
-import Link from "next/link";
-import { FolderInput, Link2, Pencil, Trash2 } from "lucide-react";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-  cn,
-} from "@repo/ui";
+  Fragment,
+  useState,
+  type CSSProperties,
+  type DragEvent,
+  type HTMLAttributes,
+  type ReactNode,
+} from "react";
+import Link from "next/link";
+import type { Space } from "@repo/api/todex";
+import { cn } from "@repo/ui";
 
 import { ChevronIcon, FileTextIcon, FolderIcon } from "@components/icons";
-import { ListSkeleton } from "@components/list-skeleton";
-import { useSkeletonGate } from "@lib/use-skeleton-gate";
 
-import { docsSectionClassName } from "./doc-collection";
-import { DocsCanvasHeader, type DocsCrumb } from "./docs-header";
+import { SpaceTile } from "../planning/space-tile";
+import { TaskCard } from "../planning/task-section.ui";
 import { useDocs } from "./docs-provider";
+import { KnowledgeEmpty } from "./knowledge-empty";
 import {
+  KnowledgeItemMenu,
+  ResearchLink,
+  UNTITLED_DOC,
+  formatUpdated,
+  knowledgeHref,
+  taskCountLabel,
+} from "./knowledge.ui";
+import {
+  buildKnowledgeRows,
   buildTreeRows,
   canDropInto,
-  inboxRows,
-  searchTree,
   type TreeRow,
 } from "./knowledge-tree";
 import {
-  DeleteItemDialog,
-  MoveDialog,
-  RenameDialog,
   moveChange,
   type TreeItem,
+  type TreeItemAction,
 } from "./knowledge-tree-dialogs";
-import { useExpandedFolders } from "./knowledge-tree-prefs";
-import { OpenMenuItems } from "@/components/shell";
+import { useClosedBranches } from "./knowledge-tree-prefs";
 
-/** One Space's tree from its root or from a folder, with the New button creating there. */
-export function KnowledgeTreeView({
-  crumbs,
-  spaceId,
-  folderId = null,
-  trailing,
-  ready = true,
-}: {
-  crumbs: DocsCrumb[];
-  spaceId: string | null;
-  folderId?: string | null;
-  trailing?: ReactNode;
-  ready?: boolean;
-}) {
+/** Spaces, folders and docs as a tree; a doc or folder can be dragged to a new place. */
+export function KnowledgeTree({
+  space,
+  folderId,
+  onAction,
+}: KnowledgeTreeProps) {
   const {
-    state: { docs, folders, spaces, search, isLoading },
+    state: { docs, folders, spaces },
     actions: { changeTree },
   } = useDocs();
-  const { expanded, toggle } = useExpandedFolders();
-  const [dialog, setDialog] = useState<TreeDialog | null>(null);
+  const { closed, toggle } = useClosedBranches();
   const [dragged, setDragged] = useState<TreeItem | null>(null);
-  const gate = useSkeletonGate(isLoading || !ready);
-  const space = spaces.find((item) => item.id === spaceId) ?? null;
-  const query = search.trim();
+  const [dropTargetId, setDropTargetId] = useState<string | null>(null);
+  const rows = space
+    ? buildTreeRows({
+        folders,
+        docs,
+        spaceId: space.id,
+        parentId: folderId,
+        closed,
+      })
+    : buildKnowledgeRows({ spaces, folders, docs, closed });
 
-  const rows = resolveRows();
+  const hasFolders = (spaceId: string) =>
+    folders.some((folder) => folder.spaceId === spaceId);
 
-  function resolveRows(): RowView[] {
-    if (query) {
-      return searchTree({ folders, docs, spaces, query }).map((result) => ({
-        ...result,
-        depth: 0,
-        hasChildren: false,
-        expanded: false,
-      }));
+  function endDrag() {
+    setDragged(null);
+    setDropTargetId(null);
+  }
+
+  function canDrop(row: BranchRow): boolean {
+    if (!dragged) return false;
+    if (row.kind === "folder")
+      return (
+        dragged.id !== row.folder.id &&
+        canDropInto(folders, dragged, row.folder.id)
+      );
+    return dragged.kind === "doc" || !row.space.isInbox;
+  }
+
+  function dropProps(row: BranchRow) {
+    const { id } = branch(row);
+    const allowDrop = (event: DragEvent) => {
+      if (!canDrop(row)) return;
+      event.preventDefault();
+      setDropTargetId(id);
+    };
+    return {
+      onDragOver: allowDrop,
+      onDragEnter: allowDrop,
+      onDragLeave: () =>
+        setDropTargetId((current) => (current === id ? null : current)),
+      onDrop: (event: DragEvent) => {
+        event.preventDefault();
+        if (dragged && canDrop(row))
+          void changeTree(
+            moveChange(dragged, {
+              spaceId: branch(row).spaceId,
+              folderId: row.kind === "folder" ? row.folder.id : null,
+            }),
+          );
+        endDrag();
+      },
+    };
+  }
+
+  function dragProps(item: TreeItem) {
+    return {
+      draggable: true,
+      onDragStart: (event: DragEvent) => {
+        event.dataTransfer.effectAllowed = "move";
+        setDragged(item);
+      },
+      onDragEnd: endDrag,
+    };
+  }
+
+  function renderRow(row: TreeRow, index: number) {
+    if (row.kind === "doc") {
+      const { doc } = row;
+      const item = { kind: "doc" as const, id: doc.id, name: doc.title };
+      return (
+        <KnowledgeItemMenu key={doc.id} item={item} onAction={onAction}>
+          <Row
+            depth={row.depth}
+            className={cn(dragged?.id === doc.id && "opacity-50")}
+            {...dragProps(item)}
+          >
+            <Cell className="flex-1">
+              <span aria-hidden className="w-3.5 shrink-0" />
+              <FileTextIcon size={14} className="shrink-0 text-[#8d8d93]" />
+              <Link
+                href={knowledgeHref(item)}
+                draggable={false}
+                className="truncate outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              >
+                {doc.title || UNTITLED_DOC}
+              </Link>
+            </Cell>
+            {doc.research ? (
+              <Cell className="max-w-40 text-[11.5px]">
+                <ResearchLink research={doc.research} />
+              </Cell>
+            ) : null}
+            <Cell className={COLUMN}>
+              {doc.usedInTasks > 0 ? (
+                taskCountLabel(doc.usedInTasks)
+              ) : (
+                <span aria-label="No tasks" className="text-[#48484e]">
+                  —
+                </span>
+              )}
+            </Cell>
+            <Cell className={COLUMN}>{formatUpdated(doc.updatedAt)}</Cell>
+          </Row>
+        </KnowledgeItemMenu>
+      );
     }
-    if (!space) return [];
-    const tree: TreeRow[] = space.isInbox
-      ? inboxRows(docs, space.id)
-      : buildTreeRows({
-          folders,
-          docs,
-          spaceId: space.id,
-          parentId: folderId,
-          expanded,
-        });
-    return tree.map((row) =>
-      row.kind === "folder"
-        ? { ...row, hostsDatabase: false, path: null }
-        : { ...row, hasChildren: false, expanded: false, path: null },
+
+    const { id, name, icon } = branch(row);
+    const isOpenable = row.kind === "space" || row.hasChildren;
+    const content = (
+      <Row
+        depth={row.depth}
+        aria-expanded={isOpenable ? row.isOpen : undefined}
+        className={cn(
+          "font-medium",
+          row.kind === "space" && "h-[38px]",
+          dragged?.id === id && "opacity-50",
+          dropTargetId === id && "bg-[#1b1b1f] ring-1 ring-primary",
+        )}
+        {...(row.kind === "folder"
+          ? dragProps({ kind: "folder", id, name })
+          : {})}
+        {...dropProps(row)}
+      >
+        <Cell className="flex-1">
+          <span className="flex w-3.5 shrink-0 justify-center text-[#6f6f76]">
+            {isOpenable ? (
+              <ChevronIcon
+                size={12}
+                className={cn(
+                  "transition-transform motion-reduce:transition-none",
+                  row.isOpen && "rotate-90",
+                )}
+              />
+            ) : null}
+          </span>
+          {icon}
+          {isOpenable ? (
+            <button
+              type="button"
+              aria-expanded={row.isOpen}
+              className="truncate outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring"
+              onClick={() => toggle(id)}
+            >
+              {name}
+            </button>
+          ) : (
+            <span className="truncate">{name}</span>
+          )}
+          <span className="ml-1.5 text-xs font-normal tabular-nums text-[#6f6f76]">
+            {row.docCount}
+          </span>
+        </Cell>
+      </Row>
+    );
+    if (row.kind === "space") {
+      return (
+        <Fragment key={id}>
+          {index > 0 ? (
+            <div aria-hidden className="m-1 border-t border-[#1f1f23]" />
+          ) : null}
+          {content}
+          {row.isOpen && row.docCount === 0 && !hasFolders(id) ? (
+            <Row
+              depth={1}
+              className="text-muted-foreground hover:bg-transparent"
+            >
+              <Cell className="flex-1">
+                <span aria-hidden className="w-3.5 shrink-0" />
+                No docs yet
+              </Cell>
+            </Row>
+          ) : null}
+        </Fragment>
+      );
+    }
+    return (
+      <KnowledgeItemMenu
+        key={id}
+        item={{ kind: "folder", id, name }}
+        onAction={onAction}
+      >
+        {content}
+      </KnowledgeItemMenu>
     );
   }
 
-  function dropOnFolder(target: { id: string; spaceId: string }) {
-    if (!dragged || dragged.id === target.id) return;
-    if (!canDropInto(folders, dragged, target.id)) return;
-    void changeTree(
-      moveChange(dragged, {
-        spaceId: target.spaceId,
-        folderId: target.id,
-        label: "",
-        depth: 0,
-      }),
-    );
-  }
+  const isEmpty = space
+    ? rows.length === 0
+    : docs.length === 0 && folders.length === 0;
+  if (isEmpty) return <KnowledgeEmpty space={space} folderId={folderId} />;
 
   return (
-    <section className={docsSectionClassName()}>
-      <DocsCanvasHeader
-        crumbs={crumbs}
-        spaceId={spaceId}
-        folderId={folderId}
-        trailing={trailing}
-      />
-      {gate.hold ? (
-        <div className="flex-1" />
-      ) : gate.showSkeleton ? (
-        <ListSkeleton rows={8} />
-      ) : (
-        <div className={gate.contentClassName}>
-          <TreeList
-            rows={rows}
-            emptyLabel={emptyLabel(query, folderId, space?.isInbox ?? false)}
-            folderSpaceId={(id) =>
-              folders.find((folder) => folder.id === id)?.spaceId ?? null
-            }
-            dragged={dragged}
-            canDrop={(id) =>
-              dragged !== null &&
-              dragged.id !== id &&
-              canDropInto(folders, dragged, id)
-            }
-            onDragStart={setDragged}
-            onDragEnd={() => setDragged(null)}
-            onDrop={dropOnFolder}
-            onToggle={toggle}
-            onAction={(kind, item) => setDialog({ kind, item })}
-          />
+    <TaskCard
+      label="Docs"
+      header={
+        <div
+          aria-hidden
+          className="flex flex-1 items-center gap-2 pr-0.5 text-xs font-medium text-[#7d7d84]"
+        >
+          <span className="flex-1">Name</span>
+          <span className={COLUMN}>Used in</span>
+          <span className={COLUMN}>Updated</span>
         </div>
-      )}
-      {dialog ? (
-        <TreeItemDialog dialog={dialog} onClose={() => setDialog(null)} />
-      ) : null}
-    </section>
+      }
+    >
+      <div role="treegrid" aria-label="Docs" className="p-1.5">
+        <div role="row" className="sr-only">
+          <span role="columnheader">Name</span>
+          <span role="columnheader">Used in</span>
+          <span role="columnheader">Updated</span>
+        </div>
+        {rows.map(renderRow)}
+      </div>
+    </TaskCard>
   );
 }
 
-function TreeItemDialog({
-  dialog,
-  onClose,
-}: {
-  dialog: TreeDialog;
-  onClose: () => void;
-}) {
-  if (dialog.kind === "rename") {
-    return <RenameDialog item={dialog.item} onClose={onClose} />;
-  }
-  if (dialog.kind === "move") {
-    return <MoveDialog item={dialog.item} onClose={onClose} />;
-  }
-  return <DeleteItemDialog item={dialog.item} onClose={onClose} />;
-}
-
-function TreeList({
-  rows,
-  emptyLabel,
-  folderSpaceId,
-  dragged,
-  canDrop,
-  onDragStart,
-  onDragEnd,
-  onDrop,
-  onToggle,
-  onAction,
-}: {
-  rows: RowView[];
-  emptyLabel: string;
-  folderSpaceId: (folderId: string) => string | null;
-  dragged: TreeItem | null;
-  canDrop: (folderId: string) => boolean;
-  onDragStart: (item: TreeItem) => void;
-  onDragEnd: () => void;
-  onDrop: (target: { id: string; spaceId: string }) => void;
-  onToggle: (folderId: string) => void;
-  onAction: (kind: TreeDialog["kind"], item: TreeItem) => void;
-}) {
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
-
-  if (rows.length === 0) {
-    return (
-      <p className="px-2 py-2 text-sm text-muted-foreground">{emptyLabel}</p>
-    );
-  }
-
+function Row({ depth, className, style, children, ...props }: RowProps) {
   return (
-    <div role="treegrid" aria-label="Knowledge" className="flex flex-col">
-      <div
-        role="row"
-        className="mb-2 grid grid-cols-[minmax(0,1fr)_10rem_7rem] gap-3 border-b border-border px-2 pb-3 text-xs font-medium text-muted-foreground"
-      >
-        <span role="columnheader">Name</span>
-        <span role="columnheader">Research</span>
-        <span role="columnheader">Updated</span>
-      </div>
-      {rows.map((row) => {
-        const item = { kind: row.kind, id: row.id, name: row.name };
-        const isFolder = row.kind === "folder";
-        const allowDrop = (event: DragEvent) => {
-          if (!isFolder || !canDrop(row.id)) return;
-          event.preventDefault();
-          setDropTarget(row.id);
-        };
-        return (
-          <ContextMenu key={`${row.kind}-${row.id}`}>
-            <ContextMenuTrigger asChild>
-              <div
-                role="row"
-                aria-level={row.depth + 1}
-                aria-expanded={
-                  isFolder && row.hasChildren ? row.expanded : undefined
-                }
-                draggable
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = "move";
-                  onDragStart(item);
-                }}
-                onDragEnd={() => {
-                  setDropTarget(null);
-                  onDragEnd();
-                }}
-                onDragOver={allowDrop}
-                onDragEnter={allowDrop}
-                onDragLeave={() =>
-                  setDropTarget((current) =>
-                    current === row.id ? null : current,
-                  )
-                }
-                onDrop={(event) => {
-                  event.preventDefault();
-                  setDropTarget(null);
-                  const spaceId = isFolder ? folderSpaceId(row.id) : null;
-                  if (spaceId) onDrop({ id: row.id, spaceId });
-                }}
-                className={cn(
-                  "group grid grid-cols-[minmax(0,1fr)_10rem_7rem] items-center gap-3 rounded-md px-2 text-sm hover:bg-surface",
-                  dragged?.id === row.id && "opacity-50",
-                  dropTarget === row.id && "bg-surface ring-1 ring-primary",
-                )}
-              >
-                <div
-                  role="gridcell"
-                  className="flex min-w-0 items-center gap-1.5"
-                  style={{ paddingLeft: row.depth * 20 }}
-                >
-                  <TreeToggle row={row} onToggle={onToggle} />
-                  <Link
-                    href={
-                      isFolder
-                        ? `/knowledge/folder/${row.id}`
-                        : `/knowledge/${row.id}`
-                    }
-                    draggable={false}
-                    className="flex min-w-0 flex-1 items-center gap-2 py-2"
-                  >
-                    <RowIcon row={row} />
-                    <span className="truncate">{row.name || "Untitled"}</span>
-                    {row.path ? (
-                      <span className="truncate text-xs text-muted-foreground">
-                        {row.path}
-                      </span>
-                    ) : null}
-                  </Link>
-                </div>
-                <span role="gridcell" className="min-w-0">
-                  <ResearchLink research={row.research} />
-                </span>
-                <span role="gridcell" className="text-xs text-muted-foreground">
-                  {formatUpdated(row.updatedAt)}
-                </span>
-              </div>
-            </ContextMenuTrigger>
-            <ContextMenuContent className="w-52">
-              <OpenMenuItems
-                target={{
-                  href: isFolder
-                    ? `/knowledge/folder/${row.id}`
-                    : `/knowledge/${row.id}`,
-                  label: row.name || "Untitled",
-                  spaceColor: null,
-                }}
-              />
-              <ContextMenuSeparator />
-              <ContextMenuItem onSelect={() => onAction("rename", item)}>
-                <Pencil className="size-4" aria-hidden />
-                Rename
-              </ContextMenuItem>
-              <ContextMenuItem onSelect={() => onAction("move", item)}>
-                <FolderInput className="size-4" aria-hidden />
-                Move to…
-              </ContextMenuItem>
-              <ContextMenuItem
-                className="text-destructive"
-                onSelect={() => onAction("delete", item)}
-              >
-                <Trash2 className="size-4" aria-hidden />
-                Delete
-              </ContextMenuItem>
-            </ContextMenuContent>
-          </ContextMenu>
-        );
-      })}
+    <div
+      role="row"
+      aria-level={depth + 1}
+      className={cn(
+        "relative flex h-[34px] items-center gap-2 rounded-lg pl-[calc(10px+var(--depth)*22px)] pr-3 text-[13.5px] hover:bg-[#1b1b1f]",
+        className,
+      )}
+      style={{ ...style, "--depth": depth } as CSSProperties}
+      {...props}
+    >
+      {children}
     </div>
   );
 }
 
-function ResearchLink({ research }: { research: RowView["research"] }) {
-  if (!research) return null;
+function Cell({ className, children }: CellProps) {
   return (
-    <a
-      href={research.url}
-      target="_blank"
-      rel="noreferrer"
-      title={research.url}
-      className="flex min-w-0 items-center gap-1.5 text-xs text-foreground hover:underline"
-      onClick={(event) => event.stopPropagation()}
+    <div
+      role="gridcell"
+      className={cn("flex min-w-0 items-center gap-2", className)}
     >
-      <Link2 className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
-      <span className="truncate">{research.name}</span>
-    </a>
+      {children}
+    </div>
   );
 }
 
-function RowIcon({ row }: { row: RowView }) {
-  const className = "shrink-0 text-muted-foreground";
-  if (row.kind === "folder")
-    return <FolderIcon size={16} className={className} />;
-  return <FileTextIcon size={16} className={className} />;
+function branch(row: BranchRow) {
+  return row.kind === "space"
+    ? {
+        id: row.space.id,
+        spaceId: row.space.id,
+        name: row.space.name,
+        icon: <SpaceTile space={row.space} size={18} />,
+      }
+    : {
+        id: row.folder.id,
+        spaceId: row.folder.spaceId,
+        name: row.folder.name,
+        icon: <FolderIcon size={14} className="shrink-0 text-[#c9b98a]" />,
+      };
 }
 
-function TreeToggle({
-  row,
-  onToggle,
-}: {
-  row: RowView;
-  onToggle: (folderId: string) => void;
-}) {
-  if (row.kind !== "folder" || !row.hasChildren) {
-    return <span className="size-5 shrink-0" aria-hidden="true" />;
-  }
-  return (
-    <button
-      type="button"
-      aria-label={row.expanded ? `Collapse ${row.name}` : `Expand ${row.name}`}
-      className="flex size-5 shrink-0 items-center justify-center rounded text-muted-foreground hover:text-foreground"
-      onClick={() => onToggle(row.id)}
-    >
-      <ChevronIcon
-        size={14}
-        className={cn("transition-transform", row.expanded && "rotate-90")}
-      />
-    </button>
-  );
+const COLUMN =
+  "w-14 shrink-0 justify-end whitespace-nowrap text-right text-xs tabular-nums text-[#7d7d84]";
+
+type BranchRow = Exclude<TreeRow, { kind: "doc" }>;
+
+interface KnowledgeTreeProps {
+  space?: Space;
+  folderId: string | null;
+  onAction: (action: TreeItemAction) => void;
 }
 
-function emptyLabel(query: string, folderId: string | null, isInbox: boolean) {
-  if (query) return "Nothing matches this search.";
-  if (folderId) return "Nothing in this folder.";
-  if (isInbox) return "No docs in Inbox.";
-  return "No folders or docs yet.";
-}
-
-function formatUpdated(iso: string) {
-  const date = new Date(iso);
-  const sameYear = date.getFullYear() === new Date().getFullYear();
-  return date.toLocaleDateString(undefined, {
-    month: "short",
-    day: "numeric",
-    ...(sameYear ? {} : { year: "numeric" }),
-  });
-}
-
-interface RowView {
-  kind: "folder" | "doc";
-  id: string;
-  name: string;
-  updatedAt: string;
+interface RowProps extends HTMLAttributes<HTMLDivElement> {
   depth: number;
-  hasChildren: boolean;
-  expanded: boolean;
-  hostsDatabase: boolean;
-  path: string | null;
-  research: DocSummary["research"];
 }
 
-interface TreeDialog {
-  kind: "rename" | "move" | "delete";
-  item: TreeItem;
+interface CellProps {
+  className?: string;
+  children: ReactNode;
 }

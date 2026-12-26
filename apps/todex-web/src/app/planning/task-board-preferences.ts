@@ -1,12 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { TaskStatus } from "@repo/api/todex";
+import type { Task } from "@repo/api/todex";
 
-import { DEFAULT_LIST_SORT, type ListSortState } from "./task-helpers";
+import {
+  DEFAULT_TASK_FILTERS,
+  isTaskFilters,
+  type TaskFilters,
+} from "./task-filters";
+import {
+  DEFAULT_LIST_SORT,
+  isClosedStatus,
+  type ListSortState,
+} from "./task-helpers";
 
 export const BOARD_VIEW_MODE_STORAGE_KEY = "todex:board-view-mode:v1";
-export const BOARD_LIST_SUBMODE_STORAGE_KEY = "todex:board-list-submode:v1";
 export const BOARD_LIST_SORT_STORAGE_KEY = "todex:board-list-sort:v1";
+export const BOARD_FILTERS_STORAGE_KEY = "todex:board-filters:v1";
+export const BOARD_LIST_GROUP_STORAGE_KEY = "todex:board-list-group:v1";
+export const BOARD_COLLAPSED_COLUMNS_STORAGE_KEY =
+  "todex:board-collapsed-columns:v1";
+export const BOARD_HIDDEN_EPICS_STORAGE_KEY = "todex:board-hidden-epics:v1";
 export const SCHEDULE_COLLAPSED_BOARDS_STORAGE_KEY =
   "todex:schedule-collapsed-boards:v1";
 export const SCHEDULE_HIDDEN_COUNTERS_STORAGE_KEY =
@@ -15,7 +30,11 @@ export const SCHEDULE_COUNTERS_COLLAPSED_STORAGE_KEY =
   "todex:schedule-counters-collapsed:v1";
 
 export const DEFAULT_BOARD_VIEW_MODE: BoardViewMode = "kanban";
-export const DEFAULT_BOARD_LIST_SUBMODE: BoardListSubmode = "grouped";
+export const DEFAULT_TASK_GROUP_BY: TaskGroupBy = "status";
+export const DEFAULT_COLLAPSED_COLUMNS: Task["status"][] = [
+  TaskStatus.DONE,
+  TaskStatus.CANCELLED,
+];
 
 export function readJsonObject(storageKey: string): Record<string, unknown> {
   try {
@@ -46,8 +65,8 @@ export function isBoardViewMode(value: unknown): value is BoardViewMode {
   return value === "kanban" || value === "list";
 }
 
-export function isBoardListSubmode(value: unknown): value is BoardListSubmode {
-  return value === "grouped" || value === "single";
+export function isTaskGroupBy(value: unknown): value is TaskGroupBy {
+  return value === "status" || value === "openClosed";
 }
 
 export function isListSortState(value: unknown): value is ListSortState {
@@ -61,7 +80,9 @@ export function isListSortState(value: unknown): value is ListSortState {
     typeof candidate.enabled === "boolean" &&
     (candidate.field === "title" ||
       candidate.field === "schedule" ||
-      candidate.field === "priority") &&
+      candidate.field === "priority" ||
+      candidate.field === "due" ||
+      candidate.field === "estimate") &&
     (candidate.direction === "asc" || candidate.direction === "desc")
   );
 }
@@ -71,9 +92,23 @@ export function readBoardViewMode(contextKey: string): BoardViewMode {
   return isBoardViewMode(stored) ? stored : DEFAULT_BOARD_VIEW_MODE;
 }
 
-export function readBoardListSubmode(contextKey: string): BoardListSubmode {
-  const stored = readJsonObject(BOARD_LIST_SUBMODE_STORAGE_KEY)[contextKey];
-  return isBoardListSubmode(stored) ? stored : DEFAULT_BOARD_LIST_SUBMODE;
+export function readTaskGroupBy(contextKey: string): TaskGroupBy {
+  const stored = readJsonObject(BOARD_LIST_GROUP_STORAGE_KEY)[contextKey];
+  return isTaskGroupBy(stored) ? stored : DEFAULT_TASK_GROUP_BY;
+}
+
+/** Only Done and Cancelled collapse. */
+export function readCollapsedColumns(contextKey: string): Task["status"][] {
+  const stored = readJsonObject(BOARD_COLLAPSED_COLUMNS_STORAGE_KEY)[
+    contextKey
+  ];
+  if (!Array.isArray(stored)) return DEFAULT_COLLAPSED_COLUMNS;
+  return stored.filter(isClosedStatus);
+}
+
+export function readTaskFilters(contextKey: string): TaskFilters {
+  const stored = readJsonObject(BOARD_FILTERS_STORAGE_KEY)[contextKey];
+  return isTaskFilters(stored) ? stored : DEFAULT_TASK_FILTERS;
 }
 
 export function readCollapsedBoardIds(contextKey: string): string[] {
@@ -200,37 +235,42 @@ export function useSpacePreferences(contextKey: string | null) {
   const [viewMode, setViewModeState] = useState<BoardViewMode>(
     DEFAULT_BOARD_VIEW_MODE,
   );
-  const [listSubmode, setListSubmodeState] = useState<BoardListSubmode>(
-    DEFAULT_BOARD_LIST_SUBMODE,
+  const [groupBy, setGroupByState] = useState<TaskGroupBy>(
+    DEFAULT_TASK_GROUP_BY,
   );
   const [listSort, setListSortState] =
     useState<ListSortState>(DEFAULT_LIST_SORT);
+  const [filters, setFiltersState] =
+    useState<TaskFilters>(DEFAULT_TASK_FILTERS);
+  const [showEpics, setShowEpicsState] = useState(true);
+  const [collapsedColumns, setCollapsedColumns] = useState<Task["status"][]>(
+    DEFAULT_COLLAPSED_COLUMNS,
+  );
 
   useEffect(() => {
     if (!contextKey) return;
     setViewModeState(readBoardViewMode(contextKey));
-    setListSubmodeState(readBoardListSubmode(contextKey));
+    setGroupByState(readTaskGroupBy(contextKey));
     setListSortState(readBoardListSort(contextKey));
+    setFiltersState(readTaskFilters(contextKey));
+    setShowEpicsState(
+      readJsonObject(BOARD_HIDDEN_EPICS_STORAGE_KEY)[contextKey] !== true,
+    );
+    setCollapsedColumns(readCollapsedColumns(contextKey));
   }, [contextKey]);
 
   const setViewMode = useCallback(
     (next: BoardViewMode) => {
       setViewModeState(next);
-      if (!contextKey) return;
-      const map = readJsonObject(BOARD_VIEW_MODE_STORAGE_KEY);
-      map[contextKey] = next;
-      writeJsonObject(BOARD_VIEW_MODE_STORAGE_KEY, map);
+      writeContextValue(BOARD_VIEW_MODE_STORAGE_KEY, contextKey, next);
     },
     [contextKey],
   );
 
-  const setListSubmode = useCallback(
-    (next: BoardListSubmode) => {
-      setListSubmodeState(next);
-      if (!contextKey) return;
-      const map = readJsonObject(BOARD_LIST_SUBMODE_STORAGE_KEY);
-      map[contextKey] = next;
-      writeJsonObject(BOARD_LIST_SUBMODE_STORAGE_KEY, map);
+  const setGroupBy = useCallback(
+    (next: TaskGroupBy) => {
+      setGroupByState(next);
+      writeContextValue(BOARD_LIST_GROUP_STORAGE_KEY, contextKey, next);
     },
     [contextKey],
   );
@@ -238,23 +278,65 @@ export function useSpacePreferences(contextKey: string | null) {
   const setListSort = useCallback(
     (next: ListSortState) => {
       setListSortState(next);
-      if (!contextKey) return;
-      const map = readJsonObject(BOARD_LIST_SORT_STORAGE_KEY);
-      map[contextKey] = next;
-      writeJsonObject(BOARD_LIST_SORT_STORAGE_KEY, map);
+      writeContextValue(BOARD_LIST_SORT_STORAGE_KEY, contextKey, next);
     },
     [contextKey],
   );
 
+  const setFilters = useCallback(
+    (next: TaskFilters) => {
+      setFiltersState(next);
+      writeContextValue(BOARD_FILTERS_STORAGE_KEY, contextKey, next);
+    },
+    [contextKey],
+  );
+
+  const setShowEpics = useCallback(
+    (next: boolean) => {
+      setShowEpicsState(next);
+      writeContextValue(BOARD_HIDDEN_EPICS_STORAGE_KEY, contextKey, !next);
+    },
+    [contextKey],
+  );
+
+  const toggleColumnCollapsed = useCallback(
+    (status: Task["status"]) => {
+      const next = collapsedColumns.includes(status)
+        ? collapsedColumns.filter((item) => item !== status)
+        : [...collapsedColumns, status];
+      setCollapsedColumns(next);
+      writeContextValue(BOARD_COLLAPSED_COLUMNS_STORAGE_KEY, contextKey, next);
+    },
+    [collapsedColumns, contextKey],
+  );
+
   return {
     viewMode,
-    listSubmode,
+    groupBy,
     listSort,
+    filters,
+    showEpics,
+    collapsedColumns,
     setViewMode,
-    setListSubmode,
+    setGroupBy,
     setListSort,
+    setFilters,
+    setShowEpics,
+    toggleColumnCollapsed,
   };
 }
 
+function writeContextValue(
+  storageKey: string,
+  contextKey: string | null,
+  value: unknown,
+): void {
+  if (!contextKey) return;
+  writeJsonObject(storageKey, {
+    ...readJsonObject(storageKey),
+    [contextKey]: value,
+  });
+}
+
 export type BoardViewMode = "kanban" | "list";
-export type BoardListSubmode = "grouped" | "single";
+export type TaskGroupBy = "status" | "openClosed";

@@ -15,8 +15,9 @@ import { z } from "zod";
 import { rejectWorkspaceArgument } from "../agent/guardrails/reject-workspace-argument";
 import type { DocsService } from "../docs/docs.service";
 import type { SpacesService } from "../spaces/spaces.service";
+import type { PreferencesService } from "../preferences/preferences.service";
 import type { TasksService } from "../tasks/tasks.service";
-import type { TaskAgentReportsService } from "./task-agent-reports.service";
+import type { TaskAgentReportsService } from "../tasks/task-agent-reports.service";
 import { hasScope, type McpCaller } from "./mcp-auth";
 import { KnowledgeSearchError, type KnowledgeSearch } from "./knowledge-search";
 import { omitActualTime } from "./omit-actual-time";
@@ -166,7 +167,11 @@ const TOOLS: McpTool[] = [
     handle: async (deps, caller, args) =>
       deps.tasks.create(
         caller.workspaceId,
-        args as z.infer<typeof createTaskSchema>,
+        await deps.preferences.routeAgentTask(
+          caller.workspaceId,
+          caller.userId,
+          args as z.infer<typeof createTaskSchema>,
+        ),
         caller.userId,
       ),
   },
@@ -254,6 +259,7 @@ interface McpTool {
 }
 
 export interface McpToolDeps {
+  preferences: PreferencesService;
   knowledgeTools: ToolHandler[];
   docs: DocsService;
   tasks: TasksService;

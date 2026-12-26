@@ -6,7 +6,8 @@ import { useQuery } from "@tanstack/react-query";
 import { cn } from "@repo/ui";
 import { addDaysToDate, formatWallDate } from "@repo/api/todex";
 
-import { ChevronIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import { BarsIcon, ChevronIcon } from "@components/icons";
 import { SegmentedControl } from "@components/segmented-control";
 import { SpaceSwatch } from "@components/space-swatch";
 import { todexClient } from "@lib/todex-client";
@@ -97,9 +98,12 @@ export function CalendarDayPanel() {
           </p>
         ) : null}
         {summary && summary.rows.length === 0 ? (
-          <p className="px-2 py-6 text-center text-[13px] text-[#8d8d93]">
-            Nothing allocated, planned or tracked
-          </p>
+          <EmptyState
+            size="lg"
+            icon={BarsIcon}
+            title="Nothing here yet"
+            text="Allocate time to your Spaces, plan blocks or run a session to compare them."
+          />
         ) : null}
         {summary?.rows.map((row) => (
           <SpaceTime key={row.spaceId} row={row} />

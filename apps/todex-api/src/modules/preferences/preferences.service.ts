@@ -1,8 +1,5 @@
 import { Inject, Injectable } from "@nestjs/common";
-import {
-  DEFAULT_SLEEP_MIN_MINUTES,
-  DEFAULT_TIME_FORMAT,
-} from "@repo/api/todex";
+import { DEFAULT_USER_PREFERENCES } from "@repo/api/todex";
 import type {
   UpdateUserPreferencesBody,
   UserPreferences,
@@ -11,7 +8,7 @@ import { and, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
 import { DRIZZLE_DB } from "../../db/tokens";
-import { userPreferences, workspaceMembers } from "../../db/schema";
+import { spaces, userPreferences, workspaceMembers } from "../../db/schema";
 
 @Injectable()
 export class PreferencesService {
@@ -23,7 +20,7 @@ export class PreferencesService {
       .from(userPreferences)
       .where(eq(userPreferences.userId, userId))
       .limit(1);
-    return toPreferences(row ?? DEFAULTS);
+    return toPreferences(row ?? DEFAULT_USER_PREFERENCES);
   }
 
   async update(
@@ -38,7 +35,31 @@ export class PreferencesService {
         set: body,
       })
       .returning();
-    return toPreferences(row ?? { ...DEFAULTS, ...body });
+    return toPreferences(row ?? { ...DEFAULT_USER_PREFERENCES, ...body });
+  }
+
+  /** Where a Task made by an agent goes. The Inbox has none of the sections and epics it named. */
+  async routeAgentTask<
+    Body extends {
+      spaceId: string;
+      sectionId?: string | null;
+      epicId?: string | null;
+    },
+  >(workspaceId: string, userId: string, body: Body): Promise<Body> {
+    const { agentTaskTarget } = await this.get(userId);
+    if (agentTaskTarget === "named") return body;
+    const [inbox] = await this.db
+      .select({ id: spaces.id })
+      .from(spaces)
+      .where(and(eq(spaces.workspaceId, workspaceId), eq(spaces.isInbox, true)))
+      .limit(1);
+    if (!inbox || inbox.id === body.spaceId) return body;
+    return {
+      ...body,
+      spaceId: inbox.id,
+      sectionId: undefined,
+      epicId: undefined,
+    };
   }
 
   async isAiEnabledForWorkspace(workspaceId: string): Promise<boolean> {
@@ -61,25 +82,9 @@ export class PreferencesService {
   }
 }
 
-/** Calendar and Counters start on; AI stays off until the user turns it on. */
-const DEFAULTS: UserPreferences = {
-  calendarEnabled: true,
-  countersEnabled: true,
-  aiEnabled: false,
-  sleepMode: "derived",
-  sleepMinMinutes: DEFAULT_SLEEP_MIN_MINUTES,
-  timeZone: "UTC",
-  timeFormat: DEFAULT_TIME_FORMAT,
-};
-
-function toPreferences(row: UserPreferences): UserPreferences {
-  return {
-    calendarEnabled: row.calendarEnabled,
-    countersEnabled: row.countersEnabled,
-    aiEnabled: row.aiEnabled,
-    sleepMode: row.sleepMode,
-    sleepMinMinutes: row.sleepMinMinutes,
-    timeZone: row.timeZone,
-    timeFormat: row.timeFormat,
-  };
+function toPreferences({
+  userId: _userId,
+  ...preferences
+}: UserPreferences & { userId?: string }): UserPreferences {
+  return preferences;
 }

@@ -1,28 +1,29 @@
 import type { Space } from "@repo/api/todex";
 
-import { tasksUrlHelper } from "../../helpers/tasks-url.helper";
+import { tasksUrlHelper, type SpaceTab } from "../../helpers/tasks-url.helper";
 
 export function defaultCrumbs(pathname: string, spaces: Space[]): Crumb[] {
-  const spaceId =
-    tasksUrlHelper.routing.getSpaceIdFromPathname(pathname) ??
-    pathname.match(/^\/knowledge\/space\/([^/]+)/)?.[1] ??
-    null;
+  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
   if (spaceId) {
-    const section = pathname.startsWith("/knowledge")
-      ? "Knowledge"
-      : "Planning";
+    const tab = tasksUrlHelper.routing.getSpaceTabFromPathname(pathname);
+    const section = tab ? SPACE_TAB_LABELS[tab] : PLANNING_LABEL;
     const space = spaces.find((candidate) => candidate.id === spaceId);
     if (!space) return [{ label: section }];
+    if (space.isInbox) return [{ label: space.name }];
     return [spaceCrumb(space), { label: section }];
   }
   const route = ROUTE_LABELS.find(([prefix]) => isUnder(pathname, prefix));
   return route ? [{ label: route[1] }] : [];
 }
 
-/** Space pages are named after the Space; everything else after its last crumb. */
+/** A Space board is named after the Space, its other tabs "Space · Tab"; everything else after its last crumb. */
 export function tabLabel(crumbs: Crumb[]): string {
   const [first, last] = [crumbs[0], crumbs.at(-1)];
-  if (crumbs.length === 2 && first?.spaceColor) return first.label;
+  if (crumbs.length === 2 && first?.spaceColor && last) {
+    return last.label === PLANNING_LABEL
+      ? first.label
+      : `${first.label} · ${last.label}`;
+  }
   return last?.label ?? "Todex";
 }
 
@@ -38,7 +39,11 @@ export function spaceCrumb(space: Space): Crumb {
 export function routeKey(pathname: string) {
   if (isUnder(pathname, "/calendar/events")) return "/calendar";
   const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
-  return spaceId ? `/planning/space/${spaceId}` : pathname;
+  if (!spaceId) return pathname;
+  const tab = tasksUrlHelper.routing.getSpaceTabFromPathname(pathname);
+  return tab
+    ? tasksUrlHelper.routing.buildSpaceTabUrl(spaceId, tab)
+    : tasksUrlHelper.routing.buildBoardUrl(spaceId);
 }
 
 /** Page kinds for the first-visit skeleton: Calendar, Goals, Planning… */
@@ -52,6 +57,14 @@ export function isUnder(pathname: string, prefix: string) {
   return pathname === prefix || pathname.startsWith(`${prefix}/`);
 }
 
+const PLANNING_LABEL = "Planning";
+
+export const SPACE_TAB_LABELS: Record<SpaceTab, string> = {
+  knowledge: "Knowledge",
+  goals: "Goals",
+  counters: "Counters",
+};
+
 const ROUTE_LABELS: [prefix: string, label: string][] = [
   ["/overview", "Overview"],
   ["/execution", "Execution"],
@@ -59,7 +72,7 @@ const ROUTE_LABELS: [prefix: string, label: string][] = [
   ["/calendar", "Calendar"],
   ["/planning/goals", "Goals"],
   ["/planning/counters", "Counters"],
-  ["/planning", "Planning"],
+  ["/planning", PLANNING_LABEL],
   ["/settings", "Settings"],
 ];
 

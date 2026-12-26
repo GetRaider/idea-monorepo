@@ -1,139 +1,109 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
-import Link from "next/link";
+import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { Select, SelectValue } from "@repo/ui";
+
 import {
   Button,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  Input,
-  Label,
-  Select,
+  Field,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
-import { DocType } from "@repo/api/todex";
-
+  TextField,
+} from "@components/ui";
+import { FolderIcon, RowsIcon, TemplateIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
+import { SegmentedControl } from "@components/segmented-control";
 
 import { useDocs } from "./docs-provider";
-import { PageHeader } from "@/components/shell";
+import { TemplateMenu } from "./templates/template-menu";
+import type { Template } from "./templates/use-templates";
 
-export function DocsCanvasHeader({
-  crumbs,
+/** View switch, New folder and New doc; without a Space both ask for one. */
+export function KnowledgeActions({
   spaceId = null,
   folderId = null,
-  showNew = true,
-  trailing,
-  title,
-  children,
-}: {
-  /** With a title the header is a page header; otherwise it shows the crumbs. */
-  title?: string;
-  children?: ReactNode;
-  crumbs: DocsCrumb[];
-  spaceId?: string | null;
-  folderId?: string | null;
-  showNew?: boolean;
-  trailing?: ReactNode;
-}) {
+  hideView = false,
+}: KnowledgeActionsProps) {
   const {
-    state: { spaces, creatingDoc, creatingFolder },
-    actions: { createDoc, createFolder },
+    state: { spaces, view, creatingDoc, creatingFolder },
+    actions: { createDoc, createFolder, setView },
   } = useDocs();
   const router = useRouter();
   const [picker, setPicker] = useState<null | "doc" | "folder">(null);
-  const currentSpace = spaces.find((space) => space.id === spaceId) ?? null;
-  const folderSpaces = spaces.filter((space) => !space.isInbox);
-  const canCreateFolder = currentSpace
-    ? !currentSpace.isInbox
-    : folderSpaces.length > 0;
+  const isInbox = spaces.some((space) => space.id === spaceId && space.isInbox);
 
-  function createDocument(targetSpaceId: string) {
-    void createDoc(DocType.COMMON, targetSpaceId, folderId);
+  function createDocument(targetSpaceId: string, template?: Template) {
+    void createDoc({ spaceId: targetSpaceId, folderId, template });
   }
 
-  const actions = (
+  return (
     <>
-      {showNew || trailing ? (
-        <div className="flex shrink-0 items-center gap-2">
-          {trailing}
-          {showNew ? (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <NewButton loading={creatingDoc || creatingFolder} />
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuItem
-                  onSelect={() => {
-                    if (spaceId) {
-                      createDocument(spaceId);
-                      return;
-                    }
-                    setPicker("doc");
-                  }}
-                >
-                  Doc
-                </DropdownMenuItem>
-                {canCreateFolder ? (
-                  <DropdownMenuItem onSelect={() => setPicker("folder")}>
-                    Folder
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          ) : null}
-        </div>
+      {hideView ? null : (
+        <SegmentedControl
+          label="Knowledge view"
+          options={VIEW_OPTIONS}
+          value={view}
+          onChange={setView}
+        />
+      )}
+      {spaceId ? (
+        <TemplateMenu
+          label="New doc from template"
+          onPick={(template) => createDocument(spaceId, template)}
+        >
+          <Button variant="secondary" disabled={creatingDoc}>
+            <TemplateIcon size={16} />
+            From template
+          </Button>
+        </TemplateMenu>
       ) : null}
+      {isInbox ? null : (
+        <Button
+          variant="secondary"
+          loading={creatingFolder}
+          onClick={() => setPicker("folder")}
+        >
+          <FolderIcon size={16} />
+          New folder
+        </Button>
+      )}
+      <NewButton
+        loading={creatingDoc}
+        onClick={() => (spaceId ? createDocument(spaceId) : setPicker("doc"))}
+      >
+        New doc
+      </NewButton>
       {picker ? (
         <CreateKnowledgeItemDialog
           kind={picker}
-          spaces={picker === "folder" ? folderSpaces : spaces}
-          spaceId={
-            picker === "folder" && currentSpace?.isInbox ? null : spaceId
+          spaces={
+            picker === "folder"
+              ? spaces.filter((space) => !space.isInbox)
+              : spaces
           }
+          spaceId={spaceId}
           onClose={() => setPicker(null)}
-          onCreateDoc={createDocument}
+          onCreateDoc={(targetSpaceId) => createDocument(targetSpaceId)}
           onCreateFolder={async (targetSpaceId, name) => {
-            if (targetSpaceId === spaceId) {
-              await createFolder(name, targetSpaceId, folderId);
-              return;
-            }
-            const folder = await createFolder(name, targetSpaceId);
-            router.push(`/knowledge/folder/${folder.id}`);
+            const folder = await createFolder(name, targetSpaceId, folderId);
+            // The list of all docs has no place for an empty folder.
+            if (!spaceId && view === "list")
+              router.push(`/knowledge/folder/${folder.id}`);
           }}
         />
       ) : null}
     </>
   );
-
-  if (title) {
-    return (
-      <PageHeader title={title} actions={actions}>
-        {children}
-      </PageHeader>
-    );
-  }
-
-  return (
-    <div className="mb-6 flex items-center justify-between gap-4">
-      <DocsBreadcrumb className="min-w-0" crumbs={crumbs} />
-      {actions}
-    </div>
-  );
 }
 
-function CreateKnowledgeItemDialog({
+export function CreateKnowledgeItemDialog({
   kind,
+  title = kind === "doc" ? "New doc" : "New folder",
   spaces,
   spaceId,
   onClose,
@@ -141,11 +111,12 @@ function CreateKnowledgeItemDialog({
   onCreateFolder,
 }: {
   kind: "doc" | "folder";
+  title?: string;
   spaces: { id: string; name: string }[];
   spaceId: string | null;
   onClose: () => void;
   onCreateDoc: (spaceId: string) => void;
-  onCreateFolder: (spaceId: string, name: string) => Promise<void>;
+  onCreateFolder?: (spaceId: string, name: string) => Promise<void>;
 }) {
   const [selectedSpaceId, setSelectedSpaceId] = useState(spaceId ?? "");
   const [name, setName] = useState("");
@@ -164,7 +135,7 @@ function CreateKnowledgeItemDialog({
       if (kind === "doc") {
         onCreateDoc(targetSpaceId);
       } else {
-        await onCreateFolder(targetSpaceId, name.trim());
+        await onCreateFolder?.(targetSpaceId, name.trim());
       }
       onClose();
     } finally {
@@ -173,11 +144,10 @@ function CreateKnowledgeItemDialog({
   };
 
   return (
-    <Dialog title={kind === "doc" ? "New doc" : "New folder"} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+    <Dialog title={title} onClose={onClose}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
         {needsSpace ? (
-          <div className="space-y-2">
-            <Label className="text-muted-foreground">Space</Label>
+          <Field label="Space">
             <Select
               value={selectedSpaceId || undefined}
               onValueChange={setSelectedSpaceId}
@@ -185,7 +155,7 @@ function CreateKnowledgeItemDialog({
               <SelectTrigger>
                 <SelectValue placeholder="Choose a space" />
               </SelectTrigger>
-              <SelectContent className="z-[5000]">
+              <SelectContent>
                 {spaces.map((space) => (
                   <SelectItem key={space.id} value={space.id}>
                     {space.name}
@@ -193,21 +163,25 @@ function CreateKnowledgeItemDialog({
                 ))}
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         ) : null}
         {kind === "folder" ? (
-          <div className="space-y-2">
-            <Label className="text-muted-foreground">Name</Label>
-            <Input
+          <Field label="Name">
+            <TextField
               autoFocus
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
-          </div>
+          </Field>
         ) : null}
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" loading={isSubmitting} disabled={!canSubmit}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={isSubmitting}
+            disabled={!canSubmit}
+          >
             Create
           </Button>
         </DialogActions>
@@ -216,45 +190,14 @@ function CreateKnowledgeItemDialog({
   );
 }
 
-export function DocsBreadcrumb({
-  crumbs,
-  className,
-}: {
-  crumbs: DocsCrumb[];
-  className?: string;
-}) {
-  return (
-    <div
-      className={cn(
-        "flex min-w-0 items-center gap-3 text-2xl font-semibold tracking-tight",
-        className,
-      )}
-    >
-      {crumbs.map((crumb, index) => (
-        <span
-          key={`${crumb.label}-${index}`}
-          className="flex shrink-0 items-center gap-3"
-        >
-          {index > 0 ? (
-            <span className="shrink-0 text-muted-foreground">›</span>
-          ) : null}
-          {crumb.href ? (
-            <Link
-              href={crumb.href}
-              className="shrink-0 text-muted-foreground hover:text-foreground"
-            >
-              {crumb.label}
-            </Link>
-          ) : (
-            <span className="shrink-0">{crumb.label}</span>
-          )}
-        </span>
-      ))}
-    </div>
-  );
-}
+const VIEW_OPTIONS = [
+  { value: "list" as const, label: "List", icon: <RowsIcon size={14} /> },
+  { value: "tree" as const, label: "Tree", icon: <FolderIcon size={14} /> },
+];
 
-export interface DocsCrumb {
-  label: string;
-  href?: string;
+interface KnowledgeActionsProps {
+  /** For a page without docs of its own. */
+  hideView?: boolean;
+  spaceId?: string | null;
+  folderId?: string | null;
 }

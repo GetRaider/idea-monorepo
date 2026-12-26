@@ -2,45 +2,44 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-const SPACE_STORAGE_KEY = "todex:knowledge-space:v1";
-const EXPANDED_STORAGE_KEY = "todex:knowledge-expanded-folders:v1";
+const VIEW_STORAGE_KEY = "todex:knowledge-view:v1";
+const CLOSED_STORAGE_KEY = "todex:knowledge-closed:v1";
 
-/** The Space last picked on Knowledge home; null until one was picked on this browser. */
-export function useKnowledgeSpaceId() {
-  const [spaceId, setSpaceIdState] = useState<string | null>(null);
-  const [loaded, setLoaded] = useState(false);
+/** List or tree, remembered on this browser. */
+export function useKnowledgeView() {
+  const [view, setViewState] = useState<KnowledgeView>("list");
 
   useEffect(() => {
-    setSpaceIdState(readString(SPACE_STORAGE_KEY));
-    setLoaded(true);
+    if (readString(VIEW_STORAGE_KEY) === "tree") setViewState("tree");
   }, []);
 
-  const setSpaceId = useCallback((next: string) => {
-    setSpaceIdState(next);
-    writeString(SPACE_STORAGE_KEY, next);
+  const setView = useCallback((next: KnowledgeView) => {
+    setViewState(next);
+    writeString(VIEW_STORAGE_KEY, next);
   }, []);
 
-  return { spaceId, setSpaceId, loaded };
+  return { view, setView };
 }
 
-export function useExpandedFolders() {
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+/** Ids of the Spaces and folders closed in the tree; the rest is open. */
+export function useClosedBranches() {
+  const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
 
   useEffect(() => {
-    setExpanded(new Set(readIds(EXPANDED_STORAGE_KEY)));
+    setClosed(new Set(readIds(CLOSED_STORAGE_KEY)));
   }, []);
 
-  const toggle = useCallback((folderId: string) => {
-    setExpanded((current) => {
+  const toggle = useCallback((id: string) => {
+    setClosed((current) => {
       const next = new Set(current);
-      if (next.has(folderId)) next.delete(folderId);
-      else next.add(folderId);
-      writeString(EXPANDED_STORAGE_KEY, JSON.stringify([...next]));
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      writeString(CLOSED_STORAGE_KEY, JSON.stringify([...next]));
       return next;
     });
   }, []);
 
-  return { expanded, toggle };
+  return { closed, toggle };
 }
 
 function readString(key: string) {
@@ -69,3 +68,5 @@ function writeString(key: string, value: string) {
     /* private mode / quota */
   }
 }
+
+export type KnowledgeView = "list" | "tree";

@@ -10,6 +10,7 @@ import {
   asc,
   eq,
   gt,
+  gte,
   inArray,
   isNull,
   lt,
@@ -71,7 +72,7 @@ import {
   TaskPlacementError,
 } from "./task-placement";
 import { repeatSchedule, type RepeatSchedule } from "./repeat-schedule";
-import { assertScheduleSlots, onlyRetiresSlots } from "./task-slots";
+import { assertScheduleSlots, defaultScheduleScope } from "./task-slots";
 import {
   assertNoLiveLifecycleLock,
   executionIsActive,
@@ -248,12 +249,17 @@ export class TasksService {
         })
       : null;
     const scheduleSlots = repeat?.slots ?? body.scheduleSlots;
-    // Taking one occurrence off the calendar leaves the rest of its series scheduled.
+    const slotsInSeries =
+      existing.seriesId !== null && !existing.parentTaskId
+        ? scheduleSlots
+        : undefined;
     const reschedulesSeries =
-      scheduleSlots !== undefined &&
-      existing.seriesId !== null &&
-      !existing.parentTaskId &&
-      !onlyRetiresSlots(await this.storedSlots(existing.id), scheduleSlots);
+      slotsInSeries !== undefined &&
+      (body.scheduleScope ??
+        defaultScheduleScope(
+          await this.storedSlots(existing.id),
+          slotsInSeries,
+        )) === "following";
     const closing =
       (body.status === TaskStatus.DONE ||
         body.status === TaskStatus.CANCELLED) &&
@@ -366,6 +372,14 @@ export class TasksService {
             : body.parentTaskId !== undefined
               ? { parentTaskId: body.parentTaskId }
               : {}),
+          // Later changes to the series leave this occurrence's own times alone.
+          ...(slotsInSeries !== undefined && !reschedulesSeries
+            ? {
+                overriddenFields: [
+                  ...new Set([...(existing.overriddenFields ?? []), "slots"]),
+                ],
+              }
+            : {}),
           version: sql`${tasks.version} + 1`,
           updatedAt: new Date(),
         })
@@ -642,10 +656,11 @@ export class TasksService {
       );
   }
 
+  /** Returns the ids of the tasks that went with it: subtasks and, for a series, open copies. */
   async remove(workspaceId: string, taskId: string, body: DeleteTaskBody) {
     const existing = await this.requireTaskInWorkspace(workspaceId, taskId);
     const familyIds = await this.descendantIds(existing.id);
-    await this.db.transaction(async (tx) => {
+    const copyIds = await this.db.transaction(async (tx) => {
       if (existing.parentTaskId) {
         await assertNoLiveLifecycleLock(tx, [existing.parentTaskId]);
       }
@@ -672,13 +687,14 @@ export class TasksService {
           .onConflictDoNothing();
       }
       if (body.scope === "series" && existing.seriesId) {
-        await this.removeOpenCopies(
+        return this.removeOpenCopies(
           tx,
           workspaceId,
           existing,
           body.transitionId,
         );
       }
+      return [];
     });
     if (body.scope === "series" && existing.seriesId && this.recurrence) {
       await this.recurrence.deleteSeries(workspaceId, existing.seriesId);
@@ -691,6 +707,24 @@ export class TasksService {
     }
     await this.workspaceService.bumpUpdatedAt(workspaceId);
     await this.scheduleIndex(workspaceId, existing.id, true);
+    return [...familyIds, ...copyIds];
+  }
+
+  /** The task and the occurrences of its series written since `since`. */
+  async changedOccurrenceIds(workspaceId: string, taskId: string, since: Date) {
+    const existing = await this.requireTaskInWorkspace(workspaceId, taskId);
+    if (!existing.seriesId) return [taskId];
+    const rows = await this.db
+      .select({ id: tasks.id })
+      .from(tasks)
+      .where(
+        and(
+          eq(tasks.seriesId, existing.seriesId),
+          ne(tasks.id, taskId),
+          gte(tasks.updatedAt, since),
+        ),
+      );
+    return [taskId, ...rows.map((row) => row.id)];
   }
 
   /** Deletes the series' other unfinished copies; done ones stay as history. */
@@ -725,6 +759,7 @@ export class TasksService {
         },
       ]);
     }
+    return copies.map((copy) => copy.id);
   }
 
   async readIndexText(

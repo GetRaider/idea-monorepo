@@ -1,3 +1,5 @@
+import type { QueryClient } from "@tanstack/react-query";
+
 /**
  * Pulls Google's changes now, every interval while the page is visible, and when
  * the page comes back into view or focus. Pulls never overlap. Returns a stop function.
@@ -33,6 +35,15 @@ export function startGooglePulling(options: GooglePullingOptions): () => void {
     page.removeEventListener("visibilitychange", run);
     focusTarget.removeEventListener("focus", run);
   };
+}
+
+/** A pull changes events, and tasks whose block was moved in Google. */
+export async function refreshPulledCalendar(queryClient: QueryClient) {
+  await Promise.all(
+    ["calendar-events", "calendar-tasks", "tasks"].map((key) =>
+      queryClient.invalidateQueries({ queryKey: [key] }),
+    ),
+  );
 }
 
 export interface GooglePullingOptions {

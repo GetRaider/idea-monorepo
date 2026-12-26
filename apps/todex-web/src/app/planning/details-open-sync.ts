@@ -21,7 +21,10 @@ export const Details = BaseDetails.extend({
         if (pos == null) return;
         const node = props.editor.state.doc.nodeAt(pos);
         if (node?.type.name !== this.name) return;
-        (view.update as ((next: typeof node) => boolean) | undefined)?.call(view, node);
+        (view.update as ((next: typeof node) => boolean) | undefined)?.call(
+          view,
+          node,
+        );
       });
       // Tiptap skips persisting a click on the first block of the doc (`if (!pos)`
       // treats position 0 as missing). Its listener runs first, so read the class
@@ -33,7 +36,8 @@ export const Details = BaseDetails.extend({
         const open = dom.classList.contains("is-open");
         props.editor.commands.command(({ tr }) => {
           const current = tr.doc.nodeAt(0);
-          if (current?.type.name !== this.name || current.attrs.open === open) return false;
+          if (current?.type.name !== this.name || current.attrs.open === open)
+            return false;
           tr.setNodeMarkup(0, undefined, { ...current.attrs, open });
           return true;
         });
@@ -61,7 +65,8 @@ export const ToggleSummaryEnter = Extension.create({
         const body = details.maybeChild(1);
         if (!details.attrs.open || !body || body.childCount !== 1) return false;
         const only = body.firstChild;
-        if (!only || only.type.name !== "paragraph" || only.content.size > 0) return false;
+        if (!only || only.type.name !== "paragraph" || only.content.size > 0)
+          return false;
         return editor.commands.setTextSelection($head.after() + 2);
       },
     };

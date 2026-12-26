@@ -99,6 +99,7 @@ describe("calendar view state", () => {
           events: false,
           tasks: false,
           taskScope: true,
+          busy: true,
           hiddenSpaceIds: ["space-1", "deleted"],
         },
         spaces,

@@ -15,16 +15,20 @@ import {
   Timer,
   Trash2,
 } from "lucide-react";
-import { Button } from "@repo/ui";
+
 import { TaskPriority, type Task } from "@repo/api/todex";
 
+import { Button } from "@components/ui";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { toast } from "@lib/toast";
 
 import { DeleteTaskDialog } from "../planning/delete-task-dialog";
+import { ScheduleTimes } from "../planning/schedule-editor";
+import { scheduleDraft, slotFromDraft } from "../planning/schedule-slot";
 import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
 import { STATUS_LABEL, STATUS_ORDER } from "../planning/task-helpers";
 import type { CalendarBlock } from "./calendar-blocks";
+import { DEFAULT_TASK_MINUTES } from "./calendar-popover";
 import type { EventPreview } from "./calendar-event-preview";
 import {
   CardKind,
@@ -171,7 +175,7 @@ export function CalendarTaskPreview({
             <Button
               type="submit"
               size="sm"
-              variant="solid"
+              variant="primary"
               loading={pending}
               disabled={!canSave}
             >
@@ -227,13 +231,15 @@ function TaskFieldRows({
         />
       </LabelRow>
       <LabelRow icon={Clock} label="Time">
-        <DateTimeValue
-          part="time"
-          showDuration
-          start={draft.start}
-          end={draft.end}
-          allDay={false}
-          onChange={onChange}
+        <ScheduleTimes
+          draft={scheduleDraft({ startAt: draft.start, endAt: draft.end })}
+          onChange={(next) => {
+            const slot = slotFromDraft(
+              next,
+              draft.estimation ?? DEFAULT_TASK_MINUTES,
+            );
+            if (slot) onChange({ start: slot.startAt, end: slot.endAt });
+          }}
         />
       </LabelRow>
       <LabelRow icon={CircleDot} label="Status">

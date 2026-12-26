@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
+import { useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import {
   useMutation,
@@ -9,51 +8,50 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { DocType, GoalStatus } from "@repo/api/todex";
-import type {
-  AcceptanceCriterion,
-  GoalDoc,
-  ProseDoc,
-  Task,
-} from "@repo/api/todex";
+import type { AcceptanceCriterion, ProseDoc, Space } from "@repo/api/todex";
 import {
-  Button,
-  Checkbox,
-  ConfirmDialog,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  DropdownMenu,
+  DropdownMenuTrigger,
   Spinner,
   SpinnerRing,
-  cn,
 } from "@repo/ui";
 
-import { toast } from "@lib/toast";
-import { CloseIcon, PlusIcon } from "@components/icons";
+import {
+  Button,
+  ConfirmDialog,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@components/ui";
+import { EllipsisIcon, PlusIcon } from "@components/icons";
 import { usePageCrumbs } from "@/components/shell";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
-import { applyDocsQueryData } from "@lib/optimistic-cache";
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { docsSectionClassName } from "../../knowledge/doc-collection";
-import { DocsBreadcrumb } from "../../knowledge/docs-header";
+import {
+  EditorTemplateButton,
+  type TemplateTarget,
+} from "../../knowledge/templates/template-menu";
+import { CriteriaList } from "../criteria-list";
+import { GrowingTextarea } from "../growing-textarea";
+import { SpaceTile } from "../space-tile";
 import { TaskDescriptionEditor } from "../task-description-editor";
-import { goalProgress, goalProgressLabel } from "./goal-progress";
+import {
+  highlightedCardClassName,
+  TaskCard,
+  TaskTextButton,
+} from "../task-section.ui";
+import { GoalActivityCard } from "./goal-activity";
+import { GoalStatusCard, GoalWhenCard } from "./goal-details";
+import { formatGoalDate, goalPeriodLabel } from "./goal-periods";
+import { goalProgress } from "./goal-progress";
+import { GoalTasks } from "./goal-tasks";
+import { GoalBar, GoalStatusGlyph, MetaDot } from "./goal.ui";
+import { GOAL_STATUS_LABEL } from "./goal-status";
+import { useGoalDraft, type GoalDraft } from "./use-goal-draft";
 
 export function GoalEditor({ goalId }: { goalId: string }) {
-  const router = useRouter();
-  const queryClient = useQueryClient();
-  const goalQuery = useQuery({
-    queryKey: ["docs", goalId],
-    queryFn: () => todexClient.docs.get(goalId),
-  });
-  const [draft, setDraft] = useState<GoalDraft | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const skipSaveRef = useRef(true);
-  const loadedGoalIdRef = useRef<string | null>(null);
-  const saveDraftRef = useRef<(next: GoalDraft) => void>(() => undefined);
-  const goal = goalQuery.data?.type === DocType.GOAL ? goalQuery.data : null;
+  const { goal, draft, change, discard, isSaving, isLoading, isMissing } =
+    useGoalDraft(goalId);
   usePageCrumbs(
     goal
       ? [{ label: "Goals", href: "/planning/goals" }, { label: goal.title }]
@@ -61,78 +59,7 @@ export function GoalEditor({ goalId }: { goalId: string }) {
     { kind: "goal", id: goalId },
   );
 
-  useEffect(() => {
-    if (!goal || goal.id !== goalId || loadedGoalIdRef.current === goal.id)
-      return;
-    loadedGoalIdRef.current = goal.id;
-    skipSaveRef.current = true;
-    setDraft(draftFromGoal(goal));
-  }, [goal, goalId]);
-
-  const save = useMutation({
-    mutationFn: (next: GoalDraft) =>
-      todexClient.docs.update(goalId, patchFromDraft(next)),
-    onMutate: async (next) => {
-      await queryClient.cancelQueries({ queryKey: ["docs"] });
-      const previous = queryClient.getQueriesData({ queryKey: ["docs"] });
-      queryClient.setQueriesData({ queryKey: ["docs"] }, (current) =>
-        applyDocsQueryData(current, goalId, {
-          kind: "update",
-          patch: patchFromDraft(next),
-        }),
-      );
-      return { previous };
-    },
-    onSuccess: (updated) => {
-      queryClient.setQueryData(["docs", goalId], updated);
-    },
-    onError: (_error, next, context) => {
-      context?.previous.forEach(([queryKey, data]) => {
-        queryClient.setQueryData(queryKey, data);
-      });
-      toast.error("Could not save the goal");
-      const detail = context?.previous.find(
-        ([queryKey]) => queryKey[1] === goalId,
-      )?.[1];
-      if (!isGoalDoc(detail)) return;
-      skipSaveRef.current = true;
-      setDraft((current) =>
-        current && sameGoalDraft(current, next)
-          ? draftFromGoal(detail)
-          : current,
-      );
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: ["docs"] });
-    },
-  });
-  saveDraftRef.current = save.mutate;
-
-  useEffect(() => {
-    if (!draft || !draft.title.trim()) return;
-    if (skipSaveRef.current) {
-      skipSaveRef.current = false;
-      return;
-    }
-    const handle = setTimeout(() => {
-      saveDraftRef.current(draft);
-    }, 400);
-    return () => clearTimeout(handle);
-  }, [draft]);
-
-  const remove = useMutation({
-    mutationFn: () => todexClient.docs.remove(goalId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["docs"] });
-      router.push("/planning/goals");
-    },
-    onError: () => toast.error("Could not delete the doc"),
-  });
-
-  if (
-    goalQuery.isError ||
-    (goalQuery.data && goalQuery.data.type !== DocType.GOAL)
-  ) {
+  if (isMissing) {
     return (
       <section className={docsSectionClassName()}>
         <p className="text-sm text-muted-foreground">
@@ -142,7 +69,7 @@ export function GoalEditor({ goalId }: { goalId: string }) {
     );
   }
 
-  if (goalQuery.isLoading || !goal || !draft) {
+  if (isLoading || !goal || !draft) {
     return (
       <section className={docsSectionClassName()}>
         <Spinner delay={150} className="flex-1" />
@@ -152,436 +79,305 @@ export function GoalEditor({ goalId }: { goalId: string }) {
 
   return (
     <section className={docsSectionClassName()}>
-      <div className="mb-6 flex shrink-0 items-center justify-between gap-4">
-        <DocsBreadcrumb
-          className="min-w-0"
-          crumbs={[
-            { label: "Planning", href: "/planning" },
-            { label: "Goals", href: "/planning/goals" },
-            { label: draft.title.trim() || "Untitled" },
-          ]}
-        />
-        <span className="flex shrink-0 items-center gap-2">
-          {save.isPending ? (
-            <SpinnerRing className="size-4 border-2" aria-label="Saving" />
-          ) : null}
-          <Button
-            size="sm"
-            variant="ghost"
-            className="shrink-0 text-muted-foreground hover:text-foreground"
-            onClick={() => setConfirmDelete(true)}
-          >
-            Delete
-          </Button>
-        </span>
-      </div>
-      <input
-        aria-label="Title"
-        value={draft.title}
-        className="w-full shrink-0 bg-transparent text-2xl font-semibold leading-tight text-foreground outline-none"
-        onChange={(event) =>
-          setDraft((current) =>
-            current ? { ...current, title: event.target.value } : current,
-          )
+      <GoalContent
+        goalId={goalId}
+        draft={draft}
+        savedAt={goal.updatedAt}
+        onChange={change}
+        actions={
+          <>
+            {isSaving ? (
+              <SpinnerRing className="size-4 border-2" aria-label="Saving" />
+            ) : null}
+            <GoalMenu goalId={goalId} title={draft.title} onDelete={discard} />
+          </>
         }
       />
-      <GoalFields goalId={goal.id} draft={draft} onChange={setDraft} />
-      {confirmDelete ? (
+    </section>
+  );
+}
+
+/** The goal page itself, for a saved goal or a new one. */
+export function GoalContent({
+  goalId,
+  draft,
+  savedAt,
+  onChange,
+  actions,
+}: GoalContentProps) {
+  const descriptionRef = useRef<TemplateTarget>(null);
+  const spacesQuery = useQuery({
+    queryKey: ["boards"],
+    queryFn: () => todexClient.spaces.list(),
+  });
+  const tasksQuery = useQuery({
+    queryKey: ["tasks", "workspace"],
+    queryFn: listWorkspaceTasks,
+  });
+  const spaces = spacesQuery.data ?? [];
+  const epicQueries = useQueries({
+    queries: spaces.map((space) => ({
+      queryKey: ["epics", space.id],
+      queryFn: () => todexClient.epics.list(space.id),
+    })),
+  });
+  const tasks = tasksQuery.data ?? [];
+  const space = spaces.find((item) => item.id === draft.spaceId);
+  const progress = goalProgress(
+    tasks
+      .filter((task) => draft.linkedTaskIds.includes(task.id))
+      .map((task) => task.status),
+  );
+  const criteriaMet = metCount(draft.successCriteria);
+
+  return (
+    <>
+      <header className="flex shrink-0 items-start gap-4">
+        <GrowingTextarea
+          aria-label="Title"
+          autoFocus={goalId === null}
+          value={draft.title}
+          placeholder="Goal title"
+          className="flex-1 text-[26px] font-bold leading-[34px] tracking-[-0.022em]"
+          onChange={(event) => onChange({ title: event.target.value })}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            event.currentTarget.blur();
+          }}
+        />
+        <span className="flex h-[34px] shrink-0 items-center gap-2">
+          {actions}
+        </span>
+      </header>
+      <div className="mb-6 mt-2 flex shrink-0 flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
+        {space ? (
+          <>
+            <GoalSpaceMenu
+              space={space}
+              spaces={spaces}
+              onSelect={(spaceId) => onChange({ spaceId })}
+            />
+            <MetaDot />
+          </>
+        ) : null}
+        <GoalStatusGlyph status={draft.status} />
+        <span className="text-foreground">
+          {GOAL_STATUS_LABEL[draft.status]}
+        </span>
+        <MetaDot />
+        <span>
+          {draft.deadline
+            ? `Due ${formatGoalDate(draft.deadline, new Date().getFullYear())}`
+            : "No due date"}
+        </span>
+        <MetaDot />
+        <span>{goalPeriodLabel(draft.year, draft.quarter)}</span>
+      </div>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="flex min-w-0 flex-col gap-4">
+          <TaskCard
+            title="Progress"
+            contentClassName={highlightedCardClassName}
+            header={
+              <span className="ml-auto text-[12.5px] tabular-nums text-muted-foreground">
+                {progress.completedTasks} of {progress.totalTasks} tasks ·{" "}
+                {criteriaMet} of {draft.successCriteria.length} criteria met
+              </span>
+            }
+          >
+            <div className="flex flex-col gap-2.5 p-4">
+              <span className="text-2xl font-bold leading-none tabular-nums">
+                {progress.progressPercent}%
+              </span>
+              <GoalBar
+                percent={progress.progressPercent}
+                color={space?.color ?? "#a5a9b0"}
+              />
+            </div>
+          </TaskCard>
+          <TaskCard
+            title="Description"
+            header={
+              <EditorTemplateButton
+                className="ml-auto"
+                editorRef={descriptionRef}
+              />
+            }
+          >
+            <div className="px-4 py-3.5">
+              <TaskDescriptionEditor
+                key={goalId ?? "new"}
+                ref={descriptionRef}
+                appearance="plain"
+                content=""
+                contentClassName="min-h-16"
+                placeholder="What is this goal and why does it matter? Type / for blocks, @ to mention"
+                excludeDocId={goalId ?? undefined}
+                document={withParagraph(draft.why)}
+                onDocumentChange={(why) => onChange({ why })}
+              />
+            </div>
+          </TaskCard>
+          <CriteriaCard
+            title="Success criteria"
+            emptyLabel="How will you know this goal is achieved?"
+            items={draft.successCriteria}
+            onChange={(successCriteria) => onChange({ successCriteria })}
+          />
+          <CriteriaCard
+            title="Preconditions"
+            emptyLabel="What must be true before you can work on it?"
+            items={draft.preconditions}
+            onChange={(preconditions) => onChange({ preconditions })}
+          />
+          <GoalTasks
+            spaceId={draft.spaceId}
+            tasks={tasks}
+            epics={epicQueries.flatMap((query) => query.data ?? [])}
+            spaces={spaces}
+            isLoading={tasksQuery.isPending}
+            linkedTaskIds={draft.linkedTaskIds}
+            onChange={(linkedTaskIds) => onChange({ linkedTaskIds })}
+          />
+          {goalId && savedAt ? (
+            <GoalActivityCard goalId={goalId} savedAt={savedAt} />
+          ) : null}
+        </div>
+        <div className="flex min-w-0 flex-col gap-4">
+          <GoalStatusCard draft={draft} onChange={onChange} />
+          <GoalWhenCard draft={draft} onChange={onChange} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+function GoalMenu({ goalId, title, onDelete }: GoalMenuProps) {
+  const router = useRouter();
+  const queryClient = useQueryClient();
+  const [isDeleting, setIsDeleting] = useState(false);
+  const remove = useMutation({
+    mutationFn: () => todexClient.docs.remove(goalId),
+    onMutate: onDelete,
+    onSuccess: async () => {
+      router.push("/planning/goals");
+      await queryClient.invalidateQueries({ queryKey: ["docs"] });
+    },
+    onError: () => toast.error("Could not delete the goal"),
+  });
+
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-8 text-muted-foreground"
+            aria-label="Goal actions"
+          >
+            <EllipsisIcon size={16} />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end">
+          <DropdownMenuItem onSelect={() => setIsDeleting(true)}>
+            Delete goal
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+      {isDeleting ? (
         <ConfirmDialog
           title="Delete goal"
-          description={`Delete "${goal.title}"?`}
+          description={`Delete "${title}"?`}
           confirmLabel="Delete"
-          onClose={() => setConfirmDelete(false)}
+          onClose={() => setIsDeleting(false)}
           onConfirm={async () => {
             await remove.mutateAsync();
           }}
         />
       ) : null}
-    </section>
-  );
-}
-
-function GoalFields({
-  goalId,
-  draft,
-  onChange,
-}: {
-  goalId: string;
-  draft: GoalDraft;
-  onChange: (update: (current: GoalDraft | null) => GoalDraft | null) => void;
-}) {
-  const tasksQuery = useQuery({
-    queryKey: ["tasks", "workspace"],
-    queryFn: listWorkspaceTasks,
-  });
-  const spacesQuery = useQuery({
-    queryKey: ["spaces"],
-    queryFn: () => todexClient.spaces.list(),
-  });
-  const tasks = tasksQuery.data ?? [];
-  const spaceNameById = new Map(
-    (spacesQuery.data ?? []).map((space) => [space.id, space.name]),
-  );
-  const linked = draft.linkedTaskIds.flatMap((taskId) => {
-    const task = tasks.find((item) => item.id === taskId);
-    return task ? [task] : [];
-  });
-  const available = tasks.filter(
-    (task) => !draft.linkedTaskIds.includes(task.id),
-  );
-  const progress = tasksQuery.isSuccess
-    ? goalProgress(linked.map((task) => task.status))
-    : null;
-  const spaceIds = [
-    ...new Set(linked.flatMap((task) => (task.epicId ? [task.spaceId] : []))),
-  ];
-  const epicQueries = useQueries({
-    queries: spaceIds.map((spaceId) => ({
-      queryKey: ["epics", spaceId],
-      queryFn: () => todexClient.epics.list(spaceId),
-    })),
-  });
-  const epicById = new Map(
-    epicQueries
-      .flatMap((query) => query.data ?? [])
-      .map((epic) => [epic.id, epic]),
-  );
-  const relatedEpics = relatedEpicsFor(linked, spaceNameById, epicById);
-
-  return (
-    <>
-      <div className="mt-4 flex flex-wrap items-end gap-6">
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Status
-          <Select
-            value={draft.status}
-            onValueChange={(status) => {
-              if (!isGoalStatus(status)) return;
-              onChange((current) =>
-                current ? { ...current, status } : current,
-              );
-            }}
-          >
-            <SelectTrigger className="h-9 w-36">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {GOAL_STATUS_OPTIONS.map((status) => (
-                <SelectItem key={status} value={status}>
-                  {GOAL_STATUS_LABEL[status]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </label>
-        <label className="flex flex-col gap-1 text-sm text-muted-foreground">
-          Deadline
-          <input
-            type="date"
-            aria-label="Deadline"
-            value={draft.deadline ?? ""}
-            className="h-9 rounded-md border border-border bg-transparent px-2 text-sm text-foreground outline-none"
-            onChange={(event) =>
-              onChange((current) =>
-                current
-                  ? { ...current, deadline: event.target.value || null }
-                  : current,
-              )
-            }
-          />
-        </label>
-        <p className="pb-2 text-sm text-muted-foreground">
-          {progress ? `Progress ${goalProgressLabel(progress)}` : "Progress"}
-        </p>
-      </div>
-      <ProseSection
-        label="Description"
-        editorKey={`${goalId}:why`}
-        excludeDocId={goalId}
-        document={draft.why}
-        onChange={(why) =>
-          onChange((current) => (current ? { ...current, why } : current))
-        }
-      />
-      <CriteriaSection
-        label="Success criteria"
-        addLabel="Add success criterion"
-        placeholder="Add criterion"
-        criteria={draft.successCriteria}
-        onChange={(successCriteria) =>
-          onChange((current) =>
-            current ? { ...current, successCriteria } : current,
-          )
-        }
-      />
-      <CriteriaSection
-        label="Preconditions"
-        addLabel="Add precondition"
-        placeholder="Add precondition"
-        criteria={draft.preconditions}
-        onChange={(preconditions) =>
-          onChange((current) =>
-            current ? { ...current, preconditions } : current,
-          )
-        }
-      />
-      <section className="mt-6">
-        <p className="mb-3 text-lg font-medium text-muted-foreground">
-          Linked tasks
-        </p>
-        {linked.length > 0 ? (
-          <ul className="mb-3 flex flex-col">
-            {linked.map((task) => {
-              const href = taskHref(task, spaceNameById);
-              return (
-                <li
-                  key={task.id}
-                  className="flex items-center gap-3 rounded-md px-2 py-2 text-sm"
-                >
-                  <span className="font-mono text-xs text-muted-foreground">
-                    {task.taskKey}
-                  </span>
-                  {href ? (
-                    <Link
-                      href={href}
-                      className="min-w-0 flex-1 truncate hover:underline"
-                    >
-                      {task.summary}
-                    </Link>
-                  ) : (
-                    <span className="min-w-0 flex-1 truncate">
-                      {task.summary}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    aria-label={`Unlink ${task.taskKey}`}
-                    className="text-muted-foreground hover:text-foreground"
-                    onClick={() =>
-                      onChange((current) =>
-                        current
-                          ? {
-                              ...current,
-                              linkedTaskIds: current.linkedTaskIds.filter(
-                                (taskId) => taskId !== task.id,
-                              ),
-                            }
-                          : current,
-                      )
-                    }
-                  >
-                    <CloseIcon size={14} />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ) : null}
-        {available.length > 0 ? (
-          <TaskLinkSelect
-            tasks={available}
-            onLink={(taskId) =>
-              onChange((current) =>
-                current
-                  ? {
-                      ...current,
-                      linkedTaskIds: [...current.linkedTaskIds, taskId],
-                    }
-                  : current,
-              )
-            }
-          />
-        ) : null}
-      </section>
-      <section className="mt-6">
-        <p className="mb-3 text-lg font-medium text-muted-foreground">
-          Related epics
-        </p>
-        {relatedEpics.length > 0 ? (
-          <ul className="flex flex-col">
-            {relatedEpics.map((epic) => (
-              <li key={epic.id}>
-                <Link
-                  href={epic.href}
-                  className="block rounded-md px-2 py-2 text-sm hover:bg-surface"
-                >
-                  {epic.name}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="px-2 text-sm text-muted-foreground">
-            No related epics.
-          </p>
-        )}
-      </section>
     </>
   );
 }
 
-function ProseSection({
-  label,
-  editorKey,
-  excludeDocId,
-  document,
-  onChange,
-}: {
-  label: string;
-  editorKey: string;
-  excludeDocId: string;
-  document: ProseDoc;
-  onChange: (document: ProseDoc) => void;
-}) {
+function GoalSpaceMenu({ space, spaces, onSelect }: GoalSpaceMenuProps) {
+  const userSpaces = spaces.filter((item) => !item.isInbox);
   return (
-    <div className="mt-6">
-      <p className="mb-3 text-lg font-medium text-muted-foreground">{label}</p>
-      <TaskDescriptionEditor
-        key={editorKey}
-        appearance="plain"
-        content=""
-        contentClassName="min-h-16"
-        excludeDocId={excludeDocId}
-        document={withParagraph(document)}
-        onDocumentChange={onChange}
-      />
-    </div>
-  );
-}
-
-function CriteriaSection({
-  label,
-  addLabel,
-  placeholder,
-  criteria,
-  onChange,
-}: {
-  label: string;
-  addLabel: string;
-  placeholder: string;
-  criteria: AcceptanceCriterion[];
-  onChange: (criteria: AcceptanceCriterion[]) => void;
-}) {
-  const [text, setText] = useState("");
-
-  return (
-    <section className="mt-6">
-      <p className="mb-3 text-lg font-medium text-muted-foreground">{label}</p>
-      {criteria.length > 0 ? (
-        <ul className="mb-3 flex flex-col gap-2">
-          {criteria.map((criterion) => (
-            <li key={criterion.id} className="flex items-center gap-2">
-              <Checkbox
-                checked={criterion.done}
-                aria-label={`Mark "${criterion.text}" done`}
-                onCheckedChange={(checked) =>
-                  onChange(
-                    criteria.map((item) =>
-                      item.id === criterion.id
-                        ? { ...item, done: checked === true }
-                        : item,
-                    ),
-                  )
-                }
-              />
-              <span
-                className={cn(
-                  "min-w-0 flex-1 text-sm",
-                  criterion.done && "text-muted-foreground line-through",
-                )}
-              >
-                {criterion.text}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <form
-        className="flex items-center gap-2"
-        onSubmit={(event) => {
-          event.preventDefault();
-          const trimmed = text.trim();
-          if (!trimmed) return;
-          onChange([
-            ...criteria,
-            { id: crypto.randomUUID(), text: trimmed, done: false },
-          ]);
-          setText("");
-        }}
-      >
-        <PlusIcon size={14} className="shrink-0 text-muted-foreground" />
-        <input
-          aria-label={addLabel}
-          value={text}
-          placeholder={placeholder}
-          className="min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-          onChange={(event) => setText(event.target.value)}
-        />
-      </form>
-    </section>
-  );
-}
-
-function TaskLinkSelect({
-  tasks,
-  onLink,
-}: {
-  tasks: Task[];
-  onLink: (taskId: string) => void;
-}) {
-  const [generation, setGeneration] = useState(0);
-  return (
-    <Select
-      key={generation}
-      onValueChange={(taskId) => {
-        onLink(taskId);
-        setGeneration((current) => current + 1);
-      }}
-    >
-      <SelectTrigger className="h-9 w-full max-w-md">
-        <SelectValue placeholder="Link a task" />
-      </SelectTrigger>
-      <SelectContent>
-        {tasks.map((task) => (
-          <SelectItem key={task.id} value={task.id}>
-            {task.taskKey} {task.summary}
-          </SelectItem>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={`Space: ${space.name}. Move to another Space`}
+          className="flex min-w-0 items-center gap-2 rounded-md hover:text-foreground"
+        >
+          <SpaceTile space={space} size={18} />
+          <span className="truncate">{space.name}</span>
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        {userSpaces.map((item) => (
+          <DropdownMenuItem
+            key={item.id}
+            disabled={item.id === space.id}
+            onSelect={() => onSelect(item.id)}
+          >
+            <SpaceTile space={item} size={16} />
+            {item.name}
+          </DropdownMenuItem>
         ))}
-      </SelectContent>
-    </Select>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function relatedEpicsFor(
-  tasks: Task[],
-  spaceNameById: Map<string, string>,
-  epicById: Map<string, { id: string; name: string }>,
-) {
-  const seen = new Set<string>();
-  return tasks.flatMap((task) => {
-    if (!task.epicId || seen.has(task.epicId)) return [];
-    const epic = epicById.get(task.epicId);
-    const spaceName = spaceNameById.get(task.spaceId);
-    if (!epic || !spaceName) return [];
-    seen.add(task.epicId);
-    return [
-      {
-        id: epic.id,
-        name: epic.name,
-        href: tasksUrlHelper.routing.buildEpicUrl(task.spaceId, epic.id),
-      },
-    ];
-  });
+function CriteriaCard({
+  title,
+  emptyLabel,
+  items,
+  onChange,
+}: CriteriaCardProps) {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  return (
+    <TaskCard
+      title={title}
+      header={
+        <>
+          <span className="ml-2 text-[13px] tabular-nums text-[#6f6f76]">
+            {metCount(items)}/{items.length}
+          </span>
+          <TaskTextButton
+            aria-label={`Add to ${title}`}
+            className="ml-auto"
+            onClick={() => setDraft("")}
+          >
+            <PlusIcon size={12} />
+            Add
+          </TaskTextButton>
+        </>
+      }
+    >
+      <CriteriaList
+        className="p-2"
+        items={items}
+        onChange={(update) => onChange(update(items))}
+        draft={draft}
+        onDraft={setDraft}
+        emptyLabel={emptyLabel}
+      />
+    </TaskCard>
+  );
 }
 
-function taskHref(task: Task, spaceNameById: Map<string, string>) {
-  return tasksUrlHelper.routing.buildBoardUrl(task.spaceId, task.taskKey);
+function metCount(criteria: AcceptanceCriterion[]) {
+  return criteria.filter((criterion) => criterion.done).length;
 }
 
 async function listWorkspaceTasks() {
-  const boards = await todexClient.spaces.list();
+  const spaces = await todexClient.spaces.list();
   const groups = await Promise.all(
-    boards.map((board) => todexClient.tasks.list({ spaceId: board.id })),
+    spaces.map((space) => todexClient.tasks.list({ spaceId: space.id })),
   );
   return groups.flat();
 }
@@ -591,68 +387,31 @@ function withParagraph(document: ProseDoc): ProseDoc {
   return { type: "doc", content: [{ type: "paragraph" }] };
 }
 
-function sameGoalDraft(left: GoalDraft, right: GoalDraft) {
-  return JSON.stringify(left) === JSON.stringify(right);
+interface GoalContentProps {
+  /** Null until the goal is created. */
+  goalId: string | null;
+  draft: GoalDraft;
+  savedAt?: string;
+  onChange: (patch: Partial<GoalDraft>) => void;
+  actions: ReactNode;
 }
 
-function isGoalDoc(value: unknown): value is GoalDoc {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    "type" in value &&
-    value.type === DocType.GOAL &&
-    "body" in value
-  );
-}
-
-function draftFromGoal(goal: GoalDoc): GoalDraft {
-  return {
-    title: goal.title,
-    why: goal.body.why,
-    successCriteria: goal.body.successCriteria,
-    preconditions: goal.body.preconditions,
-    status: goal.body.status,
-    deadline: goal.body.deadline,
-    linkedTaskIds: goal.linkedTaskIds,
-  };
-}
-
-function patchFromDraft(draft: GoalDraft) {
-  return {
-    title: draft.title.trim(),
-    body: {
-      why: draft.why,
-      successCriteria: draft.successCriteria,
-      preconditions: draft.preconditions,
-      status: draft.status,
-      deadline: draft.deadline,
-    },
-    linkedTaskIds: draft.linkedTaskIds,
-  };
-}
-
-const GOAL_STATUS_OPTIONS = [
-  GoalStatus.ACTIVE,
-  GoalStatus.PAUSED,
-  GoalStatus.DONE,
-] as const;
-
-function isGoalStatus(value: string): value is GoalStatus {
-  return GOAL_STATUS_OPTIONS.some((status) => status === value);
-}
-
-const GOAL_STATUS_LABEL: Record<GoalStatus, string> = {
-  [GoalStatus.ACTIVE]: "Active",
-  [GoalStatus.PAUSED]: "Paused",
-  [GoalStatus.DONE]: "Done",
-};
-
-interface GoalDraft {
+interface GoalMenuProps {
+  goalId: string;
   title: string;
-  why: ProseDoc;
-  successCriteria: AcceptanceCriterion[];
-  preconditions: AcceptanceCriterion[];
-  status: GoalStatus;
-  deadline: string | null;
-  linkedTaskIds: string[];
+  /** Runs before the goal is deleted. */
+  onDelete: () => void;
+}
+
+interface GoalSpaceMenuProps {
+  space: Space;
+  spaces: Space[];
+  onSelect: (spaceId: string) => void;
+}
+
+interface CriteriaCardProps {
+  title: string;
+  emptyLabel: string;
+  items: AcceptanceCriterion[];
+  onChange: (items: AcceptanceCriterion[]) => void;
 }

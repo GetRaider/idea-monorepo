@@ -10,30 +10,23 @@ import {
   useSensors,
   type DragEndEvent,
 } from "@dnd-kit/core";
-import {
-  Button,
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  SpinnerRing,
-  cn,
-} from "@repo/ui";
+import { DropdownMenu, DropdownMenuTrigger, SpinnerRing } from "@repo/ui";
+import { DEFAULT_USER_PREFERENCES } from "@repo/api/todex";
 import type { Counter, CounterSection } from "@repo/api/todex";
 
-import { ChevronIcon, EllipsisIcon } from "@components/icons";
+import { Button, DropdownMenuContent, DropdownMenuItem } from "@components/ui";
+import { EllipsisIcon, PlusIcon } from "@components/icons";
 
+import { useUserPreferences } from "../../settings/use-calendar-enabled";
+import { CollapsibleCard, TaskTextButton } from "../task-section.ui";
 import {
   DraggableCounterRow,
-  SectionEndZone,
-  SectionHeader,
+  SectionDropArea,
   type CounterDrag,
   type CounterDrop,
 } from "./counter-drag";
 import {
+  averageProgress,
   counterMove,
   groupBySection,
   NO_SECTION_ID,
@@ -48,19 +41,11 @@ import { useMoveCounter, useSectionActions } from "./use-counters";
 export function CounterSections({
   counters,
   sections,
-  selectedColumn = null,
+  progressLabel,
   renderAction,
+  arrangeable = !renderAction,
   onCreate,
-}: {
-  counters: Counter[];
-  sections: CounterSection[];
-  /** Narrows the rows to Counters scheduled on this day of their week. */
-  selectedColumn?: number | null;
-  /** Replaces the day strip; such rows cannot be dragged. */
-  renderAction?: (counter: Counter) => ReactNode;
-  /** Starts a new Counter in a section, offered where there are none. */
-  onCreate?: (sectionId: string | null) => void;
-}) {
+}: CounterSectionsProps) {
   const move = useMoveCounter();
   const sectionActions = useSectionActions();
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
@@ -71,14 +56,12 @@ export function CounterSections({
     // A short distance keeps a click on a name a click.
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
   );
-  // The user's empty sections show unless the list is narrowed.
-  const showsEmpty = !renderAction && selectedColumn === null;
-  const groups = groupBySection(counters, sections).map((group) => ({
-    ...group,
-    shown: shownIn(group),
-  }));
-  const isIdleVisible = (group: (typeof groups)[number]) =>
-    group.shown.length > 0 || (showsEmpty && group.sectionId !== null);
+  const groups = groupBySection(counters, sections);
+  const isIdleVisible = (group: CounterGroup) =>
+    group.counters.length > 0 || (arrangeable && group.sectionId !== null);
+  const counterSkip =
+    useUserPreferences().data?.counterSkip ??
+    DEFAULT_USER_PREFERENCES.counterSkip;
   const visible = groups.filter(isIdleVisible);
   // Hidden sections join at the bottom, so starting a drag moves nothing.
   if (drag) visible.push(...groups.filter((group) => !isIdleVisible(group)));
@@ -122,13 +105,6 @@ export function CounterSections({
     setRenaming(group);
   }
 
-  function shownIn(group: CounterGroup) {
-    if (selectedColumn === null) return group.counters;
-    return group.counters.filter(
-      (counter) => counter.week[selectedColumn]?.tracked,
-    );
-  }
-
   function dragLabel() {
     if (!drag) return null;
     if (drag.data.kind === "section") {
@@ -139,12 +115,12 @@ export function CounterSections({
   }
 
   function renderRow(counter: Counter, groupId: string) {
-    if (renderAction) {
+    if (!arrangeable) {
       return (
         <CounterRow
           key={counter.id}
           counter={counter}
-          action={renderAction(counter)}
+          action={renderAction?.(counter)}
         />
       );
     }
@@ -153,17 +129,12 @@ export function CounterSections({
         key={counter.id}
         groupId={groupId}
         counter={counter}
-        selectedDate={
-          selectedColumn === null
-            ? undefined
-            : counter.week[selectedColumn]?.date
-        }
       />
     );
   }
 
   function sectionMenu(group: CounterGroup) {
-    if (renderAction || group.sectionId === null) return null;
+    if (!arrangeable || group.sectionId === null) return null;
     const sectionId = group.sectionId;
     const deleting = sectionActions.remove.isPending;
     return (
@@ -172,7 +143,7 @@ export function CounterSections({
           <Button
             size="icon"
             variant="ghost"
-            className="h-7 w-7 text-muted-foreground"
+            className="ml-1 size-6 text-muted-foreground"
             aria-label={`Actions for ${group.name}`}
           >
             <EllipsisIcon size={14} />
@@ -218,45 +189,48 @@ export function CounterSections({
       onDragCancel={() => setDrag(undefined)}
       onDragEnd={drop}
     >
-      <div>
+      <div className="-mb-4">
         {visible.map((group) => {
-          const open = !collapsed.has(group.id);
+          const average = averageProgress(group.counters, counterSkip);
+          const isOpen = !collapsed.has(group.id);
           return (
-            <Collapsible
+            <SectionDropArea
               key={group.id}
-              open={open}
-              onOpenChange={(next) => toggle(group.id, next)}
+              groupId={group.id}
+              isFixed={!arrangeable || group.sectionId === null}
             >
-              <SectionHeader
-                groupId={group.id}
-                sectionId={renderAction ? null : group.sectionId}
-                menu={sectionMenu(group)}
-              >
-                <CollapsibleTrigger className="flex min-w-0 items-center gap-2 py-1 text-sm font-semibold">
-                  <ChevronIcon
-                    size={12}
-                    className={cn(
-                      "text-muted-foreground transition-transform duration-base ease-out-soft motion-reduce:transition-none",
-                      open && "rotate-90",
+              {(titleProps) => (
+                <CollapsibleCard
+                  title={group.name}
+                  count={group.counters.length}
+                  badge={sectionMenu(group)}
+                  aside={
+                    progressLabel && average !== null
+                      ? `${average}% ${progressLabel}`
+                      : null
+                  }
+                  open={isOpen}
+                  onToggle={() => toggle(group.id, !isOpen)}
+                  titleProps={titleProps}
+                >
+                  <ul>
+                    {group.counters.map((counter) =>
+                      renderRow(counter, group.id),
                     )}
-                  />
-                  <span className="truncate">{group.name}</span>
-                  <span className="font-normal text-muted-foreground">
-                    {group.shown.length}
-                  </span>
-                </CollapsibleTrigger>
-              </SectionHeader>
-              <CollapsibleContent>
-                <ul className="flex flex-col gap-2">
-                  {group.shown.map((counter) => renderRow(counter, group.id))}
-                </ul>
-              </CollapsibleContent>
-              <SectionEndZone
-                groupId={group.id}
-                isEmpty={group.shown.length === 0}
-                onCreate={onCreate && (() => onCreate(group.sectionId))}
-              />
-            </Collapsible>
+                  </ul>
+                  {group.counters.length === 0 ? (
+                    <div className="flex min-h-[46px] items-center px-4">
+                      <TaskTextButton
+                        onClick={() => onCreate?.(group.sectionId)}
+                      >
+                        <PlusIcon size={12} />
+                        New counter
+                      </TaskTextButton>
+                    </div>
+                  ) : null}
+                </CollapsibleCard>
+              )}
+            </SectionDropArea>
           );
         })}
       </div>
@@ -282,4 +256,19 @@ export function CounterSections({
       ) : null}
     </DndContext>
   );
+}
+
+export const CURRENT_WEEK_LABEL = "average progress this week";
+
+interface CounterSectionsProps {
+  counters: Counter[];
+  sections: CounterSection[];
+  /** Follows the percent in a section's header; left out, none is shown. */
+  progressLabel?: string;
+  /** Replaces the days. */
+  renderAction?: (counter: Counter) => ReactNode;
+  /** Rows and sections can be moved, sections edited, and empty ones show. */
+  arrangeable?: boolean;
+  /** Starts a new Counter in a section, offered where there are none. */
+  onCreate?: (sectionId: string | null) => void;
 }

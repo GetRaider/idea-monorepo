@@ -1,17 +1,18 @@
 "use client";
 
+import { Select, SelectValue, cn } from "@repo/ui";
+import { COUNTER_DAY_INTERVAL_MAX, COUNTER_WEEKDAYS } from "@repo/api/todex";
+import type { TaskWeekday } from "@repo/api/todex";
+
 import {
-  Input,
-  Label,
-  Select,
+  Field,
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
-import { COUNTER_DAY_INTERVAL_MAX, COUNTER_WEEKDAYS } from "@repo/api/todex";
-import type { TaskWeekday } from "@repo/api/todex";
+  TextField,
+} from "@components/ui";
+import { useWeekStart } from "@lib/use-week-start";
+import { orderWeek } from "@lib/week";
 
 import type { ScheduleDraft } from "./counter-helpers";
 
@@ -23,6 +24,8 @@ export function ScheduleFields({
   draft: ScheduleDraft;
   onChange: (draft: ScheduleDraft) => void;
 }) {
+  const weekStart = useWeekStart();
+
   function toggleWeekday(weekday: TaskWeekday) {
     const weekdays = draft.weekdays.includes(weekday)
       ? draft.weekdays.filter((selected) => selected !== weekday)
@@ -36,15 +39,14 @@ export function ScheduleFields({
   }
 
   return (
-    <fieldset className="space-y-3">
+    <fieldset className="flex flex-col gap-3.5">
       <div className="grid grid-cols-2 gap-3">
-        <div className="space-y-2">
-          <Label htmlFor="counter-repeat">Repeat</Label>
+        <Field label="Repeat" htmlFor="counter-repeat">
           <Select value={draft.frequency} onValueChange={selectKind}>
             <SelectTrigger id="counter-repeat">
               <SelectValue />
             </SelectTrigger>
-            <SelectContent className="z-[5000]">
+            <SelectContent>
               {REPEAT_KINDS.map((kind) => (
                 <SelectItem key={kind.value} value={kind.value}>
                   {kind.label}
@@ -52,11 +54,10 @@ export function ScheduleFields({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </Field>
         {draft.frequency === "daily" ? (
-          <div className="space-y-2">
-            <Label htmlFor="counter-day-interval">Every N days</Label>
-            <Input
+          <Field label="Every N days" htmlFor="counter-day-interval">
+            <TextField
               id="counter-day-interval"
               type="number"
               inputMode="numeric"
@@ -68,11 +69,10 @@ export function ScheduleFields({
                 onChange({ ...draft, dayInterval: event.target.value })
               }
             />
-          </div>
+          </Field>
         ) : null}
         {draft.frequency === "weekly" ? (
-          <div className="space-y-2">
-            <Label htmlFor="counter-week-interval">Weeks</Label>
+          <Field label="Weeks" htmlFor="counter-week-interval">
             <Select
               value={String(draft.weekInterval)}
               onValueChange={(value) =>
@@ -82,17 +82,16 @@ export function ScheduleFields({
               <SelectTrigger id="counter-week-interval">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="z-[5000]">
+              <SelectContent>
                 <SelectItem value="1">Every week</SelectItem>
                 <SelectItem value="2">Every 2 weeks</SelectItem>
               </SelectContent>
             </Select>
-          </div>
+          </Field>
         ) : null}
         {draft.frequency === "monthly" ? (
-          <div className="space-y-2">
-            <Label htmlFor="counter-month-day">Day of month</Label>
-            <Input
+          <Field label="Day of month" htmlFor="counter-month-day">
+            <TextField
               id="counter-month-day"
               type="number"
               inputMode="numeric"
@@ -104,7 +103,7 @@ export function ScheduleFields({
                 onChange({ ...draft, monthDay: event.target.value })
               }
             />
-          </div>
+          </Field>
         ) : null}
       </div>
       {draft.frequency === "weekly" ? (
@@ -113,7 +112,7 @@ export function ScheduleFields({
           aria-label="Days of the week"
           className="grid grid-cols-7 gap-1"
         >
-          {COUNTER_WEEKDAYS.map((day) => {
+          {orderWeek(COUNTER_WEEKDAYS, weekStart).map((day) => {
             const selected = draft.weekdays.includes(day.code);
             return (
               <button
@@ -121,10 +120,10 @@ export function ScheduleFields({
                 type="button"
                 aria-pressed={selected}
                 className={cn(
-                  "h-9 rounded-md border text-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  "h-[34px] rounded-lg border text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30",
                   selected
-                    ? "border-foreground bg-foreground font-semibold text-background"
-                    : "border-border text-muted-foreground hover:text-foreground",
+                    ? "border-[#e9e9ea] bg-[#e9e9ea] font-semibold text-[#080808]"
+                    : "border-[#26262b] bg-[#0b0b0d] text-[#8d8d93] hover:text-[#dedee2]",
                 )}
                 onClick={() => toggleWeekday(day.code)}
               >
@@ -135,7 +134,7 @@ export function ScheduleFields({
         </div>
       ) : null}
       {draft.frequency === "monthly" ? (
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[11.5px] text-[#6f6f76]">
           Shorter months use their last day.
         </p>
       ) : null}

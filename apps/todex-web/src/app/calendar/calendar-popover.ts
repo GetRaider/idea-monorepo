@@ -191,4 +191,4 @@ function validDate(iso: string | null) {
 }
 
 const QUARTER_HOUR_MS = 15 * 60_000;
-const DEFAULT_TASK_MINUTES = 30;
+export const DEFAULT_TASK_MINUTES = 30;

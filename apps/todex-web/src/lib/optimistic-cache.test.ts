@@ -229,8 +229,12 @@ function docSummary(patch: Partial<DocSummary>): DocSummary {
     type: DocType.COMMON,
     goalStatus: null,
     goalDeadline: null,
+    goalYear: null,
+    goalQuarter: null,
+    goalTasks: null,
     progressPercent: null,
     hostsDatabase: false,
+    usedInTasks: 0,
     research: null,
     ...patch,
   };

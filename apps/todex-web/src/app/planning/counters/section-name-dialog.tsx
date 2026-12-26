@@ -1,24 +1,27 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+
 import {
   Button,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Input,
-  Label,
-} from "@repo/ui";
+  Field,
+  TextField,
+} from "@components/ui";
 
 /** Names a new section or renames one. */
 export function SectionNameDialog({
   initialName,
+  placeholder = "Morning routine",
   isPending,
   onSubmit,
   onClose,
 }: {
   /** Absent for a new section. */
   initialName?: string;
+  placeholder?: string;
   isPending: boolean;
   onSubmit: (name: string) => void;
   onClose: () => void;
@@ -33,27 +36,26 @@ export function SectionNameDialog({
   }
 
   return (
-    <Dialog
-      title={isNew ? "New section" : "Rename section"}
-      onClose={onClose}
-      // The dialog focuses its first control, which should be the name.
-      showCloseButton={false}
-    >
-      <form className="space-y-4" onSubmit={submit}>
-        <div className="space-y-2">
-          <Label htmlFor="counter-section-name">Name</Label>
-          <Input
+    <Dialog title={isNew ? "New section" : "Rename section"} onClose={onClose}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
+        <Field label="Name" htmlFor="counter-section-name">
+          <TextField
             id="counter-section-name"
             autoFocus
             maxLength={100}
-            placeholder="Morning routine"
+            placeholder={placeholder}
             value={name}
             onChange={(event) => setName(event.target.value)}
           />
-        </div>
+        </Field>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" loading={isPending} disabled={!trimmed}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={isPending}
+            disabled={!trimmed}
+          >
             {isNew ? "Create" : "Save"}
           </Button>
         </DialogActions>

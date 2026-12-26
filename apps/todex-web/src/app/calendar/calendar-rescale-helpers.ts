@@ -25,30 +25,28 @@ export function rescaleOverlay(
     if (change.kind === "dropped") return [];
     const source = preview.blocks.find((block) => block.key === change.key);
     const targets = change.kind === "split" ? change.to : [change.to];
-    return targets.map(
-      (target, index): CalendarBlock => ({
-        key: `rescale:${change.key}:${index}`,
-        kind: "rescale",
-        lane: "planned",
-        eventId: null,
-        taskId: null,
-        slotId: null,
-        sessionId: null,
-        title: source?.title ?? "Event",
-        description: "",
-        start: at(target.start),
-        end: at(target.end),
-        allDay: false,
-        color: colors.get(change.key) ?? NEUTRAL_BLOCK_COLOR,
-        rsvpStatus: null,
-        originalStart: null,
-        readOnly: true,
-        series: false,
-        seriesEventId: null,
-        spaceId: source?.spaceId ?? null,
-        autoscale: null,
-      }),
-    );
+    return targets.map((target, index): CalendarBlock => ({
+      key: `rescale:${change.key}:${index}`,
+      kind: "rescale",
+      lane: "planned",
+      eventId: null,
+      taskId: null,
+      slotId: null,
+      sessionId: null,
+      title: source?.title ?? "Event",
+      description: "",
+      start: at(target.start),
+      end: at(target.end),
+      allDay: false,
+      color: colors.get(change.key) ?? NEUTRAL_BLOCK_COLOR,
+      rsvpStatus: null,
+      originalStart: null,
+      readOnly: true,
+      series: false,
+      seriesEventId: null,
+      spaceId: source?.spaceId ?? null,
+      autoscale: null,
+    }));
   });
   return {
     ghosts,

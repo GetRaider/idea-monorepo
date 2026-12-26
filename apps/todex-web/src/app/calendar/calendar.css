@@ -157,18 +157,21 @@
   transform: translateY(-50%);
 }
 
-/* What is already past, on past days and above today's line. */
+/*
+ * What is already past, on past days and above today's line. A table cell
+ * cannot hold the shade: it would cover the grid once per past day.
+ */
 .todex-calendar .todex-past-shade,
-.todex-calendar .fc-timegrid-col.fc-day-past::after {
+.todex-calendar .fc-day-past .fc-timegrid-col-frame::after {
   content: "";
   position: absolute;
   left: 0;
   right: 0;
-  background: rgb(8 8 9 / 0.45);
+  background: rgb(8 8 9 / 0.28);
   pointer-events: none;
 }
 
-.todex-calendar .fc-timegrid-col.fc-day-past::after {
+.todex-calendar .fc-day-past .fc-timegrid-col-frame::after {
   top: 0;
   bottom: 0;
   z-index: 5;
@@ -182,13 +185,16 @@
 
 /* Only plans fade: tracked time is what the past is for. */
 .todex-calendar[data-calendar-mode="both"] .todex-past-shade,
-.todex-calendar[data-calendar-mode="both"] .fc-timegrid-col.fc-day-past::after {
+.todex-calendar[data-calendar-mode="both"]
+  .fc-day-past
+  .fc-timegrid-col-frame::after {
   right: 50%;
 }
 
 .todex-calendar[data-calendar-mode="actual"] .todex-past-shade,
 .todex-calendar[data-calendar-mode="actual"]
-  .fc-timegrid-col.fc-day-past::after {
+  .fc-day-past
+  .fc-timegrid-col-frame::after {
   display: none;
 }
 
@@ -567,25 +573,42 @@
   padding: 4px 6px;
 }
 
-.todex-calendar .fc-daygrid-event.todex-cal-kind-summary {
+/* Both rows are always there, so collapsing draws nothing again. */
+.todex-calendar[data-all-day-collapsed] .fc-daygrid-day-events {
+  display: none;
+}
+
+.todex-calendar .fc-daygrid-day-top {
+  display: block;
+  opacity: 1;
+}
+
+.todex-calendar .fc-daygrid-day-top .fc-daygrid-day-number {
+  display: block;
+  padding: 0;
+}
+
+.todex-calendar .todex-cal-day-chip {
   height: 20px;
   margin: 0 !important;
+  cursor: pointer;
 }
 
-.todex-calendar .todex-cal-sum {
-  max-width: 100%;
-  height: 20px;
-  overflow: hidden;
-  border: 1px solid #242428;
-  border-radius: 6px;
-  background: #1a1a1d;
-  padding: 0 8px;
-  color: #8d8d93;
-  font-size: 11px;
-  white-space: nowrap;
+.todex-calendar .todex-cal-more {
+  flex: none;
+  margin-left: auto;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.09);
+  padding: 0 5px;
+  color: #cfcfd3;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 15px;
+  cursor: pointer;
 }
 
-.todex-calendar .todex-cal-sum:hover {
+.todex-calendar .todex-cal-more:hover {
+  background: rgb(255 255 255 / 0.18);
   color: var(--foreground);
 }
 

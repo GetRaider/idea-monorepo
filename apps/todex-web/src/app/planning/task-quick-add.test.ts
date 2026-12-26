@@ -12,13 +12,13 @@ describe("quick add", () => {
     vi.useRealTimers();
   });
 
-  it("maps today to a schedule slot", () => {
+  it("maps today to a schedule day", () => {
     expect(quickAddDates("today")).toEqual({
-      scheduleDate: new Date(2026, 8, 10, 9).toISOString(),
+      scheduleDate: new Date(2026, 8, 10).toISOString(),
       dueDate: null,
     });
     expect(quickAddDates("tomorrow")).toEqual({
-      scheduleDate: new Date(2026, 8, 11, 9).toISOString(),
+      scheduleDate: new Date(2026, 8, 11).toISOString(),
       dueDate: null,
     });
   });

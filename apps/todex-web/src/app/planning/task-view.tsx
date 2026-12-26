@@ -35,7 +35,9 @@ export function TaskView() {
   } = useTasks();
   usePageCrumbs(
     taskCrumbs(selectedTask, boards),
-    selectedTask ? { kind: "task", id: selectedTask.id } : undefined,
+    selectedTask
+      ? { kind: "task", id: selectedTask.id, task: selectedTask }
+      : undefined,
   );
   const isLargeScreen = useMinWidthLg();
   const [mode, setMode] = useState<TaskViewMode>("docked");

@@ -123,20 +123,28 @@ export function repaintTimegridOverlapLayout(
   }
 }
 
+/**
+ * Paints before the next frame and again while FullCalendar settles. Every
+ * mounting block asks for it, so calls made together share one round.
+ */
 export function scheduleRepaintTimegridOverlapLayout(
   root: HTMLElement | null,
   blocks: readonly CalendarBlock[],
   mode: CalendarMode,
 ): void {
-  const paint = () => repaintTimegridOverlapLayout(root, blocks, mode);
-  paint();
-  requestAnimationFrame(() => {
+  const isQueued = queuedRepaint !== null;
+  queuedRepaint = () => repaintTimegridOverlapLayout(root, blocks, mode);
+  if (isQueued) return;
+  queueMicrotask(() => {
+    const paint = queuedRepaint;
+    queuedRepaint = null;
+    if (!paint) return;
     paint();
-    requestAnimationFrame(paint);
+    for (const timer of settleTimers) window.clearTimeout(timer);
+    settleTimers = SETTLE_DELAYS_MS.map((delay) =>
+      window.setTimeout(paint, delay),
+    );
   });
-  window.setTimeout(paint, 0);
-  window.setTimeout(paint, 32);
-  window.setTimeout(paint, 100);
 }
 
 export function ensureTimegridOverlapLayoutObserver(
@@ -257,6 +265,10 @@ function roundPercent(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
+const SETTLE_DELAYS_MS = [0, 32, 100];
+
+let queuedRepaint: (() => void) | null = null;
+let settleTimers: number[] = [];
 let overlapObserver: MutationObserver | null = null;
 let overlapObserverRoot: HTMLElement | null = null;
 

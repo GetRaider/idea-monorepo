@@ -17,6 +17,7 @@ import {
   sessionDisplayTitle,
   splitIntervalAtLocalMidnight,
 } from "./calendar-actual";
+import { isWholeDaySlot } from "../planning/schedule-slot";
 import { AUTOSCALE_MODE_LABELS } from "./calendar-autoscale-helpers";
 import type { CalendarFilters } from "./calendar-view-state";
 import { formatDuration } from "./time-distribution-helpers";
@@ -253,45 +254,31 @@ export function dueTaskBlocks(
   });
 }
 
-/** Swaps the all-day blocks for one "N items" block per day that has any. */
+/** What the collapsed row shows: a day's first all-day block and the count of the others. */
 export function collapseAllDay(
   blocks: CalendarBlock[],
   rangeStart: Date,
   rangeEnd: Date,
-): CalendarBlock[] {
-  const allDay = blocks.filter((block) => block.allDay);
-  const collapsed = blocks.filter((block) => !block.allDay);
+): Map<string, CollapsedDay> {
+  const ordered = blocks
+    .filter((block) => block.allDay)
+    .toSorted(
+      (left, right) =>
+        Number(left.kind === "due") - Number(right.kind === "due"),
+    );
+  const days = new Map<string, CollapsedDay>();
   let start = localDayStart(rangeStart);
   while (start < rangeEnd) {
     const end = nextLocalDay(start);
-    const count = allDay.filter(
-      (block) => block.start < end && block.end > start,
-    ).length;
-    if (count > 0) {
-      collapsed.push(
-        plannedBlock({
-          key: `summary:${start.toISOString()}`,
-          kind: "summary",
-          eventId: null,
-          taskId: null,
-          slotId: null,
-          title: count === 1 ? "1 item" : `${count} items`,
-          start,
-          end,
-          allDay: true,
-          color: NEUTRAL_BLOCK_COLOR,
-          rsvpStatus: null,
-          originalStart: null,
-          readOnly: true,
-          series: false,
-          seriesEventId: null,
-          spaceId: null,
-        }),
-      );
+    const [block, ...others] = ordered.filter(
+      (item) => item.start < end && item.end > start,
+    );
+    if (block) {
+      days.set(start.toDateString(), { block, hiddenCount: others.length });
     }
     start = end;
   }
-  return collapsed;
+  return days;
 }
 
 function localDayStart(date: Date) {
@@ -320,7 +307,9 @@ export function taskSlotBlock(
     description: task.description,
     start,
     end,
-    allDay: end.getTime() - start.getTime() >= 24 * 60 * 60_000,
+    allDay:
+      isWholeDaySlot(slot) ||
+      end.getTime() - start.getTime() >= 24 * 60 * 60_000,
     color: spaceColor(task.spaceId, spaces),
     rsvpStatus: null,
     originalStart: null,
@@ -582,17 +571,9 @@ export interface CalendarBlock {
   key: string;
   /**
    * "rescale" = where a rescale preview would put an event. "due" = a task on
-   * its due date. "summary" = the item count of a day in the collapsed row.
+   * its due date.
    */
-  kind:
-    | "event"
-    | "task"
-    | "session"
-    | "preview"
-    | "rescale"
-    | "buffer"
-    | "due"
-    | "summary";
+  kind: "event" | "task" | "session" | "preview" | "rescale" | "buffer" | "due";
   lane: "planned" | "actual";
   eventId: string | null;
   taskId: string | null;
@@ -618,6 +599,11 @@ export interface CalendarBlock {
   task?: { key: string; status: Task["status"] };
   /** A session slice that is still running. */
   live?: boolean;
+}
+
+export interface CollapsedDay {
+  block: CalendarBlock;
+  hiddenCount: number;
 }
 
 export type CalendarMode = "planned" | "actual" | "both";

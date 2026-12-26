@@ -11,6 +11,7 @@ import { linkSocial, useSession } from "@lib/auth-client";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
+import { refreshPulledCalendar } from "../calendar/google-pull-poller";
 import { SettingsRow } from "./settings.ui";
 import { settingsHref } from "./settings-sections";
 
@@ -31,7 +32,7 @@ export function GoogleCalendarRows() {
     onSuccess: async () => {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["calendar-google"] }),
-        queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+        refreshPulledCalendar(queryClient),
       ]);
     },
     onError: (error) =>

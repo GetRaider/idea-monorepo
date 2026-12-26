@@ -36,6 +36,7 @@ export function TaskRow({
   } = useTasks();
   const subtasks = useSubtasksOf(node.id);
   const item = useTaskItem(node);
+  const showsSelect = selectedTaskIds.size > 0 || item.atCursor;
 
   const row = (
     <TaskContextMenu taskId={node.id}>
@@ -43,12 +44,12 @@ export function TaskRow({
         data-task-id={node.id}
         aria-current={item.open || undefined}
         className={cn(
-          "group flex min-h-11 cursor-pointer [container-type:inline-size] items-center gap-2.5 border-b border-[#222226] pl-[var(--row-indent)] pr-4 text-[13.5px] transition-[background-color,box-shadow] duration-base ease-out-soft hover:bg-white/[0.02] data-[state=open]:bg-surface",
+          "group relative flex min-h-11 cursor-pointer [container-type:inline-size] items-center gap-2.5 border-b border-[#222226] pl-[var(--row-indent)] pr-4 text-[13.5px] transition-[background-color,box-shadow] duration-base ease-out-soft hover:bg-white/[0.02] data-[state=open]:bg-surface",
           item.atCursor && "bg-[#17171a] shadow-[inset_2px_0_0_#e9e9ea]",
           item.open && "bg-surface shadow-[inset_2px_0_0_#e9e9ea]",
           item.selected && "bg-[#2a2a2f] hover:bg-[#2a2a2f]",
         )}
-        style={{ "--row-indent": `${depth * 20 + 8}px` } as CSSProperties}
+        style={{ "--row-indent": `${depth * 20 + 14}px` } as CSSProperties}
         {...item.pointerProps}
       >
         {node.children.length > 0 ? (
@@ -59,7 +60,7 @@ export function TaskRow({
               subtasks.expanded ? "Collapse subtasks" : "Expand subtasks"
             }
             data-no-dnd=""
-            className="flex size-4 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"
+            className="absolute left-[calc(var(--row-indent)-14px)] top-1/2 flex h-4 w-3.5 -translate-y-1/2 items-center justify-center text-muted-foreground hover:text-foreground"
             onPointerDown={(event) => event.stopPropagation()}
             onClick={(event) => {
               event.stopPropagation();
@@ -74,23 +75,29 @@ export function TaskRow({
               )}
             />
           </button>
-        ) : (
-          <span className="size-4 shrink-0" />
-        )}
-        <Checkbox
-          data-no-dnd=""
-          aria-label={`Select ${node.taskKey}`}
-          className={cn(
-            "-mx-1 rounded-full opacity-0 transition-opacity duration-base focus-visible:opacity-100 group-hover:opacity-100",
-            (selectedTaskIds.size > 0 || item.atCursor) && "opacity-100",
-          )}
-          checked={item.selected}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={item.toggleSelected}
-        />
-        <span className="shrink-0 font-mono text-[11px] text-[#6f6f76]">
-          {node.taskKey}
+        ) : null}
+        {/* The key gives its place to the select checkbox, so rows start at the "+". */}
+        <span className="relative flex min-w-4 shrink-0 items-center">
+          <Checkbox
+            data-no-dnd=""
+            aria-label={`Select ${node.taskKey}`}
+            className={cn(
+              "peer absolute left-0 rounded-full opacity-0 focus-visible:opacity-100 group-hover:opacity-100",
+              showsSelect && "opacity-100",
+            )}
+            checked={item.selected}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            onCheckedChange={item.toggleSelected}
+          />
+          <span
+            className={cn(
+              "font-mono text-[11px] text-[#6f6f76] group-hover:opacity-0 peer-focus-visible:opacity-0",
+              showsSelect && "opacity-0",
+            )}
+          >
+            {node.taskKey}
+          </span>
         </span>
         <Checkbox
           data-no-dnd=""
@@ -125,7 +132,11 @@ export function TaskRow({
               {node.summary}
             </span>
           )}
-          <TaskDateChips task={node} />
+          <TaskDateChips
+            task={node}
+            onSchedule={item.setSchedule}
+            onDueDate={item.setDueDate}
+          />
           <TaskStageLabel task={node} />
           <TaskRepeatLabel task={node} />
         </span>

@@ -1,12 +1,12 @@
 import type { CreateTaskBody, Task } from "@repo/api/todex";
 
 import {
-  dateInputToScheduleIso,
+  dateInputToLocalDayStartIso,
   scheduleSlotsFrom,
 } from "../app/planning/task-helpers";
 
 export function createTaskBody(draft: CreateTaskDraft): CreateTaskRequest {
-  const startAt = dateInputToScheduleIso(draft.scheduleDate);
+  const startAt = dateInputToLocalDayStartIso(draft.scheduleDate);
   return {
     spaceId: draft.spaceId,
     summary: draft.name.trim(),

@@ -177,12 +177,7 @@ describe("all-day row", () => {
     expect(dueTaskBlocks([due], [], rangeStart, rangeEnd, planned)).toEqual([]);
   });
 
-  it("summarises a collapsed day", () => {
-    const timed = block({
-      key: "timed",
-      start: new Date(2026, 9, 7, 10),
-      end: new Date(2026, 9, 7, 11),
-    });
+  it("leaves one block and a count per collapsed day", () => {
     const trip = block({
       key: "trip",
       allDay: true,
@@ -190,17 +185,15 @@ describe("all-day row", () => {
       end: new Date(2026, 9, 9),
     });
     const due = dueTaskBlocks([dueOn("today", 7)], [], rangeStart, rangeEnd);
-    const collapsed = collapseAllDay(
-      [timed, trip, ...due],
+    const days = collapseAllDay(
+      [block({ key: "timed" }), ...due, trip],
       rangeStart,
       rangeEnd,
     );
-    expect(
-      collapsed.map((item) => [item.kind, item.title, item.start.getDate()]),
-    ).toEqual([
-      [timed.kind, timed.title, 7],
-      ["summary", "2 items", 7],
-      ["summary", "1 item", 8],
+    // Days with nothing on them have no entry.
+    expect([...days]).toEqual([
+      [new Date(2026, 9, 7).toDateString(), { block: trip, hiddenCount: 1 }],
+      [new Date(2026, 9, 8).toDateString(), { block: trip, hiddenCount: 0 }],
     ]);
   });
 });

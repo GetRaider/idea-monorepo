@@ -18,7 +18,7 @@ const ESTIMATE_TRIGGER: Record<EstimateAppearance, string> = {
   plain:
     "inline-flex h-8 items-center bg-transparent text-sm hover:text-foreground",
   inline:
-    "inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-[7px] text-xs tabular-nums text-muted-foreground hover:bg-[#1b1b1e] hover:text-foreground hover:ring-1 hover:ring-[#3a3a40]",
+    "-mx-1.5 inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-[7px] px-1.5 text-xs tabular-nums text-muted-foreground hover:bg-[#1b1b1e] hover:text-foreground hover:ring-1 hover:ring-[#3a3a40]",
   outline:
     "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-white/[0.04] px-2 text-xs tabular-nums text-[#e6e6e9] hover:border-[#45454c] hover:text-white",
 };

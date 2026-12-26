@@ -31,10 +31,14 @@ import type {
 
 import { toast } from "@lib/toast";
 import type { CalendarMode } from "./calendar-blocks";
+import { DEFAULT_TASK_MINUTES } from "./calendar-popover";
 import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
-import { startGooglePulling } from "./google-pull-poller";
+import {
+  refreshPulledCalendar,
+  startGooglePulling,
+} from "./google-pull-poller";
 import { useNewEventAutoscale } from "./use-new-event-autoscale";
 import {
   DEFAULT_VIEW_STATE,
@@ -49,6 +53,7 @@ import {
 import { repeatCandidates } from "./calendar-task-events";
 import { nextScheduleSlots, retireSlot } from "./calendar-task-helpers";
 import type { DeleteTaskScope } from "../planning/delete-task-dialog";
+import { isWholeDaySlot } from "../planning/schedule-slot";
 import { usePreference } from "../settings/use-preference";
 import {
   SeriesScopeDialog,
@@ -68,6 +73,9 @@ const CALENDAR_HOME = "/calendar";
 
 /** Google changes show up within a minute; Google push notifications replace this once the app runs in production. */
 const GOOGLE_PULL_INTERVAL_MS = 60_000;
+
+/** One list for all, so that data still on its way draws nothing again. */
+const NOTHING_LOADED: never[] = [];
 
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
@@ -107,8 +115,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     () =>
       startGooglePulling({
         pull: todexClient.calendar.google.pull,
-        onChanged: () =>
-          void queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+        onChanged: () => void refreshPulledCalendar(queryClient),
         intervalMs: GOOGLE_PULL_INTERVAL_MS,
         page: document,
         focusTarget: window,
@@ -405,12 +412,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         spaceId: body.spaceId,
         summary: body.title,
         description: body.description ?? "",
-        estimation: Math.max(
-          1,
-          Math.round(
-            (Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000,
-          ),
-        ),
+        estimation: isWholeDaySlot(body)
+          ? DEFAULT_TASK_MINUTES
+          : Math.max(
+              1,
+              Math.round(
+                (Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000,
+              ),
+            ),
         scheduleSlots: [{ startAt: body.startAt, endAt: body.endAt }],
         recurrence: body.recurrence ?? null,
       }),
@@ -620,19 +629,23 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     removeLock.isPending;
 
   const showBusy = usePreference("showBusy");
+  const filters = useMemo(
+    () => ({ ...viewState.filters, busy: showBusy.value }),
+    [viewState.filters, showBusy.value],
+  );
   const value = useMemo<CalendarContextValue>(
     () => ({
       state: {
         range,
-        events: eventsQuery.data ?? [],
-        locks: locksQuery.data ?? [],
-        templates: templatesQuery.data ?? [],
-        tasks: tasksQuery.data ?? [],
-        taskLinks: taskLinksQuery.data ?? [],
-        sessions: sessionsQuery.data?.sessions ?? [],
-        previews: scheduleQuery.data?.previews ?? [],
-        boards: boardsQuery.data ?? [],
-        filters: { ...viewState.filters, busy: showBusy.value },
+        events: eventsQuery.data ?? NOTHING_LOADED,
+        locks: locksQuery.data ?? NOTHING_LOADED,
+        templates: templatesQuery.data ?? NOTHING_LOADED,
+        tasks: tasksQuery.data ?? NOTHING_LOADED,
+        taskLinks: taskLinksQuery.data ?? NOTHING_LOADED,
+        sessions: sessionsQuery.data?.sessions ?? NOTHING_LOADED,
+        previews: scheduleQuery.data?.previews ?? NOTHING_LOADED,
+        boards: boardsQuery.data ?? NOTHING_LOADED,
+        filters,
         mode,
         // A rescale preview is read in the day view; the saved count is kept.
         dayCount: rescale ? 1 : viewState.dayCount,
@@ -665,9 +678,9 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
               : next,
           );
         },
-        setFilters: (filters) => {
-          showBusy.change(filters.busy);
-          changeViewState({ ...viewState, filters });
+        setFilters: (next) => {
+          showBusy.change(next.busy);
+          changeViewState({ ...viewState, filters: next });
         },
         setMode: (next) => changeViewState(withMode(viewState, next)),
         setDayCount: (count) => changeViewState(withDayCount(viewState, count)),
@@ -795,6 +808,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       boardsQuery.data,
       mode,
       viewState,
+      filters,
       changeViewState,
       preferencesReady,
       focusRequest,

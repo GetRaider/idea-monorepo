@@ -115,7 +115,11 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
             ) : null}
           </div>
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-            <TaskDateChips task={node} />
+            <TaskDateChips
+              task={node}
+              onSchedule={item.setSchedule}
+              onDueDate={item.setDueDate}
+            />
             <TaskEstimateChip
               estimation={node.estimation}
               onSelect={item.setEstimation}

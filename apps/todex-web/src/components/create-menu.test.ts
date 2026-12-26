@@ -19,13 +19,13 @@ const draft: CreateTaskDraft = {
 };
 
 describe("createTaskBody", () => {
-  it("sends the chosen schedule as a slot", () => {
+  it("sends the chosen day as a whole-day slot", () => {
     const body = CreateTaskBodySchema.parse(createTaskBody(draft));
-    const startAt = new Date(2026, 2, 5, 9);
+    const startAt = new Date(2026, 2, 5);
     expect(body.scheduleSlots).toEqual([
       {
         startAt: startAt.toISOString(),
-        endAt: new Date(startAt.getTime() + 90 * 60_000).toISOString(),
+        endAt: new Date(2026, 2, 6).toISOString(),
       },
     ]);
     expect(body).toMatchObject({ summary: "Plan the week", epicId: "epic" });

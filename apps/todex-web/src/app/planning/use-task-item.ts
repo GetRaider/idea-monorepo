@@ -6,7 +6,8 @@ import type { Task, UpdateTaskBody } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
 
-import { PRIORITY_LABEL } from "./task-helpers";
+import { withFirstSlot, type SlotTimes } from "./schedule-slot";
+import { formatTaskDay, PRIORITY_LABEL } from "./task-helpers";
 import { isToggleClick, orderedTaskIds } from "./task-selection";
 import { useTasks } from "./tasks-provider";
 
@@ -107,6 +108,22 @@ export function useTaskItem(task: Task) {
         `${task.taskKey} estimate: ${formatEstimation(estimation)}`,
       );
     },
+    // The popover stays open for a day and a time, so each change saves quietly.
+    setSchedule: (times: SlotTimes | null) => {
+      updateTask(
+        task.id,
+        { scheduleSlots: withFirstSlot(task.scheduleSlots, times) },
+        { quiet: true },
+      ).catch(ignoreError);
+    },
+    setDueDate: (dueDate: string | null) =>
+      saveWithUndo(
+        { dueDate },
+        { dueDate: task.dueDate },
+        dueDate
+          ? `${task.taskKey} due ${formatTaskDay(dueDate)}`
+          : `${task.taskKey} due date cleared`,
+      ),
     pointerProps: {
       onMouseDown: (event: MouseEvent<HTMLElement>) => {
         if (event.shiftKey) event.preventDefault();
@@ -127,4 +144,7 @@ function isNestedControl(event: MouseEvent<HTMLElement>): boolean {
 /** `updateTask` already reports the failure in a toast. */
 function ignoreError() {}
 
-type TaskEdit = Pick<UpdateTaskBody, "summary" | "priority" | "estimation">;
+type TaskEdit = Pick<
+  UpdateTaskBody,
+  "summary" | "priority" | "estimation" | "dueDate"
+>;

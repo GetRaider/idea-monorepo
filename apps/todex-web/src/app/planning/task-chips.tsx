@@ -8,49 +8,107 @@ import {
   TaskStatus,
 } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
-import { cn } from "@repo/ui";
+import { cn, Popover, PopoverTrigger } from "@repo/ui";
 
 import { CalendarIcon, ClockIcon, RepeatIcon } from "@components/icons";
+import { PopoverContent } from "@components/ui";
 
+import { DateSelect } from "../calendar/date-select";
 import { useStageName } from "./board-axes";
+import { ScheduleEditor } from "./schedule-editor";
+import type { SlotTimes } from "./schedule-slot";
 import { PRIORITY_DOT, PriorityMenu } from "./task-board.ui";
 import {
+  dateInputToLocalDayStartIso,
   dueChip,
+  firstActiveSlot,
   formatTaskDay,
+  isoToDateInput,
   PRIORITY_LABEL,
   scheduleChip,
 } from "./task-helpers";
 import { EstimatePicker } from "./task-pickers";
 
-export function TaskDateChips({ task }: { task: Task }) {
+export function TaskDateChips({
+  task,
+  onSchedule,
+  onDueDate,
+}: TaskDateChipsProps) {
   const now = new Date();
   const scheduled = scheduleChip(task, now);
   const due = dueChip(task, now);
   return (
     <>
       {scheduled ? (
-        <span
-          className={cn(CHIP, "border-[#26262b] bg-[#1b1b1e] text-[#cfcfd3]")}
+        <DateChip
+          label={`Schedule: ${scheduled}`}
+          className="border-[#26262b] bg-[#1b1b1e] text-[#cfcfd3] hover:border-[#3a3a40]"
+          trigger={
+            <>
+              <ClockIcon size={11} />
+              {scheduled}
+            </>
+          }
         >
-          <ClockIcon size={11} />
-          {scheduled}
-        </span>
+          {() => (
+            <ScheduleEditor
+              slot={firstActiveSlot(task.scheduleSlots)}
+              estimation={task.estimation}
+              onChange={onSchedule}
+            />
+          )}
+        </DateChip>
       ) : null}
       {due ? (
-        <span
-          title={`Due ${formatTaskDay(task.dueDate)}`}
-          className={cn(
-            CHIP,
+        <DateChip
+          label={`Due ${formatTaskDay(task.dueDate)}`}
+          className={
             due.urgent
-              ? "border-[#f08b85]/25 bg-[#f08b85]/10 text-[#f08b85]"
-              : "border-[#f0c674]/20 bg-[#f0c674]/10 text-[#f0c674]",
-          )}
+              ? "border-[#f08b85]/25 bg-[#f08b85]/10 text-[#f08b85] hover:border-[#f08b85]/50"
+              : "border-[#f0c674]/20 bg-[#f0c674]/10 text-[#f0c674] hover:border-[#f0c674]/45"
+          }
+          trigger={
+            <>
+              <CalendarIcon size={11} />
+              {due.label}
+            </>
+          }
         >
-          <CalendarIcon size={11} />
-          {due.label}
-        </span>
+          {(close) => (
+            <DateSelect
+              value={isoToDateInput(task.dueDate)}
+              onChange={(date) => {
+                onDueDate(dateInputToLocalDayStartIso(date));
+                close();
+              }}
+            />
+          )}
+        </DateChip>
       ) : null}
     </>
+  );
+}
+
+function DateChip({ label, trigger, className, children }: DateChipProps) {
+  const [open, setOpen] = useState(false);
+  return (
+    <InlineControl>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            aria-label={label}
+            title={label}
+            className={cn(CHIP, className)}
+          >
+            {trigger}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="w-auto" bodyClassName="p-0">
+          {children(() => setOpen(false))}
+        </PopoverContent>
+      </Popover>
+    </InlineControl>
   );
 }
 
@@ -156,4 +214,17 @@ function stopPropagation(event: SyntheticEvent) {
 }
 
 const CHIP =
-  "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-[7px] text-[11.5px] tabular-nums";
+  "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-[7px] text-[11.5px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30";
+
+interface TaskDateChipsProps {
+  task: Task;
+  onSchedule: (slot: SlotTimes | null) => void;
+  onDueDate: (dueDate: string | null) => void;
+}
+
+interface DateChipProps {
+  label: string;
+  trigger: ReactNode;
+  className: string;
+  children: (close: () => void) => ReactNode;
+}

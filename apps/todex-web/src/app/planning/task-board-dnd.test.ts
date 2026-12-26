@@ -2,6 +2,7 @@ import { TaskStatus } from "@repo/api/todex";
 import { describe, expect, it } from "vitest";
 
 import {
+  boardCollisionDetection,
   boardDropId,
   resolveTaskDrop,
   type BoardDropData,
@@ -25,6 +26,48 @@ describe("boardDropId", () => {
     });
     expect(work).not.toBe(inbox);
   });
+});
+
+describe("boardCollisionDetection", () => {
+  const zones = [
+    zone("column", TaskStatus.DONE, null, {
+      left: 600,
+      width: 46,
+      height: 700,
+    }),
+    zone("card", TaskStatus.TODO, 0, { left: 0, width: 280, height: 80 }),
+    zone("gap", TaskStatus.TODO, 1, {
+      left: 0,
+      top: 80,
+      width: 280,
+      height: 8,
+    }),
+  ];
+
+  it("takes the collapsed column under the pointer, not under the card", () => {
+    expect(hit({ x: 620, y: 400 })).toBe(zones[0]?.id);
+  });
+
+  it("takes the nearest zone from the gap beside a column", () => {
+    expect(hit({ x: 580, y: 400 })).toBe(zones[0]?.id);
+    expect(hit({ x: 420, y: 400 })).toBeUndefined();
+  });
+
+  it("places after a card from its lower half", () => {
+    expect(hit({ x: 100, y: 20 })).toBe(zones[1]?.id);
+    expect(hit({ x: 100, y: 60 })).toBe(zones[2]?.id);
+  });
+
+  function hit(pointer: { x: number; y: number }) {
+    const box = { left: 300, top: 300, width: 280, height: 80 };
+    return boardCollisionDetection({
+      active: { id: "task" },
+      collisionRect: rect(box),
+      droppableRects: new Map(zones.map((item) => [item.id, item.rect])),
+      droppableContainers: zones,
+      pointerCoordinates: pointer,
+    } as unknown as Parameters<typeof boardCollisionDetection>[0])[0]?.id;
+  }
 });
 
 describe("resolveTaskDrop", () => {
@@ -95,4 +138,35 @@ function drop(overrides: Partial<BoardDropData>): BoardDropData {
     spaceId: "work",
     ...overrides,
   };
+}
+
+function zone(
+  kind: BoardDropData["kind"],
+  status: TaskStatus,
+  index: number | null,
+  box: Partial<Box>,
+) {
+  const data = {
+    type: "reorder" as const,
+    kind,
+    status,
+    index,
+    spaceId: "work",
+  };
+  return {
+    id: boardDropId(data),
+    data: { current: data },
+    rect: rect({ left: 0, top: 0, width: 0, height: 0, ...box }),
+  };
+}
+
+function rect(box: Box) {
+  return { ...box, right: box.left + box.width, bottom: box.top + box.height };
+}
+
+interface Box {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
 }

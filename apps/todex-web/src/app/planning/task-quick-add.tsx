@@ -34,6 +34,8 @@ export function TaskQuickAdd({
   const ownInputRef = useRef<HTMLInputElement>(null);
   const titleRef = inputRef ?? ownInputRef;
   const [title, setTitle] = useState("");
+  const [isActive, setIsActive] = useState(false);
+  const showsChips = layout === "card" || isActive || title.trim() !== "";
   const [chips, setChips] = useState<QuickAddChips>({
     ...DEFAULT_QUICK_ADD_CHIPS,
     when: defaultWhen,
@@ -73,6 +75,14 @@ export function TaskQuickAdd({
 
   return (
     <div
+      onFocus={() => setIsActive(true)}
+      onBlur={(event) => {
+        const row = event.currentTarget;
+        const isLeaving =
+          !row.contains(event.relatedTarget) &&
+          !row.querySelector("[data-state=open]");
+        if (isLeaving) setIsActive(false);
+      }}
       className={cn(
         "group/quick flex shrink-0 gap-2",
         layout === "card"
@@ -98,24 +108,30 @@ export function TaskQuickAdd({
           ↵
         </span>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5">
-        <TaskPriorityChip
-          priority={chips.priority}
-          onSelect={(priority) => setChips({ ...chips, priority })}
-          onCloseAutoFocus={focusTitle}
-        />
-        <TaskEstimateChip
-          appearance="outline"
-          estimation={chips.estimation}
-          onSelect={(estimation) => setChips({ ...chips, estimation })}
-          onCloseAutoFocus={focusTitle}
-        />
-        <WhenChip
-          when={chips.when}
-          onSelect={(when) => setChips({ ...chips, when })}
-          onCloseAutoFocus={focusTitle}
-        />
-      </div>
+      {showsChips ? (
+        <div
+          className="flex flex-wrap items-center gap-1.5 animate-in fade-in duration-fast"
+          // A click on a chip must not blur the title, which would hide the chip.
+          onMouseDown={(event) => event.preventDefault()}
+        >
+          <TaskPriorityChip
+            priority={chips.priority}
+            onSelect={(priority) => setChips({ ...chips, priority })}
+            onCloseAutoFocus={focusTitle}
+          />
+          <TaskEstimateChip
+            appearance="outline"
+            estimation={chips.estimation}
+            onSelect={(estimation) => setChips({ ...chips, estimation })}
+            onCloseAutoFocus={focusTitle}
+          />
+          <WhenChip
+            when={chips.when}
+            onSelect={(when) => setChips({ ...chips, when })}
+            onCloseAutoFocus={focusTitle}
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

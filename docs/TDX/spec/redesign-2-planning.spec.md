@@ -11,7 +11,8 @@ Status: done
 - **Toolbar:** section tabs with open counts, Schedule, Filter (priority, has due date), Sort (adds Due date and Estimate), Group (list only), removable pills.
 - **Cards and rows:** key before the title, Today / Tomorrow chip, due chip only when overdue or within 3 days, lock when blocked, priority and estimate editable in place with Undo.
 - **Board:** Done and Cancelled collapse to narrow columns; In Progress has an empty state.
-- **Quick add:** always visible in To Do and Inbox, with priority, estimate and schedule or due date.
+- **Quick add:** always visible in To Do and Inbox, with priority, estimate and schedule or due date. In the list these show only while a title is being written.
+- **Schedule without a time:** a slot from local midnight to the next local midnight. It sits in the all-day row and goes to Google as an all-day event.
 - **Bulk bar:** Status, Priority, Move to, Add to queue.
 - **Keyboard:** J/K move, X select, E rename, Enter open, Esc clear.
 - **Inbox:** a "To sort" list with one-click Move to Space. It has no board.
@@ -272,7 +273,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
   - Quick add at the top of To Do on the board and in the list, starting at Medium and 30m.
 - Depends on: 1
 - Read first:
-  - `task-kanban.tsx`, `task-composer.tsx`, `task-board-preferences.ts`, `tasks-provider.tsx` (`createTask`), `task-helpers.ts` (`dateInputToScheduleIso`, `dateInputToLocalDayStartIso`)
+  - `task-kanban.tsx`, `task-composer.tsx`, `task-board-preferences.ts`, `tasks-provider.tsx` (`createTask`), `task-helpers.ts` (`dateInputToLocalDayStartIso`)
   - v9: `board`, `.kcolc`, `.kemp`, `qaHtml`, `qaMenu`, `qaSet`, `qaKey`
 - Acceptance:
   - a task can be dropped on a collapsed column;
@@ -328,7 +329,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
 - Out of scope: templates.
 - Depends on: none
 - Read first:
-  - `apps/todex-web/src/components/create-menu.tsx`; `task-helpers.ts` (`dateInputToScheduleIso`, `nextScheduleSlots`); `packages/api/src/todex/task.ts` (`CreateTaskBodySchema`)
+  - `apps/todex-web/src/components/create-menu.tsx`; `schedule-slot.ts`; `packages/api/src/todex/task.ts` (`CreateTaskBodySchema`)
   - v9: `renderPal`, `palChips`, `.cpal`
 - Acceptance:
   - a task created with a Schedule has that slot after a reload;

@@ -59,6 +59,7 @@ export function BoardDropZone({
     Boolean(active) &&
     kind !== "card" &&
     (isOver || (kind === "gap" && sameSlot));
+  const isEmptyTarget = kind === "empty" && Boolean(active);
   const seamTarget = compact && (kind === "gap" || kind === "fill");
   return (
     <div
@@ -74,10 +75,8 @@ export function BoardDropZone({
             : cn("relative flex-1", active && "mt-1 min-h-16")),
         kind === "column" && "relative",
         showIndicator && kind === "gap" && "my-1 h-14",
-        showIndicator &&
-          compact &&
-          (kind === "fill" || kind === "empty") &&
-          "min-h-14",
+        showIndicator && compact && kind === "fill" && "min-h-14",
+        compact && isEmptyTarget && "min-h-14",
         className,
       )}
     >
@@ -95,14 +94,15 @@ export function BoardDropZone({
       {showIndicator ? (
         <span
           className={cn(
-            "pointer-events-none absolute z-10 rounded-lg border border-dotted border-muted-foreground/80 bg-transparent",
-            kind === "column" && "inset-1",
+            "pointer-events-none absolute z-10 rounded-lg border border-dotted border-muted-foreground/80",
+            kind === "column" &&
+              "inset-0 rounded-2xl border-solid border-[#8a8a92] bg-white/[0.07]",
             kind === "gap" && "inset-x-1 inset-y-1",
             kind !== "column" && kind !== "gap" && "inset-x-1 top-1 h-12",
           )}
         />
       ) : null}
-      {children}
+      {isEmptyTarget ? null : children}
     </div>
   );
 }

@@ -87,6 +87,7 @@ export function TaskKanban({
               status={status}
               index={null}
               spaceId={spaceId}
+              className="flex"
             >
               <button
                 type="button"
@@ -107,7 +108,10 @@ export function TaskKanban({
           );
         }
         const emptyHint =
-          showEmptyHint && status === TaskStatus.IN_PROGRESS && count === 0 ? (
+          showEmptyHint &&
+          !isDragging &&
+          status === TaskStatus.IN_PROGRESS &&
+          count === 0 ? (
             <InProgressHint />
           ) : null;
         return (
@@ -116,7 +120,6 @@ export function TaskKanban({
             className={cn(
               "flex min-w-0 flex-col rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] bg-[linear-gradient(rgba(255,255,255,0.027),transparent_140px)] px-1.5 pb-1.5",
               layout === "fill" && "max-h-full min-h-0",
-              isDragging ? "self-stretch" : "self-start",
             )}
           >
             <div className="flex h-[46px] shrink-0 items-center gap-2 px-4 text-[15px] font-semibold">

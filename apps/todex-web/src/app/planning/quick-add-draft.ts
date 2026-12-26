@@ -3,7 +3,6 @@ import type { Task } from "@repo/api/todex";
 
 import {
   dateInputToLocalDayStartIso,
-  dateInputToScheduleIso,
   isoToDateInput,
   startOfLocalDay,
 } from "./task-helpers";
@@ -18,7 +17,7 @@ export const DEFAULT_QUICK_ADD_CHIPS: QuickAddChips = {
 export function quickAddDates(when: QuickAddWhen): QuickAddDates {
   if (when === "today" || when === "tomorrow") {
     return {
-      scheduleDate: dateInputToScheduleIso(localDayInput(when)),
+      scheduleDate: dateInputToLocalDayStartIso(localDayInput(when)),
       dueDate: null,
     };
   }

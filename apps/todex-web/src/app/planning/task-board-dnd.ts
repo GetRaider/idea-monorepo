@@ -1,8 +1,9 @@
 import {
   pointerWithin,
-  rectIntersection,
   type Collision,
   type CollisionDetection,
+  type DroppableContainer,
+  type Modifier,
 } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
@@ -22,15 +23,37 @@ export function boardDropId(drop: BoardDropData & { taskId?: string }): string {
   return `drop:${board}${drop.kind}:${section}:${index}`;
 }
 
+/**
+ * Follows the pointer, not the dragged card, which is wider than a collapsed
+ * column. Between zones the nearest one takes the drop.
+ */
 export const boardCollisionDetection: CollisionDetection = (args) => {
-  const pointerHits = pointerWithin(args);
-  const hits = pointerHits.length > 0 ? pointerHits : rectIntersection(args);
-  const epicHits = hits.filter((hit) => dropKind(args, hit.id) === "epic");
+  const within = pointerWithin(args);
+  const hits = within.length > 0 ? within : nearestZone(args);
+  const epicHits = hits.filter(
+    (hit) => dropData(args, hit.id)?.kind === "epic",
+  );
   if (epicHits.length > 0) return [closestToPointer(args, epicHits)];
-  if (hits.length <= 1) return hits;
-  const gaps = hits.filter((hit) => dropKind(args, hit.id) === "gap");
+  const gaps = hits.filter((hit) => dropData(args, hit.id)?.kind === "gap");
   const pool = gaps.length > 0 ? gaps : hits;
-  return [closestToPointer(args, pool)];
+  if (pool.length === 0) return [];
+  return [pastCardMiddle(args, closestToPointer(args, pool))];
+};
+
+/** Keeps the dragged chip under the pointer, wherever the card was grabbed. */
+export const chipAtPointer: Modifier = ({
+  activatorEvent,
+  activeNodeRect,
+  transform,
+}) => {
+  if (!(activatorEvent instanceof MouseEvent) || !activeNodeRect) {
+    return transform;
+  }
+  return {
+    ...transform,
+    x: transform.x + activatorEvent.clientX - activeNodeRect.left - CHIP_GRIP,
+    y: transform.y + activatorEvent.clientY - activeNodeRect.top - CHIP_GRIP,
+  };
 };
 
 /** A combined list section keeps the status of a task it already holds. */
@@ -113,14 +136,61 @@ function closestToPointer(
   return closest;
 }
 
-function dropKind(
+function nearestZone(args: Parameters<CollisionDetection>[0]): Collision[] {
+  const pointer = args.pointerCoordinates;
+  if (!pointer) return [];
+  let nearest: DroppableContainer | null = null;
+  let nearestDistance = NEAREST_ZONE_REACH;
+  for (const container of args.droppableContainers) {
+    const rect = args.droppableRects.get(container.id);
+    const data = container.data.current as BoardDropData | undefined;
+    if (!rect || data?.type !== "reorder" || data.kind === "epic") continue;
+    const distance = Math.hypot(
+      Math.max(rect.left - pointer.x, 0, pointer.x - rect.right),
+      Math.max(rect.top - pointer.y, 0, pointer.y - rect.bottom),
+    );
+    if (distance >= nearestDistance) continue;
+    nearest = container;
+    nearestDistance = distance;
+  }
+  return nearest ? [{ id: nearest.id }] : [];
+}
+
+/** The lower half of a card stands for the place after it. */
+function pastCardMiddle(
+  args: Parameters<CollisionDetection>[0],
+  hit: Collision,
+): Collision {
+  const data = dropData(args, hit.id);
+  const rect = args.droppableRects.get(hit.id);
+  const pointer = args.pointerCoordinates;
+  if (data?.kind !== "card" || data.index === null || !rect || !pointer) {
+    return hit;
+  }
+  if (pointer.y <= rect.top + rect.height / 2) return hit;
+  const place = { ...data, index: data.index + 1 };
+  const nextIds = [
+    boardDropId({ ...place, kind: "gap" }),
+    boardDropId({ ...place, kind: "fill" }),
+  ];
+  const next = args.droppableContainers.find((container) =>
+    nextIds.includes(String(container.id)),
+  );
+  return next ? { id: next.id } : hit;
+}
+
+function dropData(
   args: Parameters<CollisionDetection>[0],
   id: Collision["id"],
-): BoardDropData["kind"] | undefined {
-  const data = args.droppableContainers.find((droppable) => droppable.id === id)
+): BoardDropData | undefined {
+  const data = args.droppableContainers.find((container) => container.id === id)
     ?.data.current as BoardDropData | undefined;
-  return data?.type === "reorder" ? data.kind : undefined;
+  return data?.type === "reorder" ? data : undefined;
 }
+
+/** Covers a column's header and the gap between columns, not the sidebar. */
+const NEAREST_ZONE_REACH = 120;
+const CHIP_GRIP = 14;
 
 const COMBINED_STATUSES: Record<CombinedSection, Task["status"][]> = {
   open: [TaskStatus.TODO, TaskStatus.IN_PROGRESS],

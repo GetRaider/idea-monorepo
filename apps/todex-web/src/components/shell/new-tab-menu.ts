@@ -10,7 +10,7 @@ export function filterNewTabSections(
       ...section,
       items: needle
         ? section.items.filter((item) =>
-            item.label.toLowerCase().includes(needle),
+            `${item.label} ${item.hint ?? ""}`.toLowerCase().includes(needle),
           )
         : section.items,
     }))
@@ -31,5 +31,7 @@ export interface NewTabItem {
   label: string;
   href: string;
   spaceColor: string | null;
-  icon?: ReactNode;
+  icon: ReactNode;
+  /** Dim text on the right: a task key or what the item is. */
+  hint?: string;
 }

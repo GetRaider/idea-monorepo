@@ -10,6 +10,7 @@ import {
 } from "@repo/api/todex";
 import type {
   AcceptanceCriterion,
+  ScheduleSlotInput,
   Task,
   UpdateTaskBody,
 } from "@repo/api/todex";
@@ -48,14 +49,13 @@ import { useBoardAxes } from "./board-axes";
 import { PriorityGlyph, StatusGlyph } from "./task-board.ui";
 import { TaskRecurrenceEditor } from "./task-recurrence-picker";
 import { DateSelect } from "../calendar/date-select";
-import { TimePicker } from "./task-pickers";
+import { ScheduleEditor } from "./schedule-editor";
+import { withFirstSlot } from "./schedule-slot";
 import {
-  combineLocalDateAndTime,
   dateInputToLocalDayStartIso,
-  dateInputToScheduleIso,
   earliestActiveSlotStart,
+  firstActiveSlot,
   isoToDateInput,
-  isoToLocalTimeInput,
   STATUS_LABEL,
   STATUS_ORDER,
 } from "./task-helpers";
@@ -791,48 +791,14 @@ function ScheduleSubmenu({
   onChange,
 }: {
   tasks: Task[];
-  onChange: (slots: Array<{ startAt: string; endAt: string }>) => void;
+  onChange: (slots: ScheduleSlotInput[]) => void;
 }) {
+  const [single] = tasks.length === 1 ? tasks : [];
   const startAt = sharedValue(tasks, (task) => earliestActiveSlotStart(task));
   const slot =
-    tasks.length === 1
-      ? [...(tasks[0]?.scheduleSlots ?? [])]
-          .filter((item) => item.retiredAt == null)
-          .sort((left, right) => left.startAt.localeCompare(right.startAt))[0]
-      : null;
-  const [date, setDate] = useState(isoToDateInput(startAt));
-  const [startTime, setStartTime] = useState(
-    isoToLocalTimeInput(startAt) || "09:00",
-  );
-  const [endTime, setEndTime] = useState(
-    isoToLocalTimeInput(slot?.endAt ?? null),
-  );
-
-  function commit(nextDate: string, nextStart: string, nextEnd: string) {
-    if (!nextDate) {
-      onChange([]);
-      return;
-    }
-    if (!/^\d{2}:\d{2}$/.test(nextStart)) return;
-    const start = dateInputToScheduleIso(nextDate, nextStart);
-    if (!start) return;
-    const endOnSameDay = /^\d{2}:\d{2}$/.test(nextEnd)
-      ? combineLocalDateAndTime(nextDate, nextEnd)
-      : null;
-    const end =
-      endOnSameDay && Date.parse(endOnSameDay) <= Date.parse(start)
-        ? new Date(Date.parse(endOnSameDay) + 24 * 60 * 60_000).toISOString()
-        : endOnSameDay;
-    onChange([
-      {
-        startAt: start,
-        endAt:
-          end && Date.parse(end) > Date.parse(start)
-            ? end
-            : new Date(Date.parse(start) + 60 * 60_000).toISOString(),
-      },
-    ]);
-  }
+    tasks
+      .map((task) => firstActiveSlot(task.scheduleSlots))
+      .find((item) => item?.startAt === startAt) ?? null;
 
   return (
     <ContextMenuSub>
@@ -844,40 +810,27 @@ function ScheduleSubmenu({
         className="max-h-[var(--radix-context-menu-content-available-height)] w-auto"
         bodyClassName="p-0"
       >
-        <DateSelect
-          value={date}
-          onChange={(nextDate) => {
-            setDate(nextDate);
-            commit(nextDate, startTime, endTime);
-          }}
-        />
-        <div
-          className="flex items-center justify-center gap-2 border-t border-border px-2 py-2"
-          onKeyDown={(event) => event.stopPropagation()}
-          onPointerDown={(event) => event.stopPropagation()}
-        >
-          <TimePicker
-            label="Schedule time"
-            value={startTime}
-            onChange={(nextStart) => {
-              setStartTime(nextStart);
-              commit(date, nextStart, endTime);
-            }}
-          />
-          <span className="text-muted-foreground">–</span>
-          <TimePicker
-            label="Schedule end time"
-            value={endTime}
-            onChange={(nextEnd) => {
-              setEndTime(nextEnd);
-              commit(date, startTime, nextEnd);
-            }}
+        <div onKeyDown={(event) => event.stopPropagation()}>
+          <ScheduleEditor
+            slot={slot}
+            estimation={single?.estimation ?? DEFAULT_ESTIMATION}
+            onChange={(times) =>
+              onChange(
+                single
+                  ? withFirstSlot(single.scheduleSlots, times)
+                  : times
+                    ? [times]
+                    : [],
+              )
+            }
           />
         </div>
       </ContextMenuSubContent>
     </ContextMenuSub>
   );
 }
+
+const DEFAULT_ESTIMATION = 30;
 
 const PRIORITY_OPTIONS = [
   TaskPriority.LOW,

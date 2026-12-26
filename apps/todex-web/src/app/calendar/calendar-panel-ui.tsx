@@ -41,6 +41,7 @@ import { DatePicker } from "../planning/task-pickers";
 import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
 import {
   combineLocalDateAndTime,
+  isMidnightSchedule,
   isoToDateInput,
   isoToLocalTimeInput,
 } from "../planning/task-helpers";
@@ -344,10 +345,13 @@ export function DateTimeValue({
     const iso = combineLocalDateAndTime(dateValue, timeValue || "00:00");
     if (!iso) return;
     const nextStart = new Date(iso);
-    onChange({
-      start: nextStart.toISOString(),
-      end: new Date(nextStart.getTime() + minutes * 60_000).toISOString(),
-    });
+    const nextEnd = new Date(nextStart.getTime() + minutes * 60_000);
+    // Whole days stay whole over a clock change.
+    if (isMidnightSchedule(start) && isMidnightSchedule(end)) {
+      nextEnd.setTime(nextStart.getTime());
+      nextEnd.setDate(nextEnd.getDate() + Math.round(minutes / (24 * 60)));
+    }
+    onChange({ start: nextStart.toISOString(), end: nextEnd.toISOString() });
   }
 
   function moveEnd(timeValue: string) {

@@ -30,10 +30,11 @@ export function OverviewCounters() {
 
   return (
     <TaskCard
-      label="Counters today"
+      label="Counters"
       header={
         <OverviewCardHeader
-          title="Counters today"
+          icon={CounterIcon}
+          title="Counters"
           count={query.data ? counters.length : null}
           href="/planning/counters"
           linkLabel="All counters"

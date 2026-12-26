@@ -215,7 +215,11 @@ function InboxRow({ task, targetSpaces }: InboxRowProps) {
               estimation={task.estimation}
               onSelect={item.setEstimation}
             />
-            <TaskDateChips task={task} />
+            <TaskDateChips
+              task={task}
+              onSchedule={item.setSchedule}
+              onDueDate={item.setDueDate}
+            />
             <TaskRepeatLabel task={task} />
           </span>
         </div>

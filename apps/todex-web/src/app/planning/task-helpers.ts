@@ -75,14 +75,18 @@ export function activeScheduleSlots<
   return task.scheduleSlots.filter((slot) => slot.retiredAt == null);
 }
 
-export function earliestActiveSlotStart(task: Task): string | null {
-  const slots = activeScheduleSlots(task);
-  if (slots.length === 0) return null;
+export function firstActiveSlot(slots: Task["scheduleSlots"]) {
   return (
-    [...slots].sort((left, right) =>
-      left.startAt.localeCompare(right.startAt),
-    )[0]?.startAt ?? null
+    slots
+      .filter((slot) => slot.retiredAt == null)
+      .toSorted((left, right) =>
+        left.startAt.localeCompare(right.startAt),
+      )[0] ?? null
   );
+}
+
+export function earliestActiveSlotStart(task: Task): string | null {
+  return firstActiveSlot(activeScheduleSlots(task))?.startAt ?? null;
 }
 
 export function taskChecklistProgress(input: {
@@ -387,15 +391,6 @@ export function localDayScheduleQuery(offsetDays = 0): {
   };
 }
 
-export const DEFAULT_SCHEDULE_TIME = "09:00";
-
-export function dateInputToScheduleIso(
-  yearMonthDay: string,
-  time = DEFAULT_SCHEDULE_TIME,
-): string | null {
-  return combineLocalDateAndTime(yearMonthDay, time);
-}
-
 export function compareTasksForNavigation(left: Task, right: Task): number {
   const createdDelta = left.createdAt.localeCompare(right.createdAt);
   if (createdDelta !== 0) return createdDelta;
@@ -432,11 +427,16 @@ export function linkableSubtasks(tasks: Task[], parent: Task): Task[] {
   );
 }
 
-/** One slot as long as the estimate. */
+/** One slot as long as the estimate; the whole day when the start is only a day. */
 export function scheduleSlotsFrom(
   startAt: string,
   estimation: number,
 ): ScheduleSlotInput[] {
+  if (isMidnightSchedule(startAt)) {
+    const nextDay = new Date(startAt);
+    nextDay.setDate(nextDay.getDate() + 1);
+    return [{ startAt, endAt: nextDay.toISOString() }];
+  }
   return [
     {
       startAt,
@@ -460,52 +460,6 @@ export function combineLocalDateAndTime(
   const minute = match ? Number(match[2]) : 0;
   if (hour > 23 || minute > 59) return null;
   return new Date(year, month - 1, day, hour, minute, 0, 0).toISOString();
-}
-
-const NEW_SLOT_DURATION_MS = 60 * 60_000;
-
-export function nextScheduleSlots(
-  slots: Task["scheduleSlots"],
-  startAt: string | null,
-  endAt?: string,
-): ScheduleSlotInput[] {
-  const retired = slots.filter((slot) => slot.retiredAt != null);
-  const active = slots
-    .filter((slot) => slot.retiredAt == null)
-    .toSorted((left, right) => left.startAt.localeCompare(right.startAt));
-  const [first, ...rest] = active;
-  if (!startAt) return [...rest, ...retired].map(scheduleSlotInput);
-  const parsedDuration = first
-    ? Date.parse(first.endAt) - Date.parse(first.startAt)
-    : NEW_SLOT_DURATION_MS;
-  const duration =
-    Number.isFinite(parsedDuration) && parsedDuration > 0
-      ? parsedDuration
-      : NEW_SLOT_DURATION_MS;
-  const explicitEnd = endAt ? Date.parse(endAt) : Number.NaN;
-  const resolvedEnd =
-    Number.isFinite(explicitEnd) && explicitEnd > Date.parse(startAt)
-      ? new Date(explicitEnd).toISOString()
-      : new Date(Date.parse(startAt) + duration).toISOString();
-  const updated = first
-    ? { id: first.id, startAt, endAt: resolvedEnd, retiredAt: null }
-    : { startAt, endAt: resolvedEnd };
-  return [
-    updated,
-    ...rest.map(scheduleSlotInput),
-    ...retired.map(scheduleSlotInput),
-  ];
-}
-
-function scheduleSlotInput(
-  slot: Task["scheduleSlots"][number],
-): ScheduleSlotInput {
-  return {
-    id: slot.id,
-    startAt: slot.startAt,
-    endAt: slot.endAt,
-    retiredAt: slot.retiredAt,
-  };
 }
 
 export function isoToLocalTimeInput(iso: string | null): string {

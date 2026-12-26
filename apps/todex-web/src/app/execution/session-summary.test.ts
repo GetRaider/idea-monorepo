@@ -78,7 +78,7 @@ describe("session summary", () => {
     const tomorrow = slotsAfterSession(task, "tomorrow", tomorrowStart);
     expect(tomorrow[0]).toEqual({
       startAt: tomorrowStart.toISOString(),
-      endAt: new Date("2026-12-23T00:30:00").toISOString(),
+      endAt: new Date("2026-12-24T00:00:00").toISOString(),
     });
     expect(
       tomorrow.slice(1).map((item) => ("id" in item ? item.id : null)),

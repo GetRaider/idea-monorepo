@@ -42,6 +42,7 @@ import { todexClient } from "@/lib/todex-client";
 
 import {
   boardCollisionDetection,
+  chipAtPointer,
   dropStatus,
   resolveTaskDrop,
   type BoardDropData,
@@ -527,18 +528,18 @@ export function TaskList() {
               <SubtaskTreeProvider tree={subtaskTree}>
                 {renderBoardSurface()}
               </SubtaskTreeProvider>
-              <DragOverlay dropAnimation={null}>
+              <DragOverlay dropAnimation={null} modifiers={[chipAtPointer]}>
                 {activeTask ? (
-                  <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
-                    <span className="mr-2 font-mono text-xs text-muted-foreground">
+                  <DragChip label={activeTask.summary}>
+                    <StatusGlyph status={activeTask.status} />
+                    <span className="shrink-0 font-mono text-[11px] text-[#6f6f76]">
                       {activeTask.taskKey}
                     </span>
-                    {activeTask.summary}
-                  </div>
+                  </DragChip>
                 ) : draggingEpic ? (
-                  <div className="cursor-grabbing rounded-md border border-border bg-panel px-3 py-2 text-sm shadow-lg">
-                    {draggingEpic.name}
-                  </div>
+                  <DragChip label={draggingEpic.name}>
+                    <LayersIcon size={13} className="text-muted-foreground" />
+                  </DragChip>
                 ) : null}
               </DragOverlay>
             </DndContext>
@@ -556,6 +557,15 @@ export function TaskList() {
         <TaskBulkBar />
       </div>
     </StageNameProvider>
+  );
+}
+
+function DragChip({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex h-9 w-max max-w-[260px] cursor-grabbing items-center gap-2 rounded-[10px] border border-[#3a3a40] bg-[#1b1b1f] px-3 text-[13px] font-medium shadow-[0_12px_32px_rgba(0,0,0,0.55)]">
+      {children}
+      <span className="truncate">{label}</span>
+    </div>
   );
 }
 
@@ -882,7 +892,7 @@ function TaskTreeItem({
           ) : null}
           <SubtaskDraftInput
             parentTaskId={node.id}
-            className="min-h-11 border-b border-[#222226] pl-[52px] pr-4"
+            className="min-h-11 border-b border-[#222226] pl-[36px] pr-4"
           />
         </div>
       ) : null}

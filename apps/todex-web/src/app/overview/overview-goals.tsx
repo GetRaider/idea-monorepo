@@ -35,6 +35,7 @@ export function OverviewGoals({ currentYear }: { currentYear: number }) {
       label="Goals"
       header={
         <OverviewCardHeader
+          icon={GoalIcon}
           title="Goals"
           count={docsQuery.data ? goals.length : null}
           href="/planning/goals"

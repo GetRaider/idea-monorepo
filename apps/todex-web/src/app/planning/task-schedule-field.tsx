@@ -2,88 +2,32 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { ScheduleTimes } from "./schedule-editor";
 import {
-  combineLocalDateAndTime,
-  DEFAULT_SCHEDULE_TIME,
-  dateInputToLocalDayStartIso,
-  dateInputToScheduleIso,
-  isoToDateInput,
-  isoToLocalTimeInput,
-  nextScheduleSlots,
-} from "./task-helpers";
-import { DatePicker, TimePicker } from "./task-pickers";
+  scheduleDraft,
+  slotFromDraft,
+  withFirstSlot,
+  type ScheduleDraft,
+} from "./schedule-slot";
+import { firstActiveSlot } from "./task-helpers";
+import { DatePicker } from "./task-pickers";
 import type { TaskEditor } from "./use-task-editor";
 
 export function TaskScheduleField({ editor }: { editor: TaskEditor }) {
   const { task } = editor;
-  const activeSlot = task.scheduleSlots
-    .filter((slot) => slot.retiredAt == null)
-    .toSorted((left, right) => left.startAt.localeCompare(right.startAt))[0];
-  const savedStartTime = isoToLocalTimeInput(activeSlot?.startAt ?? null);
-  const savedEndTime = isoToLocalTimeInput(activeSlot?.endAt ?? null);
-  const [startTime, setStartTime] = useState(savedStartTime);
-  const [endTime, setEndTime] = useState(savedEndTime);
-  const startTimeRef = useRef(savedStartTime);
-  const endTimeRef = useRef(savedEndTime);
+  const saved = firstActiveSlot(task.scheduleSlots);
+  const [draft, setDraft] = useState(() => scheduleDraft(saved));
   const isEditingTime = useRef(false);
 
   useEffect(() => {
     if (isEditingTime.current || editor.isPending("scheduleSlots")) return;
-    startTimeRef.current = savedStartTime;
-    endTimeRef.current = savedEndTime;
-    setStartTime(savedStartTime);
-    setEndTime(savedEndTime);
-  }, [savedStartTime, savedEndTime]);
+    setDraft(scheduleDraft(saved));
+  }, [saved?.startAt, saved?.endAt]);
 
-  function queueSlot(date: string, startAt: string | null) {
-    if (!startAt) return;
-    const endAt = endAfter(date, endTimeRef.current, startAt);
-    editor.queue({
-      scheduleSlots: nextScheduleSlots(task.scheduleSlots, startAt, endAt),
-    });
-  }
-
-  function commitTime() {
-    const date = isoToDateInput(activeSlot?.startAt ?? null);
-    if (!date) return;
-    queueSlot(
-      date,
-      startTimeRef.current
-        ? combineLocalDateAndTime(date, startTimeRef.current)
-        : dateInputToLocalDayStartIso(date),
-    );
-  }
-
-  function changeDate(date: string) {
-    if (date) {
-      queueSlot(
-        date,
-        dateInputToScheduleIso(
-          date,
-          startTimeRef.current || DEFAULT_SCHEDULE_TIME,
-        ),
-      );
-      return;
-    }
-    void editor.save({
-      scheduleSlots: task.scheduleSlots
-        .filter((slot) => slot.retiredAt != null)
-        .map((slot) => ({
-          id: slot.id,
-          startAt: slot.startAt,
-          endAt: slot.endAt,
-          retiredAt: slot.retiredAt,
-        })),
-    });
-  }
-
-  function startEditing() {
-    isEditingTime.current = true;
-  }
-
-  function stopEditing() {
-    isEditingTime.current = false;
-    editor.flush();
+  function change(next: ScheduleDraft) {
+    const slot = slotFromDraft(next, task.estimation);
+    setDraft(slot ? scheduleDraft(slot) : next);
+    editor.queue({ scheduleSlots: withFirstSlot(task.scheduleSlots, slot) });
   }
 
   return (
@@ -92,46 +36,22 @@ export function TaskScheduleField({ editor }: { editor: TaskEditor }) {
         appearance="plain"
         emptyLabel="Empty"
         triggerClassName="h-7 whitespace-nowrap rounded-md text-[13px]"
-        value={isoToDateInput(activeSlot?.startAt ?? null)}
-        onChange={changeDate}
+        value={draft.date}
+        onChange={(date) => change({ ...draft, date })}
       />
-      {activeSlot ? (
-        <span className="-ml-0.5 flex items-center gap-x-1">
-          <TimePicker
-            label="Schedule time"
-            value={startTime}
-            onFocus={startEditing}
-            onBlur={stopEditing}
-            onChange={(next) => {
-              startTimeRef.current = next;
-              setStartTime(next);
-              commitTime();
-            }}
-          />
-          <span className="text-muted-foreground">–</span>
-          <TimePicker
-            label="Schedule end time"
-            value={endTime}
-            onFocus={startEditing}
-            onBlur={stopEditing}
-            onChange={(next) => {
-              endTimeRef.current = next;
-              setEndTime(next);
-              commitTime();
-            }}
-          />
-        </span>
+      {draft.date ? (
+        <ScheduleTimes
+          draft={draft}
+          onChange={change}
+          onFocus={() => {
+            isEditingTime.current = true;
+          }}
+          onBlur={() => {
+            isEditingTime.current = false;
+            editor.flush();
+          }}
+        />
       ) : null}
     </div>
   );
-}
-
-/** An end time not after the start belongs to the next day. */
-function endAfter(date: string, time: string, startAt: string) {
-  const sameDay = time ? combineLocalDateAndTime(date, time) : null;
-  if (!sameDay || Date.parse(sameDay) > Date.parse(startAt))
-    return sameDay ?? undefined;
-  const nextDay = new Date(sameDay);
-  nextDay.setDate(nextDay.getDate() + 1);
-  return nextDay.toISOString();
 }

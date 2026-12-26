@@ -43,7 +43,7 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
     font-feature-settings: "cv11", "ss01";
   }
 }
@@ -156,6 +156,11 @@
       0 0 8px rgba(185, 164, 255, 0.5),
       0 0 14px rgba(143, 214, 255, 0.25);
     animation: ai-orb 4s linear infinite;
+  }
+
+  .ai-orb-lg {
+    width: 34px;
+    height: 34px;
   }
 
   .ai-orb::after {
@@ -597,18 +602,31 @@
   }
 }
 
-@keyframes nav-progress {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(400%);
-  }
+.nav-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 2px;
+  background: linear-gradient(90deg, rgb(233 233 234 / 0.35), #e9e9ea);
+  opacity: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left;
 }
 
-.nav-progress-bar {
-  width: 25%;
-  animation: nav-progress 800ms var(--ease-out-soft) infinite;
+.nav-progress[data-state="loading"] {
+  opacity: 1;
+  transform: scaleX(0.92);
+  transition:
+    transform 12s cubic-bezier(0.05, 0.75, 0.1, 1),
+    opacity 150ms linear;
+}
+
+.nav-progress[data-state="done"] {
+  transform: scaleX(1);
+  transition:
+    transform 220ms ease-out,
+    opacity 260ms ease-out 180ms;
 }
 
 @media (prefers-reduced-motion: reduce) {

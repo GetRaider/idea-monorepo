@@ -72,7 +72,7 @@ function SpaceForm({ space, folderId }: SpaceFormProps) {
   const [folder, setFolder] = useState(
     (space ? space.folderId : folderId) ?? NO_FOLDER,
   );
-  const [sections, setSections] = useState("Regular");
+  const [sections, setSections] = useState("General");
   const [dailyText, setDailyText] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const preview = { color, icon, isInbox: false };

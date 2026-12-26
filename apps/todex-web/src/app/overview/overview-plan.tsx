@@ -200,7 +200,7 @@ export function OverviewPlan({ now }: { now: Date }) {
                     openCreateMenu({ kind: "task", spaceId: inbox.id })
                   }
                 >
-                  Add task to Inbox
+                  Add task
                 </Button>
               ) : null}
             </EmptyState>
@@ -406,8 +406,12 @@ function PlanTask({ task, selected, selecting, onToggle }: PlanTaskProps) {
           <TaskLock taskId={task.id} />
           {task.summary}
         </Link>
-        <span className="hidden shrink-0 items-center gap-2 lg:flex">
-          <TaskDateChips task={task} />
+        <span className="relative z-10 hidden shrink-0 items-center gap-2 lg:flex">
+          <TaskDateChips
+            task={task}
+            onSchedule={item.setSchedule}
+            onDueDate={item.setDueDate}
+          />
           <TaskRepeatLabel task={task} />
         </span>
       </span>

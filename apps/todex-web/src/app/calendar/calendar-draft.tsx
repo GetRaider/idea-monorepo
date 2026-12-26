@@ -226,8 +226,8 @@ const EMPTY_FIELDS = {
 };
 
 const KIND_OPTIONS: { value: DraftKind; label: string }[] = [
-  { value: "task", label: "Task" },
   { value: "event", label: "Event" },
+  { value: "task", label: "Task" },
 ];
 
 export type DraftKind = "event" | "task";

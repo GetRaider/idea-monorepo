@@ -20,6 +20,13 @@ describe("new tab menu", () => {
     expect(filterNewTabSections(sections, "  ")).toEqual(sections);
   });
 
+  it("finds a task by its key", () => {
+    const task = { ...item("Fix login bug"), hint: "WRK-12" };
+    expect(
+      filterNewTabSections([{ title: "Recent", items: [task] }], "wrk-12"),
+    ).toEqual([{ title: "Recent", items: [task] }]);
+  });
+
   it("enter opens first visible", () => {
     expect(firstNewTabItem(filterNewTabSections(sections, "o"))?.label).toBe(
       "Fix login bug",
@@ -32,5 +39,5 @@ describe("new tab menu", () => {
 });
 
 function item(label: string) {
-  return { key: label, label, href: `/${label}`, spaceColor: null };
+  return { key: label, label, href: `/${label}`, spaceColor: null, icon: null };
 }

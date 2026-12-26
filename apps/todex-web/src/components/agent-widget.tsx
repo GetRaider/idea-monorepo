@@ -10,6 +10,7 @@ import {
   type MutableRefObject,
 } from "react";
 import { createPortal } from "react-dom";
+import { ArrowUp } from "lucide-react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { DEFAULT_USER_PREFERENCES } from "@repo/api/todex";
 import type { TimeFormat } from "@repo/api/todex";
@@ -24,8 +25,16 @@ import {
 } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 
-import { EmptyState } from "@components/empty-state";
-import { MessageSquareIcon } from "@components/icons";
+import {
+  ChevronIcon,
+  CloseIcon,
+  GlobeIcon,
+  MessageSquareIcon,
+  PlusIcon,
+  SparkleIcon,
+  TrashIcon,
+} from "@components/icons";
+import { SegmentedControl } from "@components/segmented-control";
 import { Button } from "@components/ui";
 import { formatDayAndTime } from "@lib/time-format";
 import { toast } from "@lib/toast";
@@ -37,6 +46,7 @@ import {
   useAiEnabled,
   useUserPreferences,
 } from "../app/settings/use-calendar-enabled";
+import { groupConversations } from "./agent-conversations";
 
 export function AgentWidget() {
   const aiEnabled = useAiEnabled();
@@ -75,15 +85,15 @@ export function AgentWidget() {
         <AgentThread
           key={conversationId}
           conversationId={conversationId}
-          creating={createConversation.isPending}
           onBack={() => setConversationId(null)}
-          onNew={() => createConversation.mutate()}
+          onClose={toggle}
         />
       ) : (
         <AgentConversationList
           creating={createConversation.isPending}
           onOpen={setConversationId}
           onNew={() => createConversation.mutate()}
+          onClose={toggle}
         />
       )}
     </AgentPanel>
@@ -146,8 +156,8 @@ function AgentPanel({
       ref={panelRef}
       data-state={state}
       role="dialog"
-      aria-label="Agent"
-      className="fixed right-4 top-[4.25rem] z-[4000] flex h-[min(36rem,calc(100vh-5.5rem))] w-[22.5rem] origin-top-right flex-col overflow-hidden rounded-2xl border border-border bg-panel shadow-2xl data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-top-4 data-[state=closed]:slide-out-to-top-4 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none"
+      aria-label="Todex AI"
+      className="fixed right-4 top-[4.25rem] z-[4000] flex h-[min(27.5rem,calc(100vh-5.5rem))] w-[380px] max-w-[calc(100vw-2rem)] origin-top-right flex-col overflow-hidden rounded-2xl border border-[#232327] bg-[#0b0b0d] px-1.5 pb-1.5 shadow-[0_18px_50px_rgba(0,0,0,0.73)] data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=open]:fade-in-0 data-[state=closed]:fade-out-0 data-[state=open]:slide-in-from-top-4 data-[state=closed]:slide-out-to-top-4 duration-base ease-out-soft data-[state=closed]:ease-in-soft fill-mode-both motion-reduce:animate-none"
     >
       {children}
     </section>
@@ -158,14 +168,17 @@ function AgentConversationList({
   creating,
   onOpen,
   onNew,
+  onClose,
 }: {
   creating: boolean;
   onOpen: (conversationId: string) => void;
   onNew: () => void;
+  onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const timeFormat = useTimeFormat();
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
   const conversations = useQuery({
     queryKey: ["agent", "conversations"],
     queryFn: () => todexClient.agent.conversations.list(),
@@ -182,11 +195,31 @@ function AgentConversationList({
     onError: (error) => toast.error(readError(error)),
   });
   const deleting = remove.isPending;
+  const groups = groupConversations(
+    conversations.data ?? [],
+    query,
+    new Date(),
+  );
 
   return (
     <>
-      <WidgetHeader title="Chats" />
-      <div className="min-h-0 flex-1 overflow-y-auto p-2">
+      <WidgetHeader
+        title="Todex AI"
+        leading={<SparkleIcon size={15} className="ml-1.5 text-[#c9b8f5]" />}
+        onClose={onClose}
+        action={
+          <Button
+            size="sm"
+            variant="secondary"
+            loading={creating}
+            onClick={onNew}
+          >
+            <PlusIcon size={13} />
+            New chat
+          </Button>
+        }
+      />
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-[10px] border border-[#222226] bg-[#141416] p-3">
         {conversations.isLoading ? (
           <Spinner delay={150} className="py-6" />
         ) : null}
@@ -195,80 +228,111 @@ function AgentConversationList({
             {readError(conversations.error)}
           </p>
         ) : null}
-        {conversations.data?.length === 0 ? (
-          <EmptyState
-            icon={MessageSquareIcon}
-            title="No chats yet"
-            text="Start one and ask about your tasks, docs or calendar."
+        {conversations.data?.length === 0 ? <AgentIntro /> : null}
+        {conversations.data && conversations.data.length > 0 ? (
+          <input
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder="Search chats…"
+            aria-label="Search chats"
+            className="mb-1 w-full rounded-lg border border-[#26262b] bg-[#0b0b0d] px-[11px] py-2 text-[13px] outline-none placeholder:text-[#6f6f76] focus:border-white/20"
           />
         ) : null}
-        <ul className="flex flex-col gap-1">
-          {conversations.data?.map((conversation) => (
-            <li key={conversation.id}>
-              <div className="flex items-center gap-1 rounded-lg hover:bg-white/5">
-                <button
-                  type="button"
-                  onClick={() => onOpen(conversation.id)}
-                  className="min-w-0 flex-1 px-2 py-2 text-left"
+        {query.trim() && groups.length === 0 ? (
+          <p className="py-8 text-center text-[12.5px] text-[#6f6f76]">
+            No chats match “{query.trim()}”
+          </p>
+        ) : null}
+        {groups.map((group) => (
+          <section key={group.title} aria-label={group.title}>
+            <h3 className="px-1.5 pb-1.5 pt-3 text-[11px] font-semibold uppercase tracking-[0.05em] text-[#6f6f76]">
+              {group.title}
+            </h3>
+            <ul>
+              {group.conversations.map((conversation) => (
+                <li
+                  key={conversation.id}
+                  className="group/chat flex items-center rounded-[9px] pr-1.5 hover:bg-[#1c1c20]"
                 >
-                  <span className="block truncate text-sm">
-                    {conversationTitle(
-                      conversation.title ?? conversation.preview,
-                    )}
-                  </span>
-                  <span className="block text-xs text-muted-foreground">
-                    {formatWhen(conversation.updatedAt, timeFormat)}
-                  </span>
-                </button>
-                {confirmId === conversation.id ? (
                   <button
                     type="button"
-                    aria-busy={deleting || undefined}
-                    disabled={deleting}
-                    onClick={() => remove.mutate(conversation.id)}
-                    className="relative mr-1 shrink-0 rounded-md px-2 py-1 text-xs text-destructive hover:bg-white/5"
+                    onClick={() => onOpen(conversation.id)}
+                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-[9px] px-2 py-[9px] text-left outline-none focus-visible:ring-2 focus-visible:ring-white/30"
                   >
-                    <span className={deleting ? "invisible" : undefined}>
-                      Delete
+                    <span className="grid size-7 shrink-0 place-items-center rounded-lg border border-white/[0.06] bg-white/[0.03] text-[#c9b8f5]">
+                      <MessageSquareIcon size={14} />
                     </span>
-                    {deleting ? (
-                      <SpinnerRing className="absolute inset-0 m-auto size-4 border-2" />
-                    ) : null}
+                    <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
+                      <span className="truncate text-[13px] font-medium leading-tight">
+                        {conversationTitle(
+                          conversation.title ?? conversation.preview,
+                        )}
+                      </span>
+                      <span className="text-[11.5px] leading-tight text-[#8d8d93]">
+                        {formatWhen(conversation.updatedAt, timeFormat)}
+                      </span>
+                    </span>
                   </button>
-                ) : (
-                  <button
-                    type="button"
-                    aria-label="Delete chat"
-                    onClick={() => setConfirmId(conversation.id)}
-                    className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"
-                  >
-                    <TrashIcon />
-                  </button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <div className="border-t border-border p-3">
-        <Button className="w-full" loading={creating} onClick={onNew}>
-          New chat
-        </Button>
+                  {confirmId === conversation.id ? (
+                    <button
+                      type="button"
+                      aria-busy={deleting || undefined}
+                      disabled={deleting}
+                      onClick={() => remove.mutate(conversation.id)}
+                      className="relative shrink-0 rounded-md px-2 py-1 text-xs text-destructive hover:bg-white/5"
+                    >
+                      <span className={deleting ? "invisible" : undefined}>
+                        Delete
+                      </span>
+                      {deleting ? (
+                        <SpinnerRing className="absolute inset-0 m-auto size-4 border-2" />
+                      ) : null}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      aria-label="Delete chat"
+                      onClick={() => setConfirmId(conversation.id)}
+                      className={cn(
+                        headerButtonClassName,
+                        "opacity-0 focus-visible:opacity-100 group-hover/chat:opacity-100 pointer-coarse:opacity-100",
+                      )}
+                    >
+                      <TrashIcon size={14} />
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
     </>
   );
 }
 
+function AgentIntro() {
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-2 px-3 py-4 text-center text-[12.5px] leading-[1.55] text-[#8d8d93] [&_b]:font-semibold [&_b]:text-foreground">
+      <span aria-hidden className="ai-orb ai-orb-lg mb-1" />
+      <b className="text-sm">What should we work on?</b>
+      <p>
+        <b>Ask</b> answers questions and changes nothing. <b>Agent</b> can
+        create and edit tasks, docs and events, and asks before every change.{" "}
+        <b>Web search</b> adds sources from the web for wider research.
+      </p>
+    </div>
+  );
+}
+
 function AgentThread({
   conversationId,
-  creating,
   onBack,
-  onNew,
+  onClose,
 }: {
   conversationId: string;
-  creating: boolean;
   onBack: () => void;
-  onNew: () => void;
+  onClose: () => void;
 }) {
   const queryClient = useQueryClient();
   const preferences = useUserPreferences().data ?? DEFAULT_USER_PREFERENCES;
@@ -387,11 +451,12 @@ function AgentThread({
   function onSubmit(event: FormEvent) {
     event.preventDefault();
     const message = draft.trim();
-    if (!message || postMessage.isPending || working || awaiting) return;
+    if (!message || locked) return;
     postMessage.mutate({ message, mode, webResearch });
   }
 
   const sending = postMessage.isPending;
+  const locked = sending || working || awaiting;
   const title = conversationTitle(
     conversation.data?.title ??
       conversation.data?.messages.find((message) => message.role === "user")
@@ -402,34 +467,26 @@ function AgentThread({
     <>
       <WidgetHeader
         title={title}
-        onBack={onBack}
-        action={
+        leading={
           <button
             type="button"
-            aria-busy={creating || undefined}
-            disabled={creating}
-            onClick={onNew}
-            className="relative rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-white/5 hover:text-foreground disabled:opacity-50"
+            aria-label="Back to chats"
+            onClick={onBack}
+            className={headerButtonClassName}
           >
-            <span className={creating ? "invisible" : undefined}>New</span>
-            {creating ? (
-              <SpinnerRing className="absolute inset-0 m-auto size-4 border-2" />
-            ) : null}
+            <ChevronIcon size={14} className="rotate-180" />
           </button>
         }
+        onClose={onClose}
       />
       <div
         ref={scrollerRef}
-        className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3"
+        className="min-h-0 flex-1 space-y-2.5 overflow-y-auto rounded-t-[10px] border border-b-0 border-[#222226] bg-[#141416] p-3.5"
       >
         {conversation.isLoading ? (
           <Spinner delay={150} className="py-6" />
         ) : null}
-        {conversation.data?.messages.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted-foreground">
-            Ask the agent to list, create, or update tasks.
-          </p>
-        ) : null}
+        {conversation.data?.messages.length === 0 ? <AgentIntro /> : null}
         {conversation.data?.messages.map((message) => (
           <AgentMessage key={message.id} message={message} />
         ))}
@@ -445,10 +502,13 @@ function AgentThread({
           />
         ) : null}
         {working && !liveText ? (
-          <p className="text-sm text-muted-foreground">Working…</p>
+          <p className="flex items-center gap-3 px-1 py-2 text-[13px] text-[#8d8d93]">
+            <span aria-hidden className="ai-orb" />
+            Working…
+          </p>
         ) : null}
         {awaiting ? (
-          <div className="rounded-xl border border-border bg-surface px-3 py-2 text-sm">
+          <div className="rounded-xl border border-[#26262b] bg-[#0b0b0d] px-3 py-2.5 text-[13px]">
             <p>Approve this step before anything is changed.</p>
             <ul className="mt-2 space-y-1 text-xs text-muted-foreground">
               {(job.data?.pendingToolCalls ?? []).map((toolCall) => (
@@ -511,7 +571,10 @@ function AgentThread({
           </p>
         ) : null}
       </div>
-      <form onSubmit={onSubmit} className="border-t border-border p-3">
+      <form
+        onSubmit={onSubmit}
+        className="flex flex-col gap-2 rounded-b-[10px] border border-[#222226] bg-[#141416] p-2.5"
+      >
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -521,72 +584,54 @@ function AgentThread({
             event.currentTarget.form?.requestSubmit();
           }}
           rows={2}
-          placeholder="Message"
-          disabled={sending || working || awaiting}
-          className="w-full resize-none rounded-lg border border-border bg-surface px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-50"
+          aria-label="Message"
+          placeholder={
+            mode === "execute" ? "Tell Todex AI what to do…" : "Ask Todex AI…"
+          }
+          disabled={locked}
+          className="w-full resize-none rounded-[10px] border border-[#26262b] bg-[#0b0b0d] px-[11px] py-[9px] text-[13px] outline-none placeholder:text-[#6f6f76] focus:border-white/20 disabled:opacity-50"
         />
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <div className="flex rounded-md border border-border p-0.5 text-xs">
-              {(["execute", "ask"] as const).map((option) => (
-                <button
-                  key={option}
-                  type="button"
-                  aria-pressed={mode === option}
-                  disabled={sending || working || awaiting}
-                  onClick={() => setMode(option)}
-                  className={cn(
-                    "rounded px-2 py-1 disabled:opacity-50",
-                    mode === option
-                      ? "bg-white text-neutral-950"
-                      : "text-muted-foreground",
-                  )}
-                >
-                  {option === "execute" ? "Execute" : "Ask"}
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1.5">
+          <SegmentedControl
+            label="Mode"
+            options={MODE_OPTIONS}
+            value={mode}
+            disabled={locked}
+            onChange={setMode}
+          />
+          <Tooltip>
+            <TooltipTrigger asChild>
               <button
                 type="button"
                 role="switch"
                 aria-checked={webResearch}
                 onClick={() => setWebResearch((current) => !current)}
                 className={cn(
-                  "rounded px-2 py-1 text-xs",
+                  "inline-flex h-[26px] items-center gap-[5px] whitespace-nowrap rounded-[7px] border px-[9px] text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30",
                   webResearch
-                    ? "bg-white text-neutral-950"
-                    : "text-muted-foreground",
+                    ? "border-[#2f4a6b] bg-[#16233a] text-[#9cc2f0]"
+                    : "border-[#26262b] text-[#8d8d93] hover:text-foreground",
                 )}
               >
-                Web Research
+                <GlobeIcon size={12} />
+                Web search
               </button>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <button
-                    type="button"
-                    aria-label="About Web Research"
-                    className="rounded px-1 text-xs text-muted-foreground"
-                  >
-                    ?
-                  </button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  Allows Todex AI to search the internet and use external
-                  sources alongside your Todex workspace context. When disabled,
-                  AI uses only Todex context.
-                </TooltipContent>
-              </Tooltip>
-            </div>
-          </div>
-          <Button
+            </TooltipTrigger>
+            <TooltipContent>Search the web for wider research</TooltipContent>
+          </Tooltip>
+          <button
             type="submit"
-            size="sm"
-            loading={sending}
-            disabled={working || awaiting || !draft.trim()}
+            aria-label="Send"
+            aria-busy={sending || undefined}
+            disabled={locked || !draft.trim()}
+            className="primary-noise ml-auto grid size-[30px] shrink-0 place-items-center rounded-[9px] outline-none focus-visible:ring-2 focus-visible:ring-white/30 disabled:opacity-40"
           >
-            Send
-          </Button>
+            {sending ? (
+              <SpinnerRing className="size-3.5 border-2" />
+            ) : (
+              <ArrowUp size={14} strokeWidth={2.25} />
+            )}
+          </button>
         </div>
       </form>
     </>
@@ -595,29 +640,30 @@ function AgentThread({
 
 function WidgetHeader({
   title,
-  onBack,
+  leading,
   action,
+  onClose,
 }: {
   title: string;
-  onBack?: () => void;
+  leading: ReactNode;
   action?: ReactNode;
+  onClose: () => void;
 }) {
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 border-b border-border px-2">
-      {onBack ? (
-        <button
-          type="button"
-          aria-label="Back to chats"
-          onClick={onBack}
-          className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-white/5 hover:text-foreground"
-        >
-          <BackIcon />
-        </button>
-      ) : (
-        <span className="w-2" />
-      )}
-      <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{title}</h2>
+    <header className="flex min-h-[46px] shrink-0 items-center gap-2 px-1">
+      {leading}
+      <h2 className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">
+        {title}
+      </h2>
       {action}
+      <button
+        type="button"
+        aria-label="Close"
+        onClick={onClose}
+        className={headerButtonClassName}
+      >
+        <CloseIcon size={18} />
+      </button>
     </header>
   );
 }
@@ -631,38 +677,42 @@ function AgentMessage({ message }: { message: AgentMessageView }) {
   return (
     <div
       className={cn(
-        "flex",
-        message.role === "user" ? "justify-end" : "justify-start",
+        "rounded-xl px-3 py-2.5 text-[13px]",
+        message.role === "user" ? "ml-10 bg-[#232327]" : "bg-[#1f2430]",
       )}
     >
-      <div
-        className={cn(
-          "max-w-[85%] rounded-2xl px-3 py-2 text-sm",
-          message.role === "user"
-            ? "bg-white text-neutral-950"
-            : "bg-surface text-foreground",
-        )}
-      >
-        {message.content.trim() ? (
-          <MessageBody
-            content={message.content}
-            citations={message.citations}
-          />
-        ) : null}
-        {names.length > 0 ? (
-          <p
-            className={cn(
-              "text-xs text-muted-foreground",
-              message.content.trim() && "mt-1",
-            )}
-          >
-            {names.join(", ")}
-          </p>
-        ) : null}
-      </div>
+      {message.content.trim() ? (
+        <MessageBody content={message.content} citations={message.citations} />
+      ) : null}
+      {names.length > 0 ? (
+        <p
+          className={cn(
+            "text-xs text-muted-foreground",
+            message.content.trim() && "mt-1",
+          )}
+        >
+          {names.join(", ")}
+        </p>
+      ) : null}
     </div>
   );
 }
+
+const headerButtonClassName =
+  "grid size-[26px] shrink-0 place-items-center rounded-[7px] text-[#6f6f76] outline-none transition-colors hover:bg-[#1f1f23] hover:text-foreground focus-visible:ring-2 focus-visible:ring-white/30";
+
+const MODE_OPTIONS = [
+  {
+    value: "ask" as const,
+    label: "Ask",
+    icon: <MessageSquareIcon size={12} />,
+  },
+  {
+    value: "execute" as const,
+    label: "Agent",
+    icon: <SparkleIcon size={12} />,
+  },
+];
 
 function useCreateConversation(onCreated: (conversationId: string) => void) {
   const queryClient = useQueryClient();
@@ -700,34 +750,6 @@ function toolNames(toolCalls: unknown) {
 
 function readError(error: unknown) {
   return error instanceof Error ? error.message : "Something went wrong";
-}
-
-function BackIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-    >
-      <path d="M15 6 9 12l6 6" />
-    </svg>
-  );
-}
-
-function TrashIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-4 w-4"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.75"
-    >
-      <path d="M5 7h14M9 7V5h6v2M8 7l1 12h6l1-12" />
-    </svg>
-  );
 }
 
 function MessageBody({

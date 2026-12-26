@@ -39,7 +39,7 @@ const STORAGE_KEYS = {
   filters: "todex.calendar.filters",
 } as const satisfies Record<keyof CalendarViewState, string>;
 
-/** FullCalendar views for 1 to 14 days, each starting on the day it is opened at. */
+/** FullCalendar views for 1 to 14 days, each starting on the day it is opened at and paged by its length. */
 export const CALENDAR_VIEWS: Record<string, CalendarViewOptions> =
   Object.fromEntries(
     Array.from({ length: MAX_DAY_COUNT }, (_, index) => [
@@ -48,6 +48,8 @@ export const CALENDAR_VIEWS: Record<string, CalendarViewOptions> =
         type: "timeGrid",
         duration: { days: index + 1 },
         dateAlignment: "day",
+        // Without it the arrows follow the alignment and move one day.
+        dateIncrement: { days: index + 1 },
       },
     ]),
   );
@@ -272,4 +274,5 @@ type CalendarViewOptions = {
   type: "timeGrid";
   duration: { days: number };
   dateAlignment: "day";
+  dateIncrement: { days: number };
 };

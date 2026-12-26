@@ -149,6 +149,12 @@ describe("calendar view state", () => {
     expect(zoomedHourHeight(36, -1)).toBe(36);
   });
 
+  it("pages every view by the days it shows", () => {
+    for (const view of Object.values(CALENDAR_VIEWS)) {
+      expect(view.dateIncrement).toEqual(view.duration);
+    }
+  });
+
   it("has a view for every day count", () => {
     expect(Object.keys(CALENDAR_VIEWS)).toHaveLength(14);
     expect(CALENDAR_VIEWS[calendarViewName(14)]?.duration).toEqual({

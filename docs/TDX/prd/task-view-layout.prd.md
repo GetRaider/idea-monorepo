@@ -273,7 +273,7 @@ A template stores summary, outcome, description, estimation, priority, complexit
 - Set `cursor_rule_version` to the new `rule_version` and `generated_through` to null. A partial catch-up on the old version does not count as progress for the new one.
 - Do not delete a task, do not clear `overridden_fields`, do not rewrite `occurrence_key`, and do not move slots on an existing instance.
 - Do not delete or rewrite exceptions. They keep the old `{ruleVersion}/{localKey}` and do not match the new version.
-- Materialization and previews use this new version only while `rule_effective_at <= now`, and only for anchors `>= rule_effective_at`. A template version may still be effective at a later occurrence. That does not keep the old rule active.
+- Materialization uses this new version only while `rule_effective_at <= now`; previews show it before that too. Both use it only for anchors `>= rule_effective_at`. A template version may still be effective at a later occurrence. That does not keep the old rule active.
 - A timezone change formats new local keys in the new timezone and prefixes the new `rule_version`. Old keys stay the strings they were given.
 - An anchor change does not shift existing instances. New keys stay distinct from old keys. When a new version's occurrence instant equals an existing instance's `occurrence_anchor`, generation does not create another task and does not rewrite the existing one.
 - Two schedule slots may overlap on that kept task, or on another task. Slot overlap is a warning and still saves. It is not an occurrence identity. Occurrence identity is the series plus `occurrence_anchor`. A later slot on the same instance, or an overlapping slot on a different series, is not a duplicate instance.

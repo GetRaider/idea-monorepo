@@ -32,6 +32,25 @@ describe("repeatSchedule", () => {
     ]);
   });
 
+  it("starts an unscheduled task on the first day the rule repeats on", () => {
+    const saturday = new Date("2026-12-26T22:30:00.000Z");
+    const start = (timeZone: string) =>
+      repeatSchedule({
+        recurrence: {
+          ...weekly,
+          weekdays: ["SU", "MO", "TU", "WE", "TH", "FR"],
+          timeZone,
+        },
+        slots: [],
+        dueDate: null,
+        now: saturday,
+      }).anchor;
+
+    expect(start("UTC")).toBe("2026-12-27T09:00:00.000Z");
+    // Already Sunday there.
+    expect(start("Europe/Kyiv")).toBe("2026-12-27T07:00:00.000Z");
+  });
+
   it("uses the due date when the task has no active slot", () => {
     const retired = {
       id: "old",

@@ -128,6 +128,40 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     ]);
   });
 
+  it("lists the coming dates of a repeat that starts later", async () => {
+    const day = 24 * 60 * 60_000;
+    const start = new Date(Date.now() + day);
+    await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Starts tomorrow",
+        estimation: 30,
+        scheduleSlots: [
+          {
+            startAt: start.toISOString(),
+            endAt: new Date(start.getTime() + day / 48).toISOString(),
+          },
+        ],
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+      }),
+      userId,
+    );
+    const range = await tasksService.listByScheduleRange(
+      workspaceId,
+      new Date(),
+      new Date(start.getTime() + 2.5 * day),
+    );
+    expect(
+      range.previews.filter((preview) => preview.title === "Starts tomorrow"),
+    ).toHaveLength(2);
+  });
+
   it("lists every task linked to a live event, in any week", async () => {
     const task = await tasksService.create(
       workspaceId,

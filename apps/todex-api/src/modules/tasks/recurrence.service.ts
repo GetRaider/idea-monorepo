@@ -94,7 +94,7 @@ export class RecurrenceService {
     const previews = [];
     for (const series of seriesRows) {
       const rule = readTaskRecurrence(series.rule);
-      if (!rule || series.ruleEffectiveAt > now) continue;
+      if (!rule) continue;
       const versions = await this.versions(series.id);
       const instances = await this.db
         .select({

@@ -24,6 +24,7 @@ import type {
   MoveTaskBody,
   ScheduleSlotInput,
   Task,
+  TaskCalendarRange,
   Space,
   SpaceFolder,
   CreateSpaceBody,
@@ -746,6 +747,21 @@ export function scheduleTasksQueryOptions(range: ScheduleRange | null) {
     queryKey: ["tasks", "schedule", range?.scheduleFrom, range?.scheduleTo],
     queryFn: () =>
       todexClient.tasks.list(range!).then((result) => result.tasks),
+  };
+}
+
+/** Repeats of the day that become tasks only once their time comes. */
+export function upcomingRepeatsQueryOptions(range: ScheduleRange | null) {
+  return {
+    // The Calendar's key: it caches the same whole answer.
+    queryKey: [
+      "tasks",
+      "calendar-range",
+      range?.scheduleFrom,
+      range?.scheduleTo,
+    ],
+    queryFn: () => todexClient.tasks.list(range!),
+    select: (result: TaskCalendarRange) => result.previews,
   };
 }
 

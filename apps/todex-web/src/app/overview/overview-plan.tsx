@@ -42,8 +42,10 @@ import {
 } from "../planning/task-section.ui";
 import {
   scheduleTasksQueryOptions,
+  upcomingRepeatsQueryOptions,
   useTasks,
 } from "../planning/tasks-provider";
+import { UpcomingRepeat } from "../planning/upcoming-repeat";
 import { useEnqueueTasks } from "../planning/use-enqueue-tasks";
 import { useTaskItem } from "../planning/use-task-item";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
@@ -76,6 +78,11 @@ export function OverviewPlan({ now }: { now: Date }) {
     today: useQuery(scheduleTasksQueryOptions(localDayScheduleQuery(0))),
     tomorrow: useQuery(scheduleTasksQueryOptions(localDayScheduleQuery(1))),
   };
+  const upcoming = {
+    today: useQuery(upcomingRepeatsQueryOptions(localDayScheduleQuery(0))).data,
+    tomorrow: useQuery(upcomingRepeatsQueryOptions(localDayScheduleQuery(1)))
+      .data,
+  };
   const distributionQuery = useQuery({
     queryKey: DISTRIBUTION_QUERY_KEY,
     queryFn: () => todexClient.calendar.distribution.get(),
@@ -86,6 +93,7 @@ export function OverviewPlan({ now }: { now: Date }) {
   const selected = tasks.filter((task) => selectedIds.has(task.id));
   const plan = planDay({
     tasks,
+    upcoming: upcoming[day] ?? [],
     spaces: boards,
     distribution: calendarEnabled ? (distributionQuery.data?.spaces ?? []) : [],
     weekday: (now.getDay() + (day === "today" ? 0 : 1)) % 7,
@@ -142,7 +150,8 @@ export function OverviewPlan({ now }: { now: Date }) {
                       day === id && "bg-white/10 text-[#d6d6da]",
                     )}
                   >
-                    {plannedTasks(queries[id].data).length}
+                    {plannedTasks(queries[id].data).length +
+                      (upcoming[id]?.length ?? 0)}
                   </span>
                 ) : null}
               </button>
@@ -303,7 +312,7 @@ function PlanLegend({ label, minutes, color }: PlanLegendProps) {
 }
 
 function PlanSpace({ group, selectedIds, onToggle }: PlanSpaceProps) {
-  const { space, tasks, plannedMinutes, allocatedMinutes } = group;
+  const { space, tasks, upcoming, plannedMinutes, allocatedMinutes } = group;
   const overMinutes = plannedMinutes - allocatedMinutes;
 
   return (
@@ -350,6 +359,11 @@ function PlanSpace({ group, selectedIds, onToggle }: PlanSpaceProps) {
             selecting={selectedIds.size > 0}
             onToggle={() => onToggle(task.id)}
           />
+        ))}
+        {upcoming.map((repeat) => (
+          <li key={repeat.occurrenceKey + repeat.seriesId}>
+            <UpcomingRepeat repeat={repeat} layout="plan" />
+          </li>
         ))}
       </ul>
     </section>

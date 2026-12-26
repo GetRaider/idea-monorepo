@@ -74,7 +74,7 @@ export function blocksForRange(
   return [
     ...eventBlocks(events, spaces, rangeStart, rangeEnd, timeZone, locks),
     ...taskBlocks(tasks, events, spaces, rangeStart, rangeEnd),
-    ...previewBlocks(previews, tasks, rangeStart, rangeEnd),
+    ...previewBlocks(previews, rangeStart, rangeEnd),
     ...sessionBlocks(sessions, rangeStart, rangeEnd, now, timeZone),
   ];
 }
@@ -259,24 +259,33 @@ export function collapseAllDay(
   blocks: CalendarBlock[],
   rangeStart: Date,
   rangeEnd: Date,
+  timeZone: string,
 ): Map<string, CollapsedDay> {
   const ordered = blocks
     .filter((block) => block.allDay)
     .toSorted(
       (left, right) =>
         Number(left.kind === "due") - Number(right.kind === "due"),
-    );
+    )
+    .map((block) => ({
+      block,
+      start: formatWallDate(block.start, timeZone),
+      end: formatWallDate(block.end, timeZone),
+    }));
   const days = new Map<string, CollapsedDay>();
   let start = localDayStart(rangeStart);
   while (start < rangeEnd) {
-    const end = nextLocalDay(start);
-    const [block, ...others] = ordered.filter(
-      (item) => item.start < end && item.end > start,
+    const day = formatWallDate(start, timeZone);
+    const [first, ...others] = ordered.filter(
+      (item) => item.start === day || (item.start < day && item.end > day),
     );
-    if (block) {
-      days.set(start.toDateString(), { block, hiddenCount: others.length });
+    if (first) {
+      days.set(start.toDateString(), {
+        block: first.block,
+        hiddenCount: others.length,
+      });
     }
-    start = end;
+    start = nextLocalDay(start);
   }
   return days;
 }
@@ -358,14 +367,10 @@ function taskBlocks(
 
 function previewBlocks(
   previews: TaskCalendarPreview[],
-  tasks: Task[],
   rangeStart: Date,
   rangeEnd: Date,
 ): CalendarBlock[] {
   const blocks: CalendarBlock[] = [];
-  const spaceBySeries = new Map(
-    tasks.map((task) => [task.seriesId, task.spaceId]),
-  );
   for (const preview of previews) {
     preview.slots.forEach((slot, index) => {
       const start = new Date(slot.startAt);
@@ -388,7 +393,7 @@ function previewBlocks(
           readOnly: true,
           series: true,
           seriesEventId: null,
-          spaceId: spaceBySeries.get(preview.seriesId) ?? null,
+          spaceId: preview.spaceId,
         }),
       );
     });

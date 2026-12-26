@@ -86,6 +86,47 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
     await pool.end();
   });
 
+  it("lists tomorrow's repeat while today's task is open", async () => {
+    const hour = 60 * 60_000;
+    const day = 24 * hour;
+    const start = new Date(Date.now() - hour);
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Read",
+        estimation: 30,
+        scheduleSlots: [
+          {
+            startAt: start.toISOString(),
+            endAt: new Date(start.getTime() + hour / 2).toISOString(),
+          },
+        ],
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+      }),
+      userId,
+    );
+    const tomorrow = await tasksService.listByScheduleRange(
+      workspaceId,
+      new Date(start.getTime() + day - hour),
+      new Date(start.getTime() + day + hour),
+    );
+    expect(tomorrow.tasks).toEqual([]);
+    expect(tomorrow.previews).toMatchObject([
+      {
+        title: "Read",
+        spaceId,
+        estimation: 30,
+        openTask: { taskKey: created.taskKey, spaceId },
+      },
+    ]);
+  });
+
   it("lists every task linked to a live event, in any week", async () => {
     const task = await tasksService.create(
       workspaceId,

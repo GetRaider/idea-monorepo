@@ -20,7 +20,7 @@ import {
   cn,
 } from "@repo/ui";
 import { TaskStatus } from "@repo/api/todex";
-import type { Task } from "@repo/api/todex";
+import type { Task, TaskCalendarPreview } from "@repo/api/todex";
 
 import { EmptyCard } from "@components/empty-state";
 import { Button } from "@components/ui";
@@ -91,6 +91,7 @@ import {
   STATUS_ORDER,
   columnsWithEpics,
   filterStatusGroups,
+  localDayScheduleQuery,
   openTaskCountBySection,
   scheduleBoards,
   sortGroupsByListSort,
@@ -103,7 +104,8 @@ import { SpaceHeader } from "./space-header";
 import { SpaceNewMenu } from "./space-new-menu";
 import { orderedTaskIds } from "./task-selection";
 import { useSpaceDialogs } from "./space-dialogs";
-import { useTasks } from "./tasks-provider";
+import { upcomingRepeatsQueryOptions, useTasks } from "./tasks-provider";
+import { UpcomingRepeat } from "./upcoming-repeat";
 import { useUpdateEpic } from "./use-update-epic";
 import { useTaskShortcuts } from "./use-task-shortcuts";
 import { PageHeader, pageCanvasClassName } from "@/components/shell";
@@ -222,17 +224,40 @@ export function TaskList() {
         [TaskStatus.CANCELLED]: epicColumns[TaskStatus.CANCELLED].tasks,
       }
     : sortedGroups;
+  const scheduleDay =
+    view.kind === "schedule"
+      ? localDayScheduleQuery(view.schedule === "today" ? 0 : 1)
+      : null;
+  const { data: upcomingRepeats } = useQuery({
+    ...upcomingRepeatsQueryOptions(scheduleDay),
+    enabled: scheduleDay !== null,
+  });
   const scheduleSections = useMemo(() => {
     if (view.kind !== "schedule") return [];
     const roots = STATUS_ORDER.flatMap((status) => groups[status] ?? []);
-    return scheduleBoards(boards, roots).map((section) => ({
+    const query = search.trim().toLowerCase();
+    const upcoming = (upcomingRepeats ?? []).filter((repeat) =>
+      repeat.title.toLowerCase().includes(query),
+    );
+    return scheduleBoards(boards, roots, upcoming).map((section) => ({
       ...section,
       groups: sortGroupsByListSort(
         filterTaskGroups(section.groups, filters, new Date()),
         listSort,
       ),
+      // A repeat has no status or priority of its own for a filter to match.
+      upcoming: filtersActive ? [] : section.upcoming,
     }));
-  }, [boards, filters, groups, listSort, view.kind]);
+  }, [
+    boards,
+    filters,
+    filtersActive,
+    groups,
+    listSort,
+    search,
+    upcomingRepeats,
+    view.kind,
+  ]);
   const title =
     view.kind === "schedule" && view.schedule === "tomorrow"
       ? "Tomorrow"
@@ -335,7 +360,8 @@ export function TaskList() {
           epicColumns[status].epics.length > 0 ||
           epicColumns[status].tasks.length > 0,
       )
-    : STATUS_ORDER.some((status) => (sortedGroups[status] ?? []).length > 0);
+    : STATUS_ORDER.some((status) => (sortedGroups[status] ?? []).length > 0) ||
+      scheduleSections.some((section) => section.upcoming.length > 0);
 
   useEffect(() => {
     setAreaFilter(null);
@@ -385,6 +411,7 @@ export function TaskList() {
                 spaceId={section.board.id}
                 layout="stack"
                 quickAdd={quickAdd}
+                upcoming={section.upcoming}
                 showEmptyHint={showEmptyHint}
               />
             ) : (
@@ -397,6 +424,7 @@ export function TaskList() {
                   showBoardName={false}
                   spaceId={section.board.id}
                   quickAdd={quickAdd}
+                  upcoming={section.upcoming}
                   showEmptyHint={showEmptyHint}
                   reorderEnabled={reorderEnabled}
                 />
@@ -605,6 +633,7 @@ function ListSections({
   showBoardName,
   spaceId,
   quickAdd,
+  upcoming,
   showEmptyHint,
   reorderEnabled,
 }: {
@@ -619,6 +648,7 @@ function ListSections({
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
+  upcoming?: TaskCalendarPreview[];
   showEmptyHint: boolean;
   reorderEnabled: boolean;
 }) {
@@ -674,6 +704,7 @@ function ListSections({
           showBoardName={showBoardName}
           spaceId={spaceId}
           quickAdd={section.status === TaskStatus.TODO ? quickAdd : undefined}
+          upcoming={section.status === TaskStatus.TODO ? upcoming : undefined}
           showEmptyHint={showEmptyHint}
           reorderEnabled={reorderEnabled && section.combined !== "closed"}
           combined={section.combined}
@@ -693,6 +724,7 @@ function ListSection({
   showBoardName,
   spaceId,
   quickAdd,
+  upcoming = [],
   showEmptyHint,
   reorderEnabled,
   combined,
@@ -706,6 +738,7 @@ function ListSection({
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
+  upcoming?: TaskCalendarPreview[];
   showEmptyHint: boolean;
   reorderEnabled: boolean;
   combined?: CombinedSection;
@@ -718,7 +751,7 @@ function ListSection({
         <PlayIcon size={14} className="shrink-0 text-[#ffd60a]/60" />
         Nothing in progress. Start a task in Execution or change its status.
       </p>
-    ) : (
+    ) : upcoming.length > 0 ? null : (
       <p className="flex min-h-12 items-center px-4 text-[13px] text-[#6f6f76]">
         No tasks
       </p>
@@ -728,7 +761,7 @@ function ListSection({
       {combined ? null : <StatusGlyph status={status} />}
       <span>{label}</span>
       <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
-        {nodes.length + epics.length}
+        {nodes.length + epics.length + upcoming.length}
       </span>
       <ChevronIcon
         size={12}
@@ -767,6 +800,13 @@ function ListSection({
         >
           {quickAdd}
           <CollapsibleContent>
+            {upcoming.map((repeat) => (
+              <UpcomingRepeat
+                key={repeat.occurrenceKey + repeat.seriesId}
+                repeat={repeat}
+                layout="row"
+              />
+            ))}
             {spaceId && epics.length > 0 ? (
               <div className="border-b border-[#222226] px-1.5 pt-1.5">
                 <EpicRows rows={epics} spaceId={spaceId} />

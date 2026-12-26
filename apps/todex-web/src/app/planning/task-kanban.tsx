@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import { useDndContext } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
-import type { Task } from "@repo/api/todex";
+import type { Task, TaskCalendarPreview } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { ChevronsLeftIcon, PlayIcon } from "@components/icons";
@@ -13,6 +13,7 @@ import { useBoardPreferences } from "./board-preferences-provider";
 import { EpicRows } from "./epic-row";
 import { TaskCard } from "./task-card";
 import { useTasks } from "./tasks-provider";
+import { UpcomingRepeat } from "./upcoming-repeat";
 import { BoardDropZone, StatusGlyph } from "./task-board.ui";
 import { isOwnPlace, useBoardDrag } from "./task-drag";
 import {
@@ -29,6 +30,7 @@ export function TaskKanban({
   spaceNameById,
   showBoardName,
   quickAdd,
+  upcoming = [],
   showEmptyHint,
   reorderEnabled,
   spaceId,
@@ -43,6 +45,8 @@ export function TaskKanban({
   showBoardName: boolean;
   /** Shown at the top of To Do. */
   quickAdd?: ReactNode;
+  /** Listed in To Do, under the quick add. */
+  upcoming?: TaskCalendarPreview[];
   /** Off when a filter or search can be what empties the column. */
   showEmptyHint: boolean;
   reorderEnabled: boolean;
@@ -79,7 +83,10 @@ export function TaskKanban({
     >
       {STATUS_ORDER.map((status) => {
         const nodes = groups[status] ?? [];
-        const count = nodes.length + (epicColumns?.[status].epics.length ?? 0);
+        const count =
+          nodes.length +
+          (epicColumns?.[status].epics.length ?? 0) +
+          (status === TaskStatus.TODO ? upcoming.length : 0);
         const emptyHint =
           showEmptyHint &&
           !isDragging &&
@@ -123,6 +130,15 @@ export function TaskKanban({
               {status === TaskStatus.TODO && quickAdd ? (
                 <div className="mb-1.5">{quickAdd}</div>
               ) : null}
+              {status === TaskStatus.TODO
+                ? upcoming.map((repeat) => (
+                    <UpcomingRepeat
+                      key={repeat.occurrenceKey + repeat.seriesId}
+                      repeat={repeat}
+                      layout="card"
+                    />
+                  ))
+                : null}
               <div
                 className={cn(
                   "flex flex-col",

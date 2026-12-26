@@ -194,6 +194,7 @@ describe("scheduleBoards", () => {
         { id: "empty", name: "Empty" },
       ],
       [inbox, work],
+      [],
     );
     expect(sections.map((section) => section.board.id)).toEqual([
       "work",
@@ -205,6 +206,26 @@ describe("scheduleBoards", () => {
     expect(sections[1]?.groups[TaskStatus.TODO].map((node) => node.id)).toEqual(
       ["inbox-task"],
     );
+  });
+
+  it("shows a board that has only an upcoming repeat", () => {
+    const repeat = {
+      seriesId: "series",
+      occurrenceKey: "1/2026-09-11T09:00",
+      title: "Read",
+      spaceId: "work",
+      estimation: 30,
+      openTask: { taskKey: "WRK-1", spaceId: "work" },
+      slots: [],
+    };
+    const sections = scheduleBoards(
+      [{ id: "inbox" }, { id: "work" }],
+      [],
+      [repeat],
+    );
+    expect(sections).toMatchObject([
+      { board: { id: "work" }, upcoming: [repeat] },
+    ]);
   });
 });
 

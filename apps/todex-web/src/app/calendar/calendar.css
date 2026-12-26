@@ -359,8 +359,9 @@
       color-mix(in srgb, var(--todex-block-color) 14%, transparent);
 }
 
+/* Hover sets only the colour: the shorthand would wipe the Maybe hatch. */
 .todex-calendar .fc-event:hover .todex-cal-event-inner {
-  background: color-mix(in srgb, var(--todex-block-color) 15%, #18181b);
+  background-color: color-mix(in srgb, var(--todex-block-color) 15%, #18181b);
 }
 
 .todex-calendar .todex-cal-no-space .todex-cal-event-inner {
@@ -380,7 +381,7 @@
 }
 
 .todex-calendar .todex-cal-kind-task:hover .todex-cal-event-inner {
-  background: #1b1b20;
+  background-color: #1b1b20;
 }
 
 /* Tracked time: a fuller fill, because it happened. */
@@ -538,7 +539,7 @@
 }
 
 .todex-calendar .fc-daygrid-event:hover .todex-cal-event-inner {
-  background: color-mix(in srgb, var(--todex-block-color) 24%, #18181b);
+  background-color: color-mix(in srgb, var(--todex-block-color) 24%, #18181b);
 }
 
 .todex-calendar .fc-daygrid-event .todex-cal-head {

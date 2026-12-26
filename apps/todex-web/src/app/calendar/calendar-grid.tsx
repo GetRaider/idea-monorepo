@@ -250,8 +250,14 @@ export function CalendarGrid() {
     [baseBlocks, overlay],
   );
   const collapsedDays = useMemo(
-    () => collapseAllDay(blocks, new Date(range.from), new Date(range.to)),
-    [blocks, range.from, range.to],
+    () =>
+      collapseAllDay(
+        blocks,
+        new Date(range.from),
+        new Date(range.to),
+        timeZone,
+      ),
+    [blocks, range.from, range.to, timeZone],
   );
   const scopeRows = useMemo(() => {
     const rows = new Map<string, ScopeRow<Task>[]>();

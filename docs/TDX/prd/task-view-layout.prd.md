@@ -293,7 +293,7 @@ A template stores summary, outcome, description, estimation, priority, complexit
 
 For each active series (`stopped_at` is null), compute occurrences whose anchor is after now, `>= rule_effective_at`, and within 30 days, using the current `rule_version`. Drop a preview when that full `{ruleVersion}/{localKey}` has an exception, or when an instance of this series already has that `occurrence_anchor`. An older key at the same instant suppresses the preview. An overlapping slot does not. Return the rest as previews, not inserts. The title and slots come from the template version effective at that anchor.
 
-A preview has the occurrence key, series id, title, and absolute slot times. The block is visually distinct (`preview: true`, muted). It is not a task id.
+A preview has the occurrence key, series id, title, Space, estimate, the series' open task (key and Space, or null) and absolute slot times. Today, Tomorrow and Overview list it too, under the same rules. The block is visually distinct (`preview: true`, muted). It is not a task id.
 
 Clicking a preview does not insert a task. The popover shows the occurrence time and two actions: Skip (writes `skipped`) and Edit series (opens "this and future" on the template). Drag, resize, and status changes on a preview are refused.
 
@@ -358,7 +358,7 @@ When `materializeDue` creates that key, the calendar shows the instance and drop
   - `POST /v1/series/:seriesId/exceptions` body `{ occurrenceKey, kind }`.
   - `POST /v1/series/:seriesId/stop`.
   - `DELETE /v1/series/:seriesId` detaches every instance and returns `{ kept: number }`. It deletes no task.
-- Calendar range response adds `previews: { seriesId, occurrenceKey, title, slots }[]`. Previews have no `taskId`.
+- Calendar range response adds `previews: { seriesId, occurrenceKey, title, spaceId, estimation, openTask, slots }[]`. Previews have no `taskId`.
 - Zod schemas live in `packages/api/src/todex/task.ts`, `series.ts`, and `task-reference.ts`.
 
 ### Frontend

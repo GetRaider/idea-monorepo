@@ -5,6 +5,7 @@ import type {
   Space,
   SpaceDistribution,
   Task,
+  TaskCalendarPreview,
 } from "@repo/api/todex";
 
 import { eventBlocks } from "../calendar/calendar-blocks";
@@ -18,6 +19,7 @@ import {
 /** The tasks of one day by Space, next to the time each Space has on that weekday. */
 export function planDay({
   tasks,
+  upcoming,
   spaces,
   distribution,
   weekday,
@@ -35,14 +37,18 @@ export function planDay({
       const planned = tasks
         .filter((task) => task.spaceId === space.id)
         .sort((left, right) => scheduleTime(left) - scheduleTime(right));
+      const repeats = upcoming.filter((repeat) => repeat.spaceId === space.id);
       return {
         space,
         tasks: planned,
-        plannedMinutes: sum(planned.map((task) => task.estimation)),
+        upcoming: repeats,
+        plannedMinutes: sum(
+          [...planned, ...repeats].map((item) => item.estimation),
+        ),
         allocatedMinutes: allocated.get(space.id) ?? 0,
       };
     })
-    .filter((group) => group.tasks.length > 0);
+    .filter((group) => group.tasks.length + group.upcoming.length > 0);
   return {
     groups,
     plannedMinutes: sum(groups.map((group) => group.plannedMinutes)),
@@ -124,6 +130,8 @@ function sum(values: number[]): number {
 
 interface PlanDayInput {
   tasks: Task[];
+  /** Repeats of that day that are not tasks yet. */
+  upcoming: TaskCalendarPreview[];
   spaces: Space[];
   /** Empty while Calendar is off. */
   distribution: SpaceDistribution[];
@@ -164,6 +172,7 @@ export interface DayPlan {
 export interface PlanGroup {
   space: Space;
   tasks: Task[];
+  upcoming: TaskCalendarPreview[];
   plannedMinutes: number;
   allocatedMinutes: number;
 }

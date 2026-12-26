@@ -7,6 +7,7 @@ import {
   type CalendarEvent,
   type ScheduleSlot,
   type Task,
+  type TaskCalendarPreview,
 } from "@repo/api/todex";
 
 import {
@@ -23,6 +24,7 @@ import {
   visibleBlocks,
   type CalendarBlock,
 } from "./calendar-blocks";
+import { deviceTimeZone } from "./calendar-datetime";
 import { DEFAULT_FILTERS } from "./calendar-view-state";
 
 describe("unlinkedTasks", () => {
@@ -53,8 +55,8 @@ describe("unlinkedPreviews", () => {
     recurring,
   });
   const previews = [
-    { seriesId: "series-1", occurrenceKey: "a", title: "Apply", slots: [] },
-    { seriesId: "series-2", occurrenceKey: "b", title: "Read", slots: [] },
+    preview({ seriesId: "series-1", occurrenceKey: "a" }),
+    preview({ seriesId: "series-2", occurrenceKey: "b" }),
   ];
 
   it("hides future occurrences of a task linked to a repeating event", () => {
@@ -189,12 +191,29 @@ describe("all-day row", () => {
       [block({ key: "timed" }), ...due, trip],
       rangeStart,
       rangeEnd,
+      deviceTimeZone(),
     );
     // Days with nothing on them have no entry.
     expect([...days]).toEqual([
       [new Date(2026, 9, 7).toDateString(), { block: trip, hiddenCount: 1 }],
       [new Date(2026, 9, 8).toDateString(), { block: trip, hiddenCount: 0 }],
     ]);
+  });
+
+  it("keeps an all-day block saved in another time zone on its own day", () => {
+    const dayOff = block({
+      allDay: true,
+      start: new Date(2026, 9, 7, 3),
+      end: new Date(2026, 9, 8, 3),
+    });
+    expect([
+      ...collapseAllDay(
+        [dayOff],
+        rangeStart,
+        rangeEnd,
+        deviceTimeZone(),
+      ).keys(),
+    ]).toEqual([new Date(2026, 9, 7).toDateString()]);
   });
 });
 
@@ -276,21 +295,19 @@ describe("visibleBlocks", () => {
 
   it("gives upcoming occurrences the space of their series", () => {
     const previews = [
-      {
-        seriesId: "series-1",
-        occurrenceKey: "next",
-        title: "Read",
+      preview({
+        spaceId: "space-1",
         slots: [
           {
             startAt: "2026-12-02T08:00:00.000Z",
             endAt: "2026-12-02T09:00:00.000Z",
           },
         ],
-      },
+      }),
     ];
     const upcoming = blocksForRange(
       [],
-      [task({ seriesId: "series-1", spaceId: "space-1", scheduleSlots: [] })],
+      [],
       [],
       [],
       new Date("2026-12-01T00:00:00.000Z"),
@@ -311,6 +328,19 @@ describe("scopeTaskLimit", () => {
     expect(scopeTaskLimit(98)).toBe(3);
   });
 });
+
+function preview(overrides: Partial<TaskCalendarPreview>): TaskCalendarPreview {
+  return {
+    seriesId: "series-1",
+    occurrenceKey: "next",
+    title: "Read",
+    spaceId: "board",
+    estimation: 30,
+    openTask: null,
+    slots: [],
+    ...overrides,
+  };
+}
 
 function event(overrides: Partial<CalendarEvent>): CalendarEvent {
   return {

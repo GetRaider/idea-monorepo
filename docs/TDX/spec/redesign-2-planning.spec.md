@@ -14,6 +14,7 @@ Status: done
 - **Quick add:** always visible in To Do and Inbox, with priority, estimate and schedule or due date. In the list these show only while a title is being written.
 - **Schedule without a time:** a slot from local midnight to the next local midnight. It sits in the all-day row and goes to Google as an all-day event.
 - **Clearing the schedule of a repeating task:** asks "This task only", "This and following tasks" or "Stop repeating" (`scheduleScope` in `UpdateTaskBody`; without it, only this one). Every occurrence that changed is mirrored to Google, and a manual sync removes "[Task]" events whose task has no time left.
+- **Upcoming repeats:** Today, Tomorrow and Overview → Planning also list the repeats of that day that are not tasks yet, muted, in To Do of their Space. They cannot be dragged, selected or edited; a click opens the series' open task. They become normal cards when that task is done or their time comes.
 - **Bulk bar:** Status, Priority, Move to, Add to queue.
 - **Dragging:** the card or row itself follows the pointer and a placeholder of its size opens where it lands. Dragging a selected task takes the whole selection, placed together in board order, one move request per task. "Select" in the right-click menu adds a task to the selection.
 - **Keyboard:** J/K move, X select, E rename, Enter open, Esc clear.

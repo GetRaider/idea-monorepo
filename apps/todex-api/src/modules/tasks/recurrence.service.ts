@@ -5,15 +5,7 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
-import {
-  and,
-  asc,
-  eq,
-  gte,
-  isNotNull,
-  isNull,
-  sql,
-} from "drizzle-orm";
+import { and, asc, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -106,11 +98,18 @@ export class RecurrenceService {
       const versions = await this.versions(series.id);
       const instances = await this.db
         .select({
-          occurrenceKey: tasks.occurrenceKey,
           occurrenceAnchor: tasks.occurrenceAnchor,
+          taskKey: tasks.taskKey,
+          spaceId: tasks.spaceId,
+          status: tasks.status,
         })
         .from(tasks)
-        .where(eq(tasks.seriesId, series.id));
+        .where(eq(tasks.seriesId, series.id))
+        .orderBy(asc(tasks.occurrenceAnchor));
+      const openInstance = instances.findLast(
+        (row) =>
+          row.status !== TaskStatus.DONE && row.status !== TaskStatus.CANCELLED,
+      );
       const exceptions = await this.db
         .select({ occurrenceKey: seriesExceptions.occurrenceKey })
         .from(seriesExceptions)
@@ -137,6 +136,11 @@ export class RecurrenceService {
           seriesId: series.id,
           occurrenceKey: key,
           title: template.summary,
+          spaceId: template.spaceId,
+          estimation: template.estimation,
+          openTask: openInstance
+            ? { taskKey: openInstance.taskKey, spaceId: openInstance.spaceId }
+            : null,
           slots: absoluteSlots(start, template.slotOffsets, rule.timeZone).map(
             (slot) => ({
               startAt: slot.startAt.toISOString(),

@@ -30,7 +30,7 @@ export function ScheduleBoards<TBoard extends { id: string; name: string }>({
         const expanded = !collapsedBoardIds.has(section.board.id);
         const taskCount = STATUS_ORDER.reduce(
           (count, status) => count + (section.groups[status]?.length ?? 0),
-          0,
+          section.upcoming.length,
         );
         return (
           <Collapsible

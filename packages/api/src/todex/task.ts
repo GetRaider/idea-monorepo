@@ -228,6 +228,10 @@ export const TaskCalendarPreviewSchema = z.object({
   seriesId: z.string(),
   occurrenceKey: z.string(),
   title: z.string(),
+  spaceId: z.string(),
+  estimation: z.number().int().positive(),
+  /** The series' open task, if any: an upcoming occurrence has none of its own. */
+  openTask: z.object({ taskKey: z.string(), spaceId: z.string() }).nullable(),
   slots: z.array(
     z.object({
       startAt: IsoDateTimeSchema,

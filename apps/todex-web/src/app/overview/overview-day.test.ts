@@ -23,6 +23,17 @@ describe("planDay", () => {
         task({ id: "loose", spaceId: "inbox", estimation: 15 }),
         task({ id: "cancelled", status: TaskStatus.CANCELLED }),
       ]),
+      upcoming: [
+        {
+          seriesId: "series",
+          occurrenceKey: "1/2026-10-08T18:00",
+          title: "Read",
+          spaceId: "board",
+          estimation: 20,
+          openTask: null,
+          slots: [],
+        },
+      ],
       spaces: [space("inbox", true), space("board"), space("idle")],
       distribution: [
         {
@@ -43,10 +54,10 @@ describe("planDay", () => {
         allocated: group.allocatedMinutes,
       })),
     ).toEqual([
-      { space: "board", tasks: ["early", "late"], planned: 90, allocated: 60 },
+      { space: "board", tasks: ["early", "late"], planned: 110, allocated: 60 },
       { space: "inbox", tasks: ["loose"], planned: 15, allocated: 0 },
     ]);
-    expect(plan.plannedMinutes).toBe(105);
+    expect(plan.plannedMinutes).toBe(125);
     expect(plan.allocatedMinutes).toBe(90);
   });
 });

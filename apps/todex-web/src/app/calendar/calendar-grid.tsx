@@ -1035,7 +1035,9 @@ export function CalendarGrid() {
       data-draft-kind={draft?.kind}
       data-calendar-mode={mode}
       data-dense={dayCount >= DENSE_DAY_COUNT || undefined}
-      data-all-day-collapsed={allDayCollapsed || undefined}
+      data-all-day-collapsed={
+        allDayCollapsed || collapsedDays.size === 0 || undefined
+      }
       style={{
         ["--todex-day-count" as string]: String(dayCount),
         ["--todex-hour-height" as string]: `${hourHeight}px`,
@@ -1278,8 +1280,10 @@ function AllDayRowToggle() {
     state: { allDayCollapsed },
     actions: { setAllDayCollapsed },
   } = useCalendar();
+  const row = useContext(CollapsedDaysContext);
   return (
     <AllDayToggle
+      isEmpty={!row?.days.size}
       collapsed={allDayCollapsed}
       onToggle={() => setAllDayCollapsed(!allDayCollapsed)}
     />

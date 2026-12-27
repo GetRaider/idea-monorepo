@@ -1,23 +1,28 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 
 import { formatTimeOfDay } from "@lib/time-format";
+import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 import { useNow } from "@lib/use-now";
 import { useTimeFormat } from "@lib/use-time-format";
 import { useWeekStart } from "@lib/use-week-start";
 
 import { deviceTimeZone } from "../app/calendar/calendar-datetime";
-import { blocksStartedBetween } from "../app/overview/overview-day";
+import { blockReminders } from "../app/overview/overview-day";
 import {
   dayState,
   endOfWeek,
   localToday,
 } from "../app/planning/counters/counter-helpers";
 import { useCounterList } from "../app/planning/counters/use-counters";
-import { localDayScheduleQuery } from "../app/planning/task-helpers";
+import {
+  isClosedStatus,
+  localDayScheduleQuery,
+} from "../app/planning/task-helpers";
 import {
   scheduleTasksQueryOptions,
   useTasks,
@@ -26,7 +31,7 @@ import { useCalendarEnabled } from "../app/settings/use-calendar-enabled";
 import { useCountersEnabled } from "../app/settings/use-counters-enabled";
 import { usePreference } from "../app/settings/use-preference";
 
-/** Browser notifications the account asked for, while Todex is open in a tab. */
+/** Reminders the account asked for, while Todex is open in a tab. */
 export function Reminders() {
   const { value: blockStarts } = usePreference("notifyBlockStart");
   const { value: counters } = usePreference("notifyCounters");
@@ -38,9 +43,11 @@ export function Reminders() {
   );
 }
 
+/** A toast 10 minutes before a block and at its start; outside the tab, also a browser notification. */
 function BlockStartReminder() {
+  const router = useRouter();
   const now = useNow();
-  const checkedUntil = useRef(now);
+  const checkedAt = useRef<Date | null>(null);
   const timeFormat = useTimeFormat();
   const {
     state: { boards },
@@ -59,25 +66,38 @@ function BlockStartReminder() {
   });
 
   useEffect(() => {
-    const from = checkedUntil.current;
-    if (from >= now || !tasks || (calendarEnabled && !events)) return;
-    checkedUntil.current = now;
-    const started = blocksStartedBetween({
-      tasks,
+    if (checkedAt.current === now || !tasks || (calendarEnabled && !events))
+      return;
+    const from = checkedAt.current ?? now;
+    checkedAt.current = now;
+    const reminders = blockReminders({
+      tasks: tasks.filter((task) => !isClosedStatus(task.status)),
       events: calendarEnabled ? (events ?? []) : [],
       spaces: boards,
-      from,
+      // After sleep, what started long ago is no news.
+      from: new Date(Math.max(from.getTime(), now.getTime() - LATEST_MS)),
       now,
       timeZone: deviceTimeZone(),
     });
-    for (const { title, start } of started) {
-      notify(
-        title || "Untitled",
-        `Starts at ${formatTimeOfDay(start, timeFormat)}`,
-        `todex-block-${start.getTime()}-${title}`,
-      );
+    for (const { title, start, minutesLeft } of reminders) {
+      const phase = minutesLeft > 0 ? "soon" : "start";
+      const tag = `todex-block-${phase}-${start.getTime()}-${title}`;
+      if (window.sessionStorage.getItem(tag)) continue;
+      window.sessionStorage.setItem(tag, "1");
+      const time = formatTimeOfDay(start, timeFormat);
+      const name = title || "Untitled";
+      const text =
+        minutesLeft > 0
+          ? `Starts in ${minutesLeft} min, at ${time}`
+          : `Starts now, at ${time}`;
+      toast(name, {
+        description: text,
+        duration: REMINDER_TOAST_MS,
+        action: { label: "Open", onClick: () => router.push("/calendar") },
+      });
+      if (!document.hasFocus()) notify(name, text, tag);
     }
-  }, [boards, calendarEnabled, events, now, tasks, timeFormat]);
+  }, [boards, calendarEnabled, events, now, router, tasks, timeFormat]);
 
   return null;
 }
@@ -127,3 +147,5 @@ function notify(title: string, body: string, tag: string) {
 
 const COUNTERS_REMINDER_HOUR = 21;
 const COUNTERS_REMINDED_KEY = "todex-counters-reminded";
+const REMINDER_TOAST_MS = 20_000;
+const LATEST_MS = 5 * 60_000;

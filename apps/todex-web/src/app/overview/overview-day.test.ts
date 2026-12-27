@@ -3,6 +3,7 @@ import { GoalStatus, TaskPriority, TaskStatus } from "@repo/api/todex";
 import type { CalendarEvent, DocSummary, Space, Task } from "@repo/api/todex";
 
 import {
+  blockReminders,
   blocksStartedBetween,
   goalsInWork,
   nextBlock,
@@ -128,6 +129,29 @@ describe("blocksStartedBetween", () => {
   });
 });
 
+describe("blockReminders", () => {
+  it("reminds of blocks within 10 minutes and of those that just started", () => {
+    const reminders = blockReminders({
+      spaces: [],
+      tasks: [],
+      timeZone: "UTC",
+      events: [
+        event({ title: "Started", start: "2026-10-08T10:00:00.000Z" }),
+        event({ title: "Soon", start: "2026-10-08T10:10:00.000Z" }),
+        event({ title: "Later", start: "2026-10-08T10:20:00.000Z" }),
+      ],
+      from: new Date("2026-10-08T09:59:30.000Z"),
+      now: new Date("2026-10-08T10:00:30.000Z"),
+    });
+    expect(
+      reminders.map(({ title, minutesLeft }) => [title, minutesLeft]),
+    ).toEqual([
+      ["Started", 0],
+      ["Soon", 10],
+    ]);
+  });
+});
+
 describe("goalsInWork", () => {
   it("picks the goals in work", () => {
     const goals = [
@@ -171,6 +195,7 @@ function goal(
     goalYear,
     goalQuarter,
     goalStatus,
+    goalPriority: TaskPriority.MEDIUM,
     goalDeadline: null,
     progressPercent: 0,
     createdAt: "2026-10-08T00:00:00.000Z",

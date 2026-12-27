@@ -117,7 +117,7 @@ export function CollapsedDayChip({
 
 export function DayHeader({ date, isToday, isPast, mode }: DayHeaderProps) {
   return (
-    <span className="flex w-full flex-col items-stretch gap-[7px]">
+    <span className="flex w-full flex-col items-stretch gap-[3px]">
       <span
         className={cn(
           "todex-day-label inline-flex items-center justify-center text-[#8d8d93]",
@@ -146,7 +146,18 @@ export function DayHeader({ date, isToday, isPast, mode }: DayHeaderProps) {
   );
 }
 
-export function AllDayToggle({ collapsed, onToggle }: AllDayToggleProps) {
+/** Plain text while the row has nothing to fold away. */
+export function AllDayToggle({
+  collapsed,
+  isEmpty,
+  onToggle,
+}: AllDayToggleProps) {
+  if (isEmpty)
+    return (
+      <span className="whitespace-nowrap text-[11px] text-[#8d8d93]">
+        All day
+      </span>
+    );
   return (
     <button
       type="button"
@@ -263,6 +274,7 @@ interface DayHeaderProps {
 }
 
 interface AllDayToggleProps {
+  isEmpty: boolean;
   collapsed: boolean;
   onToggle: () => void;
 }

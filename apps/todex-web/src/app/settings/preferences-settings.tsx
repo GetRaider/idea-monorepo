@@ -1,6 +1,9 @@
 "use client";
 
+import { useEffect, useState } from "react";
+
 import { SegmentedControl } from "@components/segmented-control";
+import { Button } from "@components/ui";
 import { toast } from "@lib/toast";
 
 import {
@@ -53,13 +56,13 @@ export function PreferencesSettings() {
       </SettingsGroup>
       <SettingsGroup
         title="Notifications"
-        note="Your browser shows them while Todex is open in a tab."
+        note="They come while Todex is open in a tab. With browser notifications on, you see them in other tabs and apps too."
       >
+        <BrowserNotificationsRow />
         <PreferenceSwitch
           preference="notifyBlockStart"
           label="Block starts"
-          description="Reminds you when a calendar block starts."
-          onTurnOn={allowNotifications}
+          description="10 minutes before a calendar block, and when it starts."
         />
         <PreferenceSwitch
           preference="notifyCounters"
@@ -72,6 +75,35 @@ export function PreferencesSettings() {
   );
 }
 
+function BrowserNotificationsRow() {
+  const [permission, setPermission] = useState<NotificationPermission | null>(
+    null,
+  );
+
+  useEffect(() => {
+    if ("Notification" in window) setPermission(Notification.permission);
+  }, []);
+
+  if (!permission) return null;
+  return (
+    <SettingsRow
+      label="Browser notifications"
+      description={PERMISSION_TEXT[permission]}
+    >
+      {permission === "default" ? (
+        <Button
+          variant="secondary"
+          onClick={async () =>
+            setPermission(await Notification.requestPermission())
+          }
+        >
+          Allow
+        </Button>
+      ) : null}
+    </SettingsRow>
+  );
+}
+
 async function allowNotifications(): Promise<boolean> {
   if (!("Notification" in window)) {
     toast.error("This browser has no notifications");
@@ -81,6 +113,12 @@ async function allowNotifications(): Promise<boolean> {
   toast.error("Allow notifications for Todex in your browser first");
   return false;
 }
+
+const PERMISSION_TEXT: Record<NotificationPermission, string> = {
+  default: "Not allowed yet: reminders show only inside Todex.",
+  granted: "Allowed in this browser.",
+  denied: "Blocked. Allow them for Todex in the site settings of your browser.",
+};
 
 const THEME_OPTIONS = [
   { value: "dark", label: "Dark" },

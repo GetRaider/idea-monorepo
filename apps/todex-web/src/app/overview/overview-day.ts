@@ -91,6 +91,29 @@ export function blocksStartedBetween({
   );
 }
 
+/** What to remind of now: blocks about to start, and those that just did. */
+export function blockReminders({
+  from,
+  now,
+  ...input
+}: StartedBlocksInput): BlockReminder[] {
+  const soon = new Date(now.getTime() + REMIND_BEFORE_MINUTES * 60_000);
+  return [
+    ...blocksStartedBetween({ ...input, from, now }).map((block) => ({
+      ...block,
+      minutesLeft: 0,
+    })),
+    ...blocksStartedBetween({ ...input, from: now, now: soon }).map(
+      (block) => ({
+        ...block,
+        minutesLeft: Math.ceil(
+          (block.start.getTime() - now.getTime()) / 60_000,
+        ),
+      }),
+    ),
+  ];
+}
+
 /** Unfinished goals of this year and the next one, earliest first. */
 export function goalsInWork(
   goals: DocSummary[],
@@ -139,6 +162,8 @@ interface PlanDayInput {
   weekday: number;
 }
 
+const REMIND_BEFORE_MINUTES = 10;
+
 interface NextBlockInput {
   tasks: Task[];
   events: CalendarEvent[];
@@ -160,6 +185,11 @@ interface StartedBlocksInput {
 interface NextBlock {
   title: string;
   start: Date;
+}
+
+interface BlockReminder extends NextBlock {
+  /** 0 once it has started. */
+  minutesLeft: number;
 }
 
 export interface DayPlan {

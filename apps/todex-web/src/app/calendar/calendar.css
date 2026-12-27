@@ -53,7 +53,7 @@
   vertical-align: middle;
 }
 .todex-calendar .fc-col-header-cell {
-  height: 52px;
+  height: 38px;
   vertical-align: middle;
 }
 
@@ -74,7 +74,7 @@
 }
 
 .todex-calendar[data-calendar-mode="both"] .fc-col-header-cell-cushion {
-  padding: 10px 0 8px;
+  padding: 5px 0 4px;
 }
 
 .todex-calendar[data-calendar-mode="both"] .fc-timegrid-col,

@@ -25,7 +25,8 @@ function show(kind: ToastKind, message: string, options: ToastOptions = {}) {
   const action =
     options.action ??
     (options.undo ? { label: "Undo", onClick: options.undo } : undefined);
-  const duration = action || kind === "error" ? LONG_MS : SHORT_MS;
+  const duration =
+    options.duration ?? (action || kind === "error" ? LONG_MS : SHORT_MS);
   return sonner.custom(
     (id) => (
       <ToastCard
@@ -102,6 +103,8 @@ interface ToastOptions {
   description?: string;
   action?: { label: string; onClick: () => void };
   undo?: () => void;
+  /** In milliseconds. */
+  duration?: number;
 }
 
 interface ToastCardProps {

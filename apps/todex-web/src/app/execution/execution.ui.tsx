@@ -2,15 +2,20 @@
 
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { formatEstimation } from "@repo/api/todex";
+import type { ExecutionQueueTask } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { todexClient } from "@lib/todex-client";
 
+import { MetaDot } from "../planning/goals/goal.ui";
 import {
   highlightedCardClassName,
   TaskCard,
 } from "../planning/task-section.ui";
 import { SpaceTile } from "../planning/space-tile";
+import { PRIORITY_DOT, StatusGlyph } from "../planning/task-board.ui";
+import { isClosedStatus, PRIORITY_LABEL } from "../planning/task-helpers";
 
 /** A column that fills the page and scrolls on its own. */
 export function ExecutionColumn({
@@ -58,6 +63,81 @@ export function ExecutionSpaceTile({
   });
   const space = spaces.data?.find((item) => item.id === spaceId);
   return <SpaceTile space={space} size={size} />;
+}
+
+/** Priority, Space, estimate under the name of a task; a subtask names its parent. */
+export function ExecutionTaskMeta({
+  task,
+  children,
+}: {
+  task: Pick<
+    ExecutionQueueTask,
+    "priority" | "spaceId" | "spaceName" | "parent" | "estimation"
+  >;
+  children?: ReactNode;
+}) {
+  return (
+    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+      <ExecutionPriority priority={task.priority} />
+      <MetaDot />
+      <ExecutionSpaceTile spaceId={task.spaceId} size={16} />
+      <span className="truncate">
+        {task.parent ? `in ${task.parent.summary}` : task.spaceName}
+      </span>
+      <MetaDot />
+      <span className="shrink-0 tabular-nums">
+        {formatEstimation(task.estimation)}
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** A subtask below the task it belongs to. */
+export function ExecutionSubtaskLine({
+  subtask,
+  children,
+}: {
+  subtask: Pick<
+    ExecutionQueueTask,
+    "summary" | "status" | "priority" | "estimation"
+  >;
+  children?: ReactNode;
+}) {
+  return (
+    <li className="flex min-h-9 items-center gap-2 py-1 pr-3 text-[13px]">
+      <StatusGlyph status={subtask.status} />
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate",
+          isClosedStatus(subtask.status) &&
+            "text-muted-foreground line-through",
+        )}
+      >
+        {subtask.summary}
+      </span>
+      <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <ExecutionPriority priority={subtask.priority} />
+        <MetaDot />
+        <span className="tabular-nums">
+          {formatEstimation(subtask.estimation)}
+        </span>
+      </span>
+      {children}
+    </li>
+  );
+}
+
+function ExecutionPriority({ priority }: Pick<ExecutionQueueTask, "priority">) {
+  return (
+    <span className="flex shrink-0 items-center gap-1.5">
+      <span
+        aria-hidden
+        className={cn("size-2 rounded-full", PRIORITY_DOT[priority])}
+      />
+      {PRIORITY_LABEL[priority]}
+    </span>
+  );
 }
 
 export function SegmentedControl<Value extends string>({

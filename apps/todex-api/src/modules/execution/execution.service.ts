@@ -16,6 +16,7 @@ import {
   max,
   or,
 } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import { randomUUID } from "crypto";
 import {
@@ -34,6 +35,8 @@ import type {
   ExecutionCurrent,
   ExecutionInterval,
   ExecutionQueueTask,
+  ExecutionSubtask,
+  ExecutionSuggestion,
   ExecutionTaskRef,
   UpdateExecutionSessionBody,
 } from "@repo/api/todex";
@@ -52,6 +55,7 @@ import {
   executionSessions,
   executionSessionTasks,
   spaces,
+  taskScheduleSlots,
   tasks,
 } from "../../db/schema";
 import type {
@@ -68,6 +72,14 @@ import {
 } from "./execution-activity";
 
 const SESSION_LIMIT = 500;
+
+const parentTasks = alias(tasks, "parent_tasks");
+
+const parentRef = {
+  id: parentTasks.id,
+  taskKey: parentTasks.taskKey,
+  summary: parentTasks.summary,
+};
 
 export function resolveSessionDuration(
   startedAt: Date,
@@ -920,6 +932,7 @@ export class ExecutionService {
         sectionName: spaceSections.name,
         isDefaultSection: spaceSections.isDefault,
         stageName: spaceProgressStages.name,
+        parent: parentRef,
       })
       .from(executionQueue)
       .innerJoin(tasks, eq(executionQueue.taskId, tasks.id))
@@ -929,24 +942,21 @@ export class ExecutionService {
         spaceProgressStages,
         eq(tasks.progressStageId, spaceProgressStages.id),
       )
+      .leftJoin(parentTasks, eq(tasks.parentTaskId, parentTasks.id))
       .where(eq(executionQueue.workspaceId, workspaceId))
       .orderBy(asc(executionQueue.position));
-    const actualTime = await this.actualTimeByTask(
-      db,
-      rows.map((row) => row.task.id),
-    );
+    const taskIds = rows.map((row) => row.task.id);
+    const [actualTime, subtasks] = await Promise.all([
+      this.actualTimeByTask(db, taskIds),
+      this.subtasksByParent(db, taskIds),
+    ]);
     return rows.map((row) =>
       mapExecutionQueueItem(
         row.item,
-        queueTask(
-          row.task,
-          row.spaceId,
-          row.spaceName,
-          row.sectionName,
-          row.isDefaultSection,
-          row.stageName,
-          actualTime.get(row.task.id) ?? 0,
-        ),
+        queueTask(row, {
+          actualTime: actualTime.get(row.task.id) ?? 0,
+          subtasks: subtasks.get(row.task.id) ?? [],
+        }),
       ),
     );
   }
@@ -1017,6 +1027,7 @@ export class ExecutionService {
         sectionName: spaceSections.name,
         isDefaultSection: spaceSections.isDefault,
         stageName: spaceProgressStages.name,
+        parent: parentRef,
       })
       .from(tasks)
       .innerJoin(spaces, eq(tasks.spaceId, spaces.id))
@@ -1025,10 +1036,10 @@ export class ExecutionService {
         spaceProgressStages,
         eq(tasks.progressStageId, spaceProgressStages.id),
       )
+      .leftJoin(parentTasks, eq(tasks.parentTaskId, parentTasks.id))
       .where(
         and(
           eq(tasks.workspaceId, workspaceId),
-          isNull(tasks.parentTaskId),
           inArray(
             tasks.status,
             includeDone
@@ -1039,27 +1050,17 @@ export class ExecutionService {
       )
       .orderBy(desc(tasks.updatedAt))
       .limit(500);
-    return rows.flatMap((row) => {
-      if (hidden.has(row.id)) return [];
-      return [
-        {
-          id: row.id,
-          taskKey: row.taskKey,
-          summary: row.summary,
-          status: row.status,
-          priority: row.priority,
-          estimation: row.estimation,
-          scheduleDate: null,
-          scheduleSlots: [],
-          dueDate: toIso(row.dueDate),
-          spaceId: row.spaceId,
-          spaceName: row.spaceName,
-          sectionName: row.sectionName,
-          isDefaultSection: row.isDefaultSection,
-          stageName: row.stageName,
-        },
-      ];
-    });
+    // A subtask of a queued or running task is shown there, under its parent.
+    const suggested = rows.filter(
+      (row) =>
+        !hidden.has(row.id) && !(row.parent && hidden.has(row.parent.id)),
+    );
+    const slots = await this.slotsByTask(suggested.map((row) => row.id));
+    return suggested.map((row): ExecutionSuggestion => ({
+      ...row,
+      dueDate: toIso(row.dueDate),
+      scheduleSlots: slots.get(row.id) ?? [],
+    }));
   }
 
   private async taskDetail(
@@ -1076,6 +1077,7 @@ export class ExecutionService {
         sectionName: spaceSections.name,
         isDefaultSection: spaceSections.isDefault,
         stageName: spaceProgressStages.name,
+        parent: parentRef,
       })
       .from(tasks)
       .innerJoin(spaces, eq(tasks.spaceId, spaces.id))
@@ -1084,26 +1086,11 @@ export class ExecutionService {
         spaceProgressStages,
         eq(tasks.progressStageId, spaceProgressStages.id),
       )
+      .leftJoin(parentTasks, eq(tasks.parentTaskId, parentTasks.id))
       .where(and(eq(tasks.id, taskId), eq(tasks.workspaceId, workspaceId)));
     if (!row) return null;
     const [subtasks, goal, actualTime] = await Promise.all([
-      db
-        .select({
-          id: tasks.id,
-          taskKey: tasks.taskKey,
-          summary: tasks.summary,
-          status: tasks.status,
-          priority: tasks.priority,
-          estimation: tasks.estimationMinutes,
-        })
-        .from(tasks)
-        .where(
-          and(
-            eq(tasks.workspaceId, workspaceId),
-            eq(tasks.parentTaskId, taskId),
-          ),
-        )
-        .orderBy(asc(tasks.position)),
+      this.subtasksByParent(db, [taskId]),
       db
         .select({ id: docs.id, title: docs.title })
         .from(docTasks)
@@ -1113,21 +1100,61 @@ export class ExecutionService {
       this.actualTimeByTask(db, [taskId]),
     ]);
     return {
-      ...queueTask(
-        row.task,
-        row.spaceId,
-        row.spaceName,
-        row.sectionName,
-        row.isDefaultSection,
-        row.stageName,
-        actualTime.get(taskId) ?? 0,
-      ),
+      ...queueTask(row, {
+        actualTime: actualTime.get(taskId) ?? 0,
+        subtasks: subtasks.get(taskId) ?? [],
+      }),
       description: row.task.description,
       acceptanceCriteria: row.task.acceptanceCriteria ?? [],
       intervals,
       goal: goal[0] ?? null,
-      subtasks,
     };
+  }
+
+  private async subtasksByParent(db: ExecutionDb, taskIds: string[]) {
+    const subtasks = new Map<string, ExecutionSubtask[]>();
+    if (taskIds.length === 0) return subtasks;
+    const rows = await db
+      .select({
+        parentTaskId: tasks.parentTaskId,
+        id: tasks.id,
+        taskKey: tasks.taskKey,
+        summary: tasks.summary,
+        status: tasks.status,
+        priority: tasks.priority,
+        estimation: tasks.estimationMinutes,
+      })
+      .from(tasks)
+      .where(inArray(tasks.parentTaskId, taskIds))
+      .orderBy(asc(tasks.position));
+    for (const { parentTaskId, ...subtask } of rows) {
+      if (!parentTaskId) continue;
+      subtasks.set(parentTaskId, [
+        ...(subtasks.get(parentTaskId) ?? []),
+        subtask,
+      ]);
+    }
+    return subtasks;
+  }
+
+  private async slotsByTask(taskIds: string[]) {
+    const slots = new Map<string, ExecutionSuggestion["scheduleSlots"]>();
+    if (taskIds.length === 0) return slots;
+    const rows = await this.db
+      .select()
+      .from(taskScheduleSlots)
+      .where(inArray(taskScheduleSlots.taskId, taskIds))
+      .orderBy(asc(taskScheduleSlots.startAt));
+    for (const row of rows) {
+      const slot = {
+        id: row.id,
+        startAt: row.startAt.toISOString(),
+        endAt: row.endAt.toISOString(),
+        retiredAt: toIso(row.retiredAt),
+      };
+      slots.set(row.taskId, [...(slots.get(row.taskId) ?? []), slot]);
+    }
+    return slots;
   }
 
   private async actualTimeByTask(db: ExecutionDb, taskIds: string[]) {
@@ -1184,13 +1211,8 @@ function uniqueIntervalSeconds(intervals: ExecutionInterval[], now: Date) {
 }
 
 function queueTask(
-  task: TaskRow,
-  spaceId: string,
-  spaceName: string,
-  sectionName: string,
-  isDefaultSection: boolean,
-  stageName: string | null,
-  actualTime: number,
+  { task, ...place }: QueueTaskRow,
+  details: Pick<ExecutionQueueTask, "actualTime" | "subtasks">,
 ): ExecutionQueueTask {
   return {
     id: task.id,
@@ -1199,15 +1221,14 @@ function queueTask(
     status: task.status,
     priority: task.priority,
     estimation: task.estimationMinutes,
-    actualTime,
-    scheduleDate: null,
-    scheduleSlots: [],
     dueDate: toIso(task.dueDate),
-    spaceId,
-    spaceName,
-    sectionName,
-    isDefaultSection,
-    stageName,
+    spaceId: place.spaceId,
+    spaceName: place.spaceName,
+    sectionName: place.sectionName,
+    isDefaultSection: place.isDefaultSection,
+    stageName: place.stageName,
+    parent: place.parent,
+    ...details,
   };
 }
 
@@ -1314,3 +1335,13 @@ export function intervalsOverlapRange(
     return Number.isFinite(ended) && ended > fromMs;
   });
 }
+
+type QueueTaskRow = { task: TaskRow } & Pick<
+  ExecutionQueueTask,
+  | "spaceId"
+  | "spaceName"
+  | "sectionName"
+  | "isDefaultSection"
+  | "stageName"
+  | "parent"
+>;

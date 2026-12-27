@@ -30,7 +30,7 @@ Status: done
 
 ## Approach
 
-**Capacity comes from data that already exists.** The day's total is the sum of today's allocations in `calendar.distribution` for Spaces, tracked time is `execution.activity` for today, and queued time is the sum of queued estimates. Left = total − tracked, never below zero. Without allocations the card shows queued and tracked time and no overflow.
+**Capacity comes from data that already exists.** The day's total is the sum of today's allocations in `calendar.distribution` for Spaces, tracked time is `execution.activity` for today, and queued time is the sum of queued estimates. Left = total − tracked, never below zero. Without allocations the card shows queued and tracked time and no overflow. While no time is distributed for the day, the total is its plannable hours.
 
 **Time is counted per task by intervals, as today.** The API can already stop one task (`release`) but not start one, because `focus` starts every open task or none. A new `track` route opens an interval for one task.
 
@@ -79,7 +79,7 @@ ALTER TABLE "execution_sessions" ADD COLUMN "notes" text DEFAULT '' NOT NULL;
 
 ```ts
 // apps/todex-web/src/app/execution/execution-capacity.ts
-dayCapacity({ totalMinutes, trackedMinutes, queuedMinutes }): { left: number; free: number; over: number };
+dayCapacity({ totalMinutes, trackedMinutes, queuedMinutes }): { left: number; free: number; over: number; percent: number };
 /** Index of the first queued task that no longer fits; null when all fit. */
 overflowIndex(estimations: number[], leftMinutes: number): number | null;
 ```

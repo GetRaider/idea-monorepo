@@ -7,7 +7,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { formatEstimation, TaskStatus } from "@repo/api/todex";
+import { TaskStatus } from "@repo/api/todex";
 import { Select, SelectValue, Spinner, cn } from "@repo/ui";
 
 import { EmptyState } from "@components/empty-state";
@@ -26,19 +26,22 @@ import {
   SparkleIcon,
 } from "@components/icons";
 
+import { SubtasksToggle } from "../planning/task-subtasks";
 import {
   ColumnNote,
   ExecutionColumn,
-  ExecutionSpaceTile,
+  ExecutionSubtaskLine,
+  ExecutionTaskMeta,
 } from "./execution.ui";
 import {
   DEFAULT_SUGGESTION_FILTERS,
-  applySuggestionFilters,
   changedFilterCount,
   suggestionAreas,
   suggestionBoards,
+  suggestionRows,
   suggestionStages,
   type SuggestionFilters,
+  type SuggestionRow,
 } from "./execution-suggestions";
 
 export function ExecutionSuggestionsPanel({
@@ -99,7 +102,7 @@ export function ExecutionSuggestionsPanel({
       ...(stageMissing ? { stage: "all" } : {}),
     }));
   }
-  const visible = applySuggestionFilters(
+  const rows = suggestionRows(
     showDone ? tasks : tasks.filter((task) => task.status !== TaskStatus.DONE),
     filters,
     new Date(),
@@ -114,7 +117,7 @@ export function ExecutionSuggestionsPanel({
   return (
     <ExecutionColumn
       title="Suggestions"
-      count={visible.length}
+      count={rows.reduce((count, row) => count + 1 + row.subtasks.length, 0)}
       action={
         <button
           type="button"
@@ -242,7 +245,7 @@ export function ExecutionSuggestionsPanel({
         <Spinner delay={150} className="py-10" />
       ) : suggestions.isError ? (
         <ColumnNote>Could not load suggestions.</ColumnNote>
-      ) : visible.length === 0 ? (
+      ) : rows.length === 0 ? (
         changedCount > 0 ? (
           <EmptyState
             size="lg"
@@ -260,45 +263,74 @@ export function ExecutionSuggestionsPanel({
         )
       ) : (
         <ol>
-          {visible.map((task) => (
-            <li
-              key={task.id}
-              className="flex min-h-[60px] items-center gap-2.5 border-t border-[#222226] py-2.5 pl-4 pr-3 first:border-t-0 hover:bg-[#1c1c20]"
-            >
-              <div className="min-w-0 flex-1">
-                <p
-                  className={cn(
-                    "truncate text-[13.5px] font-medium",
-                    task.status === TaskStatus.DONE &&
-                      "text-muted-foreground line-through",
-                  )}
-                >
-                  {task.summary}
-                </p>
-                <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-                  <ExecutionSpaceTile spaceId={task.spaceId} size={16} />
-                  <span className="truncate">{task.spaceName}</span>
-                  <span className="text-[#55555b]">·</span>
-                  <span className="tabular-nums">
-                    {formatEstimation(task.estimation)}
-                  </span>
-                </p>
-              </div>
-              <button
-                type="button"
-                aria-label={`Add ${task.summary} to the queue`}
-                title="Add to queue"
-                className="flex size-[26px] shrink-0 items-center justify-center rounded-[7px] border border-[#2a2a2f] bg-white/[0.04] hover:bg-white/10 disabled:opacity-40"
-                disabled={enqueue.isPending}
-                onClick={() => enqueue.mutate(task.id)}
-              >
-                <PlusIcon size={14} />
-              </button>
-            </li>
+          {rows.map((row) => (
+            <SuggestionItem
+              key={row.task.id}
+              row={row}
+              isAdding={enqueue.isPending}
+              onAdd={(taskId) => enqueue.mutate(taskId)}
+            />
           ))}
         </ol>
       )}
     </ExecutionColumn>
+  );
+}
+
+function SuggestionItem({ row, isAdding, onAdd }: SuggestionItemProps) {
+  const { task, subtasks } = row;
+  const [expanded, setExpanded] = useState(true);
+
+  return (
+    <li className="border-t border-[#222226] first:border-t-0 hover:bg-[#1c1c20]">
+      <div className="flex min-h-[60px] items-center gap-2.5 py-2.5 pl-4 pr-3">
+        <div className="min-w-0 flex-1">
+          <p
+            className={cn(
+              "truncate text-[13.5px] font-medium",
+              task.status === TaskStatus.DONE &&
+                "text-muted-foreground line-through",
+            )}
+          >
+            {task.summary}
+          </p>
+          <ExecutionTaskMeta task={task}>
+            {subtasks.length > 0 ? (
+              <SubtasksToggle
+                expanded={expanded}
+                subtasks={subtasks}
+                onToggle={() => setExpanded(!expanded)}
+              />
+            ) : null}
+          </ExecutionTaskMeta>
+        </div>
+        <AddButton task={task} disabled={isAdding} onAdd={onAdd} />
+      </div>
+      {expanded && subtasks.length > 0 ? (
+        <ul aria-label={`Subtasks of ${task.summary}`} className="pb-2 pl-8">
+          {subtasks.map((subtask) => (
+            <ExecutionSubtaskLine key={subtask.id} subtask={subtask}>
+              <AddButton task={subtask} disabled={isAdding} onAdd={onAdd} />
+            </ExecutionSubtaskLine>
+          ))}
+        </ul>
+      ) : null}
+    </li>
+  );
+}
+
+function AddButton({ task, disabled, onAdd }: AddButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={`Add ${task.summary} to the queue`}
+      title="Add to queue"
+      className="flex size-[26px] shrink-0 items-center justify-center rounded-[7px] border border-[#2a2a2f] bg-white/[0.04] hover:bg-white/10 disabled:opacity-40"
+      disabled={disabled}
+      onClick={() => onAdd(task.id)}
+    >
+      <PlusIcon size={14} />
+    </button>
   );
 }
 
@@ -378,3 +410,15 @@ const DUE_OPTIONS = [
   { value: "week", label: "This week" },
   { value: "none", label: "No due date" },
 ] as const;
+
+interface SuggestionItemProps {
+  row: SuggestionRow;
+  isAdding: boolean;
+  onAdd: (taskId: string) => void;
+}
+
+interface AddButtonProps {
+  task: SuggestionRow["task"];
+  disabled: boolean;
+  onAdd: (taskId: string) => void;
+}

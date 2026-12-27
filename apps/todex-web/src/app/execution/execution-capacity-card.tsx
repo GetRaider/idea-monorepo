@@ -17,6 +17,7 @@ export function ExecutionCapacityCard() {
     left,
     free,
     over,
+    percent,
   } = useDayCapacity();
   if (!ready) return null;
   const overflows = over > 0;
@@ -25,7 +26,7 @@ export function ExecutionCapacityCard() {
     <section
       aria-label="Today's capacity"
       className={cn(
-        "flex w-[360px] max-w-full flex-col justify-center gap-1 rounded-xl border border-white/[0.09] bg-white/[0.03] px-3 py-[5px]",
+        "flex w-[360px] max-w-full flex-col justify-center gap-2 rounded-xl border border-white/[0.09] bg-white/[0.03] px-3.5 py-2",
         overflows &&
           "border-[#7d3a3a] bg-[radial-gradient(120%_120%_at_100%_0%,rgba(229,83,75,0.16),transparent_60%)]",
       )}
@@ -41,15 +42,23 @@ export function ExecutionCapacityCard() {
         {totalMinutes > 0 ? (
           <span
             className={cn(
-              "ml-auto text-[13px] font-semibold tabular-nums",
+              "ml-auto text-[13px] tabular-nums",
               !overflows && "text-foreground",
             )}
           >
-            {overflows ? `Overflow by ${label(over)}` : `${label(free)} free`}
+            <b className="font-semibold">
+              {label(trackedMinutes + queuedMinutes)}
+            </b>{" "}
+            of {label(totalMinutes)} ·{" "}
+            <b className="font-semibold">{percent}%</b>
           </span>
         ) : null}
       </div>
-      <div className="flex h-1 gap-0.5" aria-hidden>
+      <div className="flex h-1.5 gap-0.5" aria-hidden>
+        <CapacityBar
+          minutes={totalMinutes > 0 ? trackedMinutes : 0}
+          className="bg-[#8fe0a8]"
+        />
         <CapacityBar
           minutes={overflows ? left : queuedMinutes}
           className="bg-[#d8d8dc]"
@@ -63,14 +72,14 @@ export function ExecutionCapacityCard() {
         <span>
           <Figure>{label(queuedMinutes)}</Figure> queued
         </span>
-        {totalMinutes > 0 ? (
-          <span>
-            <Figure>{label(left)}</Figure> left of {label(totalMinutes)}
-          </span>
-        ) : null}
         <span>
           <Figure>{label(trackedMinutes)}</Figure> tracked
         </span>
+        {totalMinutes > 0 ? (
+          <span className={cn("ml-auto", overflows && "text-[#f0a0a0]")}>
+            {overflows ? `Overflow by ${label(over)}` : `${label(free)} free`}
+          </span>
+        ) : null}
       </p>
     </section>
   );

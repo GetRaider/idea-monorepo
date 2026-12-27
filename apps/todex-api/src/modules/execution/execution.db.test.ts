@@ -148,6 +148,54 @@ describe.skipIf(!databaseUrl)("execution session (database)", () => {
     ).rejects.toThrow("one Space");
   });
 
+  it("suggests subtasks and shows them under a queued task", async () => {
+    const parent = await seeded.createTask("Parent");
+    const subtask = await seeded.createTask("Subtask");
+    await seeded.tasks.update(seeded.workspaceId, subtask.id, {
+      parentTaskId: parent.id,
+      version: subtask.version,
+    });
+    const parentRef = {
+      id: parent.id,
+      taskKey: parent.taskKey,
+      summary: "Parent",
+    };
+
+    const suggested = await execution.suggestions(seeded.workspaceId);
+    expect(suggested.find((task) => task.id === parent.id)?.parent).toBeNull();
+    expect(suggested.find((task) => task.id === subtask.id)?.parent).toEqual(
+      parentRef,
+    );
+
+    const { queue } = await execution.enqueue(seeded.workspaceId, parent.id);
+    expect(queue[0]?.task).toMatchObject({
+      parent: null,
+      subtasks: [{ id: subtask.id, summary: "Subtask" }],
+    });
+    expect(await execution.suggestions(seeded.workspaceId)).toEqual([]);
+
+    const both = await execution.enqueue(seeded.workspaceId, subtask.id);
+    expect(both.queue[1]?.task).toMatchObject({
+      parent: parentRef,
+      subtasks: [],
+    });
+  });
+
+  it("suggests a task with the time it is planned for", async () => {
+    const task = await seeded.createTask("Planned");
+    const slot = {
+      startAt: "2026-10-08T09:00:00.000Z",
+      endAt: "2026-10-08T10:00:00.000Z",
+    };
+    await seeded.tasks.update(seeded.workspaceId, task.id, {
+      scheduleSlots: [slot],
+      version: task.version,
+    });
+
+    const [suggested] = await execution.suggestions(seeded.workspaceId);
+    expect(suggested?.scheduleSlots).toMatchObject([slot]);
+  });
+
   it("keeps notes on a running session", async () => {
     const task = await seeded.createTask("First");
     const { session } = await start(task.id);

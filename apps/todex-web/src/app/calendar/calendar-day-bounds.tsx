@@ -281,10 +281,11 @@ export function usePlannableShading(range: { from: string; to: string }) {
   );
 }
 
-function usePlannableDay(date: string) {
+export function usePlannableDay(date: string, enabled = true) {
   return useQuery({
     queryKey: ["calendar-day", date],
     queryFn: () => todexClient.calendar.days.get(date, deviceTimeZone()),
+    enabled,
   });
 }
 

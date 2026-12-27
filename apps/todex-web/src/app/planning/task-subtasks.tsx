@@ -231,6 +231,6 @@ interface LinkedTaskTreeProps extends Omit<LinkedTaskLineProps, "children"> {
 
 interface SubtasksToggleProps {
   expanded: boolean;
-  subtasks: Task[];
+  subtasks: Pick<Task, "status">[];
   onToggle: () => void;
 }

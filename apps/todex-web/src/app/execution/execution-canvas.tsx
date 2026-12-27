@@ -25,12 +25,12 @@ export function ExecutionCanvas({
         pageCanvasClassName,
       )}
     >
-      <header className="mb-6 flex shrink-0 flex-wrap-reverse items-stretch justify-between gap-x-6 border-b border-white/[0.06]">
+      <header className="mb-6 flex shrink-0 flex-wrap-reverse items-stretch justify-between gap-x-6">
         <div className="flex flex-col justify-end gap-4">
           <h1 className={pageTitleClassName}>{title}</h1>
           <ExecutionTabs />
         </div>
-        <div className="mb-2 flex max-w-full">
+        <div className="flex max-w-full">
           <ExecutionCapacityCard />
         </div>
       </header>
@@ -62,7 +62,9 @@ function ExecutionTabs() {
     });
   }
 
-  return <SectionTabs label="Execution" tabs={tabs} className="border-b-0" />;
+  return (
+    <SectionTabs label="Execution" tabs={tabs} className="border-b-0 pb-px" />
+  );
 }
 
 interface ExecutionCanvasProps {

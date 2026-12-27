@@ -18,6 +18,25 @@ export function applySuggestionFilters(
     );
 }
 
+/**
+ * The matching tasks with their subtasks below them. A subtask follows its
+ * parent and is a row of its own only when the parent is not shown.
+ */
+export function suggestionRows(
+  tasks: ExecutionSuggestion[],
+  filters: SuggestionFilters,
+  now: Date,
+): SuggestionRow[] {
+  const matching = applySuggestionFilters(tasks, filters, now);
+  const shownIds = new Set(matching.map((task) => task.id));
+  return matching
+    .filter((task) => !task.parent || !shownIds.has(task.parent.id))
+    .map((task) => ({
+      task,
+      subtasks: tasks.filter((subtask) => subtask.parent?.id === task.id),
+    }));
+}
+
 /** How many filters differ from what the panel opens with. */
 export function changedFilterCount(filters: SuggestionFilters) {
   return (Object.keys(filters) as (keyof SuggestionFilters)[]).filter(
@@ -74,18 +93,16 @@ function matches(
     return false;
   }
   if (filters.estimation === "long" && task.estimation <= 120) return false;
-  const scheduleDay = task.scheduleDate
-    ? dayKey(new Date(task.scheduleDate))
-    : null;
-  if (filters.schedule === "unscheduled" && scheduleDay) return false;
-  if (filters.schedule === "today" && scheduleDay !== today) return false;
+  const days = plannedTimes(task).map((time) => dayKey(new Date(time)));
+  if (filters.schedule === "unscheduled" && days.length > 0) return false;
+  if (filters.schedule === "today" && !days.includes(today)) return false;
   if (
     filters.schedule === "week" &&
-    (!scheduleDay || scheduleDay < today || scheduleDay > weekEnd)
+    !days.some((day) => day >= today && day <= weekEnd)
   ) {
     return false;
   }
-  if (filters.schedule === "later" && (!scheduleDay || scheduleDay <= weekEnd))
+  if (filters.schedule === "later" && !days.some((day) => day > weekEnd))
     return false;
   const dueDay = task.dueDate ? dayKey(new Date(task.dueDate)) : null;
   if (filters.due === "none" && dueDay) return false;
@@ -119,14 +136,24 @@ function compareSuggestions(
   }
   if (sort === "estimation") return left.estimation - right.estimation;
   if (sort === "schedule")
-    return compareTime(left.scheduleDate, right.scheduleDate);
+    return compareTime(plannedTimes(left)[0], plannedTimes(right)[0]);
   if (sort === "due") return compareTime(left.dueDate, right.dueDate);
   return (left.stageName ?? "\uffff").localeCompare(
     right.stageName ?? "\uffff",
   );
 }
 
-function compareTime(left: string | null, right: string | null) {
+/** When the task is planned for, earliest first. */
+function plannedTimes(task: ExecutionSuggestion) {
+  return task.scheduleSlots
+    .filter((slot) => slot.retiredAt == null)
+    .map((slot) => slot.startAt);
+}
+
+function compareTime(
+  left: string | null | undefined,
+  right: string | null | undefined,
+) {
   if (left == null && right == null) return 0;
   if (left == null) return 1;
   if (right == null) return -1;
@@ -168,6 +195,11 @@ export const DEFAULT_SUGGESTION_FILTERS: SuggestionFilters = {
   ...EMPTY_SUGGESTION_FILTERS,
   schedule: "today",
 };
+
+export interface SuggestionRow {
+  task: ExecutionSuggestion;
+  subtasks: ExecutionSuggestion[];
+}
 
 export interface SuggestionFilters {
   priority: "all" | ExecutionSuggestion["priority"];

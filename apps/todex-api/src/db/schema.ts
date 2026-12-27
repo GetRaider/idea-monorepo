@@ -85,8 +85,7 @@ const maxLength = (column: AnyPgColumn, limit: number) =>
   sql`length(${column}) <= ${sql.raw(String(limit))}`;
 
 /** 64 lowercase hex characters, so a hash column cannot hold the text it stands for. */
-const sha256Check = (column: AnyPgColumn) =>
-  sql`${column} ~ '^[0-9a-f]{64}$'`;
+const sha256Check = (column: AnyPgColumn) => sql`${column} ~ '^[0-9a-f]{64}$'`;
 
 /**
  * Written once, by the database, on insert. Defined as a single shared builder rather than a
@@ -121,6 +120,7 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 export const docTypeEnum = pgEnum("doc_type", [DocType.COMMON, DocType.GOAL]);
 
 export const goalStatusEnum = pgEnum("goal_status", [
+  GoalStatus.WANT,
   GoalStatus.TODO,
   GoalStatus.ACTIVE,
   GoalStatus.PAUSED,
@@ -459,10 +459,9 @@ export const docFolders = pgTable(
     spaceId: text("space_id")
       .notNull()
       .references(() => spaces.id, { onDelete: "cascade" }),
-    parentId: text("parent_id").references(
-      (): AnyPgColumn => docFolders.id,
-      { onDelete: "cascade" },
-    ),
+    parentId: text("parent_id").references((): AnyPgColumn => docFolders.id, {
+      onDelete: "cascade",
+    }),
     name: text("name").notNull(),
     /** Drag order inside the space, like `space_folders.position`. */
     position: doublePrecision("position").notNull().default(0),
@@ -817,12 +816,14 @@ export const docs = pgTable(
     docKey: text("doc_key").notNull(),
     title: text("title").notNull(),
     /**
-     * The doc's prose. A goal's `status` and `deadline` are columns, not keys in here: the
+     * The doc's prose. A goal's state is in the `goal_*` columns, not in here: the
      * Planning page filters and sorts on them.
      */
     body: jsonb("body").$type<CommonDocBody | StoredGoalDocBody>().notNull(),
     /** Goals only. */
     goalStatus: goalStatusEnum("goal_status"),
+    /** Goals only. */
+    goalPriority: taskPriorityEnum("goal_priority"),
     /** Goals only, and a day rather than an instant. */
     goalDeadline: date("goal_deadline", { mode: "string" }),
     /** Goals only: when it is planned for. No year means Backlog. */
@@ -847,6 +848,10 @@ export const docs = pgTable(
     check(
       "docs_goal_status_matches_type",
       sql`(${table.type} = 'goal') = (${table.goalStatus} is not null)`,
+    ),
+    check(
+      "docs_goal_priority_matches_type",
+      sql`(${table.type} = 'goal') = (${table.goalPriority} is not null)`,
     ),
     check(
       "docs_goal_deadline_requires_goal",
@@ -893,7 +898,8 @@ export const docDatabases = pgTable(
     spaceId: text("space_id")
       .notNull()
       .references(() => spaces.id, { onDelete: "cascade" }),
-    hostDocId: text("host_doc_id").notNull()
+    hostDocId: text("host_doc_id")
+      .notNull()
       .references((): AnyPgColumn => docs.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
     createdAt: createdAtColumn,

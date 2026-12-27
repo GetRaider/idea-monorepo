@@ -16,7 +16,7 @@ CREATE TYPE "public"."counter_occurrence_status" AS ENUM('completed', 'skipped',
 CREATE TYPE "public"."counter_status" AS ENUM('active', 'archived');--> statement-breakpoint
 CREATE TYPE "public"."doc_type" AS ENUM('common', 'goal');--> statement-breakpoint
 CREATE TYPE "public"."execution_executor_type" AS ENUM('human', 'ai');--> statement-breakpoint
-CREATE TYPE "public"."goal_status" AS ENUM('todo', 'active', 'paused', 'done');--> statement-breakpoint
+CREATE TYPE "public"."goal_status" AS ENUM('want', 'todo', 'active', 'paused', 'done');--> statement-breakpoint
 CREATE TYPE "public"."task_lifecycle_action" AS ENUM('done', 'cancelled', 'delete');--> statement-breakpoint
 CREATE TYPE "public"."message_role" AS ENUM('user', 'assistant', 'tool');--> statement-breakpoint
 CREATE TYPE "public"."relation_entity_type" AS ENUM('task', 'doc', 'epic', 'event', 'space', 'doc_folder');--> statement-breakpoint
@@ -591,6 +591,7 @@ CREATE TABLE "docs" (
 	"title" text NOT NULL,
 	"body" jsonb NOT NULL,
 	"goal_status" "goal_status",
+	"goal_priority" "task_priority",
 	"goal_deadline" date,
 	"goal_year" integer,
 	"goal_quarter" integer,
@@ -601,6 +602,7 @@ CREATE TABLE "docs" (
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "docs_title_length" CHECK (length("docs"."title") <= 200),
 	CONSTRAINT "docs_goal_status_matches_type" CHECK (("docs"."type" = 'goal') = ("docs"."goal_status" is not null)),
+	CONSTRAINT "docs_goal_priority_matches_type" CHECK (("docs"."type" = 'goal') = ("docs"."goal_priority" is not null)),
 	CONSTRAINT "docs_goal_deadline_requires_goal" CHECK ("docs"."goal_deadline" is null OR "docs"."type" = 'goal'),
 	CONSTRAINT "docs_goal_period_requires_goal" CHECK (("docs"."goal_year" is null AND "docs"."goal_quarter" is null) OR "docs"."type" = 'goal'),
 	CONSTRAINT "docs_goal_quarter_requires_year" CHECK ("docs"."goal_quarter" is null OR ("docs"."goal_year" is not null AND "docs"."goal_quarter" between 1 and 4)),
@@ -916,7 +918,7 @@ CREATE TABLE "user_preferences" (
 	"time_format" text DEFAULT '24h' NOT NULL,
 	"week_start" text DEFAULT 'monday' NOT NULL,
 	"start_page" text DEFAULT 'overview' NOT NULL,
-	"notify_block_start" boolean DEFAULT false NOT NULL,
+	"notify_block_start" boolean DEFAULT true NOT NULL,
 	"notify_counters" boolean DEFAULT false NOT NULL,
 	"show_busy" boolean DEFAULT true NOT NULL,
 	"event_minutes" integer DEFAULT 30 NOT NULL,

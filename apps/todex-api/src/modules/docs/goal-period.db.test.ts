@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { DocType, GoalStatus, TaskStatus } from "@repo/api/todex";
+import { DocType, GoalStatus, TaskPriority, TaskStatus } from "@repo/api/todex";
 import { eq } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
@@ -63,6 +63,21 @@ describe.skipIf(!databaseUrl)("goal period (database)", () => {
       status: GoalStatus.TODO,
       year: null,
       quarter: null,
+    });
+  });
+
+  it("starts with medium priority and changes only what is sent", async () => {
+    const goal = await createGoal();
+    expect(goal.body).toMatchObject({ priority: TaskPriority.MEDIUM });
+    await docsService.update(seeded.workspaceId, goal.id, {
+      body: { priority: TaskPriority.CRITICAL },
+    });
+    await docsService.update(seeded.workspaceId, goal.id, {
+      body: { status: GoalStatus.WANT },
+    });
+    expect(await summaryOf(goal.id)).toMatchObject({
+      goalStatus: GoalStatus.WANT,
+      goalPriority: TaskPriority.CRITICAL,
     });
   });
 

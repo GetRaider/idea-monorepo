@@ -7,41 +7,44 @@ import { cn } from "@repo/ui";
 import { CheckIcon } from "@components/icons";
 import { SegmentedControl } from "@components/segmented-control";
 
+import { PRIORITY_ORDER } from "../task-helpers";
 import { DatePicker } from "../task-pickers";
 import { TaskCard } from "../task-section.ui";
 import { dueDatePeriod, goalPeriodLabel, yearChoices } from "./goal-periods";
-import { GoalStatusGlyph } from "./goal.ui";
+import { GoalPriorityLabel, GoalStatusGlyph } from "./goal.ui";
 import { GOAL_STATUS_LABEL } from "./goal-status";
 import type { GoalDraft } from "./use-goal-draft";
 
 export function GoalStatusCard({ draft, onChange }: GoalDetailProps) {
   return (
-    <TaskCard title="Status">
-      <div role="radiogroup" aria-label="Status" className="p-1.5">
-        {Object.values(GoalStatus).map((status) => {
-          const isCurrent = status === draft.status;
-          return (
-            <button
-              key={status}
-              type="button"
-              role="radio"
-              aria-checked={isCurrent}
-              className={cn(
-                "flex min-h-[34px] w-full items-center gap-2.5 rounded-[7px] px-2.5 text-left text-[13px] text-[#cfcfd3] hover:bg-[#1c1c20]",
-                isCurrent && "bg-[#1f1f23] text-foreground",
-              )}
-              onClick={() => onChange({ status })}
-            >
-              <GoalStatusGlyph status={status} />
-              {GOAL_STATUS_LABEL[status]}
-              {isCurrent ? (
-                <CheckIcon size={13} className="ml-auto text-[#8fe0a8]" />
-              ) : null}
-            </button>
-          );
-        })}
-      </div>
-    </TaskCard>
+    <ChoiceCard
+      title="Status"
+      value={draft.status}
+      options={Object.values(GoalStatus).map((status) => ({
+        value: status,
+        label: (
+          <>
+            <GoalStatusGlyph status={status} />
+            {GOAL_STATUS_LABEL[status]}
+          </>
+        ),
+      }))}
+      onSelect={(status) => onChange({ status })}
+    />
+  );
+}
+
+export function GoalPriorityCard({ draft, onChange }: GoalDetailProps) {
+  return (
+    <ChoiceCard
+      title="Priority"
+      value={draft.priority}
+      options={PRIORITY_ORDER.map((priority) => ({
+        value: priority,
+        label: <GoalPriorityLabel priority={priority} />,
+      }))}
+      onSelect={(priority) => onChange({ priority })}
+    />
   );
 }
 
@@ -110,6 +113,41 @@ export function GoalWhenCard({ draft, onChange }: GoalDetailProps) {
   );
 }
 
+function ChoiceCard<Value extends string>({
+  title,
+  value,
+  options,
+  onSelect,
+}: ChoiceCardProps<Value>) {
+  return (
+    <TaskCard title={title}>
+      <div role="radiogroup" aria-label={title} className="p-1.5">
+        {options.map((option) => {
+          const isCurrent = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={isCurrent}
+              className={cn(
+                "flex min-h-[34px] w-full items-center gap-2.5 rounded-[7px] px-2.5 text-left text-[13px] text-[#cfcfd3] hover:bg-[#1c1c20]",
+                isCurrent && "bg-[#1f1f23] text-foreground",
+              )}
+              onClick={() => onSelect(option.value)}
+            >
+              {option.label}
+              {isCurrent ? (
+                <CheckIcon size={13} className="ml-auto text-[#8fe0a8]" />
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+    </TaskCard>
+  );
+}
+
 function WhenField({ label, children }: WhenFieldProps) {
   return (
     <div className="flex flex-col gap-2">
@@ -126,6 +164,13 @@ const BACKLOG = "backlog";
 interface GoalDetailProps {
   draft: GoalDraft;
   onChange: (patch: Partial<GoalDraft>) => void;
+}
+
+interface ChoiceCardProps<Value extends string> {
+  title: string;
+  value: Value;
+  options: { value: Value; label: ReactNode }[];
+  onSelect: (value: Value) => void;
 }
 
 interface WhenFieldProps {

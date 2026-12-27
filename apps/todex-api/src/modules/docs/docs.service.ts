@@ -117,6 +117,7 @@ export class DocsService {
         researchUrl: docs.researchUrl,
         body: docs.body,
         goalStatus: docs.goalStatus,
+        goalPriority: docs.goalPriority,
         goalDeadline: docs.goalDeadline,
         goalYear: docs.goalYear,
         goalQuarter: docs.goalQuarter,
@@ -773,6 +774,7 @@ function assertGoalSpace(space: { isInbox: boolean }) {
 function goalBodyOf(goal: DocRow): GoalDocBody {
   return readGoalDocBody(goal.body, {
     status: goal.goalStatus,
+    priority: goal.goalPriority,
     deadline: goal.goalDeadline,
     year: goal.goalYear,
     quarter: goal.goalQuarter,
@@ -797,6 +799,7 @@ function applyProjectedFields(
     successCriteria: body.successCriteria,
     preconditions: body.preconditions,
     status: body.status,
+    priority: body.priority,
     deadline: body.deadline,
     year: body.year,
     quarter: body.quarter,
@@ -830,11 +833,12 @@ function fieldText(fields: ProjectedField[], key: ProseFieldKey) {
  */
 function splitDocBody(body: DocBody) {
   if ("content" in body) {
-    return { body, goalStatus: null };
+    return { body, goalStatus: null, goalPriority: null };
   }
   return {
     body: storedGoalDocBody(body),
     goalStatus: body.status,
+    goalPriority: body.priority,
     goalDeadline: body.deadline,
     goalYear: body.year,
     goalQuarter: body.year === null ? null : body.quarter,
@@ -859,6 +863,7 @@ function mergeGoalBody(
     successCriteria: patch.successCriteria ?? existing.successCriteria,
     preconditions: patch.preconditions ?? existing.preconditions,
     status: patch.status ?? existing.status,
+    priority: patch.priority ?? existing.priority,
     deadline: patch.deadline === undefined ? existing.deadline : patch.deadline,
     ...goalPeriod(existing, patch),
   };

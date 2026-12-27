@@ -62,7 +62,7 @@ export const DEFAULT_USER_PREFERENCES: UserPreferences = {
   timeFormat: DEFAULT_TIME_FORMAT,
   weekStart: "monday",
   startPage: "overview",
-  notifyBlockStart: false,
+  notifyBlockStart: true,
   notifyCounters: false,
   showBusy: true,
   eventMinutes: 30,

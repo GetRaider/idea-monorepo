@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DocType, emptyGoalDocBody } from "@repo/api/todex";
-import type { Space } from "@repo/api/todex";
+import type { GoalStatus, Space } from "@repo/api/todex";
 import { Spinner } from "@repo/ui";
 
 import { EmptyCard } from "@components/empty-state";
@@ -21,7 +21,7 @@ import { GoalContent } from "./goal-editor";
 import { docFromDraft, type GoalDraft } from "./use-goal-draft";
 
 /** A goal being written; nothing is saved before Create goal. */
-export function NewGoal({ spaceId, year }: NewGoalProps) {
+export function NewGoal({ spaceId, year, status }: NewGoalProps) {
   const {
     state: { boards },
     meta: { isLoading },
@@ -37,7 +37,7 @@ export function NewGoal({ spaceId, year }: NewGoalProps) {
   return (
     <section className={docsSectionClassName()}>
       {space ? (
-        <NewGoalForm space={space} year={year} />
+        <NewGoalForm space={space} year={year} status={status} />
       ) : isLoading ? (
         <Spinner delay={150} className="flex-1" />
       ) : (
@@ -53,7 +53,7 @@ export function NewGoal({ spaceId, year }: NewGoalProps) {
   );
 }
 
-function NewGoalForm({ space, year }: NewGoalFormProps) {
+function NewGoalForm({ space, year, status }: NewGoalFormProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<GoalDraft>(() => ({
@@ -61,6 +61,7 @@ function NewGoalForm({ space, year }: NewGoalFormProps) {
     spaceId: space.id,
     ...emptyGoalDocBody(),
     year,
+    status,
     linkedTaskIds: [],
   }));
   const createGoal = useMutation({
@@ -101,9 +102,11 @@ interface NewGoalProps {
   /** Where the goal starts; the first Space when it is null. */
   spaceId: string | null;
   year: number | null;
+  status: GoalStatus;
 }
 
 interface NewGoalFormProps {
   space: Space;
   year: number | null;
+  status: GoalStatus;
 }

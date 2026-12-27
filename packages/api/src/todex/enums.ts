@@ -18,6 +18,7 @@ export const DocType = {
 } as const;
 
 export const GoalStatus = {
+  WANT: "want",
   TODO: "todo",
   ACTIVE: "active",
   PAUSED: "paused",

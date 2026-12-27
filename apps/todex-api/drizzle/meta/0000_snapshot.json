@@ -5297,6 +5297,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "goal_priority": {
+          "name": "goal_priority",
+          "type": "task_priority",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": false
+        },
         "goal_deadline": {
           "name": "goal_deadline",
           "type": "date",
@@ -5517,6 +5524,10 @@
         "docs_goal_status_matches_type": {
           "name": "docs_goal_status_matches_type",
           "value": "(\"docs\".\"type\" = 'goal') = (\"docs\".\"goal_status\" is not null)"
+        },
+        "docs_goal_priority_matches_type": {
+          "name": "docs_goal_priority_matches_type",
+          "value": "(\"docs\".\"type\" = 'goal') = (\"docs\".\"goal_priority\" is not null)"
         },
         "docs_goal_deadline_requires_goal": {
           "name": "docs_goal_deadline_requires_goal",
@@ -8879,7 +8890,7 @@
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,
-          "default": false
+          "default": true
         },
         "notify_counters": {
           "name": "notify_counters",
@@ -9314,6 +9325,7 @@
       "name": "goal_status",
       "schema": "public",
       "values": [
+        "want",
         "todo",
         "active",
         "paused",

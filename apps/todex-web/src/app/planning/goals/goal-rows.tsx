@@ -1,29 +1,22 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { GoalStatus } from "@repo/api/todex";
-import type { DocSummary, Space } from "@repo/api/todex";
+import type { DocSummary } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { EmptyCard, EmptyState } from "@components/empty-state";
 import { CalendarIcon, ChevronIcon, GoalIcon } from "@components/icons";
+import { SegmentedControl } from "@components/segmented-control";
 import { ButtonLink } from "@components/ui";
-import { OpenMenu } from "@/components/shell";
 import { todexClient } from "@lib/todex-client";
 
-import { SpaceTile } from "../space-tile";
 import { CollapsibleCard } from "../task-section.ui";
-import {
-  formatGoalDate,
-  groupGoals,
-  QUARTER_MONTHS,
-  type GoalYear,
-} from "./goal-periods";
-import { GoalBar, GoalStatusGlyph, MetaDot } from "./goal.ui";
-import { GOAL_STATUS_LABEL } from "./goal-status";
+import { GoalBoard } from "./goal-board";
+import { groupGoals, QUARTER_MONTHS, type GoalYear } from "./goal-periods";
+import { GoalTable, GoalTableRows } from "./goal-table";
 import { newGoalUrl } from "./new-goal-url";
+import { useGoalViews } from "./use-goal-views";
 import { useGoalYears } from "./use-goal-years";
 
 /** Goals by year and quarter, with the years added by hand, then the ones without a year. */
@@ -43,6 +36,7 @@ export function GoalRows({
   );
   const currentYear = new Date().getFullYear();
   const { goalYears, removeYear } = useGoalYears();
+  const { viewOf, setView } = useGoalViews(newGoalSpaceId ?? "all");
   const { years, backlog } = groupGoals(goals, goalYears);
 
   function toggle(key: string) {
@@ -53,12 +47,11 @@ export function GoalRows({
     });
   }
 
-  function row(goal: DocSummary) {
+  function rows(planned: DocSummary[]) {
     return (
-      <GoalRow
-        key={goal.id}
-        goal={goal}
-        space={spaceById.get(goal.spaceId)}
+      <GoalTableRows
+        goals={planned}
+        spaceById={spaceById}
         showSpace={showSpace}
         currentYear={currentYear}
       />
@@ -77,10 +70,34 @@ export function GoalRows({
           open={!closed.has(key)}
           onToggle={() => toggle(key)}
         >
-          {planned.map(row)}
+          {rows(planned)}
         </QuarterGroup>
       );
     });
+  }
+
+  function board(planned: DocSummary[], year?: number) {
+    return (
+      <GoalBoard
+        goals={planned}
+        spaceById={spaceById}
+        showSpace={showSpace}
+        currentYear={currentYear}
+        newGoal={canCreate ? { spaceId: newGoalSpaceId, year } : null}
+      />
+    );
+  }
+
+  function viewSwitch(section: string) {
+    if (closed.has(section)) return null;
+    return (
+      <SegmentedControl
+        label={`View of ${section === BACKLOG ? "Backlog" : section}`}
+        value={viewOf(section)}
+        options={VIEW_OPTIONS}
+        onChange={(view) => setView(section, view)}
+      />
+    );
   }
 
   if (years.length === 0 && backlog.length === 0) {
@@ -122,23 +139,31 @@ export function GoalRows({
             ) : null
           }
           aside={
-            group.count > 0 ? (
-              `${group.averageProgress}% average progress`
-            ) : (
-              <button
-                type="button"
-                className="rounded hover:text-foreground"
-                onClick={() => removeYear(group.year)}
-              >
-                Remove year
-              </button>
-            )
+            <span className="flex items-center gap-4">
+              {group.count > 0 ? (
+                `${group.averageProgress}% average progress`
+              ) : (
+                <button
+                  type="button"
+                  className="rounded hover:text-foreground"
+                  onClick={() => removeYear(group.year)}
+                >
+                  Remove year
+                </button>
+              )}
+              {viewSwitch(String(group.year))}
+            </span>
           }
           open={!closed.has(String(group.year))}
           onToggle={() => toggle(String(group.year))}
         >
-          {group.count > 0 ? (
-            quarterRows(group)
+          {viewOf(String(group.year)) === "board" ? (
+            board(
+              group.quarters.flatMap((quarter) => quarter.goals),
+              group.year,
+            )
+          ) : group.count > 0 ? (
+            <GoalTable showSpace={showSpace}>{quarterRows(group)}</GoalTable>
           ) : (
             <EmptyState
               icon={CalendarIcon}
@@ -164,11 +189,20 @@ export function GoalRows({
         <CollapsibleCard
           title="Backlog"
           count={backlog.length}
-          aside="Pick a year to plan these"
-          open={!closed.has("backlog")}
-          onToggle={() => toggle("backlog")}
+          aside={
+            <span className="flex items-center gap-4">
+              Pick a year to plan these
+              {viewSwitch(BACKLOG)}
+            </span>
+          }
+          open={!closed.has(BACKLOG)}
+          onToggle={() => toggle(BACKLOG)}
         >
-          {backlog.map(row)}
+          {viewOf(BACKLOG) === "board" ? (
+            board(backlog)
+          ) : (
+            <GoalTable showSpace={showSpace}>{rows(backlog)}</GoalTable>
+          )}
         </CollapsibleCard>
       ) : null}
     </div>
@@ -209,67 +243,12 @@ function QuarterGroup({
   );
 }
 
-function GoalRow({ goal, space, showSpace, currentYear }: GoalRowProps) {
-  const href = `/planning/goals/${goal.id}`;
-  const status = goal.goalStatus ?? GoalStatus.TODO;
-  const tasks = goal.goalTasks;
-  const percent = goal.progressPercent ?? 0;
+const BACKLOG = "backlog";
 
-  return (
-    <OpenMenu
-      target={{ href, label: goal.title, spaceColor: space?.color ?? null }}
-    >
-      <Link
-        href={href}
-        className="flex min-h-[58px] items-center gap-3 border-t border-[#222226] px-4 py-2 first:border-t-0 hover:bg-[#1c1c20]"
-      >
-        <span className="flex min-w-0 flex-1 flex-col gap-1">
-          <span className="truncate text-[13.5px] font-medium">
-            {goal.title}
-          </span>
-          <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs tabular-nums text-muted-foreground">
-            {showSpace && space ? (
-              <>
-                <SpaceTile space={space} size={16} />
-                <span className="truncate">{space.name}</span>
-                <MetaDot />
-              </>
-            ) : null}
-            <GoalStatusGlyph status={status} />
-            {GOAL_STATUS_LABEL[status]}
-            {goal.goalDeadline ? (
-              <>
-                <MetaDot />
-                Due {formatGoalDate(goal.goalDeadline, currentYear)}
-              </>
-            ) : null}
-            <MetaDot />
-            {tasks && tasks.total > 0
-              ? `${tasks.done} of ${tasks.total} tasks`
-              : "No tasks yet"}
-          </span>
-        </span>
-        {goal.goalYear === null ? (
-          <span className="shrink-0 text-[12.5px] text-[#6f6f76]">
-            Not scheduled
-          </span>
-        ) : (
-          <span className="flex shrink-0 items-center gap-3">
-            <GoalBar
-              percent={percent}
-              color={space?.color ?? "#a5a9b0"}
-              className="hidden w-[120px] sm:block"
-            />
-            <span className="w-[38px] text-right text-[13px] tabular-nums">
-              {percent}%
-            </span>
-          </span>
-        )}
-        <ChevronIcon size={12} className="shrink-0 text-[#6f6f76]" />
-      </Link>
-    </OpenMenu>
-  );
-}
+const VIEW_OPTIONS = [
+  { value: "table" as const, label: "Table" },
+  { value: "board" as const, label: "Board" },
+];
 
 interface QuarterGroupProps {
   title: string;
@@ -278,13 +257,6 @@ interface QuarterGroupProps {
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
-}
-
-interface GoalRowProps {
-  goal: DocSummary;
-  space: Space | undefined;
-  showSpace: boolean;
-  currentYear: number;
 }
 
 interface GoalRowsProps {

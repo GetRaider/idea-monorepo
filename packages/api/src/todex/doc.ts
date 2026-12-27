@@ -3,7 +3,7 @@ import { z } from "zod";
 import { TEXT_LIMITS } from "./limits.ts";
 
 import { AcceptanceCriteriaSchema, taskStatusSchema } from "./task.ts";
-import { DocType, GoalStatus } from "./enums.ts";
+import { DocType, GoalStatus, TaskPriority } from "./enums.ts";
 import { EMPTY_PROSE_DOC, ProseDocSchema } from "./prose.ts";
 import { IsoDateTimeSchema } from "./iso.ts";
 import { DocDatabasePropertyValuesSchema } from "./doc-database.ts";
@@ -11,10 +11,18 @@ import { DocDatabasePropertyValuesSchema } from "./doc-database.ts";
 const TitleSchema = z.string().trim().min(1).max(TEXT_LIMITS.name);
 
 const GoalStatusSchema = z.enum([
+  GoalStatus.WANT,
   GoalStatus.TODO,
   GoalStatus.ACTIVE,
   GoalStatus.PAUSED,
   GoalStatus.DONE,
+]);
+
+const GoalPrioritySchema = z.enum([
+  TaskPriority.LOW,
+  TaskPriority.MEDIUM,
+  TaskPriority.HIGH,
+  TaskPriority.CRITICAL,
 ]);
 
 const GoalDeadlineSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -54,6 +62,7 @@ export const GoalDocBodySchema = z
     successCriteria: AcceptanceCriteriaSchema,
     preconditions: AcceptanceCriteriaSchema,
     status: GoalStatusSchema,
+    priority: GoalPrioritySchema,
     deadline: GoalDeadlineSchema.nullable(),
     /** When the goal is planned for; null keeps it in Backlog. */
     year: GoalYearSchema.nullable(),
@@ -74,6 +83,7 @@ export const UpdateGoalDocBodySchema = z
     successCriteria: AcceptanceCriteriaSchema.optional(),
     preconditions: AcceptanceCriteriaSchema.optional(),
     status: GoalStatusSchema.optional(),
+    priority: GoalPrioritySchema.optional(),
     deadline: GoalDeadlineSchema.nullable().optional(),
     year: GoalYearSchema.nullable().optional(),
     quarter: GoalQuarterSchema.nullable().optional(),
@@ -103,6 +113,7 @@ export const DocSummarySchema = z.object({
   ...DocSummaryFields,
   type: z.enum([DocType.COMMON, DocType.GOAL]),
   goalStatus: GoalStatusSchema.nullable(),
+  goalPriority: GoalPrioritySchema.nullable(),
   goalDeadline: GoalDeadlineSchema.nullable(),
   goalYear: GoalYearSchema.nullable(),
   goalQuarter: GoalQuarterSchema.nullable(),
@@ -202,6 +213,7 @@ export function emptyGoalDocBody(): GoalDocBody {
     successCriteria: [],
     preconditions: [],
     status: GoalStatus.TODO,
+    priority: TaskPriority.MEDIUM,
     deadline: null,
     year: null,
     quarter: null,
@@ -219,6 +231,7 @@ export function goalPeriodOf(deadline: string): GoalPeriod {
 /** What `docs.body` holds for a goal: its prose. Its state is stored in columns. */
 export const StoredGoalDocBodySchema = GoalDocBodySchema.omit({
   status: true,
+  priority: true,
   deadline: true,
   year: true,
   quarter: true,
@@ -233,6 +246,7 @@ export function readGoalDocBody(
   state: Partial<
     Record<"year" | "quarter", number | null> & {
       status: GoalStatus | null;
+      priority: TaskPriority | null;
       deadline: string | null;
     }
   > = {},
@@ -242,6 +256,7 @@ export function readGoalDocBody(
       ? (value as Record<string, unknown>)
       : {};
   const status = GoalStatusSchema.safeParse(state.status);
+  const priority = GoalPrioritySchema.safeParse(state.priority);
   const deadline = GoalDeadlineSchema.safeParse(state.deadline);
   const year = GoalYearSchema.safeParse(state.year);
   const quarter = GoalQuarterSchema.safeParse(state.quarter);
@@ -250,6 +265,7 @@ export function readGoalDocBody(
     successCriteria: record.successCriteria ?? [],
     preconditions: record.preconditions ?? [],
     status: status.success ? status.data : GoalStatus.TODO,
+    priority: priority.success ? priority.data : TaskPriority.MEDIUM,
     deadline: deadline.success ? deadline.data : null,
     year: year.success ? year.data : null,
     quarter: year.success && quarter.success ? quarter.data : null,

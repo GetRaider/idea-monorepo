@@ -32,7 +32,11 @@ Status: done
 
 - Rejected: storing the last day of the quarter as the deadline. It would show a due date that nobody set.
 
-**"To Do" is a new goal status and the default.** Active, paused and done stay in the database and read "In Progress", "Postponed" and "Achieved".
+**"To Do" is a new goal status and the default.** Active, paused and done stay in the database and read "In Progress", "Postponed" and "Achieved". Later "Want To Do" (`want`) was added before it.
+
+**A goal has its own priority**, `docs.goal_priority`, the same four values as a task, Medium by default.
+
+**Each year and Backlog is a table or a board.** The choice is kept per page and section in the browser. The table groups by quarter; the board has a column per status, and dropping a goal there changes its status.
 
 **Progress stays "done tasks / linked tasks".** v9 shows invented numbers. The list needs the counts, so the summary carries them.
 
@@ -40,7 +44,7 @@ Status: done
 
 **Comments and history share one table, `goal_activity`.** The history line is written in the transaction that changes the goal, by comparing the old and the new row. "Created" comes from the goal's own date, so older goals have it too.
 
-**The counters week is the calendar week.** The API returns the seven days ending on `until`; the web asks for Sunday. Future days are shown and cannot be marked. "Average progress" is the mean over counters of passed or skipped days among the scheduled days up to today; a part-done day counts by its share.
+**The counters week is the calendar week.** The API returns the seven days ending on `until`; the web asks for Sunday. Future days are shown and cannot be marked; any other day can, scheduled or not. "Average progress" is the mean over counters of passed or skipped days among the scheduled days up to today; a part-done day counts by its share.
 
 **A click on a day opens the menu**, as in v9, instead of completing the day at once. The right-click menu goes away.
 

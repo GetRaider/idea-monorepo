@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { DocType, GoalStatus, type DocSummary } from "@repo/api/todex";
+import {
+  DocType,
+  GoalStatus,
+  TaskPriority,
+  type DocSummary,
+} from "@repo/api/todex";
 
 import {
   addableYears,
@@ -140,6 +145,7 @@ function goal(title: string, change: Partial<DocSummary> = {}): DocSummary {
     hostsDatabase: false,
     usedInTasks: 0,
     goalStatus: GoalStatus.TODO,
+    goalPriority: TaskPriority.MEDIUM,
     goalDeadline: null,
     goalYear: null,
     goalQuarter: null,

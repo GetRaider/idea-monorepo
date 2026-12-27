@@ -164,6 +164,7 @@ export function mapDocSummary(
     return {
       ...summary,
       goalStatus: null,
+      goalPriority: null,
       goalDeadline: null,
       goalYear: null,
       goalQuarter: null,
@@ -175,6 +176,7 @@ export function mapDocSummary(
     ...summary,
     // Columns, so a list can filter by status or sort by deadline in SQL.
     goalStatus: row.goalStatus,
+    goalPriority: row.goalPriority,
     goalDeadline: row.goalDeadline,
     goalYear: row.goalYear,
     goalQuarter: row.goalQuarter,
@@ -200,6 +202,7 @@ export function mapDoc(row: DocRow, linkedTaskIds: string[]): Doc {
     type: DocType.GOAL,
     body: readGoalDocBody(row.body, {
       status: row.goalStatus,
+      priority: row.goalPriority,
       deadline: row.goalDeadline,
       year: row.goalYear,
       quarter: row.goalQuarter,
@@ -359,6 +362,7 @@ interface DocSummaryRow {
   researchUrl: string | null;
   body: unknown;
   goalStatus: DocRow["goalStatus"];
+  goalPriority: DocRow["goalPriority"];
   goalDeadline: DocRow["goalDeadline"];
   goalYear: DocRow["goalYear"];
   goalQuarter: DocRow["goalQuarter"];

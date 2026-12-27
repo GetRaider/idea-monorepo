@@ -41,11 +41,16 @@ import {
   TaskTextButton,
 } from "../task-section.ui";
 import { GoalActivityCard } from "./goal-activity";
-import { GoalStatusCard, GoalWhenCard } from "./goal-details";
+import { GoalPriorityCard, GoalStatusCard, GoalWhenCard } from "./goal-details";
 import { formatGoalDate, goalPeriodLabel } from "./goal-periods";
 import { goalProgress } from "./goal-progress";
 import { GoalTasks } from "./goal-tasks";
-import { GoalBar, GoalStatusGlyph, MetaDot } from "./goal.ui";
+import {
+  GoalBar,
+  GoalPriorityLabel,
+  GoalStatusGlyph,
+  MetaDot,
+} from "./goal.ui";
 import { GOAL_STATUS_LABEL } from "./goal-status";
 import { useGoalDraft, type GoalDraft } from "./use-goal-draft";
 
@@ -166,6 +171,8 @@ export function GoalContent({
           {GOAL_STATUS_LABEL[draft.status]}
         </span>
         <MetaDot />
+        <GoalPriorityLabel priority={draft.priority} />
+        <MetaDot />
         <span>
           {draft.deadline
             ? `Due ${formatGoalDate(draft.deadline, new Date().getFullYear())}`
@@ -246,6 +253,7 @@ export function GoalContent({
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <GoalStatusCard draft={draft} onChange={onChange} />
+          <GoalPriorityCard draft={draft} onChange={onChange} />
           <GoalWhenCard draft={draft} onChange={onChange} />
         </div>
       </div>

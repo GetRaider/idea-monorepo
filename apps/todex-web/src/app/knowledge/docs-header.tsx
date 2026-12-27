@@ -20,6 +20,7 @@ import { NewButton } from "@components/new-button";
 import { SegmentedControl } from "@components/segmented-control";
 
 import { useDocs } from "./docs-provider";
+import { knowledgeSpaces } from "./knowledge-tree";
 import { TemplateMenu } from "./templates/template-menu";
 import type { Template } from "./templates/use-templates";
 
@@ -81,11 +82,7 @@ export function KnowledgeActions({
       {picker ? (
         <CreateKnowledgeItemDialog
           kind={picker}
-          spaces={
-            picker === "folder"
-              ? spaces.filter((space) => !space.isInbox)
-              : spaces
-          }
+          spaces={knowledgeSpaces(spaces)}
           spaceId={spaceId}
           onClose={() => setPicker(null)}
           onCreateDoc={(targetSpaceId) => createDocument(targetSpaceId)}

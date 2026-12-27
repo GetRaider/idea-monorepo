@@ -15,6 +15,7 @@ function summary(overrides: Partial<DocSummary>): DocSummary {
     title: "Notes",
     type: DocType.COMMON,
     goalStatus: null,
+    goalPriority: null,
     goalDeadline: null,
     goalYear: null,
     goalQuarter: null,

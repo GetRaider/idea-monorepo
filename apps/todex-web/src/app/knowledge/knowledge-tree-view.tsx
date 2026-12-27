@@ -72,12 +72,11 @@ export function KnowledgeTree({
 
   function canDrop(row: BranchRow): boolean {
     if (!dragged) return false;
-    if (row.kind === "folder")
-      return (
-        dragged.id !== row.folder.id &&
-        canDropInto(folders, dragged, row.folder.id)
-      );
-    return dragged.kind === "doc" || !row.space.isInbox;
+    if (row.kind === "space") return true;
+    return (
+      dragged.id !== row.folder.id &&
+      canDropInto(folders, dragged, row.folder.id)
+    );
   }
 
   function dropProps(row: BranchRow) {

@@ -2,12 +2,11 @@ import type { DocFolder, DocSummary, Space } from "@repo/api/todex";
 
 import { isTreeDoc } from "./tree-doc";
 
-/** Inbox first, then Spaces A–Z. */
-export function orderSpaces(spaces: Space[]): Space[] {
-  return [...spaces].sort((left, right) => {
-    if (left.isInbox !== right.isInbox) return left.isInbox ? -1 : 1;
-    return left.name.localeCompare(right.name);
-  });
+/** The Spaces Knowledge shows, A–Z. Docs left in Inbox are found by search. */
+export function knowledgeSpaces(spaces: Space[]): Space[] {
+  return spaces
+    .filter((space) => !space.isInbox)
+    .sort((left, right) => left.name.localeCompare(right.name));
 }
 
 /**
@@ -20,7 +19,7 @@ export function buildKnowledgeRows({
   docs,
   closed,
 }: BuildKnowledgeRowsInput): TreeRow[] {
-  return orderSpaces(spaces).flatMap((space) => {
+  return knowledgeSpaces(spaces).flatMap((space) => {
     const docCount = docs.filter(
       (doc) => doc.spaceId === space.id && isTreeDoc(doc),
     ).length;
@@ -162,7 +161,7 @@ export function folderPath(folders: DocFolder[], folderId: string) {
 
 /**
  * Where an item can move: each Space root and its folders. A folder cannot go
- * into itself or a descendant; Inbox takes docs only.
+ * into itself or a descendant.
  */
 export function moveDestinations({
   spaces,
@@ -172,15 +171,13 @@ export function moveDestinations({
   const blocked =
     item.kind === "folder" ? new Set(subtreeIds(folders, item.id)) : new Set();
   const destinations: MoveDestination[] = [];
-  for (const space of spaces) {
-    if (space.isInbox && item.kind === "folder") continue;
+  for (const space of knowledgeSpaces(spaces)) {
     destinations.push({
       spaceId: space.id,
       folderId: null,
       label: space.name,
       depth: 0,
     });
-    if (space.isInbox) continue;
     const walk = (parentId: string | null, depth: number) => {
       const children = sortByName(
         folders.filter(

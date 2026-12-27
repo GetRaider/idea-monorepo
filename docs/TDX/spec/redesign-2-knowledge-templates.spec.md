@@ -30,7 +30,7 @@ Status: done
 
 **Everything starts open; closed branches are remembered**, as in v9. Today the opposite is stored, so old saved state is dropped. A closed Space stays in its place in the order.
 
-**Inbox is a normal Space here.** Its limit of 10 docs goes away: a page named "All docs" must not hide docs.
+**Inbox is not shown here.** Decided later: Knowledge lists, picks and moves to Spaces only, and its doc count leaves Inbox out. A doc that lands in Inbox (made by an agent without a Space) is found by search and can be moved from its page.
 
 **The Space page of Knowledge is the "Knowledge" tab of the Space.** `/knowledge/space/:id` redirects there, so saved tabs and links keep working. The "last Space" preference has no reader and is deleted, and so is the unused search state.
 

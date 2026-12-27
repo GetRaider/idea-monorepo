@@ -37,6 +37,7 @@ function doc(id: string, title: string, overrides: Partial<DocSummary> = {}) {
     title,
     type: DocType.COMMON,
     goalStatus: null,
+    goalPriority: null,
     goalDeadline: null,
     goalYear: null,
     goalQuarter: null,
@@ -121,7 +122,7 @@ const spaces = [
 ] as Space[];
 
 describe("buildKnowledgeRows", () => {
-  it("keeps a closed Space in place", () => {
+  it("leaves Inbox out and keeps a closed Space in place", () => {
     const rows = buildKnowledgeRows({
       spaces: [
         ...spaces,
@@ -131,14 +132,8 @@ describe("buildKnowledgeRows", () => {
       docs,
       closed: new Set(["space-2"]),
     });
-    expect(names(rows)).toEqual([
-      "Inbox",
-      "Archive",
-      "Research",
-      "mango",
-      "Zebra",
-    ]);
-    expect(rows[1]).toMatchObject({ docCount: 1, isOpen: false });
+    expect(names(rows)).toEqual(["Archive", "Research", "mango", "Zebra"]);
+    expect(rows[0]).toMatchObject({ docCount: 1, isOpen: false });
   });
 });
 
@@ -176,7 +171,7 @@ describe("groupByTopFolder", () => {
 });
 
 describe("moveDestinations", () => {
-  it("hides the folder's own subtree and Inbox for folders", () => {
+  it("hides the folder's own subtree", () => {
     const labels = moveDestinations({
       spaces,
       folders,
@@ -185,13 +180,13 @@ describe("moveDestinations", () => {
     expect(labels).toEqual(["Research", "Alpha", "beta"]);
   });
 
-  it("offers Inbox root for docs", () => {
-    const first = moveDestinations({
+  it("does not offer Inbox", () => {
+    const [first] = moveDestinations({
       spaces,
       folders,
       item: { kind: "doc", id: "d-z" },
-    })[0];
-    expect(first).toMatchObject({ spaceId: "inbox", folderId: null });
+    });
+    expect(first).toMatchObject({ spaceId: "space-1", folderId: null });
   });
 });
 

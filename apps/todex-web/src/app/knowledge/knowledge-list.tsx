@@ -31,7 +31,7 @@ import {
 } from "./knowledge.ui";
 import {
   groupByTopFolder,
-  orderSpaces,
+  knowledgeSpaces,
   spaceDocItems,
   type DocListItem,
 } from "./knowledge-tree";
@@ -54,7 +54,7 @@ function SpaceCards({ onAction }: Pick<KnowledgeListProps, "onAction">) {
   const {
     state: { docs, folders, spaces },
   } = useDocs();
-  const groups = orderSpaces(spaces).map((space) => ({
+  const groups = knowledgeSpaces(spaces).map((space) => ({
     space,
     items: spaceDocItems(folders, docs, space.id),
     href: tasksUrlHelper.routing.buildSpaceTabUrl(space.id, "knowledge"),

@@ -60,6 +60,15 @@ export function targetResolver(
   };
 }
 
+/** The target in force on a date, scheduled or not. */
+export function ruleTargetOn(
+  counter: CounterRow,
+  date: string,
+  today: string,
+): number {
+  return ruleOn(counter, date, today).target;
+}
+
 export function toCounterOccurrence(
   counter: CounterRow,
   row: OccurrenceWithTask,
@@ -153,6 +162,7 @@ export function toCounter(
       today,
       isActive,
       targetOn,
+      ruleTargetOn: (date) => ruleTargetOn(counter, date, today),
       entries: occurrences,
     }),
   };
@@ -173,6 +183,7 @@ export function toCounterMonth(
     today,
     isActive: counter.status === "active",
     targetOn: targetResolver(counter, days, today),
+    ruleTargetOn: (date) => ruleTargetOn(counter, date, today),
     entries: occurrences,
   });
 }

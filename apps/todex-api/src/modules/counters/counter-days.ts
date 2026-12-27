@@ -74,15 +74,18 @@ export function calendarDays<Entry extends CounterEntry>(input: {
   until: string;
   today: string;
   isActive: boolean;
+  /** Null on a day off the schedule that holds no marks. */
   targetOn: (date: string) => number | null;
+  /** What a day off the schedule gets once it is marked. */
+  ruleTargetOn: (date: string) => number;
   entries: readonly Entry[];
 }) {
   return datesBetween(input.from, input.until).map((date) => {
     const target = input.targetOn(date);
     const occurrences = input.entries.filter((entry) => entry.date === date);
     const completed = countStatus(occurrences, "completed");
-    const capacity = target ?? 1;
-    const loggable = input.isActive && target !== null && date <= input.today;
+    const capacity = target ?? input.ruleTargetOn(date);
+    const loggable = input.isActive && date <= input.today;
     return {
       date,
       tracked: target !== null,

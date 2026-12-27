@@ -133,14 +133,63 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     expect(current.month).toHaveLength(31);
   });
 
-  it("rejects future days and days off the schedule", async () => {
-    // 2026-11-27 is a Friday.
+  it("rejects future days", async () => {
     const counter = await create("2026-11-27", { schedule: MON_WED_FRI });
-    for (const date of ["2026-11-30", "2026-11-26"]) {
+    for (const date of ["2026-11-28", "2026-11-30"]) {
       await expect(mark(counter.id, "2026-11-27", date)).rejects.toThrow(
-        "scheduled days",
+        "up to today",
       );
     }
+  });
+
+  it("marks a day off the schedule and drops it again once cleared", async () => {
+    // 2026-11-26 is a Thursday, 2026-11-28 a Saturday.
+    const counter = await create("2026-11-28", {
+      schedule: MON_WED_FRI,
+      target: 2,
+    });
+    const dayOn = async (date: string, change: SetCounterDayBody) =>
+      (await mark(counter.id, "2026-11-28", date, change)).week.find(
+        (day) => day.date === date,
+      );
+    for (const date of ["2026-11-26", "2026-11-28"]) {
+      const count = { status: "completed", count: 2 } as const;
+      expect(await dayOn(date, count)).toMatchObject({
+        tracked: true,
+        fill: "filled",
+        capacity: 2,
+      });
+      expect(await dayOn(date, { status: "failed" })).toMatchObject({
+        tracked: true,
+        failed: 2,
+      });
+      expect(await dayOn(date, { status: "empty" })).toMatchObject({
+        tracked: false,
+        loggable: true,
+        failed: 0,
+      });
+    }
+  });
+
+  it("keeps a marked day off the schedule as it is once the day ends", async () => {
+    const counter = await create("2026-11-28", { schedule: MON_WED_FRI });
+    await mark(counter.id, "2026-11-28", "2026-11-28");
+    const later = await service.get(workspaceId, counter.id, at("2026-11-30"));
+    expect(later.week.find((day) => day.date === "2026-11-28")).toMatchObject({
+      tracked: true,
+      fill: "filled",
+      failed: 0,
+    });
+    expect(later.week.find((day) => day.date === "2026-11-29")).toMatchObject({
+      tracked: false,
+      failed: 0,
+    });
+    expect(later.stats.streak).toBe(1);
+  });
+
+  it("tracks only the scheduled days of the week", async () => {
+    // 2026-11-27 is a Friday.
+    const counter = await create("2026-11-27", { schedule: MON_WED_FRI });
     const marked = await mark(counter.id, "2026-11-27", "2026-11-25");
     expect(marked.week.map((day) => day.tracked)).toEqual([
       false,

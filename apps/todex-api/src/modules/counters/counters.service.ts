@@ -55,6 +55,7 @@ import { planDay } from "./counter-days";
 import { isSameSchedule, isScheduled, localDate } from "./counter-schedule";
 import {
   applyRule,
+  ruleTargetOn,
   targetResolver,
   toCounter,
   toCounterMonth,
@@ -410,18 +411,17 @@ export class CountersService {
     const days = await this.daysOf(tx, counter.id);
     const today = localDate(now, counter.timeZone);
     const target = targetResolver(counter, days, today)(date);
-    if (target === null || date > today) {
-      throw new BadRequestException(
-        "Only scheduled days up to today can be marked",
-      );
+    if (date > today) {
+      throw new BadRequestException("Only days up to today can be marked");
     }
     const saved = days.find((day) => day.localDate === date);
     return {
       date,
-      target,
+      target: target ?? ruleTargetOn(counter, date, today),
       required: saved?.required ?? false,
-      // Open days are saved when they close; any other mark is saved now.
-      isSaved: saved !== undefined || date <= counter.closedThrough,
+      // Scheduled open days are saved when they close; any other mark is saved now.
+      isSaved:
+        target === null || saved !== undefined || date <= counter.closedThrough,
     };
   }
 

@@ -34,7 +34,7 @@ export function CounterToday({ counter }: { counter: CounterDetail }) {
         </span>
       }
     >
-      {day?.tracked ? (
+      {day && (day.tracked || day.loggable) ? (
         <TodayMarks counter={counter} day={day} />
       ) : (
         <div className="flex items-center gap-3 p-4">
@@ -70,9 +70,15 @@ function TodayMarks({ counter, day }: TodayMarksProps) {
           <p aria-live="polite" className="text-[15px] font-semibold">
             {state === "partial"
               ? `${completed} of ${capacity} done`
-              : DAY_STATE_LABEL[state]}
+              : day.tracked
+                ? DAY_STATE_LABEL[state]
+                : "Not scheduled today"}
           </p>
-          {capacity > 1 ? (
+          {!day.tracked ? (
+            <p className="text-xs text-muted-foreground">
+              Did it anyway? Mark it and the day counts.
+            </p>
+          ) : capacity > 1 ? (
             <p className="text-xs text-muted-foreground">
               Passes when all {capacity} times are done. One fail fails the day.
             </p>

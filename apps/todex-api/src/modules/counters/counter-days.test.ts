@@ -126,6 +126,7 @@ describe("calendarDays", () => {
     today: "2026-11-27",
     isActive: true,
     targetOn: (date) => (date === "2026-11-26" ? null : 2),
+    ruleTargetOn: () => 2,
     entries: [entry("a", "completed")],
   });
   const on = (date: string) => days.find((day) => day.date === date);
@@ -152,11 +153,16 @@ describe("calendarDays", () => {
     });
   });
 
-  it("locks unscheduled and future days", () => {
+  it("lets an unscheduled day be marked with the target in force", () => {
     expect(on("2026-11-26")).toMatchObject({
       tracked: false,
-      loggable: false,
+      loggable: true,
+      capacity: 2,
+      canComplete: true,
     });
+  });
+
+  it("locks future days", () => {
     expect(on("2026-11-28")).toMatchObject({
       tracked: true,
       loggable: false,

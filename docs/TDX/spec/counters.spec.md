@@ -19,7 +19,7 @@ Settled with the product owner:
 | Goal                     | A count per scheduled day, 1 by default. Replaces the PRD's Target per period                                                                                                                                     |
 | Repeat                   | Every N days, chosen weekdays (every week or every 2 weeks), or monthly on one day of the month                                                                                                                   |
 | Who sets each status     | Completed and Skipped are set by hand (Skipped needs a reason). Failed is the default for an untouched slot and can also be set by hand                                                                           |
-| Which days can be marked | Every scheduled day up to today, including days before the Counter existed. Marking one day never locks another. Never the future                                                                                 |
+| Which days can be marked | Every day up to today, including days before the Counter existed. A day off the schedule counts only while it holds a mark; clearing it takes it out again. Marking one day never locks another. Never the future |
 | Days before the Counter  | Never failed by default                                                                                                                                                                                           |
 | Marks per day            | Limited to the goal                                                                                                                                                                                               |
 | Day strip                | The last 7 days, with arrows to earlier weeks                                                                                                                                                                     |
@@ -47,7 +47,7 @@ Engineering calls (change if wrong):
 | Subtasks of a linked space count like any other Task                                            | One rule per space                                      |
 | Removing or deleting a space removes its picked Tasks; losing the last one turns the switch off | Picks always belong to a linked space                   |
 | A picked Task moved to an unlinked space is hidden and does not count; it returns if moved back | Nothing to repair on every Task move                    |
-| A Task completed on an unscheduled day counts for nothing                                       | There is no day to mark                                 |
+| A Task completed on an unscheduled day counts for nothing, unless that day was marked by hand   | Only the user decides that an extra day counts          |
 | Task completions respect the day's goal                                                         | One rule for every completion                           |
 | A Task completion replaces a hand-set Fail or Skip of today                                     | The activity happened                                   |
 | A click on a full day clears it, Task completions included                                      | The grid is the user's record                           |

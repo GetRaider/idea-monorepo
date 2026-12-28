@@ -6,15 +6,14 @@ import {
   app,
   BrowserWindow,
   dialog,
-  Menu,
   screen,
   session,
   shell,
-  type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
 
 import { readDesktopConfig, type DesktopConfig } from "./config";
+import { installApplicationMenu } from "./menu";
 import {
   decideNavigation,
   isDesktopBrowserSignIn,
@@ -27,6 +26,7 @@ import {
   sessionCookieExpiration,
   startSessionHandoffServer,
 } from "./session-handoff";
+import { installTray, type StatusTray } from "./tray";
 import { probeUrl } from "./probe";
 import {
   waitUntilReady,
@@ -40,6 +40,7 @@ import {
   placeWindow,
   saveWindowState,
 } from "./window-state";
+import { connectWebPage, type WebPage } from "./web-bridge";
 
 app.setName("Todex");
 app.setPath("userData", join(app.getPath("appData"), "todex-desktop"));
@@ -48,7 +49,11 @@ const windowStateFile = "window-state.json";
 let mainWindow: BrowserWindow | null = null;
 let openWindow: () => void = () => undefined;
 let browserSignInPending = false;
+let isQuitting = false;
 let showSignedInApp: (() => Promise<void>) | null = null;
+let openWebPage: (path: string) => void = () => undefined;
+let webPage: WebPage | null = null;
+let statusTray: StatusTray | null = null;
 
 function start(): void {
   let config: DesktopConfig;
@@ -63,7 +68,11 @@ function start(): void {
     return;
   }
   const statusPageUrl = resolveStatusPageUrl();
-  installApplicationMenu(!app.isPackaged);
+  const openPage = (path: string) => {
+    focusExistingWindow();
+    openWebPage(path);
+  };
+  installApplicationMenu(!app.isPackaged, openPage);
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return;
@@ -81,9 +90,19 @@ function start(): void {
     });
     applyDockIcon();
     const statePath = join(app.getPath("userData"), windowStateFile);
+    const trayIconPath = resolveResourcePath("trayTemplate.png");
+    if (process.platform === "darwin" && trayIconPath)
+      statusTray = installTray(trayIconPath, {
+        showWindow: focusExistingWindow,
+        openPage,
+        sendCommand: (command) => webPage?.send(command),
+      });
     openWindow = () => createWindow(config, statusPageUrl, statePath);
     openWindow();
     app.on("activate", () => focusExistingWindow());
+  });
+  app.on("before-quit", () => {
+    isQuitting = true;
   });
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
@@ -103,7 +122,7 @@ function createWindow(
     loadWindowState(statePath),
     screen.getAllDisplays().map((display) => display.workArea),
   );
-  const icon = resolveIconPath();
+  const icon = resolveResourcePath("icon.png");
   const browserWindow = new BrowserWindow({
     x: saved.bounds.x,
     y: saved.bounds.y,
@@ -120,6 +139,12 @@ function createWindow(
   mainWindow = browserWindow;
   if (saved.maximized) browserWindow.maximize();
   rememberWindowState(browserWindow, statePath);
+  if (process.platform === "darwin") hideOnClose(browserWindow);
+  webPage = connectWebPage(
+    browserWindow.webContents,
+    new URL(config.webUrl).origin,
+    (session) => statusTray?.showSession(session),
+  );
   const boot = attachNavigation(browserWindow, config, statusPageUrl);
   browserWindow.on("closed", () => {
     if (mainWindow === browserWindow) mainWindow = null;
@@ -200,9 +225,17 @@ function attachNavigation(
     if (decision === "external") openInBrowser(url);
   };
 
-  showSignedInApp = async () => {
+  const showWebPage = async (path: string): Promise<void> => {
+    // Retire a boot still loading the web app, or it reports the aborted load as a failure.
+    bootGeneration++;
     viewingWeb = true;
-    await browserWindow.loadURL(signedInUrl(config.webUrl));
+    await browserWindow.loadURL(new URL(path, `${config.webUrl}/`).href);
+  };
+  showSignedInApp = () => showWebPage("/overview");
+  openWebPage = (path) => {
+    // The page changes routes itself; a load is only for when it is not there.
+    if (webPage?.send({ type: "open", path })) return;
+    if (viewingWeb) void showWebPage(path).catch(() => undefined);
   };
   secureContents(
     browserWindow.webContents,
@@ -313,36 +346,31 @@ function rememberWindowState(
   });
 }
 
-function installApplicationMenu(isDev: boolean): void {
-  const viewSubmenu: MenuItemConstructorOptions[] = [
-    { role: "reload" },
-    { role: "forceReload" },
-    ...(isDev ? [{ role: "toggleDevTools" as const }] : []),
-    { type: "separator" },
-    { role: "resetZoom" },
-    { role: "zoomIn" },
-    { role: "zoomOut" },
-    { type: "separator" },
-    { role: "togglefullscreen" },
-  ];
-  const template: MenuItemConstructorOptions[] = [];
-  if (process.platform === "darwin") template.push({ role: "appMenu" });
-  else template.push({ label: "File", submenu: [{ role: "quit" }] });
-  template.push(
-    { role: "editMenu" },
-    { label: "View", submenu: viewSubmenu },
-    { role: "windowMenu" },
-  );
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+// Reminders run in the page, so on macOS a closed window keeps it alive until Quit.
+function hideOnClose(browserWindow: BrowserWindow): void {
+  browserWindow.on("close", (event) => {
+    if (isQuitting) return;
+    event.preventDefault();
+    if (!browserWindow.isFullScreen()) {
+      browserWindow.hide();
+      return;
+    }
+    // Hiding a full-screen window leaves an empty black Space behind.
+    browserWindow.once("leave-full-screen", () => browserWindow.hide());
+    browserWindow.setFullScreen(false);
+  });
 }
 
 function focusExistingWindow(): void {
+  isQuitting = false;
   if (!mainWindow || mainWindow.isDestroyed()) {
     openWindow();
     return;
   }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
+  // The menu bar icon is used while another app is in front.
+  app.focus({ steal: true });
   mainWindow.focus();
 }
 
@@ -372,10 +400,6 @@ async function acceptBrowserSession(
   return true;
 }
 
-function signedInUrl(webUrl: string): string {
-  return new URL("/overview", `${webUrl}/`).href;
-}
-
 function resolveStatusPageUrl(): string {
   const rendererUrl = process.env.ELECTRON_RENDERER_URL;
   if (!app.isPackaged && rendererUrl) {
@@ -384,16 +408,16 @@ function resolveStatusPageUrl(): string {
   return pathToFileURL(join(__dirname, "../renderer/stack-down.html")).href;
 }
 
-function resolveIconPath(): string | undefined {
+function resolveResourcePath(fileName: string): string | undefined {
   const candidates = [
-    join(app.getAppPath(), "resources", "icon.png"),
-    join(__dirname, "../../resources/icon.png"),
+    join(app.getAppPath(), "resources", fileName),
+    join(__dirname, "../../resources", fileName),
   ];
   return candidates.find((candidate) => existsSync(candidate));
 }
 
 function applyDockIcon(): void {
-  const icon = resolveIconPath();
+  const icon = resolveResourcePath("icon.png");
   if (icon) app.dock?.setIcon(icon);
 }
 

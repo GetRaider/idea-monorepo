@@ -5,6 +5,7 @@ directories:
   buildResources: resources
 files:
   - out/**/*
+  - resources/trayTemplate*.png
   - package.json
 mac:
   icon: icon.png

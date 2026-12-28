@@ -3,8 +3,7 @@
 import type { ReactNode } from "react";
 import { useDndContext } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
-import type { Task, TaskCalendarPreview } from "@repo/api/todex";
-import { cn } from "@repo/ui";
+import type { Task } from "@repo/api/todex";
 
 import { ChevronsLeftIcon, PlayIcon } from "@components/icons";
 
@@ -13,7 +12,6 @@ import { useBoardPreferences } from "./board-preferences-provider";
 import { EpicRows } from "./epic-row";
 import { TaskCard } from "./task-card";
 import { useTasks } from "./tasks-provider";
-import { UpcomingRepeat } from "./upcoming-repeat";
 import { BoardDropZone, StatusGlyph } from "./task-board.ui";
 import { isOwnPlace, useBoardDrag } from "./task-drag";
 import {
@@ -30,11 +28,9 @@ export function TaskKanban({
   spaceNameById,
   showBoardName,
   quickAdd,
-  upcoming = [],
   showEmptyHint,
   reorderEnabled,
   spaceId,
-  layout = "fill",
 }: {
   groups: Record<Task["status"], NestedTask[]>;
   epicColumns?: Record<
@@ -45,13 +41,10 @@ export function TaskKanban({
   showBoardName: boolean;
   /** Shown at the top of To Do. */
   quickAdd?: ReactNode;
-  /** Listed in To Do, under the quick add. */
-  upcoming?: TaskCalendarPreview[];
   /** Off when a filter or search can be what empties the column. */
   showEmptyHint: boolean;
   reorderEnabled: boolean;
   spaceId?: string;
-  layout?: "fill" | "stack";
 }) {
   const {
     actions: { clearTaskSelection },
@@ -63,10 +56,7 @@ export function TaskKanban({
   return (
     <div
       data-task-surface=""
-      className={cn(
-        "grid grid-cols-1 gap-4 md:grid-cols-2 lg:flex lg:overflow-x-auto",
-        layout === "fill" ? "min-h-0 flex-1" : "shrink-0",
-      )}
+      className="grid min-h-0 flex-1 grid-cols-1 gap-4 md:grid-cols-2 lg:flex lg:overflow-x-auto"
       onClick={(event) => {
         if (!(event.target instanceof Element)) return;
         // Menus and dialogs of a task bubble here from outside the board.
@@ -83,10 +73,7 @@ export function TaskKanban({
     >
       {STATUS_ORDER.map((status) => {
         const nodes = groups[status] ?? [];
-        const count =
-          nodes.length +
-          (epicColumns?.[status].epics.length ?? 0) +
-          (status === TaskStatus.TODO ? upcoming.length : 0);
+        const count = nodes.length + (epicColumns?.[status].epics.length ?? 0);
         const emptyHint =
           showEmptyHint &&
           !isDragging &&
@@ -103,12 +90,7 @@ export function TaskKanban({
             collapsed={collapsedColumns.includes(status)}
             onExpand={() => toggleColumnCollapsed(status)}
           >
-            <section
-              className={cn(
-                "flex min-w-0 flex-1 flex-col rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] bg-[linear-gradient(rgba(255,255,255,0.027),transparent_140px)] px-1.5 pb-1.5",
-                layout === "fill" && "max-h-full min-h-0",
-              )}
-            >
+            <section className="flex max-h-full min-h-0 min-w-0 flex-1 flex-col rounded-2xl border border-[#1c1c1f] bg-[#0b0b0d] bg-[linear-gradient(rgba(255,255,255,0.027),transparent_140px)] px-1.5 pb-1.5">
               <div className="flex h-[46px] shrink-0 items-center gap-2 px-4 text-[15px] font-semibold">
                 <StatusGlyph status={status} />
                 <h2>{STATUS_LABEL[status]}</h2>
@@ -130,21 +112,7 @@ export function TaskKanban({
               {status === TaskStatus.TODO && quickAdd ? (
                 <div className="mb-1.5">{quickAdd}</div>
               ) : null}
-              {status === TaskStatus.TODO
-                ? upcoming.map((repeat) => (
-                    <UpcomingRepeat
-                      key={repeat.occurrenceKey + repeat.seriesId}
-                      repeat={repeat}
-                      layout="card"
-                    />
-                  ))
-                : null}
-              <div
-                className={cn(
-                  "flex flex-col",
-                  layout === "fill" && "min-h-0 flex-1 overflow-auto",
-                )}
-              >
+              <div className="flex min-h-0 flex-1 flex-col overflow-auto">
                 {spaceId && epicColumns ? (
                   <EpicRows
                     rows={epicColumns[status].epics}

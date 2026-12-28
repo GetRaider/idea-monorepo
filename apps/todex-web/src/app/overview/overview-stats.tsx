@@ -74,7 +74,8 @@ function InboxStat() {
   const {
     state: { boards },
   } = useTasks();
-  const inboxId = boards.find((space) => space.isInbox)?.id ?? null;
+  const inbox = boards.find((space) => space.isInbox);
+  const inboxId = inbox?.id ?? null;
   const tasksQuery = useQuery({
     ...spaceTasksQueryOptions(inboxId),
     enabled: inboxId !== null,
@@ -87,7 +88,7 @@ function InboxStat() {
     <Stat
       icon={<InboxIcon size={14} />}
       label="Inbox"
-      href={inboxId ? tasksUrlHelper.routing.buildBoardUrl(inboxId) : "#"}
+      href={inbox ? tasksUrlHelper.routing.buildBoardUrl(inbox) : "#"}
       state={
         tasksQuery.isPending
           ? "loading"
@@ -135,11 +136,7 @@ function NextBlockStat({ now }: { now: Date }) {
     <Stat
       icon={<CalendarIcon size={14} />}
       label="Next block"
-      href={
-        calendarEnabled
-          ? "/calendar"
-          : tasksUrlHelper.routing.buildScheduleUrl("today")
-      }
+      href={calendarEnabled ? "/calendar" : "/execution"}
       state={isPending ? "loading" : isError ? "error" : "ready"}
       value={next ? formatTimeOfDay(next.start, timeFormat) : "—"}
       detail={next ? next.title || "Untitled" : "Nothing later today"}

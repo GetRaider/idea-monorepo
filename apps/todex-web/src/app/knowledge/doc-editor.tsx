@@ -33,7 +33,7 @@ import { spaceCrumb, usePageCrumbs, type Crumb } from "@/components/shell";
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { SpaceTile } from "../planning/space-tile";
-import { MetaDot } from "../planning/goals/goal.ui";
+import { MetaDot } from "../goals/goal.ui";
 import { GrowingTextarea } from "../planning/growing-textarea";
 import { docsSectionClassName } from "./doc-collection";
 import { DocSide } from "./doc-side";
@@ -87,7 +87,7 @@ export function DocEditor({ docId }: { docId: string }) {
 
   useEffect(() => {
     if (doc?.type === DocType.GOAL) {
-      router.replace(`/planning/goals/${doc.id}`);
+      router.replace(`/goals/${doc.id}`);
     }
   }, [doc, router]);
 

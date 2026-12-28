@@ -11,16 +11,10 @@ import {
   isTaskGroupBy,
   readBoardListSort,
   readBoardViewMode,
-  readCollapsedBoardIds,
   readCollapsedColumns,
-  readHiddenScheduleCounterIds,
-  readScheduleCountersCollapsed,
   readTaskFilters,
   readTaskGroupBy,
-  writeCollapsedBoardIds,
-  writeHiddenScheduleCounterIds,
   writeJsonObject,
-  writeScheduleCountersCollapsed,
 } from "./task-board-preferences";
 import { DEFAULT_TASK_FILTERS } from "./task-filters";
 
@@ -58,10 +52,10 @@ describe("task board preferences", () => {
   it("reads a stored view mode per context key", () => {
     writeJsonObject(BOARD_VIEW_MODE_STORAGE_KEY, {
       "board-1": "list",
-      "schedule:today": "kanban",
+      "space-1": "kanban",
     });
     expect(readBoardViewMode("board-1")).toBe("list");
-    expect(readBoardViewMode("schedule:today")).toBe("kanban");
+    expect(readBoardViewMode("space-1")).toBe("kanban");
   });
 
   it("reads list grouping and sort per context key", () => {
@@ -111,32 +105,6 @@ describe("task board preferences", () => {
     ]) {
       expect(readTaskFilters(contextKey)).toEqual(DEFAULT_TASK_FILTERS);
     }
-  });
-
-  it("stores collapsed schedule boards per day", () => {
-    writeCollapsedBoardIds("schedule:today", ["board-a", "board-b"]);
-    writeCollapsedBoardIds("schedule:tomorrow", ["board-c"]);
-    expect(readCollapsedBoardIds("schedule:today")).toEqual([
-      "board-a",
-      "board-b",
-    ]);
-    expect(readCollapsedBoardIds("schedule:tomorrow")).toEqual(["board-c"]);
-    expect(readCollapsedBoardIds("schedule:missing")).toEqual([]);
-  });
-
-  it("stores hidden counters once for today and tomorrow", () => {
-    writeHiddenScheduleCounterIds(["counter-a", "counter-b"]);
-    expect(readHiddenScheduleCounterIds()).toEqual(["counter-a", "counter-b"]);
-    writeHiddenScheduleCounterIds([]);
-    expect(readHiddenScheduleCounterIds()).toEqual([]);
-  });
-
-  it("stores whether the counters section is collapsed per day", () => {
-    writeScheduleCountersCollapsed("schedule:today", true);
-    writeScheduleCountersCollapsed("schedule:tomorrow", false);
-    expect(readScheduleCountersCollapsed("schedule:today")).toBe(true);
-    expect(readScheduleCountersCollapsed("schedule:tomorrow")).toBe(false);
-    expect(readScheduleCountersCollapsed("schedule:missing")).toBe(false);
   });
 
   it("rejects invalid stored values", () => {

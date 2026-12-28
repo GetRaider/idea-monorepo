@@ -336,7 +336,7 @@ function GoalField({ editor }: FieldProps) {
       />
       {goalId ? (
         <Link
-          href={`/planning/goals/${goalId}`}
+          href={`/goals/${goalId}`}
           className="ml-1 shrink-0 text-xs text-muted-foreground hover:text-foreground hover:underline"
         >
           Open

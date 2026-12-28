@@ -22,7 +22,6 @@ import type { CalendarRsvpStatus } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { useShell } from "@/components/shell";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { formatTimeOfDay } from "@lib/time-format";
 import { toast } from "@lib/toast";
 import { useTimeFormat } from "@lib/use-time-format";
@@ -39,6 +38,7 @@ import { deviceTimeZone } from "./calendar-datetime";
 import type { DraftKind } from "./calendar-draft";
 import { popupMotionClassName, usePopupMotion } from "./calendar-panel-ui";
 import { useCalendar } from "./calendar-provider";
+import { useBoardUrl } from "../planning/use-board-url";
 
 /** Right-click menu for the selected blocks, or for an empty slot. */
 export function CalendarContextMenu({
@@ -247,6 +247,7 @@ function SingleBlockItems({ block, choose, onOpen }: SingleBlockItemsProps) {
   const {
     actions: { openInNewTab },
   } = useShell();
+  const boardUrl = useBoardUrl();
   const { execute } = useExecutionCommands();
   const task =
     block.kind === "task"
@@ -268,10 +269,7 @@ function SingleBlockItems({ block, choose, onOpen }: SingleBlockItemsProps) {
           onClick={choose(() =>
             openInNewTab(
               {
-                href: tasksUrlHelper.routing.buildBoardUrl(
-                  task.spaceId,
-                  task.taskKey,
-                ),
+                href: boardUrl(task.spaceId, task.taskKey),
                 label: task.summary,
                 spaceColor:
                   boards.find((board) => board.id === task.spaceId)?.color ??

@@ -19,7 +19,6 @@ import {
 import { TaskPriority, type Task } from "@repo/api/todex";
 
 import { Button } from "@components/ui";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { toast } from "@lib/toast";
 
 import { DeleteTaskDialog } from "../planning/delete-task-dialog";
@@ -47,6 +46,7 @@ import { sanitizeTaskDescription } from "./calendar-task-description";
 import { TaskEventsPicker } from "./calendar-task-events-picker";
 import { formatEstimate } from "./calendar-task-scope";
 import { taskPatch, type TaskDraft } from "./calendar-task-helpers";
+import { useBoardUrl } from "../planning/use-board-url";
 
 /** Editor next to a clicked task; same frame as the event card. */
 export function CalendarTaskPreview({
@@ -60,6 +60,7 @@ export function CalendarTaskPreview({
     actions: { updateTask, removeTask, removeTaskSlot },
   } = useCalendar();
   const router = useRouter();
+  const boardUrl = useBoardUrl();
   const { block } = preview;
   const task = tasks.find((item) => item.id === block.taskId) ?? null;
   // Read once: a refetch must not change what counts as edited.
@@ -110,9 +111,7 @@ export function CalendarTaskPreview({
 
   function openInSpace() {
     if (!task || blocked()) return;
-    router.push(
-      tasksUrlHelper.routing.buildBoardUrl(task.spaceId, task.taskKey),
-    );
+    router.push(boardUrl(task.spaceId, task.taskKey));
   }
 
   return (

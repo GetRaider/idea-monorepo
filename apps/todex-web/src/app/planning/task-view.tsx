@@ -137,10 +137,14 @@ function taskCrumbs(task: Task | null, spaces: Space[]): Crumb[] | null {
   if (!task || !space) return null;
   return [
     spaceCrumb(space),
-    {
-      label: "Planning",
-      href: tasksUrlHelper.routing.buildBoardUrl(space.id),
-    },
+    ...(space.isInbox
+      ? []
+      : [
+          {
+            label: "Planning",
+            href: tasksUrlHelper.routing.buildBoardUrl(space),
+          },
+        ]),
     { label: task.summary },
   ];
 }
@@ -189,16 +193,8 @@ function useMinWidthLg() {
 }
 
 function openedEpicFromPathname(pathname: string) {
-  const match = pathname.match(/^\/planning\/space\/(.+)$/);
-  if (!match?.[1]) return null;
-  const parsed = tasksUrlHelper.routing.parseSpacePath(
-    match[1].split("/").filter(Boolean),
-  );
-  if (!parsed || parsed.kind !== "epic") return null;
-  return {
-    spaceId: parsed.spaceId,
-    epicId: decodeURIComponent(parsed.epicId),
-  };
+  const path = tasksUrlHelper.routing.parsePathname(pathname);
+  return path?.kind === "epic" ? path : null;
 }
 
 const LG_QUERY = "(min-width: 1024px)";

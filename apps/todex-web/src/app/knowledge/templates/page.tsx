@@ -9,7 +9,7 @@ import { EmptyState } from "@components/empty-state";
 import { PlusIcon, TemplateIcon } from "@components/icons";
 import { Button } from "@components/ui";
 
-import { MetaDot } from "../../planning/goals/goal.ui";
+import { MetaDot } from "../../goals/goal.ui";
 import {
   TaskCard,
   TaskLineNote,

@@ -16,7 +16,7 @@ Status: done
 - **Clearing the schedule of a repeating task:** asks "This task only", "This and following tasks" or "Stop repeating" (`scheduleScope` in `UpdateTaskBody`; without it, only this one). Every occurrence that changed is mirrored to Google, and a manual sync removes "[Task]" events whose task has no time left.
 - **Setting a repeat on a task without a schedule or due date:** schedules it at 09:00 on the first day, from today, that the repeat runs on.
 - **Subtasks unfold everywhere a task is listed:** under rows in the list (inside epics too), on board cards and in the open epic. What is unfolded stays while tasks are opened and closed.
-- **Upcoming repeats:** Today, Tomorrow and Overview → Planning also list the repeats of that day that are not tasks yet, muted, in To Do of their Space. They cannot be dragged, selected or edited; a click opens the series' open task. They become normal cards when that task is done or their time comes.
+- **Upcoming repeats:** Overview → Planning also lists the repeats of that day that are not tasks yet, muted, under their Space. They cannot be dragged, selected or edited; a click opens the series' open task. They become normal cards when that task is done or their time comes.
 - **Upcoming repeats in Google:** the next 14 days go out as "[Task]" events, except for a series listed on a repeating event. Every task or series change brings them up to date, and so does a background pull once 15 minutes have passed. When a repeat becomes a task, the task takes over its event. Todex owns their time: one moved or deleted in Google is put back.
 - **Bulk bar:** Status, Priority, Move to, Add to queue.
 - **Dragging:** the card or row itself follows the pointer and a placeholder of its size opens where it lands. Dragging a selected task takes the whole selection, placed together in board order, one move request per task. "Select" in the right-click menu adds a task to the selection.
@@ -229,7 +229,7 @@ Paths are under `apps/todex-web/src/app/planning/` unless they start elsewhere. 
 - Acceptance:
   - each tab opens by URL, survives a reload and shows only that Space's items; its count equals the rows it lists;
   - planned time is the sum of estimates of open tasks scheduled today in that Space;
-  - `/planning/space/:id/:taskKey`, `/:parentKey/:taskKey` and `/epics/:epicId` still open the same thing;
+  - `/space/:id/planning/:taskKey`, `/:parentKey/:taskKey` and `/epics/:epicId` still open the same thing;
   - a doc or goal created from a tab belongs to that Space.
 - Tests: `tasks-url.helper.test.ts`: `reads space tabs`, `reads task keys`, `reads epics`; `shell-routes.test.ts`: `names the open space tab`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected --build`, then a manual check.

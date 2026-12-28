@@ -10,7 +10,7 @@ import { EmptyState } from "@components/empty-state";
 import { OpenMenu } from "@components/shell";
 import { todexClient } from "@lib/todex-client";
 
-import { GoalBar } from "../planning/goals/goal.ui";
+import { GoalBar } from "../goals/goal.ui";
 import { SpaceTile } from "../planning/space-tile";
 import { TaskCard, TaskLineNote } from "../planning/task-section.ui";
 import { useTasks } from "../planning/tasks-provider";
@@ -38,7 +38,7 @@ export function OverviewGoals({ currentYear }: { currentYear: number }) {
           icon={GoalIcon}
           title="Goals"
           count={docsQuery.data ? goals.length : null}
-          href="/planning/goals"
+          href="/goals"
           linkLabel="All goals"
         />
       }
@@ -53,7 +53,7 @@ export function OverviewGoals({ currentYear }: { currentYear: number }) {
           title="No goals in work"
           text="Goals planned for this year or the next show their progress here."
         >
-          <ButtonLink href="/planning/goals" variant="secondary">
+          <ButtonLink href="/goals" variant="secondary">
             Open Goals
           </ButtonLink>
         </EmptyState>
@@ -61,7 +61,7 @@ export function OverviewGoals({ currentYear }: { currentYear: number }) {
         goals.map((goal) => {
           const space = boards.find((item) => item.id === goal.spaceId);
           const percent = goal.progressPercent ?? 0;
-          const href = `/planning/goals/${goal.id}`;
+          const href = `/goals/${goal.id}`;
           return (
             <OpenMenu
               key={goal.id}

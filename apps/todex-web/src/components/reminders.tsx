@@ -17,8 +17,8 @@ import {
   dayState,
   endOfWeek,
   localToday,
-} from "../app/planning/counters/counter-helpers";
-import { useCounterList } from "../app/planning/counters/use-counters";
+} from "../app/counters/counter-helpers";
+import { useCounterList } from "../app/counters/use-counters";
 import {
   isClosedStatus,
   localDayScheduleQuery,

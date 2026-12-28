@@ -130,7 +130,10 @@ function SpacesSection({
   } = useTasks();
   const { openCreateSpace, openCreateFolder } = useSpaceDialogs();
   const { afterClose, onCloseAutoFocus } = useAfterMenuClose();
-  const activeSpaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
+  const activeSpaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(
+    pathname,
+    boards,
+  );
   const inbox = boards.find((board) => board.isInbox);
 
   return (
@@ -173,7 +176,7 @@ function SpacesSection({
       {inbox ? (
         <SpaceRowWithMenu space={inbox}>
           <SidebarLink
-            href={tasksUrlHelper.routing.buildBoardUrl(inbox.id)}
+            href={tasksUrlHelper.routing.buildBoardUrl(inbox)}
             icon={<InboxIcon size={16} />}
             label="Inbox"
             active={activeSpaceId === inbox.id}
@@ -196,7 +199,7 @@ function SpacesSection({
           menu: <SpaceMenu space={space} />,
           content: (
             <SidebarLink
-              href={tasksUrlHelper.routing.buildBoardUrl(space.id)}
+              href={tasksUrlHelper.routing.buildBoardUrl(space)}
               icon={
                 <span
                   className="text-[color:var(--space-color)]"
@@ -272,7 +275,7 @@ function SpaceMenu({ space }: { space: Space }) {
         onSelect={() =>
           openInNewTab(
             {
-              href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+              href: tasksUrlHelper.routing.buildBoardUrl(space),
               label: space.name,
               spaceColor: space.color,
             },

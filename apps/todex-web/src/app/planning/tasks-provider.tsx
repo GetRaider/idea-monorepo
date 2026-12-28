@@ -52,7 +52,7 @@ import {
   type TaskCreateDraft,
   newestCachedTask,
 } from "./task-helpers";
-import { COUNTERS_QUERY_KEY } from "./counters/use-counters";
+import { COUNTERS_QUERY_KEY } from "../counters/use-counters";
 import { BLOCKED_TASKS_QUERY_KEY } from "./use-task-blockers";
 import {
   ClearScheduleDialog,
@@ -87,10 +87,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const renameDraftRef = useRef<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const [search, setSearch] = useState("");
-  const [scheduleTargetBoardId, setScheduleTargetBoardId] = useState<
-    string | null
-  >(null);
-
   const foldersQuery = useQuery({
     queryKey: ["space-folders"],
     queryFn: () => todexClient.spaceFolders.list(),
@@ -107,42 +103,15 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const selectedBoardId = view.kind === "board" ? view.spaceId : null;
   const selectedBoard =
     boards.find((board) => board.id === selectedBoardId) ?? null;
-  const scheduleQuery =
-    view.kind === "schedule"
-      ? localDayScheduleQuery(view.schedule === "today" ? 0 : 1)
-      : null;
-  const inboxBoardId = boards.find((board) => board.isInbox)?.id ?? null;
-  const resolvedScheduleBoardId =
-    (scheduleTargetBoardId &&
-    boards.some((board) => board.id === scheduleTargetBoardId)
-      ? scheduleTargetBoardId
-      : null) ??
-    inboxBoardId ??
-    boards[0]?.id ??
-    null;
-  const createBoardId =
-    view.kind === "board"
-      ? selectedBoardId
-      : view.kind === "schedule"
-        ? resolvedScheduleBoardId
-        : null;
-
   const boardTasksQuery = useQuery({
     ...spaceTasksQueryOptions(selectedBoardId),
     enabled: view.kind === "board" && !!selectedBoardId,
     placeholderData: keepPreviousData,
   });
-  const scheduleTasksQuery = useQuery({
-    ...scheduleTasksQueryOptions(scheduleQuery),
-    enabled: view.kind === "schedule" && !!scheduleQuery,
-    placeholderData: keepPreviousData,
-  });
-
-  const loadedTasks = useMemo(() => {
-    if (view.kind === "none") return [];
-    if (view.kind === "schedule") return scheduleTasksQuery.data ?? [];
-    return boardTasksQuery.data ?? [];
-  }, [view.kind, scheduleTasksQuery.data, boardTasksQuery.data]);
+  const loadedTasks = useMemo(
+    () => (view.kind === "none" ? [] : (boardTasksQuery.data ?? [])),
+    [view.kind, boardTasksQuery.data],
+  );
 
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -155,14 +124,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   }, [loadedTasks, search]);
 
   const tasks = loadedTasks;
-  const isTasksLoading =
-    view.kind === "schedule"
-      ? scheduleTasksQuery.isLoading
-      : boardTasksQuery.isLoading;
-  const isTasksStale =
-    view.kind === "schedule"
-      ? scheduleTasksQuery.isPlaceholderData
-      : boardTasksQuery.isPlaceholderData;
+  const isTasksLoading = boardTasksQuery.isLoading;
+  const isTasksStale = boardTasksQuery.isPlaceholderData;
 
   const tree = useMemo(() => nestTasks(visibleTasks), [visibleTasks]);
   const groups = useMemo(() => groupRootsByStatus(tree), [tree]);
@@ -291,7 +254,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         current ? [...current, board] : [board],
       );
       toast.success(`Space "${board.name}" created`);
-      router.push(tasksUrlHelper.routing.buildBoardUrl(board.id));
+      router.push(tasksUrlHelper.routing.buildBoardUrl(board));
     },
     onError: () => toast.error("Could not create the Space"),
   });
@@ -335,7 +298,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       toast.success(`Space "${board.name}" saved`);
       if (selectedBoardId === board.id) {
         router.replace(
-          tasksUrlHelper.routing.buildBoardUrl(board.id, selectedTask?.taskKey),
+          tasksUrlHelper.routing.buildBoardUrl(board, selectedTask?.taskKey),
         );
       }
     },
@@ -363,7 +326,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         parentTaskId?: string | null;
       } & TaskCreateDraft,
     ) => {
-      const spaceId = input.spaceId ?? createBoardId;
+      const spaceId = input.spaceId ?? selectedBoardId;
       if (!spaceId) throw new Error("No space");
       return todexClient.tasks.create({
         spaceId,
@@ -377,7 +340,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           : {}),
         estimation: input.estimation,
         ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
-        ...draftScheduleSlots(input, view.kind, scheduleQuery),
+        ...draftScheduleSlots(input),
         ...(input.epicId !== undefined ? { epicId: input.epicId } : {}),
       });
     },
@@ -628,7 +591,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       cursorTaskId,
       expandedIds,
       search,
-      createBoardId,
     },
     actions: {
       setSelectedTaskId,
@@ -641,7 +603,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       setCursorTaskId,
       setExpandedIds,
       setSearch,
-      setScheduleTargetBoardId,
       removeFolder: async (folderId) => {
         await removeFolder.mutateAsync(folderId);
       },
@@ -856,33 +817,26 @@ function hrefForTasksView(
   taskKey?: string,
   parentTaskKey?: string,
 ): string | null {
-  if (view.kind === "board") {
-    return tasksUrlHelper.routing.buildBoardUrl(
-      view.spaceId,
-      taskKey,
-      parentTaskKey,
-    );
-  }
-  if (view.kind === "schedule") {
-    return tasksUrlHelper.routing.buildScheduleUrl(view.schedule, taskKey);
-  }
-  return null;
+  if (view.kind === "none") return null;
+  return tasksUrlHelper.routing.buildBoardUrl(
+    { id: view.spaceId, isInbox: view.isInbox },
+    taskKey,
+    parentTaskKey,
+  );
 }
 
 function resolveTasksView(pathname: string, boards: Space[]): TasksView {
-  const activeView = tasksUrlHelper.routing.getActiveViewFromPathname(pathname);
-  if (activeView === "today" || activeView === "tomorrow") {
-    return { kind: "schedule", schedule: activeView };
-  }
-  if (!activeView) return { kind: "none" };
-  const board = boards.find((item) => item.id === activeView);
-  return { kind: "board", spaceId: board?.id ?? activeView };
+  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(
+    pathname,
+    boards,
+  );
+  if (!spaceId) return { kind: "none" };
+  const board = boards.find((item) => item.id === spaceId);
+  return { kind: "board", spaceId, isInbox: board?.isInbox ?? false };
 }
 
 export type TasksView =
-  | { kind: "none" }
-  | { kind: "board"; spaceId: string }
-  | { kind: "schedule"; schedule: "today" | "tomorrow" };
+  { kind: "none" } | { kind: "board"; spaceId: string; isInbox: boolean };
 
 interface TasksContextValue {
   state: {
@@ -902,7 +856,6 @@ interface TasksContextValue {
     /** Unfolded tasks and epics; opening a task mounts the list again, this stays. */
     expandedIds: ReadonlySet<string>;
     search: string;
-    createBoardId: string | null;
   };
   actions: {
     setSelectedTaskId: (taskId: string | null) => void;
@@ -924,7 +877,6 @@ interface TasksContextValue {
     setCursorTaskId: (taskId: string | null) => void;
     setExpandedIds: Dispatch<SetStateAction<ReadonlySet<string>>>;
     setSearch: (search: string) => void;
-    setScheduleTargetBoardId: (spaceId: string) => void;
     removeFolder: (folderId: string) => Promise<void>;
     createBoard: (body: CreateSpaceBody) => Promise<Space>;
     updateBoard: (spaceId: string, body: UpdateSpaceBody) => Promise<Space>;
@@ -958,17 +910,11 @@ interface TasksContextValue {
 
 function draftScheduleSlots(
   draft: TaskCreateDraft,
-  viewKind: string,
-  scheduleQuery: { scheduleFrom: string } | null,
 ): { scheduleSlots: ScheduleSlotInput[] } | Record<string, never> {
-  const startAt =
-    draft.scheduleDate !== undefined
-      ? draft.scheduleDate
-      : viewKind === "schedule" && scheduleQuery
-        ? scheduleQuery.scheduleFrom
-        : undefined;
-  if (!startAt) return {};
-  return { scheduleSlots: scheduleSlotsFrom(startAt, draft.estimation) };
+  if (!draft.scheduleDate) return {};
+  return {
+    scheduleSlots: scheduleSlotsFrom(draft.scheduleDate, draft.estimation),
+  };
 }
 
 function cachedTask(

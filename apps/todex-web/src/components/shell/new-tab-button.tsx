@@ -169,7 +169,7 @@ function useNewTabSections(): NewTabSection[] {
         items: spaces.map((space) => ({
           key: space.id,
           label: space.name,
-          href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+          href: tasksUrlHelper.routing.buildBoardUrl(space),
           spaceColor: space.color,
           icon: <SpaceTile space={space} size={16} />,
           hint: space.isInbox ? undefined : "Planning",

@@ -49,7 +49,7 @@ function docHits({ docs, spaces }: SearchCatalog, isGoal: boolean) {
       title: doc.title || "Untitled",
       detail: spaceName(spaces, doc.spaceId),
       keywords: [doc.docKey],
-      href: isGoal ? `/planning/goals/${doc.id}` : `/knowledge/${doc.id}`,
+      href: isGoal ? `/goals/${doc.id}` : `/knowledge/${doc.id}`,
     }));
 }
 
@@ -70,7 +70,12 @@ const HITS_BY_KIND: Record<
         .filter(Boolean)
         .join(" · "),
       keywords: [task.taskKey],
-      href: tasksUrlHelper.routing.buildBoardUrl(task.spaceId, task.taskKey),
+      href: tasksUrlHelper.routing.buildBoardUrl(
+        spaces.find((space) => space.id === task.spaceId) ?? {
+          id: task.spaceId,
+        },
+        task.taskKey,
+      ),
       status: task.status,
     })),
   epic: ({ epics, spaces }) =>
@@ -91,7 +96,7 @@ const HITS_BY_KIND: Record<
       title: counter.name,
       detail: "",
       keywords: [],
-      href: `/planning/counters/${counter.id}`,
+      href: `/counters/${counter.id}`,
     })),
   event: ({ events, spaces }) =>
     events.map((event) => ({
@@ -109,7 +114,7 @@ const HITS_BY_KIND: Record<
       title: space.name,
       detail: "",
       keywords: [],
-      href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+      href: tasksUrlHelper.routing.buildBoardUrl(space),
     })),
 };
 

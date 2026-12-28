@@ -6,7 +6,6 @@ import { useQuery } from "@tanstack/react-query";
 import type { Doc, Space } from "@repo/api/todex";
 
 import { OpenMenu } from "@/components/shell";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { todexClient } from "@lib/todex-client";
 
 import { SpaceTile } from "../planning/space-tile";
@@ -14,6 +13,7 @@ import { StatusGlyph } from "../planning/task-board.ui";
 import { DocResearchValue } from "./doc-research";
 import { formatUpdated } from "./knowledge.ui";
 import { MoveDialog } from "./knowledge-tree-dialogs";
+import { useBoardUrl } from "../planning/use-board-url";
 
 /** The tasks a doc is used in and where the doc is kept. */
 export function DocSide({ doc, space, folderNames }: DocSideProps) {
@@ -26,6 +26,7 @@ export function DocSide({ doc, space, folderNames }: DocSideProps) {
 }
 
 function DocTasks({ docId }: { docId: string }) {
+  const boardUrl = useBoardUrl();
   const tasksQuery = useQuery({
     queryKey: ["doc-tasks", docId],
     queryFn: () => todexClient.docs.tasks(docId),
@@ -36,10 +37,7 @@ function DocTasks({ docId }: { docId: string }) {
     <section aria-label="Used in">
       <SideTitle count={tasks?.length}>Used in</SideTitle>
       {tasks?.map((task) => {
-        const href = tasksUrlHelper.routing.buildBoardUrl(
-          task.spaceId,
-          task.taskKey,
-        );
+        const href = boardUrl(task.spaceId, task.taskKey);
         return (
           <OpenMenu
             key={task.id}

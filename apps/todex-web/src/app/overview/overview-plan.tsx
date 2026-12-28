@@ -12,7 +12,6 @@ import { PlanningIcon, SunIcon } from "@components/icons";
 import { useOpenCreateMenu } from "@components/create-menu";
 import { EmptyState } from "@components/empty-state";
 import { Button } from "@components/ui";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import {
   activeSegmentClassName,
   segmentClassName,
@@ -56,6 +55,7 @@ import {
   type PlanGroup,
 } from "./overview-day";
 import { overviewLinkClassName } from "./overview.ui";
+import { useBoardUrl } from "../planning/use-board-url";
 
 /** What today or tomorrow holds, against the time of the day. */
 export function OverviewPlan({ now }: { now: Date }) {
@@ -362,7 +362,7 @@ function PlanSpace({ group, selectedIds, onToggle }: PlanSpaceProps) {
         ))}
         {upcoming.map((repeat) => (
           <li key={repeat.occurrenceKey + repeat.seriesId}>
-            <UpcomingRepeat repeat={repeat} layout="plan" />
+            <UpcomingRepeat repeat={repeat} />
           </li>
         ))}
       </ul>
@@ -374,6 +374,7 @@ function PlanTask({ task, selected, selecting, onToggle }: PlanTaskProps) {
   const {
     actions: { updateTaskStatus },
   } = useTasks();
+  const boardUrl = useBoardUrl();
   const item = useTaskItem(task);
   const isDone = task.status === TaskStatus.DONE;
 
@@ -402,10 +403,7 @@ function PlanTask({ task, selected, selecting, onToggle }: PlanTaskProps) {
       />
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <Link
-          href={tasksUrlHelper.routing.buildBoardUrl(
-            task.spaceId,
-            task.taskKey,
-          )}
+          href={boardUrl(task.spaceId, task.taskKey)}
           className={cn(
             "min-w-0 truncate font-medium outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-white/30",
             isDone && "text-muted-foreground",

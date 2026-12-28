@@ -44,7 +44,7 @@ Also out:
 
 **The plan card selects tasks for the queue** and marks them done; priority and estimate change in place, as in the task list. Every other change happens on the task, which a click opens.
 
-**`/planning` leads to Overview.** v9 has no Planning home, the sidebar has not linked to it since the shell slice, and Overview takes over its job. Today and Tomorrow keep their pages, for links and for editing many tasks.
+**`/planning` leads to Overview.** v9 has no Planning home, the sidebar has not linked to it since the shell slice, and Overview takes over its job. The Today and Tomorrow pages are deleted too: the plan card shows both days (see Addresses in [redesign-2-shell.spec.md](./redesign-2-shell.spec.md)).
 
 **Settings sections are a query, `/settings?section=calendar`,** so a link opens the right one and Back works. Session defaults stay in the browser with the other session settings: sound and vibration depend on the device.
 

@@ -9,7 +9,6 @@ import type {
   RelationNeighbor,
   ScheduleSlotInput,
   Task,
-  TaskCalendarPreview,
 } from "@repo/api/todex";
 
 export const STATUS_ORDER = [
@@ -122,31 +121,6 @@ export function nestTasks(tasks: Task[]): NestedTask[] {
     task.children.sort(compareTaskOrder);
   }
   return roots;
-}
-
-export function scheduleBoards<TBoard extends { id: string }>(
-  boards: TBoard[],
-  roots: NestedTask[],
-  upcoming: TaskCalendarPreview[],
-): ScheduleBoardSection<TBoard>[] {
-  const rootsByBoardId = new Map<string, NestedTask[]>();
-  for (const root of roots) {
-    const boardRoots = rootsByBoardId.get(root.spaceId) ?? [];
-    boardRoots.push(root);
-    rootsByBoardId.set(root.spaceId, boardRoots);
-  }
-  return boards.flatMap((board) => {
-    const boardRoots = rootsByBoardId.get(board.id) ?? [];
-    const boardUpcoming = upcoming.filter((item) => item.spaceId === board.id);
-    if (boardRoots.length === 0 && boardUpcoming.length === 0) return [];
-    return [
-      {
-        board,
-        groups: groupRootsByStatus(boardRoots),
-        upcoming: boardUpcoming,
-      },
-    ];
-  });
 }
 
 export function filterStatusGroups(
@@ -736,13 +710,6 @@ export interface EpicColumn {
 export interface StatusColumn {
   epics: EpicColumn[];
   tasks: NestedTask[];
-}
-
-export interface ScheduleBoardSection<TBoard extends { id: string }> {
-  board: TBoard;
-  groups: Record<Task["status"], NestedTask[]>;
-  /** Repeats due that day that are not tasks yet. */
-  upcoming: TaskCalendarPreview[];
 }
 
 export type ListSortField =

@@ -5,9 +5,9 @@ import { CounterIcon } from "@components/icons";
 import { EmptyState } from "@components/empty-state";
 import { useWeekStart } from "@lib/use-week-start";
 
-import { CounterRow } from "../planning/counters/counter-row";
-import { endOfWeek, localToday } from "../planning/counters/counter-helpers";
-import { useCounterList } from "../planning/counters/use-counters";
+import { CounterRow } from "../counters/counter-row";
+import { endOfWeek, localToday } from "../counters/counter-helpers";
+import { useCounterList } from "../counters/use-counters";
 import { TaskCard, TaskLineNote } from "../planning/task-section.ui";
 import { useCountersEnabled } from "../settings/use-counters-enabled";
 import { usePreference } from "../settings/use-preference";
@@ -36,7 +36,7 @@ export function OverviewCounters() {
           icon={CounterIcon}
           title="Counters"
           count={query.data ? counters.length : null}
-          href="/planning/counters"
+          href="/counters"
           linkLabel="All counters"
         />
       }
@@ -51,7 +51,7 @@ export function OverviewCounters() {
           title="Nothing to mark today"
           text="Counters due today show up here, ready to tick."
         >
-          <ButtonLink href="/planning/counters" variant="secondary">
+          <ButtonLink href="/counters" variant="secondary">
             Open Counters
           </ButtonLink>
         </EmptyState>

@@ -54,9 +54,9 @@ Status: done
 
 - `packages/api/src/todex`: `doc.ts`, `enums.ts`, `counters.ts`; new `goal-activity.ts`.
 - `apps/todex-api`: `docs.goal_year`, `docs.goal_quarter`, status `todo`, table `goal_activity` (in the initial migration); `modules/docs`, `db/mappers.ts`; `modules/counters` (`month`, `bestStreak`).
-- `apps/todex-web/src/app/planning/goals`: new `goal-periods.ts` (pure, with tests), `goal.ui.tsx`, `goal-details.tsx`, `goal-tasks.tsx`, `goal-activity.tsx`, `use-goal-draft.ts`; `goal-rows.tsx`, `goal-editor.tsx`, `page.tsx`; `space-goals.tsx`, `planning/page.tsx` (status names).
+- `apps/todex-web/src/app/goals`: new `goal-periods.ts` (pure, with tests), `goal.ui.tsx`, `goal-details.tsx`, `goal-tasks.tsx`, `goal-activity.tsx`, `use-goal-draft.ts`; `goal-rows.tsx`, `goal-editor.tsx`, `page.tsx`; `space-goals.tsx`, `planning/page.tsx` (status names).
 - `apps/todex-web/src/app/planning/task-criteria.tsx`: the list part becomes reusable for goals.
-- `apps/todex-web/src/app/planning/counters`: list, row, day menu and counter page; `collapsible-section.tsx`, `counter-stat-tiles.tsx` and unused parts of `week-header.tsx` are deleted.
+- `apps/todex-web/src/app/counters`: list, row, day menu and counter page; `collapsible-section.tsx`, `counter-stat-tiles.tsx` and unused parts of `week-header.tsx` are deleted.
 
 ## Contracts
 

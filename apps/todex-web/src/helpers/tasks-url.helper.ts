@@ -1,108 +1,88 @@
-const TASKS_ROOT_PATH = "/planning";
+import type { Space } from "@repo/api/todex";
 
-const VALID_SCHEDULE_DATES = ["today", "tomorrow"] as const;
+const INBOX_PATH = "/inbox";
+const PLANNING_SECTION = "planning";
 
-/** Second path segments that open a Space tab, so they never read as task keys. */
+/** Sections of a Space next to its Planning. */
 export const SPACE_TABS = ["knowledge", "goals", "counters"] as const;
 
 export const tasksUrlHelper = {
   routing: {
-    isValidScheduleDate(value: string): value is ScheduleDate {
-      return VALID_SCHEDULE_DATES.includes(value as ScheduleDate);
-    },
-
-    buildScheduleUrl(date: ScheduleDate, taskKey?: string): string {
-      const base = `${TASKS_ROOT_PATH}/schedule/${date}`;
-      return taskKey ? `${base}/${encodeURIComponent(taskKey)}` : base;
-    },
-
+    /** Planning of a Space, or Inbox, with an optional open task. */
     buildBoardUrl(
-      spaceId: string,
+      space: SpaceReference,
       taskKey?: string,
       parentTaskKey?: string,
     ): string {
-      const base = `${TASKS_ROOT_PATH}/space/${encodeURIComponent(spaceId)}`;
-      if (!taskKey) return base;
-      if (!parentTaskKey) return `${base}/${encodeURIComponent(taskKey)}`;
-      return `${base}/${encodeURIComponent(parentTaskKey)}/${encodeURIComponent(taskKey)}`;
+      const base = space.isInbox
+        ? INBOX_PATH
+        : spaceSectionUrl(space.id, PLANNING_SECTION);
+      const taskPath = taskKey ? [parentTaskKey, taskKey] : [];
+      return [
+        base,
+        ...taskPath.flatMap((key) => (key ? [encodeURIComponent(key)] : [])),
+      ].join("/");
     },
 
     buildSpaceTabUrl(spaceId: string, tab: SpaceTab): string {
-      return `${tasksUrlHelper.routing.buildBoardUrl(spaceId)}/${tab}`;
+      return spaceSectionUrl(spaceId, tab);
     },
 
     buildEpicUrl(spaceId: string, epicId: string): string {
-      return `${TASKS_ROOT_PATH}/space/${encodeURIComponent(spaceId)}/epics/${epicId}`;
+      return `${spaceSectionUrl(spaceId, PLANNING_SECTION)}/epics/${encodeURIComponent(epicId)}`;
     },
 
-    parseSpacePath(spacePath: string[]): SpacePath | null {
-      const spaceIdSegment = spacePath[0];
-      if (!spaceIdSegment) return null;
-      const spaceId = decodePathSegment(spaceIdSegment);
-      if (spacePath[1] === "epics" && spacePath[2]) {
-        return { kind: "epic", spaceId, epicId: spacePath[2] };
-      }
-      const tab = SPACE_TABS.find((candidate) => candidate === spacePath[1]);
-      if (tab && spacePath.length === 2) return { kind: "tab", spaceId, tab };
-      const taskSegment = spacePath[spacePath.length - 1];
-      return {
-        kind: "space",
-        spaceId,
-        taskKey:
-          spacePath.length > 1 && taskSegment
-            ? decodePathSegment(taskSegment)
-            : undefined,
-      };
+    parsePathname(pathname: string): SpacePath | null {
+      const [root, ...segments] = pathname
+        .split("/")
+        .filter(Boolean)
+        .map(decodePathSegment);
+      if (root === "inbox") return parsePlanningPath(null, segments);
+      if (root !== "space") return null;
+      const [spaceId, section, ...rest] = segments;
+      if (!spaceId) return null;
+      if (section === PLANNING_SECTION) return parsePlanningPath(spaceId, rest);
+      const tab = SPACE_TABS.find((candidate) => candidate === section);
+      return tab && rest.length === 0 ? { kind: "tab", spaceId, tab } : null;
     },
 
-    parseBoardPath(boardPath: string[]): BoardPath | null {
-      const parsed = tasksUrlHelper.routing.parseSpacePath(boardPath);
-      if (!parsed || parsed.kind !== "space") return null;
-      return { spaceId: parsed.spaceId, taskKey: parsed.taskKey };
-    },
-
-    getSpaceIdFromPathname(pathname: string): string | null {
-      const match = pathname.match(/^\/planning\/space\/([^/]+)/);
-      if (!match?.[1]) return null;
-      return decodePathSegment(match[1]);
+    /** Null outside a Space, and for Inbox until the Spaces are loaded. */
+    getSpaceIdFromPathname(
+      pathname: string,
+      spaces: SpaceReference[],
+    ): string | null {
+      const path = tasksUrlHelper.routing.parsePathname(pathname);
+      if (!path) return null;
+      return path.spaceId ?? spaces.find((space) => space.isInbox)?.id ?? null;
     },
 
     getSpaceTabFromPathname(pathname: string): SpaceTab | null {
-      const parsed = tasksUrlHelper.routing.parseSpacePath(
-        spacePathSegments(pathname),
-      );
-      return parsed?.kind === "tab" ? parsed.tab : null;
+      const path = tasksUrlHelper.routing.parsePathname(pathname);
+      return path?.kind === "tab" ? path.tab : null;
     },
 
     getTaskKeyFromPathname(pathname: string): string | undefined {
-      const spacePath = spacePathSegments(pathname);
-      if (spacePath.length > 0) {
-        const parsed = tasksUrlHelper.routing.parseSpacePath(spacePath);
-        return parsed?.kind === "space" && spacePath[1] !== "epics"
-          ? parsed.taskKey
-          : undefined;
-      }
-      const scheduleMatch = pathname.match(
-        /^\/planning\/schedule\/(?:today|tomorrow)\/([^/]+)/,
-      );
-      if (scheduleMatch?.[1]) return decodePathSegment(scheduleMatch[1]);
-      return undefined;
-    },
-
-    /** "today", "tomorrow", a Space id, or "" on any other page. */
-    getActiveViewFromPathname(pathname: string): string {
-      if (/^\/planning\/schedule\/today(?:\/|$)/.test(pathname)) return "today";
-      if (/^\/planning\/schedule\/tomorrow(?:\/|$)/.test(pathname)) {
-        return "tomorrow";
-      }
-      return tasksUrlHelper.routing.getSpaceIdFromPathname(pathname) ?? "";
+      const path = tasksUrlHelper.routing.parsePathname(pathname);
+      return path?.kind === "board" ? path.taskKey : undefined;
     },
   },
 };
 
-function spacePathSegments(pathname: string): string[] {
-  const match = pathname.match(/^\/planning\/space\/(.+)/);
-  return match?.[1]?.split("/").filter(Boolean) ?? [];
+function spaceSectionUrl(spaceId: string, section: string): string {
+  return `/space/${encodeURIComponent(spaceId)}/${section}`;
+}
+
+function parsePlanningPath(
+  spaceId: string | null,
+  segments: string[],
+): SpacePath | null {
+  if (segments.length > 2) return null;
+  if (segments[0] === "epics") {
+    return spaceId && segments[1]
+      ? { kind: "epic", spaceId, epicId: segments[1] }
+      : null;
+  }
+  return { kind: "board", spaceId, taskKey: segments.at(-1) };
 }
 
 function decodePathSegment(value: string): string {
@@ -113,16 +93,13 @@ function decodePathSegment(value: string): string {
   }
 }
 
-export type ScheduleDate = (typeof VALID_SCHEDULE_DATES)[number];
-
 export type SpaceTab = (typeof SPACE_TABS)[number];
 
-export interface BoardPath {
-  spaceId: string;
-  taskKey?: string;
-}
+export type SpaceReference = Pick<Space, "id"> &
+  Partial<Pick<Space, "isInbox">>;
 
+/** `spaceId` is null for Inbox, whose address has no id. */
 export type SpacePath =
-  | { kind: "space"; spaceId: string; taskKey?: string }
+  | { kind: "board"; spaceId: string | null; taskKey?: string }
   | { kind: "tab"; spaceId: string; tab: SpaceTab }
   | { kind: "epic"; spaceId: string; epicId: string };

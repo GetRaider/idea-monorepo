@@ -22,9 +22,9 @@ import {
 } from "@components/ui";
 
 import { useCountersEnabled } from "../settings/use-counters-enabled";
-import { CreateCounterDialog } from "./counters/create-counter-dialog";
-import { newGoalUrl } from "./goals/new-goal-url";
-import { SectionNameDialog } from "./counters/section-name-dialog";
+import { CreateCounterDialog } from "../counters/create-counter-dialog";
+import { newGoalUrl } from "../goals/new-goal-url";
+import { SectionNameDialog } from "../counters/section-name-dialog";
 import { useCreateSection } from "./use-create-section";
 
 /** Everything that can be made in a Space. */

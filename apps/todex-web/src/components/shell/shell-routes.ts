@@ -3,7 +3,10 @@ import type { Space } from "@repo/api/todex";
 import { tasksUrlHelper, type SpaceTab } from "../../helpers/tasks-url.helper";
 
 export function defaultCrumbs(pathname: string, spaces: Space[]): Crumb[] {
-  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
+  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(
+    pathname,
+    spaces,
+  );
   if (spaceId) {
     const tab = tasksUrlHelper.routing.getSpaceTabFromPathname(pathname);
     const section = tab ? SPACE_TAB_LABELS[tab] : PLANNING_LABEL;
@@ -30,7 +33,7 @@ export function tabLabel(crumbs: Crumb[]): string {
 export function spaceCrumb(space: Space): Crumb {
   return {
     label: space.name,
-    href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+    href: tasksUrlHelper.routing.buildBoardUrl(space),
     spaceColor: space.color,
   };
 }
@@ -38,12 +41,12 @@ export function spaceCrumb(space: Space): Crumb {
 /** One key per page: a Space board and its open task share a key, as do Calendar and its open event. */
 export function routeKey(pathname: string) {
   if (isUnder(pathname, "/calendar/events")) return "/calendar";
-  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(pathname);
-  if (!spaceId) return pathname;
-  const tab = tasksUrlHelper.routing.getSpaceTabFromPathname(pathname);
-  return tab
-    ? tasksUrlHelper.routing.buildSpaceTabUrl(spaceId, tab)
-    : tasksUrlHelper.routing.buildBoardUrl(spaceId);
+  const path = tasksUrlHelper.routing.parsePathname(pathname);
+  if (!path || path.kind === "tab") return pathname;
+  return tasksUrlHelper.routing.buildBoardUrl({
+    id: path.spaceId ?? "",
+    isInbox: path.spaceId === null,
+  });
 }
 
 /** Page kinds for the first-visit skeleton: Calendar, Goals, Planning… */
@@ -70,9 +73,10 @@ const ROUTE_LABELS: [prefix: string, label: string][] = [
   ["/execution", "Execution"],
   ["/knowledge", "Knowledge"],
   ["/calendar", "Calendar"],
-  ["/planning/goals", "Goals"],
-  ["/planning/counters", "Counters"],
-  ["/planning", PLANNING_LABEL],
+  ["/goals", "Goals"],
+  ["/counters", "Counters"],
+  ["/space", PLANNING_LABEL],
+  ["/inbox", "Inbox"],
   ["/settings", "Settings"],
 ];
 

@@ -43,7 +43,6 @@ import {
   TrashIcon,
 } from "@components/icons";
 import { useShell } from "@/components/shell";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { useExecutionCommands } from "../execution/execution-commands";
 import { useBoardAxes } from "./board-axes";
@@ -62,6 +61,7 @@ import {
 } from "./task-helpers";
 import { DeleteTaskDialog } from "./delete-task-dialog";
 import { useTasks } from "./tasks-provider";
+import { useBoardUrl } from "./use-board-url";
 
 const ESTIMATE_PRESETS = ["15m", "30m", "1h", "2h", "4h", "1d"] as const;
 
@@ -137,6 +137,7 @@ function TaskContextMenuItems({
       clearTaskSelection,
     },
   } = useTasks();
+  const boardUrl = useBoardUrl();
   const { execute, enqueue } = useExecutionCommands();
   const {
     actions: { openInNewTab },
@@ -475,10 +476,7 @@ function TaskContextMenuItems({
           onSelect={() =>
             openInNewTab(
               {
-                href: tasksUrlHelper.routing.buildBoardUrl(
-                  single.spaceId,
-                  single.taskKey,
-                ),
+                href: boardUrl(single.spaceId, single.taskKey),
                 label: single.summary,
                 spaceColor:
                   boards.find((board) => board.id === single.spaceId)?.color ??

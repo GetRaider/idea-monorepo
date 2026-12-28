@@ -70,7 +70,7 @@ export function SpaceHeader({ space, actions, children }: SpaceHeaderProps) {
           className="border-b-0"
           tabs={[
             {
-              href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+              href: tasksUrlHelper.routing.buildBoardUrl(space),
               label: "Planning",
               count: openCount,
               active: openTab === null,

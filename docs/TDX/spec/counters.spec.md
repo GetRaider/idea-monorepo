@@ -29,10 +29,9 @@ Settled with the product owner:
 | Any task counts          | One switch per Counter, off and disabled without a linked space. On: every Task completed in a linked space counts and the picked Tasks are set aside. Off: only picked Tasks count                                                                             |
 | Color                    | Each Counter has its own, from the space palette                                                                                                                                                                                                                |
 | Visibility               | Counters are turned on in Settings and are off by default, like Calendar                                                                                                                                                                                        |
-| Show in Today/Tomorrow   | A setting of the Today and Tomorrow views, not of a Counter. Every Counter scheduled that day is shown until turned off there. Today and Tomorrow share that choice. Tomorrow cannot be marked yet                                                              |
 | Reopen or delete a Task  | Today's completion is removed. Earlier days keep theirs                                                                                                                                                                                                         |
 | Counter row              | One line, as in TickTick habits: initial, name, total and streak on the left; compact day circles on the right. The date bar above the list spans the full width                                                                                                |
-| Order                    | Counters are dragged by their name side, within a section or into another; sections are dragged by their heading. Today and Tomorrow follow the same order, without headings                                                                                    |
+| Order                    | Counters are dragged by their name side, within a section or into another; sections are dragged by their heading.                                                                                                                                               |
 | Picking a day            | Clicking a date on the Counters page lists only the Counters scheduled that day and highlights that day in their rows; the circles stay editable                                                                                                                |
 | Detail page              | Edit and Archive sit in the header. Links and History are collapsed until opened                                                                                                                                                                                |
 | Linking Tasks            | A search field with a dropdown above the list of picked Tasks                                                                                                                                                                                                   |
@@ -94,7 +93,7 @@ Migrations `0039` to `0044`. Dates are Postgres `date` read as `YYYY-MM-DD` stri
 | `target`                   | int                       | Completions per scheduled day, 1–999                                                        |
 | `time_zone`                | text                      | IANA                                                                                        |
 | `anchor_date`              | date                      | Origin for intervals                                                                        |
-| `show_in_today`            | bool                      | Kept on the row. The web ignores it; Today and Tomorrow visibility is a view setting        |
+| `show_in_today`            | bool                      | Kept on the row. The web ignores it                                                         |
 | `position`                 | double                    | Order from low to high; new Counters go last                                                |
 | `status`                   | enum `active`, `archived` |                                                                                             |
 | `closed_through`           | date                      | Last day that is closed                                                                     |
@@ -213,13 +212,12 @@ The server computes schedules, limits, progress and stats. The web renders them.
 
 ## 8. Web
 
-- Settings: **Show Counters**, off by default, stored as `countersEnabled` in the user preferences (migration `0044`), like Calendar. While off, the sidebar row and the Today and Tomorrow blocks are hidden and the Counters pages redirect to Overview. Counters keep running: days still close and linked Tasks still count.
+- Settings: **Show Counters**, off by default, stored as `countersEnabled` in the user preferences (migration `0044`), like Calendar. While off, the sidebar row is hidden and the Counters pages redirect to Overview. Counters keep running: days still close and linked Tasks still count.
 - Sidebar: a **Counters** row in Planning → Views, before Goals.
-- `/planning/counters`: Active / Archived and a New menu (Counter, Section); a full-width date bar with progress rings and arrows beside the dates; rows grouped under the user's collapsible sections, then "No section". A section heading has Rename and Delete; an empty section offers "+ New", which starts a Counter in it. A row shows the Counter's colored initial, name, total and streak on the left and seven compact day circles on the right; hovering the name shows the repeat rule. Archived rows offer Restore. "Back to today" appears in the page header while an earlier week is shown. Clicking a date picks that day (again, or "Show all", clears it). Dragging a row by its name reorders it or moves it to another section; dragging a heading reorders sections (onto "No section" moves one to the end).
-- `/planning/counters/[counterId]`: header with Edit and Archive; one card with Total / Streak / Today tiles filling its left side, and dates over day circles between the week arrows on the right; collapsed **Links** and collapsed **History**.
+- `/counters`: Active / Archived and a New menu (Counter, Section); a full-width date bar with progress rings and arrows beside the dates; rows grouped under the user's collapsible sections, then "No section". A section heading has Rename and Delete; an empty section offers "+ New", which starts a Counter in it. A row shows the Counter's colored initial, name, total and streak on the left and seven compact day circles on the right; hovering the name shows the repeat rule. Archived rows offer Restore. "Back to today" appears in the page header while an earlier week is shown. Clicking a date picks that day (again, or "Show all", clears it). Dragging a row by its name reorders it or moves it to another section; dragging a heading reorders sections (onto "No section" moves one to the end).
+- `/counters/[counterId]`: header with Edit and Archive; one card with Total / Streak / Today tiles filling its left side, and dates over day circles between the week arrows on the right; collapsed **Links** and collapsed **History**.
 - Links: a card in two columns that stack on narrow screens. **Spaces** lists the linked spaces with remove buttons and "Add space". **Tasks** has the "Any task counts" switch and info tooltip in its heading; when on, a line says which spaces count; when off, a keyboard-friendly search field (disabled with "Link a space first" until a space is linked) that stays open to pick several Tasks, above the picks, each marked with its space color.
 - Form: name; repeat (Daily with "every N days", Days of the week, Monthly); times per day; section; color.
-- Today and Tomorrow: a collapsible **Counters** section after the tasks, with the same rows and no date header. It lists every Counter scheduled that day, in the saved order, until one is turned off in that view's settings. The on/off choice is shared by Today and Tomorrow. Tomorrow's strip ends on tomorrow.
 - Day circle: **click** adds a completion (a goal of 2+ takes one click each); clicking a full day clears it. **Right-click** (or two-finger click, long press) offers Fail, Skip… and Clear. Marks: check, ring with the count, red cross, dashed amber dash, open circle; a dashed circle is upcoming and a dot is off the schedule.
 - Task status, move and delete mutations also invalidate the `counters` query.
 
@@ -227,7 +225,7 @@ The server computes schedules, limits, progress and stats. The web renders them.
 
 - Unit (`counter-schedule.test.ts`, `counter-days.test.ts`): schedules, month ends, intervals, settlement, day limits, streak and total.
 - Database (`counters.db.test.ts`, `counter-task-sync.db.test.ts`; run when `COUNTERS_TEST_DATABASE_URL` is set): marking days, closing and resettling, days before creation, edits, archive/restore, sections, linked spaces and picks, Task completion, reopen and delete.
-- Web: helper tests; manual pass of the list, detail, Today and Tomorrow screens.
+- Web: helper tests; manual pass of the list and detail screens.
 
 ## 10. Later
 

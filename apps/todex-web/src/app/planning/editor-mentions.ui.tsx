@@ -69,23 +69,18 @@ export function useMentionCandidates(
     queryKey: ["boards"],
     queryFn: () => todexClient.spaces.list(),
   });
-  const tasks = (tasksQuery.data ?? []).map((task) => {
-    const spaceName = boardsQuery.data?.find(
-      (board) => board.id === task.spaceId,
-    )?.name;
-    return {
+  const tasks = (tasksQuery.data ?? []).map((task) => ({
+    targetType: DocMentionTarget.TASK,
+    id: task.id,
+    label: task.summary,
+    hint: task.taskKey,
+    href: mentionHref({
       targetType: DocMentionTarget.TASK,
-      id: task.id,
-      label: task.summary,
-      hint: task.taskKey,
-      href: mentionHref({
-        targetType: DocMentionTarget.TASK,
-        targetId: task.id,
-        taskKey: task.taskKey,
-        spaceId: task.spaceId,
-      }),
-    };
-  });
+      targetId: task.id,
+      taskKey: task.taskKey,
+      space: boardsQuery.data?.find((board) => board.id === task.spaceId),
+    }),
+  }));
   const docs = (docsQuery.data ?? []).flatMap((doc) =>
     doc.id === excludeDocId
       ? []

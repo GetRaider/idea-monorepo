@@ -2,134 +2,104 @@ import { describe, expect, it } from "vitest";
 
 import { SPACE_TABS, tasksUrlHelper } from "./tasks-url.helper";
 
-describe("tasksUrlHelper.routing.getActiveViewFromPathname", () => {
-  it("returns the Space of a board and nothing for other pages", () => {
-    const viewOf = tasksUrlHelper.routing.getActiveViewFromPathname;
-    expect(viewOf("/planning/space/Inbox")).toBe("Inbox");
-    expect(viewOf("/planning/goals")).toBe("");
-    expect(viewOf("/overview")).toBe("");
+const {
+  buildBoardUrl,
+  buildEpicUrl,
+  buildSpaceTabUrl,
+  getSpaceIdFromPathname,
+  getSpaceTabFromPathname,
+  getTaskKeyFromPathname,
+  parsePathname,
+} = tasksUrlHelper.routing;
+
+const work = { id: "work" };
+const inbox = { id: "inbox-id", isInbox: true };
+
+describe("Space planning", () => {
+  it("opens a board, a task and a subtask", () => {
+    expect(buildBoardUrl(work)).toBe("/space/work/planning");
+    expect(buildBoardUrl(work, "T-1")).toBe("/space/work/planning/T-1");
+    expect(buildBoardUrl(work, "T-2", "T-1")).toBe(
+      "/space/work/planning/T-1/T-2",
+    );
   });
 
-  it("returns today and tomorrow for schedule routes", () => {
-    expect(
-      tasksUrlHelper.routing.getActiveViewFromPathname(
-        "/planning/schedule/today",
-      ),
-    ).toBe("today");
-    expect(
-      tasksUrlHelper.routing.getActiveViewFromPathname(
-        "/planning/schedule/tomorrow",
-      ),
-    ).toBe("tomorrow");
-    expect(
-      tasksUrlHelper.routing.getActiveViewFromPathname(
-        "/planning/schedule/today/T-1",
-      ),
-    ).toBe("today");
+  it("reads its own addresses back", () => {
+    expect(parsePathname(buildBoardUrl(work))).toEqual({
+      kind: "board",
+      spaceId: "work",
+    });
+    expect(getTaskKeyFromPathname(buildBoardUrl(work, "T-1"))).toBe("T-1");
+    expect(getTaskKeyFromPathname(buildBoardUrl(work, "T-2", "T-1"))).toBe(
+      "T-2",
+    );
+    expect(getTaskKeyFromPathname(buildBoardUrl(work))).toBeUndefined();
+  });
+
+  it("encodes ids and keys", () => {
+    const href = buildBoardUrl({ id: "a/b" }, "T 1");
+    expect(href).toBe("/space/a%2Fb/planning/T%201");
+    expect(parsePathname(href)).toEqual({
+      kind: "board",
+      spaceId: "a/b",
+      taskKey: "T 1",
+    });
+  });
+
+  it("opens an epic, which is not a task", () => {
+    const href = buildEpicUrl("work", "epic-1");
+    expect(href).toBe("/space/work/planning/epics/epic-1");
+    expect(parsePathname(href)).toEqual({
+      kind: "epic",
+      spaceId: "work",
+      epicId: "epic-1",
+    });
+    expect(getTaskKeyFromPathname(href)).toBeUndefined();
   });
 });
 
-describe("tasksUrlHelper.routing board urls", () => {
-  it("encodes space ids and parses them back", () => {
-    const href = tasksUrlHelper.routing.buildBoardUrl("space-1");
-    expect(href).toBe("/planning/space/space-1");
-    expect(tasksUrlHelper.routing.getSpaceIdFromPathname(href)).toBe("space-1");
-  });
-
-  it("parses optional taskKey", () => {
-    const parsed = tasksUrlHelper.routing.parseBoardPath(["space-1", "T-1"]);
-    expect(parsed).toEqual({ spaceId: "space-1", taskKey: "T-1" });
-  });
-
-  it("treats an epics segment as an epic page", () => {
-    expect(tasksUrlHelper.routing.buildEpicUrl("space-1", "epic-1")).toBe(
-      "/planning/space/space-1/epics/epic-1",
-    );
-    expect(
-      tasksUrlHelper.routing.parseSpacePath(["space-1", "epics", "epic-1"]),
-    ).toEqual({ kind: "epic", spaceId: "space-1", epicId: "epic-1" });
-    expect(
-      tasksUrlHelper.routing.getTaskKeyFromPathname(
-        "/planning/space/Todex/epics/epic-1",
-      ),
-    ).toBeUndefined();
-  });
-
-  it("builds and reads taskKey segments", () => {
-    expect(tasksUrlHelper.routing.buildBoardUrl("space-1", "T-1")).toBe(
-      "/planning/space/space-1/T-1",
-    );
-    expect(tasksUrlHelper.routing.buildScheduleUrl("today", "T-12")).toBe(
-      "/planning/schedule/today/T-12",
-    );
-    expect(
-      tasksUrlHelper.routing.getTaskKeyFromPathname(
-        "/planning/space/Inbox/T-1",
-      ),
-    ).toBe("T-1");
-    expect(
-      tasksUrlHelper.routing.getTaskKeyFromPathname(
-        "/planning/schedule/tomorrow/T-9",
-      ),
-    ).toBe("T-9");
-    expect(
-      tasksUrlHelper.routing.getTaskKeyFromPathname("/planning/space/Inbox"),
-    ).toBeUndefined();
-    expect(tasksUrlHelper.routing.buildBoardUrl("space-1", "T-2", "T-1")).toBe(
-      "/planning/space/space-1/T-1/T-2",
-    );
-    expect(
-      tasksUrlHelper.routing.getTaskKeyFromPathname(
-        "/planning/space/Inbox/T-1/T-2",
-      ),
-    ).toBe("T-2");
-    expect(
-      tasksUrlHelper.routing.parseBoardPath(["space-1", "T-1", "T-2"]),
-    ).toEqual({ spaceId: "space-1", taskKey: "T-2" });
-  });
-});
-
-describe("tasksUrlHelper.routing.parseSpacePath", () => {
-  it("reads space tabs", () => {
+describe("Space sections", () => {
+  it("puts every section after the Space", () => {
     for (const tab of SPACE_TABS) {
-      const href = tasksUrlHelper.routing.buildSpaceTabUrl("space-1", tab);
-      expect(href).toBe(`/planning/space/space-1/${tab}`);
-      expect(tasksUrlHelper.routing.parseSpacePath(["space-1", tab])).toEqual({
+      const href = buildSpaceTabUrl("work", tab);
+      expect(href).toBe(`/space/work/${tab}`);
+      expect(parsePathname(href)).toEqual({
         kind: "tab",
-        spaceId: "space-1",
+        spaceId: "work",
         tab,
       });
-      expect(tasksUrlHelper.routing.getSpaceTabFromPathname(href)).toBe(tab);
-      expect(
-        tasksUrlHelper.routing.getTaskKeyFromPathname(href),
-      ).toBeUndefined();
+      expect(getSpaceTabFromPathname(href)).toBe(tab);
+      expect(getTaskKeyFromPathname(href)).toBeUndefined();
+    }
+    expect(getSpaceTabFromPathname("/space/work/planning/T-1")).toBeNull();
+  });
+
+  it("knows no other address", () => {
+    for (const pathname of [
+      "/space",
+      "/space/work/unknown",
+      "/space/work/goals/extra",
+      "/space/work/planning/T-1/T-2/T-3",
+      "/space/work/planning/epics",
+      "/goals",
+      "/overview",
+    ]) {
+      expect(parsePathname(pathname)).toBeNull();
     }
   });
+});
 
-  it("reads task keys", () => {
-    expect(tasksUrlHelper.routing.parseSpacePath(["space-1", "T-1"])).toEqual({
-      kind: "space",
-      spaceId: "space-1",
-      taskKey: "T-1",
-    });
-    expect(
-      tasksUrlHelper.routing.parseSpacePath(["space-1", "T-1", "T-2"]),
-    ).toEqual({ kind: "space", spaceId: "space-1", taskKey: "T-2" });
-    expect(
-      tasksUrlHelper.routing.getSpaceTabFromPathname(
-        "/planning/space/space-1/T-1",
-      ),
-    ).toBeNull();
+describe("Inbox", () => {
+  it("has an address without an id", () => {
+    expect(buildBoardUrl(inbox)).toBe("/inbox");
+    expect(buildBoardUrl(inbox, "T-1")).toBe("/inbox/T-1");
+    expect(getTaskKeyFromPathname("/inbox/T-1/T-2")).toBe("T-2");
   });
 
-  it("reads epics", () => {
-    expect(
-      tasksUrlHelper.routing.parseSpacePath(["space-1", "epics", "epic-1"]),
-    ).toEqual({ kind: "epic", spaceId: "space-1", epicId: "epic-1" });
-    expect(
-      tasksUrlHelper.routing.getSpaceTabFromPathname(
-        "/planning/space/space-1/epics/epic-1",
-      ),
-    ).toBeNull();
+  it("finds its Space once the Spaces are loaded", () => {
+    expect(getSpaceIdFromPathname("/inbox", [])).toBeNull();
+    expect(getSpaceIdFromPathname("/inbox", [work, inbox])).toBe("inbox-id");
+    expect(getSpaceIdFromPathname("/space/work/goals", [])).toBe("work");
+    expect(getSpaceIdFromPathname("/goals", [work, inbox])).toBeNull();
   });
 });

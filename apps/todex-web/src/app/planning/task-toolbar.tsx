@@ -45,19 +45,15 @@ import {
 } from "./task-helpers";
 
 /** Sections on the left, view controls on the right, active filters below. */
-export function TaskToolbar({
-  sections,
-  showSchedule = true,
-  ...filterMenu
-}: TaskToolbarProps) {
+export function TaskToolbar({ sections, spaceId }: TaskToolbarProps) {
   const { viewMode, filters } = useBoardPreferences();
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex flex-wrap items-start gap-x-6 gap-y-2">
         {sections}
         <div className="ml-auto flex flex-wrap items-center gap-1.5">
-          {showSchedule ? <ScheduleFilterMenu /> : null}
-          <TaskFilterMenu {...filterMenu} />
+          <ScheduleFilterMenu />
+          <TaskFilterMenu spaceId={spaceId} />
           <TaskSortMenu />
           {viewMode === "list" ? <TaskGroupMenu /> : null}
         </div>
@@ -109,17 +105,11 @@ function ScheduleFilterMenu() {
   );
 }
 
-function TaskFilterMenu({
-  spaceId,
-  counters = [],
-  onToggleCounter,
-}: TaskFilterMenuProps) {
+function TaskFilterMenu({ spaceId }: TaskFilterMenuProps) {
   const { filters, setFilters, showEpics, setShowEpics } =
     useBoardPreferences();
   const activeCount =
-    countTaskFilters(filters) +
-    (spaceId && !showEpics ? 1 : 0) +
-    counters.filter((counter) => !counter.visible).length;
+    countTaskFilters(filters) + (spaceId && !showEpics ? 1 : 0);
 
   return (
     <ToolbarMenu
@@ -162,23 +152,6 @@ function TaskFilterMenu({
           >
             Show epics
           </MenuCheckOption>
-        </>
-      ) : null}
-      {counters.length > 0 ? (
-        <>
-          <MenuSeparator />
-          <div role="group" aria-label="Counters">
-            <MenuTitle>Counters</MenuTitle>
-            {counters.map((counter) => (
-              <MenuCheckOption
-                key={counter.id}
-                checked={counter.visible}
-                onToggle={() => onToggleCounter?.(counter.id)}
-              >
-                <span className="min-w-0 truncate">{counter.name}</span>
-              </MenuCheckOption>
-            ))}
-          </div>
         </>
       ) : null}
     </ToolbarMenu>
@@ -402,15 +375,10 @@ const GROUP_OPTIONS: { value: TaskGroupBy; label: string }[] = [
 interface TaskFilterMenuProps {
   /** Adds what belongs to one Space: its epics and progress stages. */
   spaceId?: string;
-  /** Counters of the day, which can be hidden one by one. */
-  counters?: { id: string; name: string; visible: boolean }[];
-  onToggleCounter?: (counterId: string) => void;
 }
 
 interface TaskToolbarProps extends TaskFilterMenuProps {
   sections?: ReactNode;
-  /** Off where the view itself is one day. */
-  showSchedule?: boolean;
 }
 
 interface FilterPillProps {

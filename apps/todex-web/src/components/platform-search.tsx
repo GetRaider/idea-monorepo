@@ -19,11 +19,8 @@ import { cn } from "@repo/ui";
 import { todexClient } from "@lib/todex-client";
 import { useWeekStart } from "@lib/use-week-start";
 
-import {
-  endOfWeek,
-  localToday,
-} from "../app/planning/counters/counter-helpers";
-import { useCounterList } from "../app/planning/counters/use-counters";
+import { endOfWeek, localToday } from "../app/counters/counter-helpers";
+import { useCounterList } from "../app/counters/use-counters";
 import { StatusGlyph } from "../app/planning/task-board.ui";
 import { useCountersEnabled } from "../app/settings/use-counters-enabled";
 import { EmptyState } from "./empty-state";

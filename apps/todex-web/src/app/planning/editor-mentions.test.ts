@@ -15,7 +15,7 @@ const candidates: MentionCandidate[] = [
     id: "task-1",
     label: "Ship the editor",
     hint: "TDX-4",
-    href: "/planning/space/Inbox/TDX-4",
+    href: "/inbox/TDX-4",
   },
   {
     targetType: DocMentionTarget.DOC,
@@ -65,7 +65,7 @@ describe("mentionMenuItems", () => {
         id: "task-1",
         label: "Ship the editor",
         hint: "TDX-4",
-        href: "/planning/space/Inbox/TDX-4",
+        href: "/inbox/TDX-4",
       },
     ]);
   });
@@ -116,9 +116,9 @@ describe("mentionHref", () => {
         targetType: DocMentionTarget.TASK,
         targetId: "task-1",
         taskKey: "TDX-4",
-        spaceId: "space-1",
+        space: { id: "space-1" },
       }),
-    ).toBe("/planning/space/space-1/TDX-4");
+    ).toBe("/space/space-1/planning/TDX-4");
     expect(
       mentionHref({ targetType: DocMentionTarget.EVENT, targetId: "event-1" }),
     ).toBe("/calendar/events/event-1");

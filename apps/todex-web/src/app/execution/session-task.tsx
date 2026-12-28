@@ -9,7 +9,6 @@ import { buttonVariants, cn, Spinner } from "@repo/ui";
 
 import { Checkbox } from "@components/ui";
 import { CheckIcon, FileTextIcon, GoalIcon } from "@components/icons";
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { GrowingTextarea } from "../planning/growing-textarea";
 import { TaskEstimateChip, TaskPriorityChip } from "../planning/task-chips";
@@ -23,6 +22,7 @@ import { spaceTasksQueryOptions, useTasks } from "../planning/tasks-provider";
 import { useTaskEditor } from "../planning/use-task-editor";
 import { SessionButton } from "./session-clock";
 import { isCountingTime, isFinishedTask } from "./execution-time";
+import { useBoardUrl } from "../planning/use-board-url";
 
 /** The selected task of the running session; `notes` belong to the session. */
 export function SessionTask({
@@ -35,6 +35,7 @@ export function SessionTask({
   const {
     actions: { updateTaskStatus },
   } = useTasks();
+  const boardUrl = useBoardUrl();
   const spaceTasks = useQuery(spaceTasksQueryOptions(current.spaceId));
   const task = spaceTasks.data?.find((item) => item.id === current.id);
   const parent = spaceTasks.data?.find(
@@ -52,11 +53,7 @@ export function SessionTask({
             {position}
           </span>
           <Link
-            href={tasksUrlHelper.routing.buildBoardUrl(
-              current.spaceId,
-              current.taskKey,
-              parent?.taskKey,
-            )}
+            href={boardUrl(current.spaceId, current.taskKey, parent?.taskKey)}
             className={cn(
               buttonVariants({ variant: "outline", size: "sm" }),
               "ml-auto h-[26px] gap-1.5 rounded-[9px] px-2.5 text-[12.5px]",

@@ -4,8 +4,8 @@ import type { Space } from "@repo/api/todex";
 import { Spinner } from "@repo/ui";
 
 import { docsSectionClassName } from "../knowledge/doc-collection";
-import { GoalPageActions } from "./goals/goal-page-actions";
-import { GoalRows } from "./goals/goal-rows";
+import { GoalPageActions } from "../goals/goal-page-actions";
+import { GoalRows } from "../goals/goal-rows";
 import { SpaceHeader } from "./space-header";
 import { useSpaceDocs } from "./use-space-docs";
 

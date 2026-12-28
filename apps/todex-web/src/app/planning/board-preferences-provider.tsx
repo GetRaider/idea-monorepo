@@ -22,13 +22,9 @@ export function BoardPreferencesProvider({
   const {
     state: { view },
   } = useTasks();
-  const contextKey =
-    view.kind === "board"
-      ? view.spaceId
-      : view.kind === "schedule"
-        ? `schedule:${view.schedule}`
-        : null;
-  const preferences = useSpacePreferences(contextKey);
+  const preferences = useSpacePreferences(
+    view.kind === "board" ? view.spaceId : null,
+  );
 
   return (
     <BoardPreferencesContext.Provider value={preferences}>

@@ -8,7 +8,7 @@ import { cn } from "@repo/ui";
 
 import { todexClient } from "@lib/todex-client";
 
-import { MetaDot } from "../planning/goals/goal.ui";
+import { MetaDot } from "../goals/goal.ui";
 import {
   highlightedCardClassName,
   TaskCard,

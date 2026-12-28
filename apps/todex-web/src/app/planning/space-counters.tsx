@@ -13,10 +13,10 @@ import { docsSectionClassName } from "../knowledge/doc-collection";
 import {
   CounterSections,
   CURRENT_WEEK_LABEL,
-} from "./counters/counter-sections";
-import { CountersLayout } from "./counters/counters-layout";
-import { CreateCounterDialog } from "./counters/create-counter-dialog";
-import { useCounterSections } from "./counters/use-counters";
+} from "../counters/counter-sections";
+import { CountersLayout } from "../counters/counters-layout";
+import { CreateCounterDialog } from "../counters/create-counter-dialog";
+import { useCounterSections } from "../counters/use-counters";
 import { SpaceHeader } from "./space-header";
 import { useSpaceCounters } from "./use-space-counters";
 

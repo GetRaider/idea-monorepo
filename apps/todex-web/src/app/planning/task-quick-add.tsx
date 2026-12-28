@@ -27,7 +27,6 @@ import { dateInputToLocalDayStartIso, formatTaskDay } from "./task-helpers";
 export function TaskQuickAdd({
   target,
   layout,
-  defaultWhen = "",
   inputRef,
   onCreate,
 }: TaskQuickAddProps) {
@@ -38,7 +37,7 @@ export function TaskQuickAdd({
   const showsChips = layout === "card" || isActive || title.trim() !== "";
   const [chips, setChips] = useState<QuickAddChips>({
     ...DEFAULT_QUICK_ADD_CHIPS,
-    when: defaultWhen,
+    when: "",
   });
 
   async function add() {
@@ -211,7 +210,6 @@ interface TaskQuickAddProps {
   /** Named in the placeholder: "Add a task to …". */
   target: string;
   layout: "card" | "row";
-  defaultWhen?: QuickAddWhen;
   inputRef?: RefObject<HTMLInputElement | null>;
   /** Resolves to false when the task was not created. */
   onCreate: (values: QuickAddValues) => Promise<boolean>;

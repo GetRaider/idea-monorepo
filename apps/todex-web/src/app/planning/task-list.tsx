@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { flushSync } from "react-dom";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   DndContext,
@@ -20,7 +19,7 @@ import {
   cn,
 } from "@repo/ui";
 import { TaskStatus } from "@repo/api/todex";
-import type { Task, TaskCalendarPreview } from "@repo/api/todex";
+import type { Task } from "@repo/api/todex";
 
 import { EmptyCard } from "@components/empty-state";
 import { Button } from "@components/ui";
@@ -28,13 +27,10 @@ import {
   KanbanIcon,
   ChevronIcon,
   FilterIcon,
-  LayersIcon,
   PlayIcon,
   RowsIcon,
   SearchIcon,
-  SunIcon,
 } from "@components/icons";
-import { NewButton } from "@components/new-button";
 
 import { staleContentClassName } from "@lib/stale-content";
 import { withViewTransition } from "@lib/view-transition";
@@ -50,17 +46,7 @@ import {
 import { BoardDropZone, StatusGlyph } from "./task-board.ui";
 import { TaskBulkBar, TaskBulkBarSpacer } from "./task-bulk-bar";
 import { useBoardPreferences } from "./board-preferences-provider";
-import {
-  CountersScheduleBlock,
-  useScheduledCounters,
-} from "./counters/counters-schedule-block";
-import {
-  useCollapsedScheduleBoards,
-  useScheduleCounterPreferences,
-  type BoardViewMode,
-  type TaskGroupBy,
-} from "./task-board-preferences";
-import { ScheduleBoards } from "./schedule-boards";
+import type { BoardViewMode, TaskGroupBy } from "./task-board-preferences";
 import { BoardAxes, StageNameProvider, useBoardAxes } from "./board-axes";
 import { EpicRows } from "./epic-row";
 import { SubtaskTreeProvider, useSubtaskTree } from "./subtask-draft";
@@ -86,9 +72,7 @@ import {
   STATUS_ORDER,
   columnsWithEpics,
   filterStatusGroups,
-  localDayScheduleQuery,
   openTaskCountBySection,
-  scheduleBoards,
   sortGroupsByListSort,
   sortNestedTasks,
   type EpicColumn,
@@ -98,36 +82,22 @@ import {
 import { SpaceHeader } from "./space-header";
 import { SpaceNewMenu } from "./space-new-menu";
 import { orderedTaskIds } from "./task-selection";
-import { useSpaceDialogs } from "./space-dialogs";
-import { upcomingRepeatsQueryOptions, useTasks } from "./tasks-provider";
-import { UpcomingRepeat } from "./upcoming-repeat";
+import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
 import { useTaskShortcuts } from "./use-task-shortcuts";
-import { PageHeader, pageCanvasClassName } from "@/components/shell";
+import { pageCanvasClassName } from "@/components/shell";
 import { SegmentedControl } from "@/components/segmented-control";
 
 export function TaskList() {
   const {
-    state: {
-      groups,
-      createBoardId,
-      view,
-      selectedBoard,
-      boards,
-      search,
-      tasks,
-      selectedTaskIds,
-    },
+    state: { groups, selectedBoard, boards, search, tasks, selectedTaskIds },
     actions: { createTask, updateTask, moveTask },
     meta: { createInputRef, isTasksStale },
   } = useTasks();
-  const { openCreateSpace } = useSpaceDialogs();
   const updateEpic = useUpdateEpic();
   const [drag, setDrag] = useState(IDLE_DRAG);
   const [areaFilter, setAreaFilter] = useState<string | null>(null);
-  const boardDetail = useBoardAxes(
-    view.kind === "board" ? (selectedBoard?.id ?? null) : null,
-  );
+  const boardDetail = useBoardAxes(selectedBoard?.id ?? null);
   const spaceSections = boardDetail.data?.sections ?? [];
   const selectedAreaId =
     spaceSections.find((area) => area.id === areaFilter)?.id ??
@@ -149,24 +119,7 @@ export function TaskList() {
     useSensor(BoardPointerSensor, { activationConstraint: { distance: 8 } }),
   );
   const spaceNameById = new Map(boards.map((board) => [board.id, board.name]));
-  const scheduleContextKey =
-    view.kind === "schedule" ? `schedule:${view.schedule}` : null;
-  const { collapsedBoardIds, toggleBoardCollapsed } =
-    useCollapsedScheduleBoards(scheduleContextKey);
-  const scheduledCounters = useScheduledCounters(
-    view.kind === "schedule" ? view.schedule : null,
-  );
-  const {
-    hiddenCounterIds,
-    countersCollapsed,
-    toggleCounterVisible,
-    toggleCountersCollapsed,
-  } = useScheduleCounterPreferences(scheduleContextKey);
-  const visibleScheduleCounters = scheduledCounters.counters.filter(
-    (counter) => !hiddenCounterIds.has(counter.id),
-  );
   const visibleGroups = useMemo(() => {
-    if (view.kind !== "board") return groups;
     if (!selectedAreaId) {
       return {
         [TaskStatus.TODO]: [],
@@ -176,7 +129,7 @@ export function TaskList() {
       };
     }
     return filterStatusGroups(groups, selectedAreaId);
-  }, [groups, selectedAreaId, view.kind]);
+  }, [groups, selectedAreaId]);
   const filtersActive = hasActiveTaskFilters(filters);
   const sortedGroups = useMemo(
     () =>
@@ -186,7 +139,7 @@ export function TaskList() {
       ),
     [filters, listSort, visibleGroups],
   );
-  const spaceId = view.kind === "board" ? selectedBoard?.id : undefined;
+  const spaceId = selectedBoard?.id;
   const epicsQuery = useQuery({
     queryKey: ["epics", spaceId],
     queryFn: () => todexClient.epics.list(spaceId ?? ""),
@@ -219,49 +172,7 @@ export function TaskList() {
         [TaskStatus.CANCELLED]: epicColumns[TaskStatus.CANCELLED].tasks,
       }
     : sortedGroups;
-  const scheduleDay =
-    view.kind === "schedule"
-      ? localDayScheduleQuery(view.schedule === "today" ? 0 : 1)
-      : null;
-  const { data: upcomingRepeats } = useQuery({
-    ...upcomingRepeatsQueryOptions(scheduleDay),
-    enabled: scheduleDay !== null,
-  });
-  const scheduleSections = useMemo(() => {
-    if (view.kind !== "schedule") return [];
-    const roots = STATUS_ORDER.flatMap((status) => groups[status] ?? []);
-    const query = search.trim().toLowerCase();
-    const upcoming = (upcomingRepeats ?? []).filter((repeat) =>
-      repeat.title.toLowerCase().includes(query),
-    );
-    return scheduleBoards(boards, roots, upcoming).map((section) => ({
-      ...section,
-      groups: sortGroupsByListSort(
-        filterTaskGroups(section.groups, filters, new Date()),
-        listSort,
-      ),
-      // A repeat has no status or priority of its own for a filter to match.
-      upcoming: filtersActive ? [] : section.upcoming,
-    }));
-  }, [
-    boards,
-    filters,
-    filtersActive,
-    groups,
-    listSort,
-    search,
-    upcomingRepeats,
-    view.kind,
-  ]);
-  const title =
-    view.kind === "schedule" && view.schedule === "tomorrow"
-      ? "Tomorrow"
-      : "Today";
-  const reorderEnabled =
-    (view.kind === "board" || view.kind === "schedule") &&
-    !search.trim() &&
-    !listSort.enabled &&
-    !filtersActive;
+  const reorderEnabled = !search.trim() && !listSort.enabled && !filtersActive;
   const showEmptyHint = !filtersActive && !search.trim();
 
   const handleDragStart = (event: DragStartEvent) => {
@@ -313,28 +224,17 @@ export function TaskList() {
       (taskId) =>
         tasks.find((task) => task.id === taskId && !task.parentTaskId) ?? [],
     );
-    const fromSpace = dragged.filter(
-      (task) => !drop.spaceId || drop.spaceId === task.spaceId,
-    );
     if (drop.kind === "epic") {
       const { epicId } = drop;
       if (!epicId) return;
-      for (const task of fromSpace) {
+      for (const task of dragged) {
         if (task.epicId === epicId) continue;
         updateTask(task.id, { epicId }, { quiet: true });
       }
       return;
     }
-    for (const task of dragged) {
-      if (fromSpace.includes(task)) continue;
-      updateTask(
-        task.id,
-        { spaceId: drop.spaceId, status: dropStatus(task.status, drop) },
-        { quiet: true },
-      );
-    }
     const moves = resolveTaskDrops({
-      tasks: fromSpace,
+      tasks: dragged,
       drop,
       columns: columnTasks,
       reorderEnabled,
@@ -345,39 +245,29 @@ export function TaskList() {
     });
   };
 
-  const showEmptySchedule =
-    view.kind === "schedule" && scheduleSections.length === 0 && !search.trim();
-  const isBoard = view.kind === "board";
-  const space = isBoard ? selectedBoard : null;
   const hasVisibleTasks = epicColumns
     ? STATUS_ORDER.some(
         (status) =>
           epicColumns[status].epics.length > 0 ||
           epicColumns[status].tasks.length > 0,
       )
-    : STATUS_ORDER.some((status) => (sortedGroups[status] ?? []).length > 0) ||
-      scheduleSections.some((section) => section.upcoming.length > 0);
+    : STATUS_ORDER.some((status) => (sortedGroups[status] ?? []).length > 0);
 
   useEffect(() => {
     setAreaFilter(null);
   }, [selectedBoard?.id]);
 
-  function focusQuickAdd() {
-    createInputRef.current?.focus();
-  }
-
-  function renderQuickAdd(quickAddSpaceId?: string, isFirst = true) {
+  function renderQuickAdd() {
     return (
       <TaskQuickAdd
-        key={quickAddSpaceId}
+        key={spaceId}
         target={STATUS_LABEL[TaskStatus.TODO]}
         layout={viewMode === "kanban" ? "card" : "row"}
-        defaultWhen={view.kind === "schedule" ? view.schedule : undefined}
-        inputRef={isFirst ? createInputRef : undefined}
+        inputRef={createInputRef}
         onCreate={({ summary, ...draft }) =>
           createTask(summary, null, {
             ...draft,
-            spaceId: quickAddSpaceId,
+            spaceId,
             sectionId: selectedAreaId ?? undefined,
           })
         }
@@ -386,59 +276,16 @@ export function TaskList() {
   }
 
   function renderBoardSurface() {
-    if (view.kind === "schedule") {
-      return (
-        <ScheduleBoards
-          sections={scheduleSections}
-          collapsedBoardIds={collapsedBoardIds}
-          onToggleBoard={toggleBoardCollapsed}
-          renderBoard={(section) => {
-            const quickAdd = renderQuickAdd(
-              section.board.id,
-              section.board.id === scheduleSections[0]?.board.id,
-            );
-            return viewMode === "kanban" ? (
-              <TaskKanban
-                groups={section.groups}
-                spaceNameById={spaceNameById}
-                showBoardName={false}
-                reorderEnabled={reorderEnabled}
-                spaceId={section.board.id}
-                layout="stack"
-                quickAdd={quickAdd}
-                upcoming={section.upcoming}
-                showEmptyHint={showEmptyHint}
-              />
-            ) : (
-              <div className="flex flex-col gap-3">
-                <ListSections
-                  groupBy={groupBy}
-                  groups={section.groups}
-                  listSort={listSort}
-                  spaceNameById={spaceNameById}
-                  showBoardName={false}
-                  spaceId={section.board.id}
-                  quickAdd={quickAdd}
-                  upcoming={section.upcoming}
-                  showEmptyHint={showEmptyHint}
-                  reorderEnabled={reorderEnabled}
-                />
-              </div>
-            );
-          }}
-        />
-      );
-    }
     if (viewMode === "kanban") {
       return (
         <TaskKanban
           groups={columnTasks}
           epicColumns={epicColumns}
-          spaceId={selectedBoard?.id}
+          spaceId={spaceId}
           spaceNameById={spaceNameById}
           showBoardName={false}
           reorderEnabled={reorderEnabled}
-          quickAdd={isBoard ? renderQuickAdd(selectedBoard?.id) : undefined}
+          quickAdd={renderQuickAdd()}
           showEmptyHint={showEmptyHint}
         />
       );
@@ -452,8 +299,8 @@ export function TaskList() {
           listSort={listSort}
           spaceNameById={spaceNameById}
           showBoardName={false}
-          spaceId={selectedBoard?.id}
-          quickAdd={isBoard ? renderQuickAdd(selectedBoard?.id) : undefined}
+          spaceId={spaceId}
+          quickAdd={renderQuickAdd()}
           showEmptyHint={showEmptyHint}
           reorderEnabled={reorderEnabled}
         />
@@ -484,14 +331,14 @@ export function TaskList() {
               staleContentClassName,
           )}
         >
-          {space ? (
+          {selectedBoard ? (
             <SpaceHeader
-              space={space}
+              space={selectedBoard}
               actions={
                 <>
                   {viewSwitch}
                   <SpaceNewMenu
-                    space={space}
+                    space={selectedBoard}
                     sectionId={selectedAreaId}
                     onSectionCreated={setAreaFilter}
                   />
@@ -499,10 +346,10 @@ export function TaskList() {
               }
             >
               <TaskToolbar
-                spaceId={space.id}
+                spaceId={selectedBoard.id}
                 sections={
                   <BoardAxes
-                    spaceId={space.id}
+                    spaceId={selectedBoard.id}
                     sectionId={selectedAreaId}
                     openTaskCounts={openTaskCountBySection(tasks)}
                     onAreaId={setAreaFilter}
@@ -510,50 +357,8 @@ export function TaskList() {
                 }
               />
             </SpaceHeader>
-          ) : (
-            <PageHeader
-              title={title}
-              actions={
-                <>
-                  {viewSwitch}
-                  <NewButton
-                    onClick={() => {
-                      const nextSpaceId = scheduleSections[0]?.board.id;
-                      if (!nextSpaceId) return;
-                      if (collapsedBoardIds.has(nextSpaceId)) {
-                        flushSync(() => toggleBoardCollapsed(nextSpaceId));
-                      }
-                      focusQuickAdd();
-                    }}
-                    disabled={!createBoardId}
-                  />
-                </>
-              }
-            >
-              <TaskToolbar
-                showSchedule={isBoard}
-                counters={
-                  scheduledCounters.enabled
-                    ? scheduledCounters.counters.map((counter) => ({
-                        id: counter.id,
-                        name: counter.name,
-                        visible: !hiddenCounterIds.has(counter.id),
-                      }))
-                    : []
-                }
-                onToggleCounter={toggleCounterVisible}
-              />
-            </PageHeader>
-          )}
-          {view.kind === "schedule" && boards.length === 0 ? (
-            <EmptyCard
-              icon={LayersIcon}
-              title="No Spaces yet"
-              text="Tasks live in Spaces. Create the first one to plan your day."
-            >
-              <Button onClick={() => openCreateSpace()}>New Space</Button>
-            </EmptyCard>
-          ) : filtersActive && !hasVisibleTasks && !showEmptySchedule ? (
+          ) : null}
+          {filtersActive && !hasVisibleTasks ? (
             <EmptyCard
               icon={FilterIcon}
               title="No matching tasks"
@@ -566,17 +371,11 @@ export function TaskList() {
                 Clear filters
               </Button>
             </EmptyCard>
-          ) : search.trim() && !hasVisibleTasks && !showEmptySchedule ? (
+          ) : search.trim() && !hasVisibleTasks ? (
             <EmptyCard
               icon={SearchIcon}
               title="No matching tasks"
               text={`No tasks match “${search.trim()}”.`}
-            />
-          ) : showEmptySchedule ? (
-            <EmptyCard
-              icon={SunIcon}
-              title="Nothing scheduled"
-              text="Give a task this date and it shows up here."
             />
           ) : (
             <DndContext
@@ -603,14 +402,6 @@ export function TaskList() {
               </DragOverlay>
             </DndContext>
           )}
-          {view.kind === "schedule" ? (
-            <CountersScheduleBlock
-              counters={visibleScheduleCounters}
-              isError={scheduledCounters.isError}
-              collapsed={countersCollapsed}
-              onToggleCollapsed={toggleCountersCollapsed}
-            />
-          ) : null}
           <TaskBulkBarSpacer />
         </section>
         <TaskBulkBar />
@@ -628,7 +419,6 @@ function ListSections({
   showBoardName,
   spaceId,
   quickAdd,
-  upcoming,
   showEmptyHint,
   reorderEnabled,
 }: {
@@ -643,7 +433,6 @@ function ListSections({
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
-  upcoming?: TaskCalendarPreview[];
   showEmptyHint: boolean;
   reorderEnabled: boolean;
 }) {
@@ -699,7 +488,6 @@ function ListSections({
           showBoardName={showBoardName}
           spaceId={spaceId}
           quickAdd={section.status === TaskStatus.TODO ? quickAdd : undefined}
-          upcoming={section.status === TaskStatus.TODO ? upcoming : undefined}
           showEmptyHint={showEmptyHint}
           reorderEnabled={reorderEnabled && section.combined !== "closed"}
           combined={section.combined}
@@ -719,7 +507,6 @@ function ListSection({
   showBoardName,
   spaceId,
   quickAdd,
-  upcoming = [],
   showEmptyHint,
   reorderEnabled,
   combined,
@@ -733,7 +520,6 @@ function ListSection({
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
-  upcoming?: TaskCalendarPreview[];
   showEmptyHint: boolean;
   reorderEnabled: boolean;
   combined?: CombinedSection;
@@ -747,7 +533,7 @@ function ListSection({
         <PlayIcon size={14} className="shrink-0 text-[#ffd60a]/60" />
         Nothing in progress. Start a task in Execution or change its status.
       </p>
-    ) : upcoming.length > 0 ? null : (
+    ) : (
       <p className="flex min-h-12 items-center px-4 text-[13px] text-[#6f6f76]">
         No tasks
       </p>
@@ -757,7 +543,7 @@ function ListSection({
       {combined ? null : <StatusGlyph status={status} />}
       <span>{label}</span>
       <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
-        {nodes.length + epics.length + upcoming.length}
+        {nodes.length + epics.length}
       </span>
       <ChevronIcon
         size={12}
@@ -796,13 +582,6 @@ function ListSection({
         >
           {quickAdd}
           <CollapsibleContent>
-            {upcoming.map((repeat) => (
-              <UpcomingRepeat
-                key={repeat.occurrenceKey + repeat.seriesId}
-                repeat={repeat}
-                layout="row"
-              />
-            ))}
             {spaceId && epics.length > 0 ? (
               <div className="border-b border-[#222226] px-1.5 pt-1.5">
                 <EpicRows rows={epics} spaceId={spaceId} layout="row" />

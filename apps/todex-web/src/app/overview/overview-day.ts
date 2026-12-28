@@ -10,7 +10,7 @@ import type {
 
 import { eventBlocks } from "../calendar/calendar-blocks";
 import { nextEvent } from "../calendar/next-event";
-import { groupGoals } from "../planning/goals/goal-periods";
+import { groupGoals } from "../goals/goal-periods";
 import {
   activeScheduleSlots,
   isMidnightSchedule,

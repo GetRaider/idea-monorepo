@@ -216,7 +216,7 @@ function CreatePalette({
       const board = boards.find((item) => item.id === resolvedBoardId);
       router.push(
         board
-          ? tasksUrlHelper.routing.buildBoardUrl(board.id, task.taskKey)
+          ? tasksUrlHelper.routing.buildBoardUrl(board, task.taskKey)
           : "/overview",
       );
       closeRef.current.requestClose?.();
@@ -234,7 +234,7 @@ function CreatePalette({
     },
     onSuccess: async (goal) => {
       await queryClient.invalidateQueries({ queryKey: ["docs"] });
-      router.push(`/planning/goals/${goal.id}`);
+      router.push(`/goals/${goal.id}`);
       closeRef.current.requestClose?.();
     },
     onError: () => toast.error("Could not create the goal"),

@@ -11,7 +11,7 @@ import {
 
 const overview = target("/overview", "Overview");
 const calendar = target("/calendar", "Calendar");
-const goals = target("/planning/goals", "Goals");
+const goals = target("/goals", "Goals");
 
 describe("shell tabs", () => {
   it("opens two tabs when none exist", () => {

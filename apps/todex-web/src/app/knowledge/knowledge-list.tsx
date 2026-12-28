@@ -13,7 +13,7 @@ import {
 import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import { SpaceTile } from "../planning/space-tile";
-import { MetaDot } from "../planning/goals/goal.ui";
+import { MetaDot } from "../goals/goal.ui";
 import {
   TaskCard,
   TaskLineNote,

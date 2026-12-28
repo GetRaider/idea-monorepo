@@ -57,7 +57,7 @@ export function OpenedEpicView({
           spaceCrumb(space),
           {
             label: "Planning",
-            href: tasksUrlHelper.routing.buildBoardUrl(space.id),
+            href: tasksUrlHelper.routing.buildBoardUrl(space),
           },
           { label: epic.name },
         ]

@@ -159,6 +159,7 @@ describe("goalsInWork", () => {
       goal("autumn", 2026, 4),
       goal("spring", 2026, 2),
       goal("reached", 2026, 1, GoalStatus.DONE),
+      goal("dropped", 2026, 1, GoalStatus.WONT_DO),
       goal("far", 2028, 1),
       goal("backlog", null, null),
     ];

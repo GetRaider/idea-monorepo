@@ -9325,10 +9325,10 @@
       "name": "goal_status",
       "schema": "public",
       "values": [
-        "want",
         "todo",
         "active",
         "paused",
+        "wont_do",
         "done"
       ]
     },

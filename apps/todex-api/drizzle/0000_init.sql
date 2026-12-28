@@ -16,7 +16,7 @@ CREATE TYPE "public"."counter_occurrence_status" AS ENUM('completed', 'skipped',
 CREATE TYPE "public"."counter_status" AS ENUM('active', 'archived');--> statement-breakpoint
 CREATE TYPE "public"."doc_type" AS ENUM('common', 'goal');--> statement-breakpoint
 CREATE TYPE "public"."execution_executor_type" AS ENUM('human', 'ai');--> statement-breakpoint
-CREATE TYPE "public"."goal_status" AS ENUM('want', 'todo', 'active', 'paused', 'done');--> statement-breakpoint
+CREATE TYPE "public"."goal_status" AS ENUM('todo', 'active', 'paused', 'wont_do', 'done');--> statement-breakpoint
 CREATE TYPE "public"."task_lifecycle_action" AS ENUM('done', 'cancelled', 'delete');--> statement-breakpoint
 CREATE TYPE "public"."message_role" AS ENUM('user', 'assistant', 'tool');--> statement-breakpoint
 CREATE TYPE "public"."relation_entity_type" AS ENUM('task', 'doc', 'epic', 'event', 'space', 'doc_folder');--> statement-breakpoint

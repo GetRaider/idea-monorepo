@@ -73,10 +73,10 @@ describe.skipIf(!databaseUrl)("goal period (database)", () => {
       body: { priority: TaskPriority.CRITICAL },
     });
     await docsService.update(seeded.workspaceId, goal.id, {
-      body: { status: GoalStatus.WANT },
+      body: { status: GoalStatus.WONT_DO },
     });
     expect(await summaryOf(goal.id)).toMatchObject({
-      goalStatus: GoalStatus.WANT,
+      goalStatus: GoalStatus.WONT_DO,
       goalPriority: TaskPriority.CRITICAL,
     });
   });

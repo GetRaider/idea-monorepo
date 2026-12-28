@@ -85,15 +85,6 @@ export function MetaDot() {
 }
 
 const STATUS_GLYPH: Record<GoalStatus, ReactNode> = {
-  [GoalStatus.WANT]: (
-    <circle
-      cx="7"
-      cy="7"
-      r="5.5"
-      stroke="var(--goal-tone)"
-      strokeDasharray="2.2 2.4"
-    />
-  ),
   [GoalStatus.TODO]: <circle cx="7" cy="7" r="5.5" stroke="var(--goal-tone)" />,
   [GoalStatus.ACTIVE]: (
     <>
@@ -109,6 +100,12 @@ const STATUS_GLYPH: Record<GoalStatus, ReactNode> = {
         stroke="var(--goal-tone)"
         strokeWidth="1.5"
       />
+    </>
+  ),
+  [GoalStatus.WONT_DO]: (
+    <>
+      <circle cx="7" cy="7" r="5.5" stroke="var(--goal-tone)" />
+      <path d="M4.6 7h4.8" stroke="var(--goal-tone)" />
     </>
   ),
   [GoalStatus.DONE]: (

@@ -32,7 +32,7 @@ Status: done
 
 - Rejected: storing the last day of the quarter as the deadline. It would show a due date that nobody set.
 
-**"To Do" is a new goal status and the default.** Active, paused and done stay in the database and read "In Progress", "Postponed" and "Achieved". Later "Want To Do" (`want`) was added before it.
+**"To Do" is a new goal status and the default.** Active, paused and done stay in the database and read "In Progress", "Postponed" and "Achieved". Later "Won't Do" (`wont_do`) was added before "Achieved"; the Overview leaves such goals out, like achieved ones.
 
 **A goal has its own priority**, `docs.goal_priority`, the same four values as a task, Medium by default.
 

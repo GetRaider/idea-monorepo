@@ -120,10 +120,10 @@ export const taskPriorityEnum = pgEnum("task_priority", [
 export const docTypeEnum = pgEnum("doc_type", [DocType.COMMON, DocType.GOAL]);
 
 export const goalStatusEnum = pgEnum("goal_status", [
-  GoalStatus.WANT,
   GoalStatus.TODO,
   GoalStatus.ACTIVE,
   GoalStatus.PAUSED,
+  GoalStatus.WONT_DO,
   GoalStatus.DONE,
 ]);
 

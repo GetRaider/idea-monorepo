@@ -114,13 +114,16 @@ export function blockReminders({
   ];
 }
 
-/** Unfinished goals of this year and the next one, earliest first. */
+/** Goals still to be reached, of this year and the next one, earliest first. */
 export function goalsInWork(
   goals: DocSummary[],
   currentYear: number,
 ): DocSummary[] {
   const { years } = groupGoals(
-    goals.filter((goal) => goal.goalStatus !== GoalStatus.DONE),
+    goals.filter(
+      ({ goalStatus }) =>
+        goalStatus !== GoalStatus.DONE && goalStatus !== GoalStatus.WONT_DO,
+    ),
   );
   return years
     .filter(({ year }) => year === currentYear || year === currentYear + 1)

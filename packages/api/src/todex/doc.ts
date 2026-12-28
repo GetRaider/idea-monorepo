@@ -11,10 +11,10 @@ import { DocDatabasePropertyValuesSchema } from "./doc-database.ts";
 const TitleSchema = z.string().trim().min(1).max(TEXT_LIMITS.name);
 
 const GoalStatusSchema = z.enum([
-  GoalStatus.WANT,
   GoalStatus.TODO,
   GoalStatus.ACTIVE,
   GoalStatus.PAUSED,
+  GoalStatus.WONT_DO,
   GoalStatus.DONE,
 ]);
 

@@ -26,7 +26,7 @@ import {
   sessionCookieExpiration,
   startSessionHandoffServer,
 } from "./session-handoff";
-import { installTray } from "./tray";
+import { installTray, type StatusTray } from "./tray";
 import { probeUrl } from "./probe";
 import {
   waitUntilReady,
@@ -40,6 +40,7 @@ import {
   placeWindow,
   saveWindowState,
 } from "./window-state";
+import { connectWebPage, type WebPage } from "./web-bridge";
 
 app.setName("Todex");
 app.setPath("userData", join(app.getPath("appData"), "todex-desktop"));
@@ -51,6 +52,8 @@ let browserSignInPending = false;
 let isQuitting = false;
 let showSignedInApp: (() => Promise<void>) | null = null;
 let openWebPage: (path: string) => void = () => undefined;
+let webPage: WebPage | null = null;
+let statusTray: StatusTray | null = null;
 
 function start(): void {
   let config: DesktopConfig;
@@ -87,11 +90,15 @@ function start(): void {
     });
     applyDockIcon();
     const statePath = join(app.getPath("userData"), windowStateFile);
-    openWindow = () => createWindow(config, statusPageUrl, statePath);
-    openWindow();
     const trayIconPath = resolveResourcePath("trayTemplate.png");
     if (process.platform === "darwin" && trayIconPath)
-      installTray(trayIconPath, { showWindow: focusExistingWindow, openPage });
+      statusTray = installTray(trayIconPath, {
+        showWindow: focusExistingWindow,
+        openPage,
+        sendCommand: (command) => webPage?.send(command),
+      });
+    openWindow = () => createWindow(config, statusPageUrl, statePath);
+    openWindow();
     app.on("activate", () => focusExistingWindow());
   });
   app.on("before-quit", () => {
@@ -133,6 +140,11 @@ function createWindow(
   if (saved.maximized) browserWindow.maximize();
   rememberWindowState(browserWindow, statePath);
   if (process.platform === "darwin") hideOnClose(browserWindow);
+  webPage = connectWebPage(
+    browserWindow.webContents,
+    new URL(config.webUrl).origin,
+    (session) => statusTray?.showSession(session),
+  );
   const boot = attachNavigation(browserWindow, config, statusPageUrl);
   browserWindow.on("closed", () => {
     if (mainWindow === browserWindow) mainWindow = null;
@@ -221,6 +233,8 @@ function attachNavigation(
   };
   showSignedInApp = () => showWebPage("/overview");
   openWebPage = (path) => {
+    // The page changes routes itself; a load is only for when it is not there.
+    if (webPage?.send({ type: "open", path })) return;
     if (viewingWeb) void showWebPage(path).catch(() => undefined);
   };
   secureContents(

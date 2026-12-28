@@ -9,7 +9,7 @@
 
 Companion: [architecture.md](../architecture.md), [flows.md](../flows.md), [mcp-server-mvp.md](../prd/mcp-server-mvp.prd.md).
 
-**Summary:** An Electron shell that opens the already-running local Todex web app in its own window. `todex-web` only adds the sign-in handoff pages; `todex-api` is unchanged. Local dogfooding only; no production deploy, no distribution.
+**Summary:** An Electron shell that opens the already-running local Todex web app in its own window. `todex-web` only adds the sign-in handoff pages and the session bridge; `todex-api` is unchanged. Local dogfooding only; no production deploy, no distribution.
 
 ## Why this shape
 
@@ -20,7 +20,7 @@ Production schema is not final, so nothing is deployed. Everything stays local a
 ## Goals
 
 - Todex in its own window with its own dock/taskbar icon.
-- No code changes in `todex-api` / `@repo/api`; in `todex-web` only the sign-in handoff.
+- No code changes in `todex-api` / `@repo/api`; in `todex-web` only the sign-in handoff and the session bridge.
 - Reuse Airove's tooling (electron-vite, main / preload / renderer layout).
 
 ## Non-goals (v0)
@@ -62,11 +62,13 @@ apps/todex-desktop/
       probe.ts            # one HTTP liveness check
       session-handoff.ts  # loopback server that receives the browser session
       menu.ts             # application menu
-      tray.ts             # macOS menu bar icon and its dropdown
+      tray.ts             # macOS menu bar icon, session clock and dropdown
+      web-bridge.ts       # messages between main and the web page
+      execution-session.ts # session from the page, clock text (pure, testable)
       policy.ts           # navigation allowlist, external-link handling (pure, testable)
       window-state.ts     # persist and restore bounds
     preload/
-      index.ts            # empty in v0 (no IPC surface)
+      index.ts            # window.todexDesktop: session out, commands in
     renderer/
       stack-down.html     # "Stack not running" screen with retry
 ```
@@ -94,14 +96,17 @@ Root `package.json`: add `"dev:todex-desktop": "turbo run dev --filter=todex-des
 - Default 1280x800, min 1024x600 (the web layout starts at 1024px); persist bounds across launches.
 - macOS: closing the window hides it, so reminders keep running in the page. The Dock icon shows it again; Quit ends the app. Other platforms quit when the window closes.
 - Standard menu with Reload, DevTools (dev only), Zoom, Quit.
-- Go menu: the sidebar pages and Inbox on ⌘1–⌘7, and Settings on ⌘,. An item shows the window and loads the page; while the stack is down it only shows the window.
+- Go menu: the sidebar pages and Inbox on ⌘1–⌘7, and Settings on ⌘,. An item shows the window and opens the page; while the stack is down it only shows the window.
 - macOS menu bar icon: a dropdown with Open Todex, the Go items and Quit, so pages are one click away from any app.
+- While an execution session is open, its clock stands next to the icon and the dropdown has the actions of the web session pill: what time counts for, Pause / Resume, Open session, Focus mode, Finish session.
+  - `todex-web` (`components/desktop-bridge.tsx`) publishes the session and runs the commands, so the shell calls no execution API. The shell counts the seconds itself, because timers of a hidden page are throttled.
+  - Without a signed-in page the menu bar shows no session.
 
 ### Security
 
 - `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`.
 - `setWindowOpenHandler` and `will-navigate`: allow only the origins of `TODEX_WEB_URL` and `TODEX_API_URL`. Any other `https:` URL opens with `shell.openExternal`; anything else is denied. Follow Airove's `policy.ts` pattern.
-- No IPC channels in v0, so the page cannot reach Node.
+- The preload exposes only `window.todexDesktop`: `publishSession` and `onCommand`. Main takes messages only from the top frame of the main window on the web origin and validates the session. The page cannot reach Node.
 
 ## Auth
 
@@ -133,6 +138,7 @@ Root `package.json`: add `"dev:todex-desktop": "turbo run dev --filter=todex-des
 - [ ] External `https:` links open in the system browser; the window cannot navigate to other origins.
 - [ ] Second launch focuses the existing window.
 - [ ] Bounds restored on relaunch.
+- [ ] The menu bar clock matches the session pill; Pause, Resume, a task checkbox and Finish work with the window closed.
 - [ ] macOS: after closing the window (also from full screen) a reminder still arrives, the Dock icon shows the window, and Quit exits.
 
 ## Phase 2 (after v0)

@@ -10,6 +10,7 @@ import { SpaceDialogsProvider } from "../app/planning/space-dialogs";
 import { TasksProvider } from "../app/planning/tasks-provider";
 import { AuthGuard } from "./AuthGuard";
 import { CreateMenuProvider } from "./create-menu";
+import { DesktopBridge } from "./desktop-bridge";
 import { NavProgress } from "./nav-progress";
 import { PlatformSearchProvider } from "./platform-search";
 import { Reminders } from "./reminders";
@@ -43,6 +44,7 @@ export function AppFrame({ children }: { children: ReactNode }) {
               <TasksProvider>
                 <SessionSummaryDialog />
                 <Reminders />
+                <DesktopBridge />
                 <SpaceDialogsProvider>
                   <ShellProvider>
                     <div className="relative flex h-screen overflow-hidden bg-[#09090a]">

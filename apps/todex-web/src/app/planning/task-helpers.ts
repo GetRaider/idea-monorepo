@@ -556,6 +556,10 @@ export function sortNestedTasks(
   );
 }
 
+export function parentTaskOf(task: Task, tasks: Task[]): Task | undefined {
+  return tasks.find((candidate) => candidate.id === task.parentTaskId);
+}
+
 export function openInboxTasks(
   groups: Record<Task["status"], NestedTask[]>,
 ): NestedTask[] {

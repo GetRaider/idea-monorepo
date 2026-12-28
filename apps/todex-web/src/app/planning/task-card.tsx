@@ -3,7 +3,6 @@
 import { TaskStatus } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { Checkbox } from "@components/ui";
 import {
   DraggableTask,
   StatusMenu,
@@ -20,11 +19,8 @@ import {
   TaskStageLabel,
 } from "./task-chips";
 import { TaskContextMenu } from "./task-context-menu";
-import {
-  statusAfterDoneToggle,
-  taskChecklistProgress,
-  type NestedTask,
-} from "./task-helpers";
+import { TaskDoneControl } from "./task-done-control";
+import { taskChecklistProgress, type NestedTask } from "./task-helpers";
 import { CompactLinesContext } from "./task-section.ui";
 import { LinkedTaskLine, SubtasksToggle } from "./task-subtasks";
 import { useTasks } from "./tasks-provider";
@@ -56,17 +52,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
           {...item.pointerProps}
         >
           <div className="flex items-start gap-2">
-            <Checkbox
-              data-no-dnd=""
-              aria-label={`Complete ${node.taskKey}`}
-              className="mt-0.5"
-              checked={node.status === TaskStatus.DONE}
-              onPointerDown={(event) => event.stopPropagation()}
-              onClick={(event) => event.stopPropagation()}
-              onCheckedChange={() =>
-                updateTaskStatus(node.id, statusAfterDoneToggle(node.status))
-              }
-            />
+            <TaskDoneControl task={node} className="mt-0.5" />
             {item.renaming ? (
               <TaskTitleInput
                 value={node.summary}
@@ -103,7 +89,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
               priority={node.priority}
               onSelect={item.setPriority}
             />
-            {showStatus ? (
+            {showStatus && !node.parentTaskId ? (
               <StatusMenu
                 status={node.status}
                 onSelect={(status) => updateTaskStatus(node.id, status)}
@@ -151,7 +137,7 @@ export function TaskCard({ node, spaceName, showStatus }: TaskCardProps) {
             </div>
           ) : null}
           <SubtaskDraftInput
-            parentTaskId={node.id}
+            parentTask={node}
             className="-mx-3 -mb-1 border-t border-[#222226] px-3 pt-2.5"
           />
         </div>

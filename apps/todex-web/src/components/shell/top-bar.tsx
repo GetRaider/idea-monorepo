@@ -72,14 +72,27 @@ function Breadcrumbs({
               /
             </span>
           ) : null}
-          <CrumbItem crumb={crumb} last={index === crumbs.length - 1} />
+          <CrumbItem
+            crumb={crumb}
+            last={index === crumbs.length - 1}
+            // Deep paths shorten task names, not the Space and its section.
+            className={index < 2 ? "lg:max-w-32 lg:shrink-0" : undefined}
+          />
         </Fragment>
       ))}
     </nav>
   );
 }
 
-function CrumbItem({ crumb, last }: { crumb: Crumb; last: boolean }) {
+function CrumbItem({
+  crumb,
+  last,
+  className,
+}: {
+  crumb: Crumb;
+  last: boolean;
+  className?: string;
+}) {
   const dot = crumb.spaceColor ? (
     <span
       aria-hidden
@@ -104,7 +117,10 @@ function CrumbItem({ crumb, last }: { crumb: Crumb; last: boolean }) {
   return (
     <Link
       href={crumb.href}
-      className="flex min-w-0 items-center gap-1.5 rounded-sm transition-colors hover:text-white"
+      className={cn(
+        "flex min-w-0 items-center gap-1.5 rounded-sm transition-colors hover:text-white",
+        className,
+      )}
     >
       {dot}
       <span className="truncate">{crumb.label}</span>

@@ -60,6 +60,7 @@ import {
   STATUS_ORDER,
 } from "./task-helpers";
 import { DeleteTaskDialog } from "./delete-task-dialog";
+import { useSubtasksOf } from "./subtask-draft";
 import { useTasks } from "./tasks-provider";
 import { useBoardUrl } from "./use-board-url";
 
@@ -129,15 +130,10 @@ function TaskContextMenuItems({
 }) {
   const {
     state: { tasks, boards, selectedTaskIds },
-    actions: {
-      updateTask,
-      updateTaskStatus,
-      createTask,
-      clickTask,
-      clearTaskSelection,
-    },
+    actions: { updateTask, updateTaskStatus, clickTask, clearTaskSelection },
   } = useTasks();
   const boardUrl = useBoardUrl();
+  const { startSubtask } = useSubtasksOf(taskId);
   const { execute, enqueue } = useExecutionCommands();
   const {
     actions: { openInNewTab },
@@ -426,28 +422,10 @@ function TaskContextMenuItems({
       key: "subtask",
       available: isRoot,
       node: (
-        <ContextMenuSub>
-          <ContextMenuSubTrigger>
-            <PlusIcon size={16} />
-            Add subtask
-          </ContextMenuSubTrigger>
-          <ContextMenuSubContent
-            className="w-64"
-            bodyClassName="p-2"
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            {single ? (
-              <SubtaskMenu
-                onCreate={(summary) =>
-                  createTask(summary, single.id, {
-                    estimation: single.estimation,
-                    sectionId: single.sectionId,
-                  })
-                }
-              />
-            ) : null}
-          </ContextMenuSubContent>
-        </ContextMenuSub>
+        <ContextMenuItem onSelect={startSubtask}>
+          <PlusIcon size={16} />
+          Add subtask
+        </ContextMenuItem>
       ),
     },
   ];
@@ -704,30 +682,6 @@ function CriteriaMenu({
         />
       </form>
     </div>
-  );
-}
-
-function SubtaskMenu({ onCreate }: { onCreate: (summary: string) => void }) {
-  const [summary, setSummary] = useState("");
-
-  function handleSubmit(event: FormEvent) {
-    event.preventDefault();
-    const nextSummary = summary.trim();
-    if (!nextSummary) return;
-    onCreate(nextSummary);
-    setSummary("");
-  }
-
-  return (
-    <form onSubmit={handleSubmit}>
-      <input
-        aria-label="Add subtask"
-        value={summary}
-        placeholder="Add subtask"
-        className="h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        onChange={(event) => setSummary(event.target.value)}
-      />
-    </form>
   );
 }
 

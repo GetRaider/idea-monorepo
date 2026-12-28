@@ -25,7 +25,7 @@ export function useTaskEditor(task: Task): TaskEditor {
     formatEstimation(task.estimation),
   );
   const [criterionDraft, setCriterionDraft] = useState<string | null>(null);
-  const [subtaskDraft, setSubtaskDraft] = useState<string | null>(null);
+  const [isAddingSubtask, setIsAddingSubtask] = useState(false);
   const pendingRef = useRef<TaskPatch>({});
   const timerRef = useRef<number | null>(null);
   const updateRef = useRef(updateTask);
@@ -86,9 +86,9 @@ export function useTaskEditor(task: Task): TaskEditor {
     description,
     estimationText,
     criterionDraft,
-    subtaskDraft,
+    isAddingSubtask,
     setCriterionDraft,
-    setSubtaskDraft,
+    setIsAddingSubtask,
     setEstimationText,
     save,
     queue,
@@ -146,9 +146,9 @@ export interface TaskEditor {
   estimationText: string;
   /** Null while the add row is closed. */
   criterionDraft: string | null;
-  subtaskDraft: string | null;
+  isAddingSubtask: boolean;
   setCriterionDraft: (draft: string | null) => void;
-  setSubtaskDraft: (draft: string | null) => void;
+  setIsAddingSubtask: (isAdding: boolean) => void;
   setEstimationText: (text: string) => void;
   save: (body: TaskPatch) => Promise<unknown>;
   queue: (body: TaskPatch) => void;

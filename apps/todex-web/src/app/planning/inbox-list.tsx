@@ -1,7 +1,6 @@
 "use client";
 
 import { Fragment, useRef } from "react";
-import { TaskStatus } from "@repo/api/todex";
 import type { Space } from "@repo/api/todex";
 import {
   DropdownMenu,
@@ -13,11 +12,7 @@ import {
 } from "@repo/ui";
 
 import { EmptyState } from "@components/empty-state";
-import {
-  Checkbox,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from "@components/ui";
+import { DropdownMenuContent, DropdownMenuItem } from "@components/ui";
 import { InboxIcon, LayersIcon, SearchIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 import { SpaceSwatch } from "@components/space-swatch";
@@ -38,11 +33,8 @@ import {
   TaskRepeatLabel,
 } from "./task-chips";
 import { TaskContextMenu } from "./task-context-menu";
-import {
-  openInboxTasks,
-  statusAfterDoneToggle,
-  type NestedTask,
-} from "./task-helpers";
+import { TaskDoneControl } from "./task-done-control";
+import { openInboxTasks, type NestedTask } from "./task-helpers";
 import { SpaceTile } from "./space-tile";
 import { TaskCard } from "./task-section.ui";
 import { TaskQuickAdd } from "./task-quick-add";
@@ -126,7 +118,7 @@ export function InboxList({ space }: InboxListProps) {
                 <Fragment key={task.id}>
                   <InboxRow task={task} targetSpaces={targetSpaces} />
                   <SubtaskDraftInput
-                    parentTaskId={task.id}
+                    parentTask={task}
                     className="min-h-11 pl-11 pr-4"
                   />
                 </Fragment>
@@ -154,9 +146,6 @@ export function InboxList({ space }: InboxListProps) {
 }
 
 function InboxRow({ task, targetSpaces }: InboxRowProps) {
-  const {
-    actions: { updateTaskStatus },
-  } = useTasks();
   const { changeTasks } = useBulkTasks();
   const item = useTaskItem(task);
 
@@ -181,14 +170,7 @@ function InboxRow({ task, targetSpaces }: InboxRowProps) {
         )}
         {...item.pointerProps}
       >
-        <Checkbox
-          aria-label={`Complete ${task.taskKey}`}
-          checked={task.status === TaskStatus.DONE}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={() =>
-            updateTaskStatus(task.id, statusAfterDoneToggle(task.status))
-          }
-        />
+        <TaskDoneControl task={task} />
         <div className="flex min-w-0 flex-1 flex-col gap-1 py-2">
           {item.renaming ? (
             <TaskTitleInput

@@ -7,7 +7,6 @@ import { formatEstimation, TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 import { cn, Skeleton } from "@repo/ui";
 
-import { Checkbox } from "@components/ui";
 import { PlanningIcon, SunIcon } from "@components/icons";
 import { useOpenCreateMenu } from "@components/create-menu";
 import { EmptyState } from "@components/empty-state";
@@ -29,10 +28,8 @@ import {
   TaskPriorityChip,
   TaskRepeatLabel,
 } from "../planning/task-chips";
-import {
-  localDayScheduleQuery,
-  statusAfterDoneToggle,
-} from "../planning/task-helpers";
+import { TaskDoneControl } from "../planning/task-done-control";
+import { localDayScheduleQuery } from "../planning/task-helpers";
 import { TaskKeySelect } from "../planning/task-key-select";
 import {
   TaskCard,
@@ -371,9 +368,6 @@ function PlanSpace({ group, selectedIds, onToggle }: PlanSpaceProps) {
 }
 
 function PlanTask({ task, selected, selecting, onToggle }: PlanTaskProps) {
-  const {
-    actions: { updateTaskStatus },
-  } = useTasks();
   const boardUrl = useBoardUrl();
   const item = useTaskItem(task);
   const isDone = task.status === TaskStatus.DONE;
@@ -393,14 +387,7 @@ function PlanTask({ task, selected, selecting, onToggle }: PlanTaskProps) {
         onToggle={onToggle}
         className="z-10"
       />
-      <Checkbox
-        aria-label={`Complete ${task.taskKey}`}
-        checked={isDone}
-        className="relative z-10"
-        onCheckedChange={() =>
-          updateTaskStatus(task.id, statusAfterDoneToggle(task.status))
-        }
-      />
+      <TaskDoneControl task={task} className="relative z-10" />
       <span className="flex min-w-0 flex-1 items-center gap-2">
         <Link
           href={boardUrl(task.spaceId, task.taskKey)}

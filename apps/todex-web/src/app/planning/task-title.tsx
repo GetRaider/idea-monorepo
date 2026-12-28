@@ -23,7 +23,7 @@ export function TaskTitle({ editor, className }: TaskTitleProps) {
         event.preventDefault();
         event.currentTarget.blur();
         if (event.shiftKey && editor.task.parentTaskId === null) {
-          editor.setSubtaskDraft("");
+          editor.setIsAddingSubtask(true);
         }
       }}
     />

@@ -35,7 +35,7 @@ function TaskTreeItem({ node, depth, drop, ...shared }: TaskTreeItemProps) {
             <TaskTree nodes={node.children} depth={depth + 1} {...shared} />
           ) : null}
           <SubtaskDraftInput
-            parentTaskId={node.id}
+            parentTask={node}
             className="min-h-11 border-b border-[#222226] pl-[36px] pr-4"
           />
         </div>

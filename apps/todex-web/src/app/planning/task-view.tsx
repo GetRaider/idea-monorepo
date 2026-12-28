@@ -21,7 +21,7 @@ import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 import { OpenedEpicView } from "./epic-view";
 import { TaskPageActions } from "./task-actions";
 import { TaskFrame } from "./task-frame";
-import { compareTasksForNavigation } from "./task-helpers";
+import { compareTasksForNavigation, parentTaskOf } from "./task-helpers";
 import { TaskPage } from "./task-page";
 import { TaskPanel } from "./task-panel";
 import { useTasks } from "./tasks-provider";
@@ -34,7 +34,7 @@ export function TaskView() {
     state: { selectedTask, tasks, boards },
   } = useTasks();
   usePageCrumbs(
-    taskCrumbs(selectedTask, boards),
+    taskCrumbs(selectedTask, tasks, boards),
     selectedTask
       ? { kind: "task", id: selectedTask.id, task: selectedTask }
       : undefined,
@@ -132,9 +132,14 @@ function OpenedTask({
   );
 }
 
-function taskCrumbs(task: Task | null, spaces: Space[]): Crumb[] | null {
+function taskCrumbs(
+  task: Task | null,
+  tasks: Task[],
+  spaces: Space[],
+): Crumb[] | null {
   const space = task ? spaces.find((item) => item.id === task.spaceId) : null;
   if (!task || !space) return null;
+  const parent = parentTaskOf(task, tasks);
   return [
     spaceCrumb(space),
     ...(space.isInbox
@@ -145,6 +150,14 @@ function taskCrumbs(task: Task | null, spaces: Space[]): Crumb[] | null {
             href: tasksUrlHelper.routing.buildBoardUrl(space),
           },
         ]),
+    ...(parent
+      ? [
+          {
+            label: parent.summary,
+            href: tasksUrlHelper.routing.buildBoardUrl(space, parent.taskKey),
+          },
+        ]
+      : []),
     { label: task.summary },
   ];
 }

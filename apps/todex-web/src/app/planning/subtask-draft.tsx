@@ -1,17 +1,20 @@
 "use client";
 
-import { createContext, use, useState, type ReactNode } from "react";
+import { createContext, use, useRef, useState, type ReactNode } from "react";
+import type { Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
 import { PlusSquareIcon } from "@components/icons";
 
+import { isLeavingFocus, QuickAddChipGroup } from "./quick-add-chips";
+import { quickAddDates, type QuickAddChips } from "./quick-add-draft";
 import { useTasks } from "./tasks-provider";
 
 /** Which tasks show their subtasks, and the one a subtask is typed for. */
 export function useSubtaskTree(): SubtaskTree {
   const {
     state: { tasks, expandedIds },
-    actions: { createTask, setExpandedIds },
+    actions: { setExpandedIds },
   } = useTasks();
   const [draftParentId, setDraftParentId] = useState<string | null>(null);
 
@@ -35,17 +38,6 @@ export function useSubtaskTree(): SubtaskTree {
       setDraftParentId(parentId);
     },
     closeDraft: () => setDraftParentId(null),
-    createSubtask: async (parentTaskId, summary) => {
-      const parent = tasks.find((task) => task.id === parentTaskId);
-      if (!parent) return false;
-      return createTask(summary, parentTaskId, {
-        estimation: parent.estimation,
-        spaceId: parent.spaceId,
-        sectionId: parent.sectionId,
-        epicId: parent.epicId,
-        scheduleDate: null,
-      });
-    },
   };
 }
 
@@ -68,20 +60,51 @@ export function useSubtasksOf(taskId: string) {
   };
 }
 
-/** Names a new subtask. Enter adds it and waits for the next one. */
+/** The new subtask of a card or row whose tree waits for one. */
 export function SubtaskDraftInput({
-  parentTaskId,
+  parentTask,
   className,
 }: SubtaskDraftInputProps) {
   const tree = use(SubtaskTreeContext);
+  if (!tree || tree.draftParentId !== parentTask.id) return null;
+  return (
+    <SubtaskDraft
+      parentTask={parentTask}
+      className={className}
+      onClose={tree.closeDraft}
+    />
+  );
+}
+
+/** Names a new subtask. Enter adds it, keeps the chips and waits for the next one. */
+export function SubtaskDraft({
+  parentTask,
+  className,
+  onClose,
+}: SubtaskDraftProps) {
+  const {
+    actions: { createTask },
+  } = useTasks();
+  const titleRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  if (!tree || tree.draftParentId !== parentTaskId) return null;
+  const [chips, setChips] = useState<QuickAddChips>({
+    priority: parentTask.priority,
+    estimation: parentTask.estimation,
+    when: "",
+  });
 
   async function add() {
     const summary = name.trim();
-    if (!summary || !tree) return;
+    if (!summary) return;
     setName("");
-    const created = await tree.createSubtask(parentTaskId, summary);
+    const created = await createTask(summary, parentTask.id, {
+      priority: chips.priority,
+      estimation: chips.estimation,
+      spaceId: parentTask.spaceId,
+      sectionId: parentTask.sectionId,
+      epicId: parentTask.epicId,
+      ...quickAddDates(chips.when),
+    });
     // A name typed in the meantime wins; the error toast names the lost one.
     if (!created) setName((current) => current || summary);
   }
@@ -90,34 +113,42 @@ export function SubtaskDraftInput({
     <div
       data-no-dnd=""
       className={cn(
-        "flex animate-in items-center gap-2 fade-in slide-in-from-top-1 duration-base ease-out-soft",
+        "flex animate-in flex-wrap items-center gap-2 py-1.5 fade-in slide-in-from-top-1 duration-base ease-out-soft",
         className,
       )}
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
+      onBlur={(event) => {
+        if (!name.trim() && isLeavingFocus(event)) onClose();
+      }}
     >
-      <PlusSquareIcon size={13} className="shrink-0 text-[#6f6f76]" />
-      <input
-        autoFocus
-        aria-label="New subtask"
-        placeholder="Subtask name, then Enter"
-        value={name}
-        className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-[#5b5b62]"
-        onChange={(event) => setName(event.target.value)}
-        onBlur={() => {
-          if (!name.trim()) tree.closeDraft();
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) return;
-          if (event.key === "Enter") {
-            event.preventDefault();
-            void add();
-          }
-          if (event.key === "Escape") {
-            event.stopPropagation();
-            tree.closeDraft();
-          }
-        }}
+      <div className="flex min-w-40 flex-1 items-center gap-2">
+        <PlusSquareIcon size={13} className="shrink-0 text-[#6f6f76]" />
+        <input
+          ref={titleRef}
+          autoFocus
+          aria-label="New subtask"
+          placeholder="Subtask name, then Enter"
+          value={name}
+          className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-[#5b5b62]"
+          onChange={(event) => setName(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) return;
+            if (event.key === "Enter") {
+              event.preventDefault();
+              void add();
+            }
+            if (event.key === "Escape") {
+              event.stopPropagation();
+              onClose();
+            }
+          }}
+        />
+      </div>
+      <QuickAddChipGroup
+        chips={chips}
+        onChange={setChips}
+        titleRef={titleRef}
       />
     </div>
   );
@@ -132,8 +163,6 @@ export interface SubtaskTree {
   /** Unfolds the task and opens the name field under it. */
   startSubtask: (taskId: string) => void;
   closeDraft: () => void;
-  /** Resolves to false when the subtask was not created. */
-  createSubtask: (parentTaskId: string, summary: string) => Promise<boolean>;
 }
 
 interface SubtaskTreeProps {
@@ -142,6 +171,10 @@ interface SubtaskTreeProps {
 }
 
 interface SubtaskDraftInputProps {
-  parentTaskId: string;
+  parentTask: Task;
   className?: string;
+}
+
+interface SubtaskDraftProps extends SubtaskDraftInputProps {
+  onClose: () => void;
 }

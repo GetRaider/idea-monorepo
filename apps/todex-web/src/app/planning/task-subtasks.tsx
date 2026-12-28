@@ -1,62 +1,48 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { formatEstimation, TaskStatus } from "@repo/api/todex";
+import { useContext, useState, type ReactNode } from "react";
+import { TaskStatus } from "@repo/api/todex";
 import type { Task } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { Checkbox } from "@components/ui";
 import { ChevronIcon, LinkIcon, PlusSquareIcon } from "@components/icons";
 
 import { SearchPicker } from "./search-picker";
-import { PRIORITY_DOT, StatusGlyph, StatusMenu } from "./task-board.ui";
-
+import { SubtaskDraft } from "./subtask-draft";
+import { StatusGlyph, StatusMenu } from "./task-board.ui";
 import {
-  isClosedStatus,
-  linkableSubtasks,
-  PRIORITY_LABEL,
-  statusAfterDoneToggle,
-} from "./task-helpers";
+  TaskDateChips,
+  TaskEstimateChip,
+  TaskPriorityChip,
+} from "./task-chips";
+import { TaskDoneControl } from "./task-done-control";
+import { isClosedStatus, linkableSubtasks } from "./task-helpers";
 import {
-  TaskDraftLine,
+  CompactLinesContext,
   TaskLine,
   TaskLineNote,
   TaskTextButton,
 } from "./task-section.ui";
 import { useTasks } from "./tasks-provider";
+import { useTaskItem } from "./use-task-item";
 import type { TaskEditor } from "./use-task-editor";
 
 export function TaskSubtasks({ editor }: { editor: TaskEditor }) {
   const {
-    actions: { createTask, updateTask },
+    actions: { updateTask },
   } = useTasks();
-  const { task, subtasks, subtaskDraft, setSubtaskDraft } = editor;
-
-  function addDraft(summary: string) {
-    createTask(summary, task.id, {
-      estimation: task.estimation,
-      status: TaskStatus.TODO,
-      priority: task.priority,
-      spaceId: task.spaceId,
-      sectionId: task.sectionId,
-      epicId: task.epicId,
-      scheduleDate: null,
-      dueDate: null,
-    });
-    setSubtaskDraft("");
-  }
+  const { task, subtasks, isAddingSubtask, setIsAddingSubtask } = editor;
+  const compact = useContext(CompactLinesContext);
 
   return (
     <>
-      {subtaskDraft === null ? null : (
-        <TaskDraftLine
-          label="New subtask"
-          placeholder="Subtask title, then Enter"
-          value={subtaskDraft}
-          onChange={setSubtaskDraft}
-          onAdd={addDraft}
+      {isAddingSubtask ? (
+        <SubtaskDraft
+          parentTask={task}
+          className={compact ? "min-h-8" : "min-h-[46px] px-4"}
+          onClose={() => setIsAddingSubtask(false)}
         />
-      )}
+      ) : null}
       {subtasks.map((subtask) => (
         <LinkedTaskLine
           key={subtask.id}
@@ -71,14 +57,14 @@ export function TaskSubtasks({ editor }: { editor: TaskEditor }) {
           }
         />
       ))}
-      {subtasks.length === 0 && subtaskDraft === null ? (
+      {subtasks.length === 0 && !isAddingSubtask ? (
         <TaskLineNote>No subtasks</TaskLineNote>
       ) : null}
     </>
   );
 }
 
-/** A task inside another item: check it off, change its status or open it. */
+/** A task inside another item: change its status and fields or open it. */
 export function LinkedTaskLine({
   task,
   removeLabel,
@@ -88,27 +74,38 @@ export function LinkedTaskLine({
   const {
     actions: { setSelectedTaskId, updateTaskStatus },
   } = useTasks();
+  const item = useTaskItem(task);
   return (
     <TaskLine
       title={task.summary}
       done={isClosedStatus(task.status)}
-      detail={`${task.taskKey} · ${formatEstimation(task.estimation)}`}
       lead={
         <>
-          <Checkbox
-            checked={task.status === TaskStatus.DONE}
-            aria-label={`Mark "${task.summary}" done`}
-            onCheckedChange={() =>
-              updateTaskStatus(task.id, statusAfterDoneToggle(task.status))
-            }
-          />
+          {task.parentTaskId ? null : <TaskDoneControl task={task} />}
           <StatusMenu
             status={task.status}
             onSelect={(status) => updateTaskStatus(task.id, status)}
           />
-          <span
-            title={PRIORITY_LABEL[task.priority]}
-            className={`size-2 rounded-full ${PRIORITY_DOT[task.priority]}`}
+        </>
+      }
+      fields={
+        <>
+          <span className="text-xs tabular-nums text-[#6f6f76]">
+            {task.taskKey}
+          </span>
+          <TaskPriorityChip
+            priority={task.priority}
+            onSelect={item.setPriority}
+          />
+          <TaskEstimateChip
+            estimation={task.estimation}
+            onSelect={item.setEstimation}
+          />
+          <TaskDateChips
+            addable
+            task={task}
+            onSchedule={item.setSchedule}
+            onDueDate={item.setDueDate}
           />
         </>
       }
@@ -182,11 +179,11 @@ export function TaskSubtaskActions({ editor }: { editor: TaskEditor }) {
   const {
     actions: { updateTask },
   } = useTasks();
-  const { task, spaceTasks, setSubtaskDraft } = editor;
+  const { task, spaceTasks, setIsAddingSubtask } = editor;
 
   return (
     <>
-      <TaskTextButton onClick={() => setSubtaskDraft("")}>
+      <TaskTextButton onClick={() => setIsAddingSubtask(true)}>
         <PlusSquareIcon size={13} />
         New subtask
       </TaskTextButton>

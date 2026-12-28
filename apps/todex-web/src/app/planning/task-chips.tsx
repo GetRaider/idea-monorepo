@@ -33,20 +33,25 @@ export function TaskDateChips({
   task,
   onSchedule,
   onDueDate,
+  addable = false,
 }: TaskDateChipsProps) {
   const now = new Date();
   const scheduled = scheduleChip(task, now);
   const due = dueChip(task, now);
   return (
     <>
-      {scheduled ? (
+      {scheduled || addable ? (
         <DateChip
-          label={`Schedule: ${scheduled}`}
-          className="border-[#26262b] bg-[#1b1b1e] text-[#cfcfd3] hover:border-[#3a3a40]"
+          label={scheduled ? `Schedule: ${scheduled}` : "Schedule"}
+          className={
+            scheduled
+              ? "border-[#26262b] bg-[#1b1b1e] text-[#cfcfd3] hover:border-[#3a3a40]"
+              : EMPTY_CHIP
+          }
           trigger={
             <>
               <ClockIcon size={11} />
-              {scheduled}
+              {scheduled ?? "Schedule"}
             </>
           }
         >
@@ -62,18 +67,20 @@ export function TaskDateChips({
           )}
         </DateChip>
       ) : null}
-      {due ? (
+      {due || addable ? (
         <DateChip
-          label={`Due ${formatTaskDay(task.dueDate)}`}
+          label={due ? `Due ${formatTaskDay(task.dueDate)}` : "Due date"}
           className={
-            due.urgent
-              ? "border-[#f08b85]/25 bg-[#f08b85]/10 text-[#f08b85] hover:border-[#f08b85]/50"
-              : "border-[#f0c674]/20 bg-[#f0c674]/10 text-[#f0c674] hover:border-[#f0c674]/45"
+            !due
+              ? EMPTY_CHIP
+              : due.urgent
+                ? "border-[#f08b85]/25 bg-[#f08b85]/10 text-[#f08b85] hover:border-[#f08b85]/50"
+                : "border-[#f0c674]/20 bg-[#f0c674]/10 text-[#f0c674] hover:border-[#f0c674]/45"
           }
           trigger={
             <>
               <CalendarIcon size={11} />
-              {due.label}
+              {due?.label ?? "Due"}
             </>
           }
         >
@@ -216,6 +223,9 @@ function stopPropagation(event: SyntheticEvent) {
   event.stopPropagation();
 }
 
+const EMPTY_CHIP =
+  "border-dashed border-[#2e2e33] text-muted-foreground hover:border-[#45454c] hover:text-foreground";
+
 const CHIP =
   "inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-[7px] text-[11.5px] tabular-nums outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/30";
 
@@ -223,6 +233,8 @@ interface TaskDateChipsProps {
   task: Task;
   onSchedule: (slot: SlotTimes | null) => void;
   onDueDate: (dueDate: string | null) => void;
+  /** Also offers the dates that the task does not have. */
+  addable?: boolean;
 }
 
 interface DateChipProps {

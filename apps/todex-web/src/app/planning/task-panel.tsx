@@ -22,7 +22,7 @@ import { TaskCriteria } from "./task-criteria";
 import { TaskDependencies, TaskDependencyActions } from "./task-dependencies";
 import { TaskDescriptionEditor } from "./task-description-editor";
 import { TaskPanelFields } from "./task-fields";
-import { criteriaCount, isClosedStatus } from "./task-helpers";
+import { criteriaCount, isClosedStatus, parentTaskOf } from "./task-helpers";
 import {
   TaskReferenceActions,
   TaskReferences,
@@ -40,16 +40,18 @@ import type { TaskEditor } from "./use-task-editor";
 export function TaskPanel({ editor, onMode }: TaskPanelProps) {
   const {
     state: { boards },
+    actions: { setSelectedTaskId },
   } = useTasks();
   const descriptionRef = useRef<TemplateTarget>(null);
   const { task, subtasks } = editor;
   const { references } = useTaskReferences(task.id);
   const { dependencies } = useTaskRelations(task.id);
+  const parent = parentTaskOf(task, editor.spaceTasks);
   const space = boards.find((board) => board.id === task.spaceId);
 
   const canHaveSubtasks = task.parentTaskId == null;
   const hasDependencies = Boolean(dependencies?.length);
-  const hasSubtasks = subtasks.length > 0 || editor.subtaskDraft !== null;
+  const hasSubtasks = subtasks.length > 0 || editor.isAddingSubtask;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[#0b0b0d] bg-[linear-gradient(rgba(255,255,255,0.027),transparent_140px)] px-1.5">
@@ -58,6 +60,19 @@ export function TaskPanel({ editor, onMode }: TaskPanelProps) {
           {space ? <SpaceTile space={space} size={18} /> : null}
           <span className="truncate">{space?.name}</span>
           <span aria-hidden>›</span>
+          {parent ? (
+            <>
+              <button
+                type="button"
+                title={parent.summary}
+                className="shrink-0 font-mono text-[11.5px] hover:text-foreground hover:underline"
+                onClick={() => setSelectedTaskId(parent.id)}
+              >
+                {parent.taskKey}
+              </button>
+              <span aria-hidden>›</span>
+            </>
+          ) : null}
           <span className="shrink-0 font-mono text-[11.5px]">
             {task.taskKey}
           </span>

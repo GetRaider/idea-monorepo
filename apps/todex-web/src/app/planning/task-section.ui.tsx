@@ -11,7 +11,7 @@ import {
 } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger, cn } from "@repo/ui";
 
-import { ChevronIcon, CloseIcon, PlusSquareIcon } from "@components/icons";
+import { ChevronIcon, CloseIcon } from "@components/icons";
 
 /** Outer card with a header line and the content on a lighter inner card. */
 export function TaskCard({
@@ -237,52 +237,12 @@ export function CompactTaskLines({ children }: { children: ReactNode }) {
   );
 }
 
-/** Names a new line. Enter adds it and stays for the next one. */
-export function TaskDraftLine({
-  label,
-  placeholder,
-  value,
-  onChange,
-  onAdd,
-}: TaskDraftLineProps) {
-  const compact = useContext(CompactLinesContext);
-  return (
-    <form
-      className={cn(
-        "flex items-center gap-2.5",
-        compact ? "min-h-8" : "min-h-[46px] px-4",
-      )}
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (value.trim()) onAdd(value.trim());
-      }}
-    >
-      <PlusSquareIcon size={14} className="shrink-0 text-muted-foreground" />
-      <input
-        autoFocus
-        aria-label={label}
-        placeholder={placeholder}
-        value={value}
-        className="min-w-0 flex-1 bg-transparent text-[13.5px] outline-none placeholder:text-[#5b5b62]"
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={() => {
-          if (!value.trim()) onChange(null);
-        }}
-        onKeyDown={(event) => {
-          if (event.key !== "Escape") return;
-          event.stopPropagation();
-          onChange(null);
-        }}
-      />
-    </form>
-  );
-}
-
 /** One line of a list: `lead`, the title that opens it, details, remove. */
 export function TaskLine({
   lead,
   title,
   detail,
+  fields,
   done = false,
   href,
   onOpen,
@@ -299,7 +259,8 @@ export function TaskLine({
   return (
     <div
       className={cn(
-        "group relative flex items-center gap-2.5",
+        "group relative flex items-center gap-x-2.5",
+        fields && (compact ? "flex-wrap gap-y-1 py-1.5" : "max-md:flex-wrap"),
         compact
           ? "-mx-2 min-h-8 rounded-[6px] px-2 hover:bg-[#202023]"
           : "min-h-[46px] border-t border-[#222226] px-4 first:border-t-0 hover:bg-[#1c1c20]",
@@ -331,6 +292,18 @@ export function TaskLine({
       {detail ? (
         <span className="max-w-[45%] shrink-0 truncate text-xs tabular-nums text-[#6f6f76]">
           {detail}
+        </span>
+      ) : null}
+      {fields ? (
+        <span
+          className={cn(
+            "flex items-center gap-x-2 gap-y-1",
+            compact
+              ? "order-last basis-full flex-wrap pl-7"
+              : "shrink-0 max-md:order-last max-md:basis-full max-md:flex-wrap max-md:pb-2 max-md:pl-7",
+          )}
+        >
+          {fields}
         </span>
       ) : null}
       {children}
@@ -474,21 +447,14 @@ interface TaskLineProps {
   lead: ReactNode;
   title: string;
   detail?: ReactNode;
+  /** Controls of the item: beside the title, or under it where space is short. */
+  fields?: ReactNode;
   done?: boolean;
   href?: string;
   onOpen?: () => void;
   removeLabel?: string;
   onRemove?: () => void;
   children?: ReactNode;
-}
-
-interface TaskDraftLineProps {
-  label: string;
-  placeholder: string;
-  value: string;
-  /** Null closes the line. */
-  onChange: (value: string | null) => void;
-  onAdd: (value: string) => void;
 }
 
 interface TaskMeterProps {

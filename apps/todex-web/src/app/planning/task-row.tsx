@@ -4,7 +4,6 @@ import type { CSSProperties } from "react";
 import { TaskStatus } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
-import { Checkbox } from "@components/ui";
 import { ChevronIcon } from "@components/icons";
 
 import type { BoardDropData } from "./task-board-dnd";
@@ -24,7 +23,8 @@ import {
   TaskStageLabel,
 } from "./task-chips";
 import { TaskContextMenu } from "./task-context-menu";
-import { statusAfterDoneToggle, type NestedTask } from "./task-helpers";
+import { TaskDoneControl } from "./task-done-control";
+import type { NestedTask } from "./task-helpers";
 import { TaskKeySelect } from "./task-key-select";
 import { useTasks } from "./tasks-provider";
 import { useTaskItem } from "./use-task-item";
@@ -89,16 +89,7 @@ export function TaskRow({
           visible={showsSelect}
           onToggle={item.toggleSelected}
         />
-        <Checkbox
-          data-no-dnd=""
-          aria-label={`Complete ${node.taskKey}`}
-          checked={node.status === TaskStatus.DONE}
-          onPointerDown={(event) => event.stopPropagation()}
-          onClick={(event) => event.stopPropagation()}
-          onCheckedChange={() =>
-            updateTaskStatus(node.id, statusAfterDoneToggle(node.status))
-          }
-        />
+        <TaskDoneControl task={node} />
         <span className="flex min-w-0 flex-1 items-center gap-x-2 gap-y-1 py-1.5 [@container_(max-width:640px)]:flex-wrap">
           {item.renaming ? (
             <TaskTitleInput
@@ -127,7 +118,7 @@ export function TaskRow({
             onSchedule={item.setSchedule}
             onDueDate={item.setDueDate}
           />
-          {showStatus ? (
+          {showStatus && !node.parentTaskId ? (
             <StatusMenu
               status={node.status}
               onSelect={(status) => updateTaskStatus(node.id, status)}

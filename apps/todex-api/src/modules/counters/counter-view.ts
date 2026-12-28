@@ -152,14 +152,17 @@ export function toCounter(
         }
       : null,
     stats: {
-      totalDays: totalDays(occurrences, targetOn),
+      // A day marked ahead counts once it comes.
+      totalDays: totalDays(
+        occurrences.filter((entry) => entry.date <= today),
+        targetOn,
+      ),
       streak: streak.current,
       bestStreak: streak.best,
     },
     week: calendarDays({
       from: addDaysToDate(until, -6),
       until,
-      today,
       isActive,
       targetOn,
       ruleTargetOn: (date) => ruleTargetOn(counter, date, today),
@@ -180,7 +183,6 @@ export function toCounterMonth(
   return calendarDays({
     from: utcDate(year, monthNumber - 1, 1),
     until: utcDate(year, monthNumber, 0),
-    today,
     isActive: counter.status === "active",
     targetOn: targetResolver(counter, days, today),
     ruleTargetOn: (date) => ruleTargetOn(counter, date, today),

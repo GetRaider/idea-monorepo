@@ -123,7 +123,6 @@ describe("calendarDays", () => {
   const days = calendarDays({
     from: "2026-11-22",
     until: "2026-11-28",
-    today: "2026-11-27",
     isActive: true,
     targetOn: (date) => (date === "2026-11-26" ? null : 2),
     ruleTargetOn: () => 2,
@@ -162,12 +161,16 @@ describe("calendarDays", () => {
     });
   });
 
-  it("locks future days", () => {
-    expect(on("2026-11-28")).toMatchObject({
-      tracked: true,
-      loggable: false,
-      canComplete: false,
+  it("locks every day of an archived Counter", () => {
+    const [day] = calendarDays({
+      from: "2026-11-28",
+      until: "2026-11-28",
+      isActive: false,
+      targetOn: () => 2,
+      ruleTargetOn: () => 2,
+      entries: [],
     });
+    expect(day).toMatchObject({ loggable: false, canComplete: false });
   });
 });
 

@@ -72,7 +72,6 @@ export function planDay(input: {
 export function calendarDays<Entry extends CounterEntry>(input: {
   from: string;
   until: string;
-  today: string;
   isActive: boolean;
   /** Null on a day off the schedule that holds no marks. */
   targetOn: (date: string) => number | null;
@@ -85,17 +84,16 @@ export function calendarDays<Entry extends CounterEntry>(input: {
     const occurrences = input.entries.filter((entry) => entry.date === date);
     const completed = countStatus(occurrences, "completed");
     const capacity = target ?? input.ruleTargetOn(date);
-    const loggable = input.isActive && date <= input.today;
     return {
       date,
       tracked: target !== null,
-      loggable,
+      loggable: input.isActive,
       fill: fillFor(completed, capacity),
       capacity,
       completed,
       skipped: countStatus(occurrences, "skipped"),
       failed: countStatus(occurrences, "failed"),
-      canComplete: loggable && completed < capacity,
+      canComplete: input.isActive && completed < capacity,
       occurrences,
     };
   });

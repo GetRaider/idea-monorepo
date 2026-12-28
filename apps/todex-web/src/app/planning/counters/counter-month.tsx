@@ -19,7 +19,7 @@ import { NavArrow } from "./counter-week";
 import { DAY_STATE_LABEL, StateSwatch } from "./day-mark";
 import { DayButton } from "./day-menu";
 
-/** Every day of one month; a past day opens what can be done with it. */
+/** Every day of one month; a day opens what can be done with it. */
 export function CounterMonth({
   counter,
   month,

@@ -124,7 +124,7 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     expect(month[0]!.date).toBe("2026-11-01");
     expect(month[26]).toMatchObject({ fill: "filled", tracked: true });
     expect(month[27]).toMatchObject({ tracked: false });
-    expect(month[29]).toMatchObject({ tracked: true, loggable: false });
+    expect(month[29]).toMatchObject({ tracked: true, loggable: true });
     const current = await service.get(
       workspaceId,
       counter.id,
@@ -133,13 +133,42 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     expect(current.month).toHaveLength(31);
   });
 
-  it("rejects future days", async () => {
-    const counter = await create("2026-11-27", { schedule: MON_WED_FRI });
-    for (const date of ["2026-11-28", "2026-11-30"]) {
-      await expect(mark(counter.id, "2026-11-27", date)).rejects.toThrow(
-        "up to today",
-      );
+  it("marks days ahead, scheduled or not, and counts them once they come", async () => {
+    // 2026-11-30 is a Monday: Tuesday is off the schedule, Wednesday is on it.
+    const monday = "2026-11-30";
+    const counter = await create(monday, { schedule: MON_WED_FRI });
+    await mark(counter.id, monday, monday);
+    await mark(counter.id, monday, "2026-12-01");
+    const marked = await mark(counter.id, monday, "2026-12-02");
+    expect(marked.stats).toMatchObject({ totalDays: 1, streak: 1 });
+    await mark(counter.id, monday, "2026-12-04", {
+      status: "skipped",
+      skipReason: "Trip",
+    });
+    const ahead = await service.get(workspaceId, counter.id, at(monday), {
+      until: "2026-12-06",
+    });
+    expect(ahead.week.every((day) => day.loggable)).toBe(true);
+    expect(ahead.week[1]).toMatchObject({ tracked: true, fill: "filled" });
+
+    const later = await read(counter.id, "2026-12-05");
+    expect(later.stats).toMatchObject({ totalDays: 3, streak: 3 });
+    expect(await savedDays(counter.id)).toMatchObject([
+      { localDate: monday, outcome: "met" },
+      { localDate: "2026-12-01", outcome: "met", required: false },
+      { localDate: "2026-12-02", outcome: "met", required: true },
+      { localDate: "2026-12-04", outcome: "excused", required: true },
+    ]);
+  });
+
+  it("drops a day ahead once its mark is cleared", async () => {
+    const counter = await create("2026-11-30", { schedule: MON_WED_FRI });
+    for (const date of ["2026-12-01", "2026-12-02"]) {
+      await mark(counter.id, "2026-11-30", date, { status: "failed" });
+      await mark(counter.id, "2026-11-30", date, { status: "empty" });
     }
+    expect(await savedDays(counter.id)).toEqual([]);
+    expect(await occurrencesOf(counter.id)).toEqual([]);
   });
 
   it("marks a day off the schedule and drops it again once cleared", async () => {
@@ -352,7 +381,7 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     expect(ahead?.week[6]).toMatchObject({
       date: "2026-11-21",
       tracked: true,
-      loggable: false,
+      loggable: true,
     });
   });
 

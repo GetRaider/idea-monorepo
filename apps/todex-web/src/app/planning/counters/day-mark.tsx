@@ -16,7 +16,6 @@ export function DayMark({ day, isToday, children, className }: DayMarkProps) {
         day.tracked
           ? STATE_STYLE[state]
           : "border-dashed border-[#28282d] text-[#48484e]",
-        day.tracked && !day.loggable && state === "none" && "opacity-60",
         isToday && "shadow-[0_0_0_1.5px_#e6e6e9]",
         className,
       )}

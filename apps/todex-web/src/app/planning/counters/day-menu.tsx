@@ -45,7 +45,10 @@ export function DayButton({
     <DayMark
       day={day}
       isToday={day.date === counter.today}
-      className={className}
+      className={cn(
+        className,
+        day.date > counter.today && dayState(day) === "none" && "opacity-60",
+      )}
     >
       {children}
     </DayMark>

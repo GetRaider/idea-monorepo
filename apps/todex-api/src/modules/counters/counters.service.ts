@@ -398,7 +398,7 @@ export class CountersService {
     });
   }
 
-  /** The day behind `date`, if it may still be marked. */
+  /** The day behind `date`, while the Counter is active. */
   private async markableDay(
     tx: NodePgDatabase,
     counter: CounterRow,
@@ -411,17 +411,17 @@ export class CountersService {
     const days = await this.daysOf(tx, counter.id);
     const today = localDate(now, counter.timeZone);
     const target = targetResolver(counter, days, today)(date);
-    if (date > today) {
-      throw new BadRequestException("Only days up to today can be marked");
-    }
     const saved = days.find((day) => day.localDate === date);
     return {
       date,
       target: target ?? ruleTargetOn(counter, date, today),
       required: saved?.required ?? false,
-      // Scheduled open days are saved when they close; any other mark is saved now.
+      // Today is saved when it closes, if it is scheduled; any other mark now.
       isSaved:
-        target === null || saved !== undefined || date <= counter.closedThrough,
+        target === null ||
+        saved !== undefined ||
+        date > today ||
+        date <= counter.closedThrough,
     };
   }
 

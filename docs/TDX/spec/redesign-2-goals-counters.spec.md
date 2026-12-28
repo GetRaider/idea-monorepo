@@ -44,7 +44,7 @@ Status: done
 
 **Comments and history share one table, `goal_activity`.** The history line is written in the transaction that changes the goal, by comparing the old and the new row. "Created" comes from the goal's own date, so older goals have it too.
 
-**The counters week is the calendar week.** The API returns the seven days ending on `until`; the web asks for Sunday. Future days are shown and cannot be marked; any other day can, scheduled or not. "Average progress" is the mean over counters of passed or skipped days among the scheduled days up to today; a part-done day counts by its share.
+**The counters week is the calendar week.** The API returns the seven days ending on `until`; the web asks for Sunday. Any day can be marked, scheduled or not, also ahead. "Average progress" is the mean over counters of passed or skipped days among the scheduled days up to today; a part-done day counts by its share.
 
 **A click on a day opens the menu**, as in v9, instead of completing the day at once. The right-click menu goes away.
 
@@ -165,7 +165,7 @@ bestStreak: number; // never below the current streak
 - Depends on: none
 - Read first: `counters/page.tsx`, `counter-sections.tsx`, `counter-row.tsx`, `day-strip.tsx`, `counter-drag.tsx`, `use-week-window.ts`, `counters-schedule-block.tsx`; v9 `cntTable`, `cPct`, `cRow`, `cellHtml`, `cSched`, `.csec`, `.cd`.
 - Acceptance:
-  - the row shows Monday to Sunday, today is outlined, future days cannot be marked;
+  - the row shows Monday to Sunday, today is outlined, days ahead are dimmed and can be marked;
   - the menu passes, skips with a reason, fails and clears a day; for a target above 1 it sets how many are done;
   - the section shows "83% average progress this week";
   - dragging counters and sections still works.

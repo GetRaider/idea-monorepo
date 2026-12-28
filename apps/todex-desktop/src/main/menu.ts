@@ -15,7 +15,22 @@ export function installApplicationMenu(
     { type: "separator" },
     { role: "togglefullscreen" },
   ];
-  const goSubmenu: MenuItemConstructorOptions[] = [
+  const template: MenuItemConstructorOptions[] = [];
+  if (process.platform === "darwin") template.push({ role: "appMenu" });
+  else template.push({ label: "File", submenu: [{ role: "quit" }] });
+  template.push(
+    { role: "editMenu" },
+    { label: "View", submenu: viewSubmenu },
+    { label: "Go", submenu: pageMenuItems(openPage) },
+    { role: "windowMenu" },
+  );
+  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+}
+
+export function pageMenuItems(
+  openPage: (path: string) => void,
+): MenuItemConstructorOptions[] {
+  return [
     ...PAGES.map(({ label, path }, index) => ({
       label,
       accelerator: `CmdOrCtrl+${index + 1}`,
@@ -28,16 +43,6 @@ export function installApplicationMenu(
       click: () => openPage("/settings"),
     },
   ];
-  const template: MenuItemConstructorOptions[] = [];
-  if (process.platform === "darwin") template.push({ role: "appMenu" });
-  else template.push({ label: "File", submenu: [{ role: "quit" }] });
-  template.push(
-    { role: "editMenu" },
-    { label: "View", submenu: viewSubmenu },
-    { label: "Go", submenu: goSubmenu },
-    { role: "windowMenu" },
-  );
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
 }
 
 /** The todex-web sidebar pages, in its order, then Inbox. */

@@ -62,6 +62,7 @@ apps/todex-desktop/
       probe.ts            # one HTTP liveness check
       session-handoff.ts  # loopback server that receives the browser session
       menu.ts             # application menu
+      tray.ts             # macOS menu bar icon and its dropdown
       policy.ts           # navigation allowlist, external-link handling (pure, testable)
       window-state.ts     # persist and restore bounds
     preload/
@@ -94,6 +95,7 @@ Root `package.json`: add `"dev:todex-desktop": "turbo run dev --filter=todex-des
 - macOS: closing the window hides it, so reminders keep running in the page. The Dock icon shows it again; Quit ends the app. Other platforms quit when the window closes.
 - Standard menu with Reload, DevTools (dev only), Zoom, Quit.
 - Go menu: the sidebar pages and Inbox on ⌘1–⌘7, and Settings on ⌘,. An item shows the window and loads the page; while the stack is down it only shows the window.
+- macOS menu bar icon: a dropdown with Open Todex, the Go items and Quit, so pages are one click away from any app.
 
 ### Security
 
@@ -127,7 +129,7 @@ Root `package.json`: add `"dev:todex-desktop": "turbo run dev --filter=todex-des
 - [ ] Planning (board, list, calendar), Knowledge (Tiptap doc and database table), and Execution all work.
 - [ ] Agent widget streaming works (`credentials: "include"` fetch).
 - [ ] With the stack stopped, the window shows the stack-down screen and Retry recovers once started.
-- [ ] Every Go item opens its page, also when the window was closed.
+- [ ] Every item of the Go menu and of the menu bar icon opens its page, also when the window was closed.
 - [ ] External `https:` links open in the system browser; the window cannot navigate to other origins.
 - [ ] Second launch focuses the existing window.
 - [ ] Bounds restored on relaunch.
@@ -136,7 +138,7 @@ Root `package.json`: add `"dev:todex-desktop": "turbo run dev --filter=todex-des
 ## Phase 2 (after v0)
 
 - `todex://` protocol for the Cursor / Claude task handoff (see mcp-server-mvp.md).
-- Tray icon and global quick-capture shortcut.
+- Global quick-capture shortcut.
 - Optional: spawn the web dev server from main so only `docker:up` and the API are needed.
 
 ## When to revisit

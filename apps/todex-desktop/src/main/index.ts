@@ -26,6 +26,7 @@ import {
   sessionCookieExpiration,
   startSessionHandoffServer,
 } from "./session-handoff";
+import { installTray } from "./tray";
 import { probeUrl } from "./probe";
 import {
   waitUntilReady,
@@ -64,10 +65,11 @@ function start(): void {
     return;
   }
   const statusPageUrl = resolveStatusPageUrl();
-  installApplicationMenu(!app.isPackaged, (path) => {
+  const openPage = (path: string) => {
     focusExistingWindow();
     openWebPage(path);
-  });
+  };
+  installApplicationMenu(!app.isPackaged, openPage);
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return;
@@ -87,6 +89,9 @@ function start(): void {
     const statePath = join(app.getPath("userData"), windowStateFile);
     openWindow = () => createWindow(config, statusPageUrl, statePath);
     openWindow();
+    const trayIconPath = resolveResourcePath("trayTemplate.png");
+    if (process.platform === "darwin" && trayIconPath)
+      installTray(trayIconPath, { showWindow: focusExistingWindow, openPage });
     app.on("activate", () => focusExistingWindow());
   });
   app.on("before-quit", () => {
@@ -110,7 +115,7 @@ function createWindow(
     loadWindowState(statePath),
     screen.getAllDisplays().map((display) => display.workArea),
   );
-  const icon = resolveIconPath();
+  const icon = resolveResourcePath("icon.png");
   const browserWindow = new BrowserWindow({
     x: saved.bounds.x,
     y: saved.bounds.y,
@@ -350,6 +355,8 @@ function focusExistingWindow(): void {
   }
   if (mainWindow.isMinimized()) mainWindow.restore();
   mainWindow.show();
+  // The menu bar icon is used while another app is in front.
+  app.focus({ steal: true });
   mainWindow.focus();
 }
 
@@ -387,16 +394,16 @@ function resolveStatusPageUrl(): string {
   return pathToFileURL(join(__dirname, "../renderer/stack-down.html")).href;
 }
 
-function resolveIconPath(): string | undefined {
+function resolveResourcePath(fileName: string): string | undefined {
   const candidates = [
-    join(app.getAppPath(), "resources", "icon.png"),
-    join(__dirname, "../../resources/icon.png"),
+    join(app.getAppPath(), "resources", fileName),
+    join(__dirname, "../../resources", fileName),
   ];
   return candidates.find((candidate) => existsSync(candidate));
 }
 
 function applyDockIcon(): void {
-  const icon = resolveIconPath();
+  const icon = resolveResourcePath("icon.png");
   if (icon) app.dock?.setIcon(icon);
 }
 

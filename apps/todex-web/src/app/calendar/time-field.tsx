@@ -34,7 +34,11 @@ export function TimeField({
       autoComplete="off"
       aria-label={label}
       disabled={disabled}
-      value={draft ?? formatMinuteOfDay(minutes, timeFormat)}
+      placeholder="--:--"
+      value={
+        draft ??
+        (minutes === null ? "" : formatMinuteOfDay(minutes, timeFormat))
+      }
       className={className}
       onFocus={(event) => event.currentTarget.select()}
       onChange={(event) => {
@@ -60,8 +64,8 @@ function isComplete(text: string, minutes: number, timeFormat: TimeFormat) {
 
 interface TimeFieldProps {
   label: string;
-  /** Minutes from midnight. */
-  minutes: number;
+  /** Minutes from midnight; null shows an empty field. */
+  minutes: number | null;
   disabled?: boolean;
   className?: string;
   onChange: (minutes: number) => void;

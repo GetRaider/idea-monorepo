@@ -15,16 +15,21 @@ import {
   Timer,
   Trash2,
 } from "lucide-react";
-import { Button } from "@repo/ui";
+
 import { TaskPriority, type Task } from "@repo/api/todex";
 
-import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { Button } from "@components/ui";
 import { toast } from "@lib/toast";
 
 import { DeleteTaskDialog } from "../planning/delete-task-dialog";
-import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
-import { STATUS_LABEL, STATUS_ORDER } from "../planning/task-helpers";
+import { ScheduleTimes } from "../planning/schedule-editor";
+import { scheduleDraft, slotFromDraft } from "../planning/schedule-slot";
+import {
+  PRIORITY_MENU_OPTIONS,
+  STATUS_MENU_OPTIONS,
+} from "../planning/task-board.ui";
 import type { CalendarBlock } from "./calendar-blocks";
+import { DEFAULT_TASK_MINUTES } from "./calendar-popover";
 import type { EventPreview } from "./calendar-event-preview";
 import {
   CardKind,
@@ -41,6 +46,7 @@ import { sanitizeTaskDescription } from "./calendar-task-description";
 import { TaskEventsPicker } from "./calendar-task-events-picker";
 import { formatEstimate } from "./calendar-task-scope";
 import { taskPatch, type TaskDraft } from "./calendar-task-helpers";
+import { useBoardUrl } from "../planning/use-board-url";
 
 /** Editor next to a clicked task; same frame as the event card. */
 export function CalendarTaskPreview({
@@ -54,6 +60,7 @@ export function CalendarTaskPreview({
     actions: { updateTask, removeTask, removeTaskSlot },
   } = useCalendar();
   const router = useRouter();
+  const boardUrl = useBoardUrl();
   const { block } = preview;
   const task = tasks.find((item) => item.id === block.taskId) ?? null;
   // Read once: a refetch must not change what counts as edited.
@@ -104,9 +111,7 @@ export function CalendarTaskPreview({
 
   function openInSpace() {
     if (!task || blocked()) return;
-    router.push(
-      tasksUrlHelper.routing.buildBoardUrl(task.spaceId, task.taskKey),
-    );
+    router.push(boardUrl(task.spaceId, task.taskKey));
   }
 
   return (
@@ -171,7 +176,7 @@ export function CalendarTaskPreview({
             <Button
               type="submit"
               size="sm"
-              variant="solid"
+              variant="primary"
               loading={pending}
               disabled={!canSave}
             >
@@ -227,24 +232,22 @@ function TaskFieldRows({
         />
       </LabelRow>
       <LabelRow icon={Clock} label="Time">
-        <DateTimeValue
-          part="time"
-          showDuration
-          start={draft.start}
-          end={draft.end}
-          allDay={false}
-          onChange={onChange}
+        <ScheduleTimes
+          draft={scheduleDraft({ startAt: draft.start, endAt: draft.end })}
+          onChange={(next) => {
+            const slot = slotFromDraft(
+              next,
+              draft.estimation ?? DEFAULT_TASK_MINUTES,
+            );
+            if (slot) onChange({ start: slot.startAt, end: slot.endAt });
+          }}
         />
       </LabelRow>
       <LabelRow icon={CircleDot} label="Status">
         <InlineSelect
           label="Status"
           value={draft.status}
-          leading={<StatusGlyph status={draft.status} />}
-          options={STATUS_ORDER.map((status) => ({
-            value: status,
-            label: STATUS_LABEL[status],
-          }))}
+          options={STATUS_MENU_OPTIONS}
           onChange={(status) => onChange({ status: status as Task["status"] })}
         />
       </LabelRow>
@@ -252,8 +255,7 @@ function TaskFieldRows({
         <InlineSelect
           label="Priority"
           value={draft.priority}
-          leading={<PriorityGlyph priority={draft.priority} />}
-          options={PRIORITY_OPTIONS}
+          options={PRIORITY_MENU_OPTIONS}
           onChange={(priority) =>
             onChange({ priority: priority as Task["priority"] })
           }
@@ -338,13 +340,6 @@ function estimateOptions(current: number | null) {
     })),
   ];
 }
-
-const PRIORITY_OPTIONS = [
-  { value: TaskPriority.LOW, label: "Low" },
-  { value: TaskPriority.MEDIUM, label: "Medium" },
-  { value: TaskPriority.HIGH, label: "High" },
-  { value: TaskPriority.CRITICAL, label: "Critical" },
-];
 
 interface CalendarTaskPreviewProps {
   /** Its block has no slot id when the task is not scheduled. */

@@ -52,11 +52,15 @@ export function splitIntervalAtLocalMidnight(
 ) {
   const start = Date.parse(interval.startedAt);
   const end = Date.parse(interval.endedAt ?? now.toISOString());
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return [];
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start)
+    return [];
   const slices: { start: Date; end: Date }[] = [];
   let cursor = start;
   while (cursor < end) {
-    const nextDay = addDaysToDate(formatWallDate(new Date(cursor), timeZone), 1);
+    const nextDay = addDaysToDate(
+      formatWallDate(new Date(cursor), timeZone),
+      1,
+    );
     const nextMidnight = wallTimeToUtc({
       year: Number(nextDay.slice(0, 4)),
       month: Number(nextDay.slice(5, 7)),
@@ -74,7 +78,11 @@ export function splitIntervalAtLocalMidnight(
 }
 
 export function chipSpanMinutes(start: Date, end: Date) {
-  const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+  const startDay = Date.UTC(
+    start.getFullYear(),
+    start.getMonth(),
+    start.getDate(),
+  );
   const endDay = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
   const days = Math.round((endDay - startDay) / 86_400_000);
   return Math.max(0, days * 24 * 60 + minuteOfDay(end) - minuteOfDay(start));

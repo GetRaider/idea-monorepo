@@ -102,6 +102,7 @@ Root `package.json`: add `"dev:todex-desktop": "turbo run dev --filter=todex-des
 - Web only honors dev login when `NODE_ENV !== "production"` (`lib/env.ts`), so the web app must run via `next dev` (`pnpm dev:todex`), not `next start`.
 - **Google sign-in does not work in an embedded Electron window** (Google rejects embedded webviews). Out of scope in v0.
 - **Google Calendar linking (`linkSocial`) is unsupported.** The navigation policy sends Google to the system browser, so the resulting session never reaches Electron.
+- Only test addresses (`.test`, `example.com`) get the dev password. A real address in `TODEX_ALLOWED_EMAILS` signs in with Google.
 - Never enable dev login in production; `assertDevLoginConfig` already throws if `NODE_ENV=production`.
 
 ## Testing

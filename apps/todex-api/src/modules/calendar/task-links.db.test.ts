@@ -59,6 +59,7 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
         pushEvent: async () => {},
         pushTask: async (_user: string, _workspace: string, taskId: string) =>
           void pushedTasks.push(taskId),
+        syncUpcoming: async () => {},
         removeEvent: async () => {},
       } as never,
       { deleteTouching: async () => {} } as never,
@@ -84,6 +85,81 @@ describe.skipIf(!databaseUrl)("calendar task links (database)", () => {
 
   afterAll(async () => {
     await pool.end();
+  });
+
+  it("lists tomorrow's repeat while today's task is open", async () => {
+    const hour = 60 * 60_000;
+    const day = 24 * hour;
+    const start = new Date(Date.now() - hour);
+    const created = await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Read",
+        estimation: 30,
+        scheduleSlots: [
+          {
+            startAt: start.toISOString(),
+            endAt: new Date(start.getTime() + hour / 2).toISOString(),
+          },
+        ],
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+      }),
+      userId,
+    );
+    const tomorrow = await tasksService.listByScheduleRange(
+      workspaceId,
+      new Date(start.getTime() + day - hour),
+      new Date(start.getTime() + day + hour),
+    );
+    expect(tomorrow.tasks).toEqual([]);
+    expect(tomorrow.previews).toMatchObject([
+      {
+        title: "Read",
+        spaceId,
+        estimation: 30,
+        openTask: { taskKey: created.taskKey, spaceId },
+      },
+    ]);
+  });
+
+  it("lists the coming dates of a repeat that starts later", async () => {
+    const day = 24 * 60 * 60_000;
+    const start = new Date(Date.now() + day);
+    await tasksService.create(
+      workspaceId,
+      CreateTaskBodySchema.parse({
+        spaceId,
+        summary: "Starts tomorrow",
+        estimation: 30,
+        scheduleSlots: [
+          {
+            startAt: start.toISOString(),
+            endAt: new Date(start.getTime() + day / 48).toISOString(),
+          },
+        ],
+        recurrence: {
+          frequency: "daily",
+          interval: 1,
+          timeZone: "UTC",
+          end: { type: "never" },
+        },
+      }),
+      userId,
+    );
+    const range = await tasksService.listByScheduleRange(
+      workspaceId,
+      new Date(),
+      new Date(start.getTime() + 2.5 * day),
+    );
+    expect(
+      range.previews.filter((preview) => preview.title === "Starts tomorrow"),
+    ).toHaveLength(2);
   });
 
   it("lists every task linked to a live event, in any week", async () => {

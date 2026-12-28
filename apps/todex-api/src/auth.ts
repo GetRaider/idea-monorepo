@@ -4,7 +4,9 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { apiKey } from "@better-auth/api-key";
 import { oauthProvider } from "@better-auth/oauth-provider";
 import { jwt } from "better-auth/plugins";
-import { eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
+
+import { ImageDataUrlSchema } from "@repo/api/todex";
 
 import { db } from "./db/client";
 import {
@@ -23,6 +25,7 @@ import {
   verifications,
 } from "./db/auth-schema";
 import { ensureOwnerWorkspace } from "./db/ensure-workspace";
+import { workspaceMembers, workspaces } from "./db/schema";
 import { env } from "./env/env";
 import { mcpTokenPlugin } from "./mcp-token.plugin";
 
@@ -131,8 +134,36 @@ export const auth = betterAuth({
       scope: ["https://www.googleapis.com/auth/calendar.events"],
     },
   },
+  user: {
+    deleteUser: {
+      enabled: true,
+      beforeDelete: async (user) => {
+        await db
+          .delete(workspaces)
+          .where(
+            inArray(
+              workspaces.id,
+              db
+                .select({ id: workspaceMembers.workspaceId })
+                .from(workspaceMembers)
+                .where(
+                  and(
+                    eq(workspaceMembers.userId, user.id),
+                    eq(workspaceMembers.role, "owner"),
+                  ),
+                ),
+            ),
+          );
+      },
+    },
+  },
   databaseHooks: {
     user: {
+      update: {
+        before: async (user) => {
+          assertProfileImage(user.image);
+        },
+      },
       create: {
         before: async (user) => {
           assertAllowedEmail(user.email);
@@ -156,6 +187,13 @@ export const auth = betterAuth({
     },
   },
 });
+
+/** A photo is a small data URL, or the address Google gave at sign-in. */
+function assertProfileImage(image: unknown) {
+  if (typeof image !== "string" || image.startsWith("https://")) return;
+  if (ImageDataUrlSchema.safeParse(image).success) return;
+  throw new APIError("BAD_REQUEST", { message: "This photo is too large." });
+}
 
 function assertAllowedEmail(email: string | null | undefined) {
   const normalized = email?.trim().toLowerCase() ?? "";

@@ -3,8 +3,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Repeat, Search } from "lucide-react";
-import { Checkbox, Popover, PopoverContent, PopoverTrigger } from "@repo/ui";
+import { Popover, PopoverTrigger } from "@repo/ui";
 
+import { Checkbox, PopoverContent } from "@components/ui";
 import { formatTimeOfDay } from "@lib/time-format";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
@@ -97,7 +98,11 @@ export function TaskEventsPicker({
           </span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="flex w-96 flex-col gap-1 p-1.5">
+      <PopoverContent
+        align="start"
+        className="w-96"
+        bodyClassName="flex flex-col gap-1"
+      >
         <label className="flex h-8 items-center gap-2 rounded-md bg-accent/60 px-2">
           <Search size={14} className="text-muted-foreground" aria-hidden />
           <input

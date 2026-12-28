@@ -129,6 +129,22 @@ export class ExecutionController {
     return this.executionService.focus(request.workspaceId, body.taskId);
   }
 
+  @Post("track")
+  async track(
+    @Req() request: WorkspaceRequest,
+    @Body(zodPipe(FocusExecutionTaskBodySchema)) body: FocusExecutionTaskBody,
+  ) {
+    return this.executionService.track(request.workspaceId, body.taskId);
+  }
+
+  @Post("tasks")
+  async addTask(
+    @Req() request: WorkspaceRequest,
+    @Body(zodPipe(FocusExecutionTaskBodySchema)) body: FocusExecutionTaskBody,
+  ) {
+    return this.executionService.addTask(request.workspaceId, body.taskId);
+  }
+
   @Post("release")
   async release(
     @Req() request: WorkspaceRequest,

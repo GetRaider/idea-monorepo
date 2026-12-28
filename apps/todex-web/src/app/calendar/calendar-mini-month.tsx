@@ -5,6 +5,8 @@ import { cn } from "@repo/ui";
 
 import { ChevronIcon } from "@components/icons";
 
+import { useWeekStart } from "@lib/use-week-start";
+import { orderWeek } from "@lib/week";
 import {
   addMonths,
   dayAndMonth,
@@ -117,12 +119,13 @@ export function MonthGrid({
   dots,
   onSelect,
 }: MonthGridProps) {
+  const weekStart = useWeekStart();
   const today = dayKey(new Date());
   const from = new Date(rangeFrom);
   const to = new Date(rangeTo);
   return (
     <div className="grid grid-cols-7 gap-0.5 tabular-nums">
-      {WEEK_LETTERS.map((letter, index) => (
+      {orderWeek(WEEK_LETTERS, weekStart).map((letter, index) => (
         <span
           key={index}
           aria-hidden
@@ -131,7 +134,7 @@ export function MonthGrid({
           {letter}
         </span>
       ))}
-      {monthDays(month).map((day) => {
+      {monthDays(month, weekStart).map((day) => {
         const key = dayKey(day);
         const shown = day >= from && day < to;
         return (
@@ -142,7 +145,7 @@ export function MonthGrid({
             aria-current={key === today ? "date" : undefined}
             aria-pressed={shown}
             className={cn(
-              "flex h-[30px] flex-col items-center justify-center gap-0.5 rounded-[7px] text-xs text-[#cfcfd3] outline-none hover:bg-[#18181b] focus-visible:ring-2 focus-visible:ring-white/30",
+              "flex h-[30px] flex-col items-center justify-center gap-0.5 rounded-[7px] text-xs text-[#cfcfd3] outline-none transition-colors hover:bg-[#18181b] focus-visible:ring-2 focus-visible:ring-white/30",
               day.getMonth() !== month.getMonth() && "text-[#4a4a50]",
               shown && "bg-[#1b1b1e] shadow-[inset_0_0_0_1px_#2c2c31]",
             )}
@@ -183,7 +186,7 @@ interface MonthStepperProps {
 
 interface MonthGridProps {
   month: Date;
-  /** The days the grid shows, marked in the month. */
+  /** Marked days; empty strings mark none. */
   rangeFrom: string;
   rangeTo: string;
   /** Space colours by `dayKey`. */

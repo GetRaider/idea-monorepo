@@ -4,47 +4,29 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@repo/ui", "@repo/api"],
   async redirects() {
     return [
-      {
-        source: "/tasks/board/:path*",
-        destination: "/planning/space/:path*",
-        permanent: true,
-      },
-      {
-        source: "/tasks",
-        destination: "/planning",
-        permanent: false,
-      },
-      {
-        source: "/tasks/:path*",
-        destination: "/planning/:path*",
-        permanent: false,
-      },
-      {
-        source: "/docs/goals",
-        destination: "/planning/goals",
-        permanent: false,
-      },
-      {
-        source: "/docs",
-        destination: "/knowledge",
-        permanent: false,
-      },
-      {
-        source: "/docs/:path*",
-        destination: "/knowledge/:path*",
-        permanent: false,
-      },
-      {
-        source: "/planning/calendar",
-        destination: "/calendar",
-        permanent: false,
-      },
-      {
-        source: "/planning/calendar/:path*",
-        destination: "/calendar/:path*",
-        permanent: false,
-      },
-    ];
+      { source: "/space/:spaceId", destination: "/space/:spaceId/planning" },
+      ...["/planning/space", "/tasks/space", "/tasks/board"].flatMap(
+        (oldRoot) => [
+          {
+            source: `${oldRoot}/:spaceId/:section(knowledge|goals|counters)`,
+            destination: "/space/:spaceId/:section",
+          },
+          {
+            source: `${oldRoot}/:spaceId/:taskPath*`,
+            destination: "/space/:spaceId/planning/:taskPath*",
+          },
+        ],
+      ),
+      ...["/planning", "/tasks"].flatMap((oldRoot) => [
+        {
+          source: `${oldRoot}/:page(goals|counters|calendar)/:path*`,
+          destination: "/:page/:path*",
+        },
+        { source: `${oldRoot}/:path*`, destination: "/overview" },
+      ]),
+      { source: "/docs/goals", destination: "/goals" },
+      { source: "/docs/:path*", destination: "/knowledge/:path*" },
+    ].map((redirect) => ({ ...redirect, permanent: false }));
   },
 };
 

@@ -3,10 +3,17 @@
 import { useEffect, useState } from "react";
 import { Draggable } from "@fullcalendar/interaction";
 import { Search } from "lucide-react";
-import { Button, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 import type { CalendarEventTemplate, Space, Task } from "@repo/api/todex";
 
-import { PlusIcon } from "@components/icons";
+import { EmptyState } from "@components/empty-state";
+import { Button } from "@components/ui";
+import {
+  CalendarClockIcon,
+  LayersIcon,
+  PlusIcon,
+  SearchIcon,
+} from "@components/icons";
 import { SpaceSwatch } from "@components/space-swatch";
 
 import { PriorityGlyph } from "../planning/task-board.ui";
@@ -198,14 +205,26 @@ export function CalendarSchedulePanel() {
               </section>
             ))}
         {tab === "blocks" && matchedTemplates.length === 0 ? (
-          <EmptyList>
-            {needle ? "No matching blocks" : "No reusable blocks yet"}
-          </EmptyList>
+          <EmptyState
+            icon={needle ? SearchIcon : LayersIcon}
+            title={needle ? "No matching blocks" : "No reusable blocks yet"}
+            text={
+              needle
+                ? undefined
+                : "Save a block you plan often, like Deep work, and drag it in."
+            }
+          />
         ) : null}
         {tab === "tasks" && matchedTasks.length === 0 ? (
-          <EmptyList>
-            {needle ? "No matching tasks" : "Everything has a time"}
-          </EmptyList>
+          <EmptyState
+            icon={needle ? SearchIcon : CalendarClockIcon}
+            title={needle ? "No matching tasks" : "Everything has a time"}
+            text={
+              needle
+                ? undefined
+                : "Tasks without a time wait here to be planned."
+            }
+          />
         ) : null}
       </div>
       <SideCardHint>
@@ -264,14 +283,6 @@ function TaskRow({ task }: { task: Task }) {
         ) : null}
       </span>
     </div>
-  );
-}
-
-function EmptyList({ children }: { children: string }) {
-  return (
-    <p className="px-2 py-6 text-center text-[13px] text-[#8d8d93]">
-      {children}
-    </p>
   );
 }
 

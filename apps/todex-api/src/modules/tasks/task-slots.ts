@@ -28,8 +28,28 @@ export function assertScheduleSlots(slots: ScheduleSlotInput[]): void {
   }
 }
 
+/** Clearing times or taking some off stays with one occurrence; new times are for the following ones too. */
+export function defaultScheduleScope(
+  previous: ScheduleSlotInput[],
+  next: ScheduleSlotInput[],
+): "occurrence" | "following" {
+  const clears = next.every((slot) => slot.retiredAt);
+  return clears || onlyRetiresSlots(previous, next)
+    ? "occurrence"
+    : "following";
+}
+
+export function rangesOverlap(
+  start: Date,
+  end: Date,
+  otherStart: Date,
+  otherEnd: Date,
+): boolean {
+  return start < otherEnd && end > otherStart;
+}
+
 /** True when an update takes slots off the calendar and leaves the rest where they were. */
-export function onlyRetiresSlots(
+function onlyRetiresSlots(
   previous: ScheduleSlotInput[],
   next: ScheduleSlotInput[],
 ): boolean {
@@ -52,13 +72,4 @@ export function onlyRetiresSlots(
       );
     })
   );
-}
-
-export function rangesOverlap(
-  start: Date,
-  end: Date,
-  otherStart: Date,
-  otherEnd: Date,
-): boolean {
-  return start < otherEnd && end > otherStart;
 }

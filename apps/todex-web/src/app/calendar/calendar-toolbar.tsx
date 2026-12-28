@@ -2,8 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
-import { Popover, PopoverContent, PopoverTrigger, cn } from "@repo/ui";
+import { Popover, PopoverTrigger, cn } from "@repo/ui";
 
+import { PopoverContent } from "@components/ui";
 import { ChevronIcon, ClockIcon, PanelRightIcon } from "@components/icons";
 import { NewButton } from "@components/new-button";
 import {
@@ -151,7 +152,7 @@ function RangePicker({ rangeFrom, rangeTo }: RangePickerProps) {
           <ChevronIcon size={12} className="rotate-90" />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-64 p-2">
+      <PopoverContent align="start" className="w-64" bodyClassName="p-2">
         <div className="mb-1 flex items-center pl-1.5">
           <span className="text-[13px] font-semibold">{monthTitle(month)}</span>
           <MonthStepper month={month} onMonth={setMonth} />

@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import type { EventContentArg } from "@fullcalendar/core";
 import { cn } from "@repo/ui";
 import { TaskStatus, type Task, type TimeFormat } from "@repo/api/todex";
@@ -10,6 +11,7 @@ import {
   scopeTaskLimit,
   type CalendarBlock,
   type CalendarMode,
+  type CollapsedDay,
 } from "./calendar-blocks";
 import { formatDurationLabel } from "./calendar-datetime";
 import { overlapStamp } from "./calendar-overlap";
@@ -22,17 +24,6 @@ export function CalendarChip({
 }: CalendarChipProps) {
   const block = arg.event.extendedProps as ChipBlock;
   const { start, end, allDay, title } = arg.event;
-  if (block.kind === "summary") {
-    return (
-      <button
-        type="button"
-        title="Show all-day items"
-        className="todex-cal-sum"
-      >
-        {title}
-      </button>
-    );
-  }
   return (
     <div
       className="fc-event-main-frame todex-cal-event-inner"
@@ -77,9 +68,56 @@ export function scopeTaskIdAt(target: EventTarget | null) {
   );
 }
 
+/** One day of the collapsed all-day row. */
+export function CollapsedDayChip({
+  day,
+  selected,
+  onOpen,
+  onExpand,
+}: CollapsedDayChipProps) {
+  const { block, hiddenCount } = day;
+  return (
+    // "fc-more-link" keeps FullCalendar from starting a new event under a click.
+    <div
+      className={cn(
+        "todex-cal-day-chip fc-more-link fc-daygrid-event",
+        chipClassNames(block),
+        selected && "todex-cal-selected",
+      )}
+      data-todex-event-id={block.key}
+      style={{ ["--todex-block-color" as string]: block.color }}
+    >
+      <div className="todex-cal-event-inner">
+        <span className="todex-cal-head">
+          <button
+            type="button"
+            className="flex min-w-0 flex-1 items-center gap-[inherit] text-left outline-none"
+            onClick={(event) => onOpen(block, event.currentTarget, event)}
+          >
+            <ChipIcon block={block} />
+            <span className="todex-cal-title">{block.title}</span>
+          </button>
+          {block.kind === "due" ? <em className="todex-cal-due">Due</em> : null}
+          {hiddenCount > 0 ? (
+            <button
+              type="button"
+              aria-label={`Show ${hiddenCount} more`}
+              title={`Show ${hiddenCount} more`}
+              className="todex-cal-more"
+              onClick={onExpand}
+            >
+              +{hiddenCount}
+            </button>
+          ) : null}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export function DayHeader({ date, isToday, isPast, mode }: DayHeaderProps) {
   return (
-    <span className="flex w-full flex-col items-stretch gap-[7px]">
+    <span className="flex w-full flex-col items-stretch gap-[3px]">
       <span
         className={cn(
           "todex-day-label inline-flex items-center justify-center text-[#8d8d93]",
@@ -108,7 +146,18 @@ export function DayHeader({ date, isToday, isPast, mode }: DayHeaderProps) {
   );
 }
 
-export function AllDayToggle({ collapsed, onToggle }: AllDayToggleProps) {
+/** Plain text while the row has nothing to fold away. */
+export function AllDayToggle({
+  collapsed,
+  isEmpty,
+  onToggle,
+}: AllDayToggleProps) {
+  if (isEmpty)
+    return (
+      <span className="whitespace-nowrap text-[11px] text-[#8d8d93]">
+        All day
+      </span>
+    );
   return (
     <button
       type="button"
@@ -225,6 +274,18 @@ interface DayHeaderProps {
 }
 
 interface AllDayToggleProps {
+  isEmpty: boolean;
   collapsed: boolean;
   onToggle: () => void;
+}
+
+interface CollapsedDayChipProps {
+  day: CollapsedDay;
+  selected: boolean;
+  onOpen: (
+    block: CalendarBlock,
+    anchor: HTMLElement,
+    click: MouseEvent<HTMLElement>,
+  ) => void;
+  onExpand: () => void;
 }

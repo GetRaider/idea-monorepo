@@ -1,25 +1,24 @@
 "use client";
 
 import { useState } from "react";
-import {
-  Button,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
+import { Popover, PopoverTrigger, Select, SelectValue, cn } from "@repo/ui";
 import {
   defaultTaskRecurrence,
   formatTaskRecurrence,
+  COUNTER_WEEKDAYS,
   TASK_WEEKDAYS,
 } from "@repo/api/todex";
 import type { TaskRecurrence, TaskWeekday } from "@repo/api/todex";
 
+import {
+  Button,
+  PopoverContent,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@components/ui";
+import { useWeekStart } from "@lib/use-week-start";
+import { orderWeek } from "@lib/week";
 import { useBesideCard } from "../calendar/beside-card";
 import { DatePicker } from "./task-pickers";
 import { isoToDateInput } from "./task-helpers";
@@ -60,7 +59,7 @@ export function TaskRecurrencePicker({
           type="button"
           title={label}
           className={cn(
-            "inline-flex h-8 max-w-full items-center truncate bg-transparent text-left text-sm hover:text-foreground",
+            "inline-flex h-8 max-w-full items-center truncate bg-transparent text-left text-[13px] hover:text-foreground",
             recurrence ? "text-foreground" : "text-muted-foreground",
           )}
         >
@@ -69,7 +68,8 @@ export function TaskRecurrencePicker({
       </PopoverTrigger>
       {draft ? (
         <PopoverContent
-          className="w-80 p-3"
+          className="w-80"
+          bodyClassName="p-3"
           align="start"
           {...(open ? beside.placement() : null)}
         >
@@ -114,6 +114,7 @@ function RecurrenceDraft({
   onApply: () => void;
   onRemove: () => void;
 }) {
+  const weekStart = useWeekStart();
   const untilValue = draft.end.type === "until" ? draft.end.until : "";
   const canApply = draft.end.type !== "until" || untilValue.length === 10;
 
@@ -170,7 +171,7 @@ function RecurrenceDraft({
         <div className="flex items-center justify-between gap-2">
           <span className="text-sm text-muted-foreground">On</span>
           <div className="flex gap-1">
-            {TASK_WEEKDAYS.map((weekday) => {
+            {orderWeek(COUNTER_WEEKDAYS, weekStart).map(({ code: weekday }) => {
               const selected = draft.weekdays?.includes(weekday) ?? false;
               return (
                 <button

@@ -1,53 +1,55 @@
-"use client";
-
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Checkbox, SpinnerRing } from "@repo/ui";
-
-import { toast } from "@lib/toast";
-import { todexClient } from "@lib/todex-client";
-
+import { McpAccessGroup } from "./mcp-access";
 import {
-  USER_PREFERENCES_KEY,
-  useUserPreferences,
-} from "./use-calendar-enabled";
+  PreferenceSegments,
+  PreferenceSelect,
+  PreferenceSwitch,
+} from "./preference-controls";
+import { SettingsGroup, SettingsRow } from "./settings.ui";
 
 export function AiSettings() {
-  const queryClient = useQueryClient();
-  const preferences = useUserPreferences();
-  const update = useMutation({
-    mutationFn: (aiEnabled: boolean) =>
-      todexClient.preferences.update({ aiEnabled }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(USER_PREFERENCES_KEY, data);
-    },
-    onError: (error) =>
-      toast.error(
-        error instanceof Error ? error.message : "Could not update AI",
-      ),
-  });
-  const checked = preferences.data?.aiEnabled === true;
-  const saving = update.isPending;
-  const preferencesLoading = preferences.isPending;
-
   return (
-    <section className="mt-6 max-w-lg rounded-xl border border-border p-4">
-      <h2 className="text-sm font-medium">AI</h2>
-      <p className="mt-1 text-sm text-muted-foreground">
-        The in-app agent stays hidden until you turn it on. MCP access stays
-        available.
-      </p>
-      <label className="mt-4 flex items-center gap-2 text-sm">
-        <Checkbox
-          checked={checked}
-          disabled={preferencesLoading || saving}
-          aria-busy={saving || undefined}
-          onCheckedChange={(value) => update.mutate(value === true)}
+    <>
+      <SettingsGroup title="Todex AI">
+        <PreferenceSwitch
+          preference="aiEnabled"
+          label="Enable Todex AI"
+          description="The agent inside Todex stays hidden until you turn it on. MCP access works either way."
         />
-        Enable Todex AI
-        {saving ? (
-          <SpinnerRing className="size-4 border-2" aria-hidden />
-        ) : null}
-      </label>
-    </section>
+        <PreferenceSegments
+          preference="agentMode"
+          label="Default chat mode"
+          description="Ask answers only. Agent can create and edit."
+          options={[
+            { value: "ask", label: "Ask" },
+            { value: "execute", label: "Agent" },
+          ]}
+        />
+        <PreferenceSwitch
+          preference="agentAsksFirst"
+          label="Ask before every change"
+          description="Agent shows each change and waits for your approval."
+        />
+        <PreferenceSwitch
+          preference="agentWebSearch"
+          label="Web search by default"
+          description="Adds web sources for wider research."
+        />
+      </SettingsGroup>
+      <McpAccessGroup />
+      <SettingsGroup title="Agent permissions">
+        <PreferenceSelect
+          preference="agentTaskTarget"
+          label="Tasks created by agents go to"
+          options={[
+            { value: "named", label: "The Space in the request" },
+            { value: "inbox", label: "Inbox" },
+          ]}
+        />
+        <SettingsRow
+          label="Agents can"
+          description="Read and write tasks and docs, and read Spaces. The agent in Todex also works with goals and calendar blocks. Agents can’t delete Spaces or change settings."
+        />
+      </SettingsGroup>
+    </>
   );
 }

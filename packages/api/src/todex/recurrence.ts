@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { formatWallParts, wallTimeToUtc } from "./calendar-time.ts";
+
 export const TASK_WEEKDAYS = ["SU", "MO", "TU", "WE", "TH", "FR", "SA"] as const;
 
 export const TaskWeekdaySchema = z.enum(TASK_WEEKDAYS);
@@ -182,17 +184,15 @@ export function addCalendarDays(
 ): Date {
   const parts = zonedParts(instant, timeZone);
   const shifted = new Date(Date.UTC(parts.year, parts.month - 1, parts.day + days));
-  return zonedWallTimeToUtc(
-    {
-      year: shifted.getUTCFullYear(),
-      month: shifted.getUTCMonth() + 1,
-      day: shifted.getUTCDate(),
-      hour: parts.hour,
-      minute: parts.minute,
-      second: parts.second,
-    },
+  return wallTimeToUtc({
+    year: shifted.getUTCFullYear(),
+    month: shifted.getUTCMonth() + 1,
+    day: shifted.getUTCDate(),
+    hour: parts.hour,
+    minute: parts.minute,
+    second: parts.second,
     timeZone,
-  );
+  });
 }
 
 function addCalendarMonths(instant: Date, months: number, timeZone: string): Date {
@@ -201,17 +201,15 @@ function addCalendarMonths(instant: Date, months: number, timeZone: string): Dat
   const year = parts.year + Math.floor(monthIndex / 12);
   const month = ((monthIndex % 12) + 12) % 12;
   const day = Math.min(parts.day, daysInMonth(year, month + 1));
-  return zonedWallTimeToUtc(
-    {
-      year,
-      month: month + 1,
-      day,
-      hour: parts.hour,
-      minute: parts.minute,
-      second: parts.second,
-    },
+  return wallTimeToUtc({
+    year,
+    month: month + 1,
+    day,
+    hour: parts.hour,
+    minute: parts.minute,
+    second: parts.second,
     timeZone,
-  );
+  });
 }
 
 function daysInMonth(year: number, month: number): number {
@@ -225,31 +223,12 @@ function sundayWeekIndex(year: number, month: number, day: number): number {
 }
 
 function zonedParts(instant: Date, timeZone: string): ZonedParts {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(instant);
-  const read = (type: Intl.DateTimeFormatPartTypes) =>
-    parts.find((part) => part.type === type)?.value ?? "";
-  const year = Number(read("year"));
-  const month = Number(read("month"));
-  const day = Number(read("day"));
-  let hour = Number(read("hour"));
-  if (hour === 24) hour = 0;
+  const parts = formatWallParts(instant, timeZone);
   return {
-    year,
-    month,
-    day,
-    hour,
-    minute: Number(read("minute")),
-    second: Number(read("second")),
-    weekday: new Date(Date.UTC(year, month - 1, day)).getUTCDay(),
+    ...parts,
+    weekday: new Date(
+      Date.UTC(parts.year, parts.month - 1, parts.day),
+    ).getUTCDay(),
   };
 }
 
@@ -280,50 +259,15 @@ export function zonedLocalDateTime(
 ): Date {
   const [year, month, day] = date.split("-").map(Number);
   const [hour, minute] = time.split(":").map(Number);
-  return zonedWallTimeToUtc(
-    {
-      year: year ?? 1970,
-      month: month ?? 1,
-      day: day ?? 1,
-      hour: hour ?? 0,
-      minute: minute ?? 0,
-      second: 0,
-    },
+  return wallTimeToUtc({
+    year: year ?? 1970,
+    month: month ?? 1,
+    day: day ?? 1,
+    hour: hour ?? 0,
+    minute: minute ?? 0,
+    second: 0,
     timeZone,
-  );
-}
-
-function zonedWallTimeToUtc(wall: WallTime, timeZone: string): Date {
-  let utc = Date.UTC(
-    wall.year,
-    wall.month - 1,
-    wall.day,
-    wall.hour,
-    wall.minute,
-    wall.second,
-  );
-  for (let attempt = 0; attempt < 3; attempt += 1) {
-    const offset = timeZoneOffsetMs(new Date(utc), timeZone);
-    const next =
-      Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second) -
-      offset;
-    if (next === utc) break;
-    utc = next;
-  }
-  return new Date(utc);
-}
-
-function timeZoneOffsetMs(instant: Date, timeZone: string): number {
-  const parts = zonedParts(instant, timeZone);
-  const wallAsUtc = Date.UTC(
-    parts.year,
-    parts.month - 1,
-    parts.day,
-    parts.hour,
-    parts.minute,
-    parts.second,
-  );
-  return wallAsUtc - instant.getTime();
+  });
 }
 
 function weekdayCode(index: number): TaskWeekday {
@@ -384,13 +328,4 @@ interface ZonedParts {
   minute: number;
   second: number;
   weekday: number;
-}
-
-interface WallTime {
-  year: number;
-  month: number;
-  day: number;
-  hour: number;
-  minute: number;
-  second: number;
 }

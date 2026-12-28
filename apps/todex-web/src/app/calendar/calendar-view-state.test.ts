@@ -99,6 +99,7 @@ describe("calendar view state", () => {
           events: false,
           tasks: false,
           taskScope: true,
+          busy: true,
           hiddenSpaceIds: ["space-1", "deleted"],
         },
         spaces,
@@ -146,6 +147,12 @@ describe("calendar view state", () => {
     expect(zoomedHourHeight(52, -1)).toBe(44);
     expect(zoomedHourHeight(100, 1)).toBe(100);
     expect(zoomedHourHeight(36, -1)).toBe(36);
+  });
+
+  it("pages every view by the days it shows", () => {
+    for (const view of Object.values(CALENDAR_VIEWS)) {
+      expect(view.dateIncrement).toEqual(view.duration);
+    }
   });
 
   it("has a view for every day count", () => {

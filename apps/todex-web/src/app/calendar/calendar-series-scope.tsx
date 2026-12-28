@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Dialog } from "@repo/ui";
+import { Button, Dialog } from "@components/ui";
 
 /** Which occurrences of a repeating event an edit applies to. */
 export type SeriesScope = "instance" | "following" | "series";
@@ -39,19 +39,19 @@ export function SeriesScopeDialog({
       maxWidth={360}
     >
       <div className="flex flex-col gap-2 p-1">
-        {options.filter(
-          (option) => canSplit || option.scope !== "following",
-        ).map((option, index) => (
-          <Button
-            key={option.scope}
-            type="button"
-            variant={index === 0 ? "solid" : "outline"}
-            autoFocus={index === 0}
-            onClick={() => onChoose(option.scope)}
-          >
-            {option.label}
-          </Button>
-        ))}
+        {options
+          .filter((option) => canSplit || option.scope !== "following")
+          .map((option, index) => (
+            <Button
+              key={option.scope}
+              type="button"
+              variant={index === 0 ? "primary" : "secondary"}
+              autoFocus={index === 0}
+              onClick={() => onChoose(option.scope)}
+            >
+              {option.label}
+            </Button>
+          ))}
       </div>
     </Dialog>
   );

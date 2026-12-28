@@ -33,19 +33,29 @@ export const ExecutionIntervalSchema = z.object({
   endedAt: IsoDateTimeSchema.nullable(),
 });
 
+export const ExecutionSubtaskSchema = z.object({
+  id: z.string(),
+  taskKey: z.string(),
+  summary: z.string(),
+  status: taskStatusSchema,
+  priority: taskPrioritySchema,
+  estimation: z.number().int().positive(),
+});
+
 export const ExecutionQueueTaskSchema = ExecutionTaskRefSchema.extend({
   status: taskStatusSchema,
   priority: taskPrioritySchema,
   estimation: z.number().int().positive(),
   actualTime: z.number().int().nonnegative(),
-  scheduleDate: IsoDateTimeSchema.nullable(),
-  scheduleSlots: z.array(ScheduleSlotSchema).default([]),
   spaceId: z.string(),
   spaceName: z.string(),
   sectionName: z.string(),
   isDefaultSection: z.boolean(),
   dueDate: IsoDateTimeSchema.nullable(),
   stageName: z.string().nullable(),
+  /** The task this one is a subtask of. */
+  parent: ExecutionTaskRefSchema.nullable(),
+  subtasks: z.array(ExecutionSubtaskSchema),
 });
 
 export const ExecutionSuggestionSchema = z.object({
@@ -55,23 +65,15 @@ export const ExecutionSuggestionSchema = z.object({
   summary: z.string(),
   priority: taskPrioritySchema,
   estimation: z.number().int().positive(),
-  scheduleDate: IsoDateTimeSchema.nullable(),
-  scheduleSlots: z.array(ScheduleSlotSchema).default([]),
+  scheduleSlots: z.array(ScheduleSlotSchema),
   dueDate: IsoDateTimeSchema.nullable(),
   spaceId: z.string(),
   spaceName: z.string(),
   sectionName: z.string(),
   isDefaultSection: z.boolean(),
   stageName: z.string().nullable(),
-});
-
-export const ExecutionSubtaskSchema = z.object({
-  id: z.string(),
-  taskKey: z.string(),
-  summary: z.string(),
-  status: taskStatusSchema,
-  priority: taskPrioritySchema,
-  estimation: z.number().int().positive(),
+  /** The task this one is a subtask of. */
+  parent: ExecutionTaskRefSchema.nullable(),
 });
 
 export const ExecutionCurrentSchema = ExecutionQueueTaskSchema.extend({
@@ -84,7 +86,6 @@ export const ExecutionCurrentSchema = ExecutionQueueTaskSchema.extend({
       title: z.string(),
     })
     .nullable(),
-  subtasks: z.array(ExecutionSubtaskSchema),
 });
 
 export const ExecutionSessionSchema = z.object({
@@ -93,6 +94,8 @@ export const ExecutionSessionSchema = z.object({
   spaceId: z.string(),
   /** Always set; the API derives one when the user gives none. */
   title: z.string(),
+  /** Sanitized HTML, "" when empty. */
+  notes: z.string(),
   tasks: z.array(ExecutionTaskRefSchema),
   startedAt: IsoDateTimeSchema,
   endedAt: IsoDateTimeSchema.nullable(),
@@ -142,6 +145,7 @@ export const CompleteExecutionBodySchema = z.object({
 export const UpdateExecutionSessionBodySchema = z
   .object({
     title: z.string().trim().max(TEXT_LIMITS.name).optional(),
+    notes: z.string().max(TEXT_LIMITS.richText).optional(),
     startedAt: IsoDateTimeSchema.optional(),
     endedAt: IsoDateTimeSchema.optional(),
   })
@@ -155,7 +159,7 @@ export const UpdateExecutionSessionBodySchema = z
         message: "startedAt and endedAt are both required",
       });
     }
-    if (!hasStart && value.title === undefined) {
+    if (!hasStart && value.title === undefined && value.notes === undefined) {
       context.addIssue({
         code: z.ZodIssueCode.custom,
         message: "No changes",

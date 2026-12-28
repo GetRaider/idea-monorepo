@@ -4,7 +4,7 @@ import { closeOpenIntervals, sumIntervalSeconds } from "@repo/api/todex";
 import {
   formatExecutionSessionTitle,
   intervalsOverlapRange,
-  isTitleOnlySessionUpdate,
+  isTextOnlySessionUpdate,
   normalizeSessionTitle,
   resolveSessionDuration,
 } from "./execution.service";
@@ -108,12 +108,12 @@ describe("session space and title", () => {
       },
     ];
     const before = JSON.stringify(intervals);
-    expect(isTitleOnlySessionUpdate({ title: "  Focus  " })).toBe(true);
+    expect(isTextOnlySessionUpdate({ title: "  Focus  " })).toBe(true);
     expect(normalizeSessionTitle("  Focus  ")).toBe("Focus");
     expect(normalizeSessionTitle("   ")).toBeNull();
     expect(JSON.stringify(intervals)).toBe(before);
     expect(
-      isTitleOnlySessionUpdate({
+      isTextOnlySessionUpdate({
         title: "Focus",
         startedAt: intervals[0]!.startedAt,
         endedAt: intervals[0]!.endedAt,

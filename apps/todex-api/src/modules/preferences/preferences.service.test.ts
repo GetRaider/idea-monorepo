@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { UpdateUserPreferencesBodySchema } from "@repo/api/todex";
+import {
+  DEFAULT_USER_PREFERENCES,
+  UpdateUserPreferencesBodySchema,
+} from "@repo/api/todex";
 import type { UserPreferences } from "@repo/api/todex";
 
 import { PreferencesService } from "./preferences.service";
@@ -8,15 +11,9 @@ describe("PreferencesService", () => {
   it("reads a missing row with Calendar and Counters on and AI off", async () => {
     const service = new PreferencesService(fakeDatabase() as never);
 
-    await expect(service.get("user-1")).resolves.toEqual({
-      calendarEnabled: true,
-      countersEnabled: true,
-      aiEnabled: false,
-      sleepMode: "derived",
-      sleepMinMinutes: 480,
-      timeZone: "UTC",
-      timeFormat: "24h",
-    });
+    await expect(service.get("user-1")).resolves.toEqual(
+      DEFAULT_USER_PREFERENCES,
+    );
   });
 
   it("stores the time format", async () => {
@@ -62,7 +59,10 @@ describe("PreferencesService", () => {
     });
     await expect(
       service.update("user-1", { calendarEnabled: false }),
-    ).resolves.toMatchObject({ calendarEnabled: false, countersEnabled: false });
+    ).resolves.toMatchObject({
+      calendarEnabled: false,
+      countersEnabled: false,
+    });
     await expect(
       service.update("user-1", { countersEnabled: true }),
     ).resolves.toMatchObject({ calendarEnabled: false, countersEnabled: true });
@@ -95,16 +95,7 @@ function fakeDatabase() {
           returning: async () => {
             row = row
               ? { ...row, ...set }
-              : {
-                  calendarEnabled: true,
-                  countersEnabled: true,
-                  aiEnabled: false,
-                  sleepMode: "derived",
-                  sleepMinMinutes: 480,
-                  timeZone: "UTC",
-                  timeFormat: "24h",
-                  ...values,
-                };
+              : { ...DEFAULT_USER_PREFERENCES, ...values };
             return [row];
           },
         }),

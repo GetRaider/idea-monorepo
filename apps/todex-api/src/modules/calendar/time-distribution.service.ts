@@ -117,6 +117,7 @@ export class TimeDistributionService {
           defaultEndMinute: bounds.endMinute,
           startAnchorEventId: bounds.startAnchorEventId ?? null,
           endAnchorEventId: bounds.endAnchorEventId ?? null,
+          executionMinutes: bounds.executionMinutes ?? null,
         };
         await tx
           .insert(dayBounds)
@@ -145,6 +146,7 @@ function readBounds(
       ? { startAnchorEventId: row.startAnchorEventId }
       : {}),
     ...(row.endAnchorEventId ? { endAnchorEventId: row.endAnchorEventId } : {}),
+    ...(row.executionMinutes ? { executionMinutes: row.executionMinutes } : {}),
   };
 }
 

@@ -147,7 +147,7 @@ Keep `module-sidebar.tsx` behavior: system Inbox pin, root drop, folder drop, an
 
 Delete uses the confirm step in section 6. Cancelling leaves the space and its contents.
 
-Goals remain docs. `POST` create requires `spaceId`. `/planning/goals` stays a workspace list and shows each goal’s space name. The create action uses the workspace’s `isInbox` space when it exists; otherwise the user picks a space. Do not create the system Inbox from the goals page. Do not pick a space by display name.
+Goals remain docs. `POST` create requires `spaceId`. `/goals` stays a workspace list and shows each goal’s space name. The create action uses the workspace’s `isInbox` space when it exists; otherwise the user picks a space. Do not create the system Inbox from the goals page. Do not pick a space by display name.
 
 Tasks, epics, sections, and progress stages are unchanged aside from mention persistence on task and epic HTML.
 
@@ -345,7 +345,7 @@ Design system stays Tailwind, Radix, and existing `@repo/ui` controls. No new vi
 ## 15. Acceptance Criteria
 
 - After creating “Magnus” under a space folder in Planning, Knowledge’s tree shows Magnus in that folder without a second create.
-- Renaming Magnus renames the Planning row, the Knowledge row, and the Calendar checkbox. The open Planning URL `/planning/space/:spaceId` stays the same, and existing mention and backlink targets still open.
+- Renaming Magnus renames the Planning row, the Knowledge row, and the Calendar checkbox. The open Planning URL `/space/:spaceId/planning` stays the same, and existing mention and backlink targets still open.
 - Two spaces named Magnus have two ids and two URLs. Opening one does not open the other.
 - Dragging Magnus to root clears its folder. Dragging it onto a space folder sets that folder. It cannot be dropped onto another space. The URL does not change.
 - Deleting Magnus asks for confirmation and shows the task, goal, document, epic, and document-folder counts. After confirm, those records are gone. Events and templates that pointed at Magnus still exist, with `spaceId` null, and a Google-linked event still has its `googleEventId`. Cancelling the confirm deletes nothing.
@@ -403,7 +403,7 @@ Design system stays Tailwind, Radix, and existing `@repo/ui` controls. No new vi
 - Docs and goals require one space. Document folders are optional and space-local.
 - Events use optional `spaceId`. Empty calendar filter shows everything. A non-empty filter hides null-space events. Space delete sets event and template `spaceId` to null and keeps Google sync fields.
 - Space delete is confirmed, then cascades tasks, goals, docs, epics, sections, progress stages, and doc folders.
-- Planning routes are `/planning/space/:spaceId` and `/planning/space/:spaceId/:taskKey`.
+- Planning routes are `/space/:spaceId/planning` and `/space/:spaceId/planning/:taskKey`.
 - All and General are aggregates. Doc create from those views uses a selected space.
 - `references` are mention-only (`origin = mention`). `related_to` is stored once in canonical endpoint order. `depends_on` stays directed. Cycle check and insert take a workspace advisory lock.
 - The system Inbox is `spaces.isInbox`, at most one per workspace. Name is not the identity.

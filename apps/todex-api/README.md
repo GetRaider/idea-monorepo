@@ -164,6 +164,7 @@ Do this before connecting the main Google account. `NODE_ENV=production` refuses
 
 - Create a separate production OAuth client in Google Cloud. Authorized redirect: `https://<api-host>/api/auth/callback/google`. Set the consent screen to "In production" (in "Testing", refresh tokens expire after 7 days). Expect an "unverified app" warning.
 - Set `NODE_ENV=production`, leave `TODEX_DEV_LOGIN` unset, set `TODEX_ALLOWED_EMAILS` to your own address only, and set a fresh `BETTER_AUTH_SECRET` of at least 32 characters.
+- If this database was ever used with `TODEX_DEV_LOGIN=true`, remove the old password logins: `DELETE FROM accounts WHERE provider_id = 'credential';`
 - Put the web app and the API on one registrable domain and keep `AUTH_COOKIE_SAMESITE=lax`.
 - Keep Postgres and Redis off the public internet.
 - Turn on a passkey or 2FA for the Google account and for the hosting account.

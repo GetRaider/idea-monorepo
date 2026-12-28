@@ -15,7 +15,7 @@ describe("navigation policy", () => {
   it("allows the configured web and API origins, including paths and queries", () => {
     expect(
       decideNavigation(
-        "http://localhost:3002/planning?view=board",
+        "http://localhost:3002/calendar?view=week",
         allowedOrigins,
       ),
     ).toBe("allow");

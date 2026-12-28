@@ -1,7 +1,10 @@
 import type { Editor } from "@tiptap/react";
 import { DocMentionTarget } from "@repo/api/todex";
 
-import { tasksUrlHelper } from "../../helpers/tasks-url.helper";
+import {
+  tasksUrlHelper,
+  type SpaceReference,
+} from "../../helpers/tasks-url.helper";
 
 const MENTION_RESULT_LIMIT = 20;
 
@@ -101,8 +104,8 @@ export function mentionHref(input: MentionHrefInput): string | null {
   if (input.targetType === DocMentionTarget.EVENT) {
     return `/calendar/events/${input.targetId}`;
   }
-  if (!input.taskKey || !input.spaceId) return null;
-  return tasksUrlHelper.routing.buildBoardUrl(input.spaceId, input.taskKey);
+  if (!input.taskKey || !input.space) return null;
+  return tasksUrlHelper.routing.buildBoardUrl(input.space, input.taskKey);
 }
 
 function parseMentionQuery(
@@ -184,7 +187,7 @@ interface MentionHrefInput {
   targetType: MentionCandidate["targetType"];
   targetId: string;
   taskKey?: string;
-  spaceId?: string;
+  space?: SpaceReference;
 }
 
 interface ParsedMentionQuery {

@@ -43,7 +43,7 @@ inventory.
 | `calendar_rsvp_status`        | yes, no, maybe                                             | the user's answer to an invitation       |
 | `execution_executor_type`     | human, ai                                                  | who ran a work session                   |
 | `agent_report_status`         | implemented, blocked, partial                              | how a task's work ended                  |
-| `goal_status`                 | active, paused, done                                       | a goal's state, now a column on `docs`   |
+| `goal_status`                 | todo, active, paused, wont_do, done                        | a goal's state, now a column on `docs`   |
 | `allocation_tier`             | p0, p1, p2, p3                                             | how hard autoscale may cut a Space       |
 | `autoscale_mode`              | locked, fixed_length, flexible                             | how far a block may be rescaled          |
 | `sleep_mode`                  | derived, blocks                                            | how sleep is worked out for a day        |
@@ -391,7 +391,7 @@ discriminator, not a template: a goal's `status` and `deadline` are read as stat
 | `doc_key`       | text                 | no   | —       | —                            | stable human id `D-n` for mentions and search                                       |
 | `title`         | text                 | no   | —       | —                            | document title, shown in lists and mentions                                         |
 | `body`          | jsonb                | no   | —       | —                            | the prose: `content` for a doc, `why`/`successCriteria`/`preconditions` for a goal  |
-| `goal_status`   | `goal_status`        | yes  | —       | —                            | goals only: active, paused or done, as a column so the Planning page can filter     |
+| `goal_status`   | `goal_status`        | yes  | —       | —                            | goals only: todo, active, paused, wont_do or done, as a column so the Planning page can filter     |
 | `goal_deadline` | date                 | yes  | —       | —                            | goals only: the day it should be done by, as a column so a list can sort by it      |
 | `plain_text`    | jsonb `DocPlainText` | no   | —       | —                            | flattened text for search and agent indexing, so the editor JSON need not be parsed |
 | `created_at`    | timestamptz          | no   | now()   | —                            | creation time                                                                       |

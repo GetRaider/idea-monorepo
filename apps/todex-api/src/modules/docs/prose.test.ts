@@ -150,6 +150,8 @@ describe("doc bodies", () => {
         preconditions: [],
         status: GoalStatus.ACTIVE,
         deadline: null,
+        year: null,
+        quarter: null,
         notes: "nope",
       }).success,
     ).toBe(false);
@@ -163,13 +165,16 @@ describe("doc bodies", () => {
     };
 
     expect(readGoalDocBody(stored)).toMatchObject({
-      status: GoalStatus.ACTIVE,
+      status: GoalStatus.TODO,
       deadline: null,
     });
 
     expect(
-      readGoalDocBody(stored, { status: "later", deadline: "next week" } as never),
-    ).toMatchObject({ status: GoalStatus.ACTIVE, deadline: null });
+      readGoalDocBody(stored, {
+        status: "later",
+        deadline: "next week",
+      } as never),
+    ).toMatchObject({ status: GoalStatus.TODO, deadline: null });
 
     expect(
       readGoalDocBody(stored, {
@@ -179,8 +184,12 @@ describe("doc bodies", () => {
     ).toMatchObject({ status: GoalStatus.PAUSED, deadline: "2026-12-01" });
 
     expect(
-      readGoalDocBody({ ...stored, status: GoalStatus.DONE, deadline: "2026-01-01" }),
-    ).toMatchObject({ status: GoalStatus.ACTIVE, deadline: null });
+      readGoalDocBody({
+        ...stored,
+        status: GoalStatus.DONE,
+        deadline: "2026-01-01",
+      }),
+    ).toMatchObject({ status: GoalStatus.TODO, deadline: null });
   });
 });
 

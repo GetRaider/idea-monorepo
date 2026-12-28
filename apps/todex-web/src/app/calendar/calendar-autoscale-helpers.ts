@@ -80,7 +80,6 @@ export function formatLocalDate(date: string) {
   });
 }
 
-
 export interface EditorAutoscale {
   /** The series master's id; null for a one-off event. */
   seriesId: string | null;

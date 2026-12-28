@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { RelationEntityType, RelationKind } from "./enums.ts";
+import { RelationEntityType, RelationKind, TaskStatus } from "./enums.ts";
 
 const endpointType = z.enum([
   RelationEntityType.TASK,
@@ -40,6 +40,24 @@ export const RelationNeighborSchema = z.object({
   spaceId: z.string().nullable(),
   spaceName: z.string().nullable(),
   direction: z.enum(["incoming", "outgoing"]),
+  /** Null when the neighbor is not a task. */
+  task: z
+    .object({
+      taskKey: z.string(),
+      status: z.enum([
+        TaskStatus.TODO,
+        TaskStatus.IN_PROGRESS,
+        TaskStatus.DONE,
+        TaskStatus.CANCELLED,
+      ]),
+    })
+    .nullable(),
+});
+
+/** A task with at least one dependency that is not Done or Cancelled. */
+export const BlockedTaskSchema = z.object({
+  taskId: z.string(),
+  blockers: z.array(z.object({ id: z.string(), taskKey: z.string() })).min(1),
 });
 
 export const SpaceDeletionPreviewSchema = z.object({
@@ -56,4 +74,5 @@ export type RelationEndpoint = z.infer<typeof RelationEndpointSchema>;
 export type CreateRelationBody = z.infer<typeof CreateRelationBodySchema>;
 export type ListRelationsQuery = z.infer<typeof ListRelationsQuerySchema>;
 export type RelationNeighbor = z.infer<typeof RelationNeighborSchema>;
+export type BlockedTask = z.infer<typeof BlockedTaskSchema>;
 export type SpaceDeletionPreview = z.infer<typeof SpaceDeletionPreviewSchema>;

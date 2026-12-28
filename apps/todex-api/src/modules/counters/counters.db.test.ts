@@ -10,7 +10,7 @@ import type { CreateCounterBody, SetCounterDayBody } from "@repo/api/todex";
 import { migrateTestDatabase } from "../../../test/migrate-test-database";
 import { users } from "../../db/auth-schema";
 import { ensureOwnerWorkspace } from "../../db/ensure-workspace";
-import { counterDays, counterOccurrences } from "../../db/schema";
+import { counterDays, counterOccurrences, spaces } from "../../db/schema";
 import { CounterSectionsService } from "./counter-sections.service";
 import { CountersService } from "./counters.service";
 
@@ -111,14 +111,114 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     ]);
   });
 
-  it("rejects future days and days off the schedule", async () => {
+  it("returns every day of the asked month", async () => {
+    const counter = await create("2026-11-27", { schedule: MON_WED_FRI });
+    await mark(counter.id, "2026-11-27", "2026-11-27");
+    const { month } = await service.get(
+      workspaceId,
+      counter.id,
+      at("2026-11-28"),
+      { month: "2026-11" },
+    );
+    expect(month).toHaveLength(30);
+    expect(month[0]!.date).toBe("2026-11-01");
+    expect(month[26]).toMatchObject({ fill: "filled", tracked: true });
+    expect(month[27]).toMatchObject({ tracked: false });
+    expect(month[29]).toMatchObject({ tracked: true, loggable: true });
+    const current = await service.get(
+      workspaceId,
+      counter.id,
+      at("2026-12-01"),
+    );
+    expect(current.month).toHaveLength(31);
+  });
+
+  it("marks days ahead, scheduled or not, and counts them once they come", async () => {
+    // 2026-11-30 is a Monday: Tuesday is off the schedule, Wednesday is on it.
+    const monday = "2026-11-30";
+    const counter = await create(monday, { schedule: MON_WED_FRI });
+    await mark(counter.id, monday, monday);
+    await mark(counter.id, monday, "2026-12-01");
+    const marked = await mark(counter.id, monday, "2026-12-02");
+    expect(marked.stats).toMatchObject({ totalDays: 1, streak: 1 });
+    await mark(counter.id, monday, "2026-12-04", {
+      status: "skipped",
+      skipReason: "Trip",
+    });
+    const ahead = await service.get(workspaceId, counter.id, at(monday), {
+      until: "2026-12-06",
+    });
+    expect(ahead.week.every((day) => day.loggable)).toBe(true);
+    expect(ahead.week[1]).toMatchObject({ tracked: true, fill: "filled" });
+
+    const later = await read(counter.id, "2026-12-05");
+    expect(later.stats).toMatchObject({ totalDays: 3, streak: 3 });
+    expect(await savedDays(counter.id)).toMatchObject([
+      { localDate: monday, outcome: "met" },
+      { localDate: "2026-12-01", outcome: "met", required: false },
+      { localDate: "2026-12-02", outcome: "met", required: true },
+      { localDate: "2026-12-04", outcome: "excused", required: true },
+    ]);
+  });
+
+  it("drops a day ahead once its mark is cleared", async () => {
+    const counter = await create("2026-11-30", { schedule: MON_WED_FRI });
+    for (const date of ["2026-12-01", "2026-12-02"]) {
+      await mark(counter.id, "2026-11-30", date, { status: "failed" });
+      await mark(counter.id, "2026-11-30", date, { status: "empty" });
+    }
+    expect(await savedDays(counter.id)).toEqual([]);
+    expect(await occurrencesOf(counter.id)).toEqual([]);
+  });
+
+  it("marks a day off the schedule and drops it again once cleared", async () => {
+    // 2026-11-26 is a Thursday, 2026-11-28 a Saturday.
+    const counter = await create("2026-11-28", {
+      schedule: MON_WED_FRI,
+      target: 2,
+    });
+    const dayOn = async (date: string, change: SetCounterDayBody) =>
+      (await mark(counter.id, "2026-11-28", date, change)).week.find(
+        (day) => day.date === date,
+      );
+    for (const date of ["2026-11-26", "2026-11-28"]) {
+      const count = { status: "completed", count: 2 } as const;
+      expect(await dayOn(date, count)).toMatchObject({
+        tracked: true,
+        fill: "filled",
+        capacity: 2,
+      });
+      expect(await dayOn(date, { status: "failed" })).toMatchObject({
+        tracked: true,
+        failed: 2,
+      });
+      expect(await dayOn(date, { status: "empty" })).toMatchObject({
+        tracked: false,
+        loggable: true,
+        failed: 0,
+      });
+    }
+  });
+
+  it("keeps a marked day off the schedule as it is once the day ends", async () => {
+    const counter = await create("2026-11-28", { schedule: MON_WED_FRI });
+    await mark(counter.id, "2026-11-28", "2026-11-28");
+    const later = await service.get(workspaceId, counter.id, at("2026-11-30"));
+    expect(later.week.find((day) => day.date === "2026-11-28")).toMatchObject({
+      tracked: true,
+      fill: "filled",
+      failed: 0,
+    });
+    expect(later.week.find((day) => day.date === "2026-11-29")).toMatchObject({
+      tracked: false,
+      failed: 0,
+    });
+    expect(later.stats.streak).toBe(1);
+  });
+
+  it("tracks only the scheduled days of the week", async () => {
     // 2026-11-27 is a Friday.
     const counter = await create("2026-11-27", { schedule: MON_WED_FRI });
-    for (const date of ["2026-11-30", "2026-11-26"]) {
-      await expect(mark(counter.id, "2026-11-27", date)).rejects.toThrow(
-        "scheduled days",
-      );
-    }
     const marked = await mark(counter.id, "2026-11-27", "2026-11-25");
     expect(marked.week.map((day) => day.tracked)).toEqual([
       false,
@@ -247,18 +347,18 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     await mark(counter.id, "2026-11-01", "2026-11-01");
     await mark(counter.id, "2026-11-02", "2026-11-02");
     const running = await read(counter.id, "2026-11-03");
-    expect(running.stats).toEqual({ totalDays: 2, streak: 2 });
+    expect(running.stats).toEqual({ totalDays: 2, streak: 2, bestStreak: 2 });
     const failed = await mark(counter.id, "2026-11-03", "2026-11-03", {
       status: "failed",
     });
-    expect(failed.stats).toEqual({ totalDays: 2, streak: 0 });
+    expect(failed.stats).toEqual({ totalDays: 2, streak: 0, bestStreak: 2 });
   });
 
   it("breaks a backfilled streak at an unmarked day", async () => {
     const counter = await create("2026-11-10");
     await mark(counter.id, "2026-11-10", "2026-11-09");
     const marked = await mark(counter.id, "2026-11-10", "2026-11-07");
-    expect(marked.stats).toEqual({ totalDays: 2, streak: 1 });
+    expect(marked.stats).toEqual({ totalDays: 2, streak: 1, bestStreak: 1 });
   });
 
   it("returns the seven days ending on the requested date", async () => {
@@ -281,7 +381,7 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     expect(ahead?.week[6]).toMatchObject({
       date: "2026-11-21",
       tracked: true,
-      loggable: false,
+      loggable: true,
     });
   });
 
@@ -524,6 +624,30 @@ describe.skipIf(!databaseUrl)("CountersService (database)", () => {
     ).rejects.toThrow("Space not found");
   });
 
+  it("creates a counter linked to spaces", async () => {
+    const own = await seedWorkspace(database);
+    const spaceIds = [
+      await seedSpace(database, own),
+      await seedSpace(database, own),
+    ];
+    const linked = await create("2026-11-23", { spaceIds }, own);
+    const unlinked = await create("2026-11-23", {}, own);
+    expect([...linked.spaceIds].sort()).toEqual([...spaceIds].sort());
+    expect(unlinked.spaceIds).toEqual([]);
+  });
+
+  it("rejects an unknown space", async () => {
+    const own = await seedWorkspace(database);
+    const foreign = await seedSpace(database, otherWorkspaceId);
+    const known = await seedSpace(database, own);
+    for (const spaceId of [randomUUID(), foreign]) {
+      await expect(
+        create("2026-11-23", { spaceIds: [known, spaceId] }, own),
+      ).rejects.toThrow("Space not found");
+    }
+    expect(await service.list(own, "active", at("2026-11-23"))).toEqual([]);
+  });
+
   it("lists by status", async () => {
     const own = await seedWorkspace(database);
     const first = await create("2026-11-23", { name: "A" }, own);
@@ -566,6 +690,16 @@ async function seedWorkspace(database: NodePgDatabase) {
   const member = await ensureOwnerWorkspace(database, userId, "Counter tester");
   if (!member) throw new Error("Workspace seed failed");
   return member.workspaceId;
+}
+
+async function seedSpace(database: NodePgDatabase, workspaceId: string) {
+  const id = randomUUID();
+  await database.insert(spaces).values({
+    id,
+    workspaceId,
+    name: `Space ${id}`,
+  });
+  return id;
 }
 
 function at(value: string) {

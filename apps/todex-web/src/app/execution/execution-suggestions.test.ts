@@ -2,8 +2,11 @@ import { describe, expect, it } from "vitest";
 import type { ExecutionSuggestion } from "@repo/api/todex";
 
 import {
+  DEFAULT_SUGGESTION_FILTERS,
   EMPTY_SUGGESTION_FILTERS,
   applySuggestionFilters,
+  changedFilterCount,
+  suggestionRows,
   suggestionAreas,
   suggestionStages,
 } from "./execution-suggestions";
@@ -17,17 +20,17 @@ describe("suggestion filters", () => {
         suggestion({
           id: "low",
           priority: "low",
-          scheduleDate: localIso(2026, 9, 8),
+          scheduleSlots: [slot(localIso(2026, 9, 8))],
         }),
         suggestion({
           id: "critical",
           priority: "critical",
-          scheduleDate: localIso(2026, 9, 8),
+          scheduleSlots: [slot(localIso(2026, 9, 8))],
         }),
         suggestion({
           id: "later",
           priority: "high",
-          scheduleDate: localIso(2026, 9, 20),
+          scheduleSlots: [slot(localIso(2026, 9, 20))],
         }),
       ],
       { ...EMPTY_SUGGESTION_FILTERS, schedule: "today" },
@@ -35,6 +38,17 @@ describe("suggestion filters", () => {
     );
 
     expect(tasks.map((task) => task.id)).toEqual(["critical", "low"]);
+  });
+
+  it("counts the filters changed from the default", () => {
+    expect(changedFilterCount(DEFAULT_SUGGESTION_FILTERS)).toBe(0);
+    expect(
+      changedFilterCount({
+        ...DEFAULT_SUGGESTION_FILTERS,
+        schedule: "all",
+        priority: "high",
+      }),
+    ).toBe(2);
   });
 
   it("filters a board area and an estimation bucket", () => {
@@ -118,6 +132,56 @@ describe("suggestion filters", () => {
     ).toEqual(["overdue"]);
   });
 
+  it("shows subtasks under a task that matches", () => {
+    const parent = { id: "parent", taskKey: "T-1", summary: "Parent" };
+    const tasks = [
+      suggestion({ id: "parent", scheduleSlots: [slot(localIso(2026, 9, 8))] }),
+      suggestion({ id: "subtask", parent }),
+      suggestion({
+        id: "orphan",
+        parent: { ...parent, id: "elsewhere" },
+        scheduleSlots: [slot(localIso(2026, 9, 8))],
+      }),
+    ];
+    const rows = suggestionRows(
+      tasks,
+      { ...EMPTY_SUGGESTION_FILTERS, schedule: "today" },
+      now,
+    );
+    expect(
+      rows.map((row) => [row.task.id, row.subtasks.map((task) => task.id)]),
+    ).toEqual([
+      ["parent", ["subtask"]],
+      ["orphan", []],
+    ]);
+  });
+
+  it("matches any planned day but not a retired one", () => {
+    const tasks = applySuggestionFilters(
+      [
+        suggestion({
+          id: "twice",
+          scheduleSlots: [
+            slot(localIso(2026, 9, 1)),
+            slot(localIso(2026, 9, 8)),
+          ],
+        }),
+        suggestion({
+          id: "retired",
+          scheduleSlots: [
+            {
+              ...slot(localIso(2026, 9, 8)),
+              retiredAt: localIso(2026, 9, 7),
+            },
+          ],
+        }),
+      ],
+      { ...EMPTY_SUGGESTION_FILTERS, schedule: "today" },
+      now,
+    );
+    expect(tasks.map((task) => task.id)).toEqual(["twice"]);
+  });
+
   it("keeps defined stages when no loaded task has one", () => {
     expect(
       suggestionStages(
@@ -138,7 +202,6 @@ function suggestion(
     summary: "Write",
     priority: "medium",
     estimation: 60,
-    scheduleDate: null,
     scheduleSlots: [],
     dueDate: null,
     spaceId: "board",
@@ -146,8 +209,13 @@ function suggestion(
     sectionName: "General",
     isDefaultSection: true,
     stageName: null,
+    parent: null,
     ...overrides,
   };
+}
+
+function slot(startAt: string) {
+  return { id: startAt, startAt, endAt: startAt, retiredAt: null };
 }
 
 function localIso(year: number, month: number, day: number) {

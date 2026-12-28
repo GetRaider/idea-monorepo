@@ -1,13 +1,15 @@
 "use client";
 
 import { createContext, use, type ReactNode } from "react";
+import type { Task } from "@repo/api/todex";
 
 import { useTasks } from "./tasks-provider";
 import {
   useSpacePreferences,
-  type BoardListSubmode,
   type BoardViewMode,
+  type TaskGroupBy,
 } from "./task-board-preferences";
+import type { TaskFilters } from "./task-filters";
 import type { ListSortState } from "./task-helpers";
 
 const BoardPreferencesContext = createContext<BoardPreferences | null>(null);
@@ -20,13 +22,9 @@ export function BoardPreferencesProvider({
   const {
     state: { view },
   } = useTasks();
-  const contextKey =
-    view.kind === "board"
-      ? view.spaceId
-      : view.kind === "schedule"
-        ? `schedule:${view.schedule}`
-        : null;
-  const preferences = useSpacePreferences(contextKey);
+  const preferences = useSpacePreferences(
+    view.kind === "board" ? view.spaceId : null,
+  );
 
   return (
     <BoardPreferencesContext.Provider value={preferences}>
@@ -47,9 +45,15 @@ export function useBoardPreferences() {
 
 interface BoardPreferences {
   viewMode: BoardViewMode;
-  listSubmode: BoardListSubmode;
+  groupBy: TaskGroupBy;
   listSort: ListSortState;
+  filters: TaskFilters;
+  showEpics: boolean;
+  collapsedColumns: Task["status"][];
   setViewMode: (next: BoardViewMode) => void;
-  setListSubmode: (next: BoardListSubmode) => void;
+  setGroupBy: (next: TaskGroupBy) => void;
   setListSort: (next: ListSortState) => void;
+  setFilters: (next: TaskFilters) => void;
+  setShowEpics: (next: boolean) => void;
+  toggleColumnCollapsed: (status: Task["status"]) => void;
 }

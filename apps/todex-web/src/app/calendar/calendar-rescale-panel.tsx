@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, cn } from "@repo/ui";
+import { cn } from "@repo/ui";
 
+import { Button } from "@components/ui";
 import { formatMinuteOfDay } from "@lib/time-format";
 import { todexClient } from "@lib/todex-client";
 import { useTimeFormat } from "@lib/use-time-format";
@@ -84,7 +85,7 @@ export function CalendarRescalePanel() {
               <Button
                 type="button"
                 size="sm"
-                variant="outline"
+                variant="secondary"
                 className="mt-2"
                 onClick={() => void extendDay(fitEnd)}
               >
@@ -183,7 +184,7 @@ export function CalendarRescalePanel() {
           <Button
             type="button"
             size="sm"
-            variant="solid"
+            variant="primary"
             loading={applying}
             disabled={applyBlocked !== null}
             title={applyBlocked ?? undefined}

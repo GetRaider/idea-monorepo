@@ -3,20 +3,13 @@ import type { Task } from "@repo/api/todex";
 import { isClosedStatus } from "../../app/planning/task-helpers";
 
 export function buildSidebarCounts({
-  todayTasks,
-  inboxTasks,
-  inboxId,
+  tasks,
   queueLength,
   sessionLive,
 }: SidebarCountsInput): SidebarCounts {
   const spaces: Record<string, number> = {};
-  for (const task of todayTasks.filter(isCountable)) {
+  for (const task of tasks.filter(isCountable)) {
     spaces[task.spaceId] = (spaces[task.spaceId] ?? 0) + 1;
-  }
-  if (inboxId) {
-    delete spaces[inboxId];
-    const inboxOpen = inboxTasks.filter(isCountable).length;
-    if (inboxOpen > 0) spaces[inboxId] = inboxOpen;
   }
   return {
     spaces,
@@ -29,14 +22,14 @@ function isCountable(task: Task) {
 }
 
 export interface SidebarCounts {
+  /** Open tasks by Space, subtasks left out. */
   spaces: Record<string, number>;
   execution: number | null;
 }
 
 interface SidebarCountsInput {
-  todayTasks: Task[];
-  inboxTasks: Task[];
-  inboxId: string | null;
+  /** Tasks of every Space. */
+  tasks: Task[];
   queueLength: number;
   sessionLive: boolean;
 }

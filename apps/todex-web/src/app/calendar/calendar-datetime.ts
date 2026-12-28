@@ -1,27 +1,5 @@
 import { formatWallDate } from "@repo/api/todex";
 
-export function toInputValue(iso: string, allDay: boolean): string {
-  const date = new Date(iso);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  const datePart = `${date.getFullYear()}-${month}-${day}`;
-  if (allDay) return datePart;
-  const hours = String(date.getHours()).padStart(2, "0");
-  const minutes = String(date.getMinutes()).padStart(2, "0");
-  return `${datePart}T${hours}:${minutes}`;
-}
-
-export function fromInputValue(value: string, allDay: boolean): string | null {
-  if (!value) return null;
-  if (allDay) {
-    const [year, month, day] = value.split("-").map(Number);
-    if (!year || !month || !day) return null;
-    return new Date(year, month - 1, day).toISOString();
-  }
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
-}
-
 export function withAllDay(startIso: string, endIso: string, allDay: boolean) {
   const start = new Date(startIso);
   const end = new Date(endIso);

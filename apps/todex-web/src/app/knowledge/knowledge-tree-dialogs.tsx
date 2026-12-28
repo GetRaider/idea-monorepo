@@ -2,16 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { cn } from "@repo/ui";
+
 import {
   Button,
   ConfirmDialog,
   Dialog,
   DialogActions,
   DialogCancelButton,
-  Input,
-  cn,
-} from "@repo/ui";
-
+  TextField,
+} from "@components/ui";
 import { todexClient } from "@lib/todex-client";
 
 import { useDocs } from "./docs-provider";
@@ -43,8 +43,8 @@ export function RenameDialog({ item, onClose }: TreeItemDialogProps) {
 
   return (
     <Dialog title="Rename" onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
-        <Input
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
+        <TextField
           autoFocus
           aria-label="Name"
           value={name}
@@ -52,7 +52,12 @@ export function RenameDialog({ item, onClose }: TreeItemDialogProps) {
         />
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" loading={pending} disabled={!name.trim()}>
+          <Button
+            type="submit"
+            size="lg"
+            loading={pending}
+            disabled={!name.trim()}
+          >
             Rename
           </Button>
         </DialogActions>
@@ -137,7 +142,10 @@ export function DeleteItemDialog({ item, onClose }: TreeItemDialogProps) {
 }
 
 /** The change that puts `item` at `destination`; a folder without a parent lands at the Space root. */
-export function moveChange(item: TreeItem, destination: MoveDestination) {
+export function moveChange(
+  item: TreeItem,
+  destination: Pick<MoveDestination, "spaceId" | "folderId">,
+) {
   if (item.kind === "doc") {
     return {
       kind: "doc" as const,
@@ -179,6 +187,11 @@ export interface TreeItem {
   kind: "folder" | "doc";
   id: string;
   name: string;
+}
+
+export interface TreeItemAction {
+  kind: "rename" | "move" | "delete";
+  item: TreeItem;
 }
 
 interface TreeItemDialogProps {

@@ -273,7 +273,7 @@ A template stores summary, outcome, description, estimation, priority, complexit
 - Set `cursor_rule_version` to the new `rule_version` and `generated_through` to null. A partial catch-up on the old version does not count as progress for the new one.
 - Do not delete a task, do not clear `overridden_fields`, do not rewrite `occurrence_key`, and do not move slots on an existing instance.
 - Do not delete or rewrite exceptions. They keep the old `{ruleVersion}/{localKey}` and do not match the new version.
-- Materialization and previews use this new version only while `rule_effective_at <= now`, and only for anchors `>= rule_effective_at`. A template version may still be effective at a later occurrence. That does not keep the old rule active.
+- Materialization uses this new version only while `rule_effective_at <= now`; previews show it before that too. Both use it only for anchors `>= rule_effective_at`. A template version may still be effective at a later occurrence. That does not keep the old rule active.
 - A timezone change formats new local keys in the new timezone and prefixes the new `rule_version`. Old keys stay the strings they were given.
 - An anchor change does not shift existing instances. New keys stay distinct from old keys. When a new version's occurrence instant equals an existing instance's `occurrence_anchor`, generation does not create another task and does not rewrite the existing one.
 - Two schedule slots may overlap on that kept task, or on another task. Slot overlap is a warning and still saves. It is not an occurrence identity. Occurrence identity is the series plus `occurrence_anchor`. A later slot on the same instance, or an overlapping slot on a different series, is not a duplicate instance.
@@ -293,7 +293,7 @@ A template stores summary, outcome, description, estimation, priority, complexit
 
 For each active series (`stopped_at` is null), compute occurrences whose anchor is after now, `>= rule_effective_at`, and within 30 days, using the current `rule_version`. Drop a preview when that full `{ruleVersion}/{localKey}` has an exception, or when an instance of this series already has that `occurrence_anchor`. An older key at the same instant suppresses the preview. An overlapping slot does not. Return the rest as previews, not inserts. The title and slots come from the template version effective at that anchor.
 
-A preview has the occurrence key, series id, title, and absolute slot times. The block is visually distinct (`preview: true`, muted). It is not a task id.
+A preview has the occurrence key, series id, title, Space, estimate, the series' open task (key and Space, or null) and absolute slot times. Today, Tomorrow and Overview list it too, under the same rules. Google Calendar gets the next 14 days as "[Task]" events; they are not stored in Todex. The block is visually distinct (`preview: true`, muted). It is not a task id.
 
 Clicking a preview does not insert a task. The popover shows the occurrence time and two actions: Skip (writes `skipped`) and Edit series (opens "this and future" on the template). Drag, resize, and status changes on a preview are refused.
 
@@ -358,7 +358,7 @@ When `materializeDue` creates that key, the calendar shows the instance and drop
   - `POST /v1/series/:seriesId/exceptions` body `{ occurrenceKey, kind }`.
   - `POST /v1/series/:seriesId/stop`.
   - `DELETE /v1/series/:seriesId` detaches every instance and returns `{ kept: number }`. It deletes no task.
-- Calendar range response adds `previews: { seriesId, occurrenceKey, title, slots }[]`. Previews have no `taskId`.
+- Calendar range response adds `previews: { seriesId, occurrenceKey, title, spaceId, estimation, openTask, slots }[]`. Previews have no `taskId`.
 - Zod schemas live in `packages/api/src/todex/task.ts`, `series.ts`, and `task-reference.ts`.
 
 ### Frontend

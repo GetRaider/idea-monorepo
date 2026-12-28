@@ -86,7 +86,11 @@ export function stampHarnessEvent(element: HTMLElement, eventId: string) {
 
 export function overlapStamp(block: CalendarBlock): Record<string, string> {
   // Chips dragged in from the backlog carry only their drop payload.
-  if (block.allDay || !(block.start instanceof Date) || !(block.end instanceof Date))
+  if (
+    block.allDay ||
+    !(block.start instanceof Date) ||
+    !(block.end instanceof Date)
+  )
     return {};
   return {
     [EVENT_ID_ATTR]: block.key,
@@ -119,20 +123,28 @@ export function repaintTimegridOverlapLayout(
   }
 }
 
+/**
+ * Paints before the next frame and again while FullCalendar settles. Every
+ * mounting block asks for it, so calls made together share one round.
+ */
 export function scheduleRepaintTimegridOverlapLayout(
   root: HTMLElement | null,
   blocks: readonly CalendarBlock[],
   mode: CalendarMode,
 ): void {
-  const paint = () => repaintTimegridOverlapLayout(root, blocks, mode);
-  paint();
-  requestAnimationFrame(() => {
+  const isQueued = queuedRepaint !== null;
+  queuedRepaint = () => repaintTimegridOverlapLayout(root, blocks, mode);
+  if (isQueued) return;
+  queueMicrotask(() => {
+    const paint = queuedRepaint;
+    queuedRepaint = null;
+    if (!paint) return;
     paint();
-    requestAnimationFrame(paint);
+    for (const timer of settleTimers) window.clearTimeout(timer);
+    settleTimers = SETTLE_DELAYS_MS.map((delay) =>
+      window.setTimeout(paint, delay),
+    );
   });
-  window.setTimeout(paint, 0);
-  window.setTimeout(paint, 32);
-  window.setTimeout(paint, 100);
 }
 
 export function ensureTimegridOverlapLayoutObserver(
@@ -153,7 +165,10 @@ export function ensureTimegridOverlapLayoutObserver(
   };
   overlapObserver = new MutationObserver((mutations) => {
     for (const mutation of mutations) {
-      if (mutation.type !== "attributes" || mutation.attributeName !== "style") {
+      if (
+        mutation.type !== "attributes" ||
+        mutation.attributeName !== "style"
+      ) {
         continue;
       }
       const target = mutation.target;
@@ -200,8 +215,12 @@ function packLane(blocks: readonly CalendarBlock[]) {
   }
   const sorted = [...items].sort((left, right) => left.start - right.start);
   const columnEnds: number[] = [];
-  const placed: { keys: string[]; column: number; start: number; end: number }[] =
-    [];
+  const placed: {
+    keys: string[];
+    column: number;
+    start: number;
+    end: number;
+  }[] = [];
   for (const item of sorted) {
     let column = columnEnds.findIndex((end) => end <= item.start);
     if (column < 0) {
@@ -231,7 +250,9 @@ function applyHarnessLayout(harness: HTMLElement, left: string, width: string) {
 function readEventId(eventElement: HTMLElement) {
   return (
     eventElement.getAttribute(EVENT_ID_ATTR) ??
-    eventElement.querySelector(`[${EVENT_ID_ATTR}]`)?.getAttribute(EVENT_ID_ATTR) ??
+    eventElement
+      .querySelector(`[${EVENT_ID_ATTR}]`)
+      ?.getAttribute(EVENT_ID_ATTR) ??
     null
   );
 }
@@ -244,6 +265,10 @@ function roundPercent(value: number) {
   return Math.round(value * 1000) / 1000;
 }
 
+const SETTLE_DELAYS_MS = [0, 32, 100];
+
+let queuedRepaint: (() => void) | null = null;
+let settleTimers: number[] = [];
 let overlapObserver: MutationObserver | null = null;
 let overlapObserverRoot: HTMLElement | null = null;
 

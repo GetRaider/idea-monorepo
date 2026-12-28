@@ -1,21 +1,27 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import {
-  Button,
-  Calendar,
-  Input,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  cn,
-} from "@repo/ui";
+import { Input, Popover, PopoverTrigger, cn } from "@repo/ui";
 
-import { CalendarIcon, ClockIcon } from "@components/icons";
+import { Button, PopoverContent } from "@components/ui";
+import { CalendarIcon, EstimateIcon } from "@components/icons";
+import { formatMinuteOfDay, parseTimeOfDay } from "@lib/time-format";
 
 import { useBesideCard } from "../calendar/beside-card";
+import { DateSelect, dayFromInput } from "../calendar/date-select";
+import { TimeField } from "../calendar/time-field";
 
 const ESTIMATE_PRESETS = ["15m", "30m", "1h", "2h", "4h", "1d"] as const;
+
+const ESTIMATE_TRIGGER: Record<EstimateAppearance, string> = {
+  chip: "inline-flex items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs hover:text-foreground",
+  plain:
+    "inline-flex h-8 items-center bg-transparent text-sm hover:text-foreground",
+  inline:
+    "-mx-1.5 inline-flex h-[22px] items-center gap-1 whitespace-nowrap rounded-[7px] px-1.5 text-xs tabular-nums text-muted-foreground hover:bg-[#1b1b1e] hover:text-foreground hover:ring-1 hover:ring-[#3a3a40]",
+  outline:
+    "inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-[7px] border border-white/[0.08] bg-white/[0.04] px-2 text-xs tabular-nums text-[#e6e6e9] hover:border-[#45454c] hover:text-white",
+};
 
 export function DatePicker({
   emptyLabel,
@@ -25,10 +31,11 @@ export function DatePicker({
   label,
   triggerClassName,
   disabled,
+  clearable,
 }: DatePickerProps) {
   const [open, setOpen] = useState(false);
   const beside = useBesideCard<HTMLButtonElement>();
-  const selected = dateInputToDate(value);
+  const selected = dayFromInput(value);
 
   return (
     <Popover
@@ -54,34 +61,19 @@ export function DatePicker({
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-auto p-0"
+        className="w-auto"
+        bodyClassName="p-0"
         align="start"
         {...(open ? beside.placement() : null)}
       >
-        <Calendar
-          mode="single"
-          selected={selected}
-          onSelect={(date) => {
-            onChange(date ? dateToDateInput(date) : "");
+        <DateSelect
+          value={value}
+          clearable={clearable}
+          onChange={(next) => {
+            onChange(next);
             setOpen(false);
           }}
         />
-        {value ? (
-          <div className="border-t border-border p-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full"
-              onClick={() => {
-                onChange("");
-                setOpen(false);
-              }}
-            >
-              Clear
-            </Button>
-          </div>
-        ) : null}
       </PopoverContent>
     </Popover>
   );
@@ -91,7 +83,9 @@ export function EstimatePicker({
   value,
   onChange,
   onCommit,
+  onCloseAutoFocus,
   appearance = "chip",
+  triggerClassName,
 }: EstimatePickerProps) {
   const [open, setOpen] = useState(false);
   const valueRef = useRef(value);
@@ -115,18 +109,29 @@ export function EstimatePicker({
       <PopoverTrigger asChild>
         <button
           type="button"
+          aria-label={
+            appearance === "inline" || appearance === "outline"
+              ? `Estimate: ${value.trim() || "none"}`
+              : undefined
+          }
           className={cn(
-            appearance === "chip"
-              ? "inline-flex items-center gap-1.5 rounded-full border border-border bg-transparent px-2.5 py-1 text-xs hover:text-foreground"
-              : "inline-flex h-8 items-center bg-transparent text-sm hover:text-foreground",
-            value.trim() ? "text-foreground" : "text-muted-foreground",
+            ESTIMATE_TRIGGER[appearance],
+            triggerClassName,
+            appearance !== "inline" &&
+              appearance !== "outline" &&
+              (value.trim() ? "text-foreground" : "text-muted-foreground"),
           )}
         >
-          {appearance === "chip" ? <ClockIcon size={12} /> : null}
+          {appearance === "plain" ? null : <EstimateIcon size={12} />}
           {value.trim() || "Estimation"}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-56 p-3" align="start">
+      <PopoverContent
+        className="w-56"
+        bodyClassName="p-3"
+        align="start"
+        onCloseAutoFocus={onCloseAutoFocus}
+      >
         <div className="grid grid-cols-3 gap-1">
           {ESTIMATE_PRESETS.map((preset) => (
             <Button
@@ -167,41 +172,18 @@ export function TimePicker({
   onChange,
   onFocus,
   onBlur,
-  disabled,
-  id,
   label,
 }: TimePickerProps) {
   return (
-    <Input
-      type="time"
-      id={id}
-      step="60"
-      aria-label={label}
-      value={value}
-      disabled={disabled}
-      className="h-8 w-[3.75rem] min-w-0 shrink-0 appearance-none bg-background px-1 text-center tabular-nums disabled:hidden [&::-webkit-calendar-picker-indicator]:hidden [&::-webkit-calendar-picker-indicator]:appearance-none [&::-webkit-datetime-edit]:p-0 [&::-webkit-datetime-edit-fields-wrapper]:p-0"
-      onFocus={onFocus}
-      onBlur={onBlur}
-      onChange={(event) => onChange(event.target.value)}
-    />
+    <span onFocus={onFocus} onBlur={onBlur}>
+      <TimeField
+        label={label}
+        minutes={value ? parseTimeOfDay(value) : null}
+        className="h-7 w-[58px] rounded-md bg-transparent text-center text-[13px] tabular-nums outline-none transition-colors hover:bg-[#202023] focus:bg-[#202023]"
+        onChange={(minutes) => onChange(formatMinuteOfDay(minutes, "24h"))}
+      />
+    </span>
   );
-}
-
-function dateInputToDate(value: string): Date | undefined {
-  if (!value) return undefined;
-  const [yearText, monthText, dayText] = value.split("-");
-  const year = Number(yearText);
-  const month = Number(monthText);
-  const day = Number(dayText);
-  if (!year || !month || !day) return undefined;
-  return new Date(year, month - 1, day);
-}
-
-function dateToDateInput(date: Date): string {
-  const year = String(date.getFullYear());
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
 }
 
 function formatDay(date: Date): string {
@@ -216,15 +198,15 @@ interface DatePickerProps {
   label?: ReactNode;
   triggerClassName?: string;
   disabled?: boolean;
+  clearable?: boolean;
 }
 
 interface TimePickerProps {
+  /** `HH:MM`, or empty. */
   value: string;
   onChange: (value: string) => void;
   onFocus?: () => void;
   onBlur?: () => void;
-  disabled?: boolean;
-  id?: string;
   label: string;
 }
 
@@ -232,5 +214,9 @@ interface EstimatePickerProps {
   value: string;
   onChange: (value: string) => void;
   onCommit?: (value: string) => void;
-  appearance?: "chip" | "plain";
+  onCloseAutoFocus?: (event: Event) => void;
+  appearance?: EstimateAppearance;
+  triggerClassName?: string;
 }
+
+type EstimateAppearance = "chip" | "plain" | "inline" | "outline";

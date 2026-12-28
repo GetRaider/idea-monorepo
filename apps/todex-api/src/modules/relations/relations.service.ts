@@ -4,7 +4,7 @@ import {
   Inject,
   Injectable,
 } from "@nestjs/common";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, notInArray, or, sql } from "drizzle-orm";
 import { randomUUID } from "crypto";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 import {
@@ -12,6 +12,8 @@ import {
   RelationEntityType,
   RelationKind,
   RelationOrigin,
+  TaskStatus,
+  type BlockedTask,
   type CreateRelationBody,
   type DocMentionRef,
   type RelationEndpoint,
@@ -84,9 +86,41 @@ export class RelationsService {
         spaceId: loaded.spaceId,
         spaceName: loaded.spaceName,
         direction: incoming ? "incoming" : "outgoing",
+        task: loaded.task ?? null,
       });
     }
     return neighbors;
+  }
+
+  /** Tasks that depend on a task which is still open. */
+  async listBlockedTasks(workspaceId: string): Promise<BlockedTask[]> {
+    const rows = await this.db
+      .select({
+        taskId: entityRelations.sourceId,
+        id: tasks.id,
+        taskKey: tasks.taskKey,
+      })
+      .from(entityRelations)
+      .innerJoin(tasks, eq(tasks.id, entityRelations.targetId))
+      .where(
+        and(
+          eq(entityRelations.workspaceId, workspaceId),
+          eq(tasks.workspaceId, workspaceId),
+          eq(entityRelations.kind, RelationKind.DEPENDS_ON),
+          notInArray(tasks.status, [TaskStatus.DONE, TaskStatus.CANCELLED]),
+        ),
+      )
+      .orderBy(asc(entityRelations.createdAt), asc(entityRelations.id));
+    const blockersByTask = new Map<string, BlockedTask["blockers"]>();
+    for (const { taskId, id, taskKey } of rows) {
+      const blockers = blockersByTask.get(taskId) ?? [];
+      blockers.push({ id, taskKey });
+      blockersByTask.set(taskId, blockers);
+    }
+    return [...blockersByTask].map(([taskId, blockers]) => ({
+      taskId,
+      blockers,
+    }));
   }
 
   async create(workspaceId: string, body: CreateRelationBody) {
@@ -449,6 +483,8 @@ export class RelationsService {
       const [row] = await this.db
         .select({
           title: tasks.summary,
+          taskKey: tasks.taskKey,
+          status: tasks.status,
           spaceId: tasks.spaceId,
           spaceName: spaces.name,
         })
@@ -456,7 +492,9 @@ export class RelationsService {
         .innerJoin(spaces, eq(spaces.id, tasks.spaceId))
         .where(and(eq(tasks.id, id), eq(tasks.workspaceId, workspaceId)))
         .limit(1);
-      return row ?? null;
+      if (!row) return null;
+      const { taskKey, status, ...entity } = row;
+      return { ...entity, task: { taskKey, status } };
     }
     if (type === RelationEntityType.DOC) {
       const [row] = await this.db
@@ -525,4 +563,5 @@ interface LoadedEntity {
   title: string;
   spaceId: string | null;
   spaceName: string | null;
+  task?: RelationNeighbor["task"];
 }

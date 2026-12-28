@@ -4,30 +4,30 @@
 
 @layer base {
   :root {
-    --background: #000000;
-    --foreground: #f5f5f5;
-    --sidebar: #111111;
+    --background: #09090a;
+    --foreground: #dedee2;
+    --sidebar: #09090a;
     --canvas: #111111;
     --panel: #1a1a1a;
     --surface: #242424;
     --track: #111111;
-    --border: #2e2e2e;
+    --border: #26262b;
     --input: #111111;
     --ring: #d4d4d4;
-    --radius: 0.75rem;
+    --radius: 0.5rem;
 
-    --card: #1a1a1a;
-    --card-foreground: #f5f5f5;
-    --popover: #1a1a1a;
-    --popover-foreground: #f5f5f5;
+    --card: #141416;
+    --card-foreground: #dedee2;
+    --popover: #141416;
+    --popover-foreground: #dedee2;
     --primary: #f5f5f5;
     --primary-foreground: #000000;
     --secondary: #1a1a1a;
     --secondary-foreground: #f5f5f5;
     --muted: #1a1a1a;
-    --muted-foreground: #a3a3a3;
-    --accent: #242424;
-    --accent-foreground: #f5f5f5;
+    --muted-foreground: #8d8d93;
+    --accent: #202023;
+    --accent-foreground: #ffffff;
     --destructive: #ef4444;
     --destructive-foreground: #fafafa;
 
@@ -43,27 +43,49 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "cv11", "ss01";
   }
 }
 
 @layer components {
   .module-surface {
     position: relative;
-    background-color: #131313;
+    background-color: #111113;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.035),
+      0 30px 80px -30px rgba(0, 0, 0, 0.8);
   }
 
-  .module-surface::before {
+  .module-surface::before,
+  .module-surface::after {
     content: "";
     position: absolute;
     inset: 0;
     z-index: 0;
     border-radius: inherit;
     pointer-events: none;
-    opacity: 3;
-    background-image: url("/noise-surface.svg?v=7");
-    background-size: 160px 160px;
-    mix-blend-mode: overlay;
+  }
+
+  .module-surface::before {
+    background:
+      radial-gradient(
+        1200px 420px at 50% -120px,
+        rgba(255, 255, 255, 0.045),
+        transparent 70%
+      ),
+      linear-gradient(180deg, #0f0f10 0%, #0f0f10 38%, #151518 100%);
+  }
+
+  .module-surface::after {
+    background-image:
+      radial-gradient(rgba(255, 255, 255, 0.9) 1px, transparent 1.3px),
+      url("/noise.svg");
+    background-size:
+      22px 22px,
+      200px;
+    opacity: 0.06;
+    mask-image: radial-gradient(120% 70% at 50% 0%, #000 25%, transparent 80%);
   }
 
   .module-surface > * {
@@ -71,21 +93,126 @@
     z-index: 1;
   }
 
-  .primary-noise {
+  .highlighted-card {
     position: relative;
-    isolation: isolate;
-    overflow: hidden;
+    border: 1px solid transparent;
+    background:
+      radial-gradient(
+          90% 80% at 50% -10%,
+          rgba(255, 255, 255, 0.075),
+          transparent 70%
+        )
+        padding-box,
+      linear-gradient(180deg, #17171a, #0f0f11) padding-box,
+      linear-gradient(
+          180deg,
+          rgba(255, 255, 255, 0.26),
+          rgba(255, 255, 255, 0.07) 30%,
+          rgba(255, 255, 255, 0.03) 70%,
+          rgba(255, 255, 255, 0.12)
+        )
+        border-box;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.07),
+      0 14px 34px -16px rgba(0, 0, 0, 0.9);
   }
 
-  .primary-noise::before {
+  .highlighted-card::after {
     content: "";
     position: absolute;
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    opacity: 0.6;
-    background-image: url("/noise-button.svg");
-    background-size: 96px 96px;
+    background-image: radial-gradient(
+      rgba(255, 255, 255, 0.16) 1px,
+      transparent 1.3px
+    );
+    background-size: 12px 12px;
+    mask-image: radial-gradient(70% 90% at 100% 0%, #000, transparent 75%);
+  }
+
+  .highlighted-card > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  .ai-orb {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background:
+      radial-gradient(
+        circle at 34% 30%,
+        #fff 0 12%,
+        rgba(255, 255, 255, 0.55) 24%,
+        rgba(255, 255, 255, 0.08) 58%,
+        transparent 70%
+      ),
+      conic-gradient(from 0deg, #b9a4ff, #8fd6ff, #ffd6f0, #ffffff, #b9a4ff);
+    box-shadow:
+      0 0 8px rgba(185, 164, 255, 0.5),
+      0 0 14px rgba(143, 214, 255, 0.25);
+    animation: ai-orb 4s linear infinite;
+  }
+
+  .ai-orb-lg {
+    width: 34px;
+    height: 34px;
+  }
+
+  .ai-orb::after {
+    content: "";
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    background: radial-gradient(
+      circle at 60% 70%,
+      rgba(10, 10, 12, 0.55),
+      rgba(10, 10, 12, 0.15) 60%,
+      transparent 70%
+    );
+  }
+
+  @keyframes ai-orb {
+    to {
+      filter: hue-rotate(360deg);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ai-orb {
+      animation: none;
+    }
+  }
+
+  .primary-noise {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    background-color: #e9e9ea;
+    color: #0b0b0c;
+    box-shadow:
+      inset 0 0 0 1px rgba(255, 255, 255, 0.55),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.08);
+  }
+
+  .primary-noise:hover {
+    background-color: #f3f3f4;
+  }
+
+  .primary-noise::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0.55;
+    background-image: url("/noise.svg");
+    background-size: 72px;
     mix-blend-mode: multiply;
   }
 }
@@ -475,18 +602,31 @@
   }
 }
 
-@keyframes nav-progress {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(400%);
-  }
+.nav-progress {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 50;
+  height: 2px;
+  background: linear-gradient(90deg, rgb(233 233 234 / 0.35), #e9e9ea);
+  opacity: 0;
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: left;
 }
 
-.nav-progress-bar {
-  width: 25%;
-  animation: nav-progress 800ms var(--ease-out-soft) infinite;
+.nav-progress[data-state="loading"] {
+  opacity: 1;
+  transform: scaleX(0.92);
+  transition:
+    transform 12s cubic-bezier(0.05, 0.75, 0.1, 1),
+    opacity 150ms linear;
+}
+
+.nav-progress[data-state="done"] {
+  transform: scaleX(1);
+  transition:
+    transform 220ms ease-out,
+    opacity 260ms ease-out 180ms;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -505,5 +645,31 @@
   }
   to {
     transform: scaleX(0);
+  }
+}
+
+/* The old and the new view fade over each other; a moved task glides. */
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  animation-duration: var(--motion-base);
+  animation-timing-function: var(--ease-out-soft);
+}
+
+::view-transition-group(moved-task) {
+  animation-duration: var(--motion-slow);
+}
+
+@keyframes page-skeleton {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

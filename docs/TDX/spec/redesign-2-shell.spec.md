@@ -8,7 +8,7 @@ Status: done
 **Shared data providers move app-wide.**
 
 - `TasksProvider` and `SpaceDialogsProvider` move from `PlanningLayout` into `AppFrame`. The global sidebar needs `boards`, `folders`, the Space context menus and the Space dialogs on every page.
-- `resolveTasksView` returns a new `{ kind: "none" }` outside `/planning`, so other pages fetch no task lists.
+- `resolveTasksView` returns a new `{ kind: "none" }` outside a Space and Inbox, so other pages fetch no task lists.
 - Rejected: a separate lightweight spaces provider. It would duplicate the mutations and dialogs.
 
 **One `AppSidebar` replaces all current navigation.**
@@ -18,7 +18,22 @@ Status: done
 - Navigation that has no place in the new sidebar moves as in v9:
   - Knowledge gets a header tab row: `All docs | Templates`.
   - Execution gets a header tab row: `Session` (only while a session is live), `Queue`, `History`.
-  - Planning Home, Today and Tomorrow, and Execution Activity, get no entry. Their routes stay.
+  - Execution Activity gets no entry; its route stays. Planning Home, Today and Tomorrow are gone (see Addresses).
+
+**Addresses: a page is a root, Planning is a section of a Space.** Changed on 2026-12-28 at the user's request; `/planning` is no longer a root.
+
+| Address                                                         | Opens                                   |
+| --------------------------------------------------------------- | --------------------------------------- |
+| `/goals`, `/goals/new`, `/goals/:goalId`                        | Goals of every Space                    |
+| `/counters`, `/counters/:counterId`                             | Counters of every Space                 |
+| `/space/:spaceId/planning`                                      | The board; `/space/:spaceId` leads here |
+| `/space/:spaceId/planning/:taskKey`, `/:parentTaskKey/:taskKey` | The board with an open task or subtask  |
+| `/space/:spaceId/planning/epics/:epicId`                        | The board with an open epic             |
+| `/space/:spaceId/knowledge`, `/goals`, `/counters`              | The other sections of the Space         |
+| `/inbox`, `/inbox/:taskKey`                                     | Inbox, which has no sections            |
+
+- `tasks-url.helper.ts` is the only place that builds and reads Space and Inbox addresses.
+- `next.config.ts` redirects every `/planning/*`, `/tasks/*` and `/docs/*` address. The Today and Tomorrow pages are deleted: Overview shows both days, and their old links lead there.
 
 **Shell state is client-only, in a `ShellProvider`.**
 
@@ -160,12 +175,12 @@ Reused as they are:
 **Lifting `TasksProvider` app-wide.** This is a verified risk.
 
 - The provider reads the pathname, makes sure an Inbox exists and owns task selection.
-- Outside `/planning` it must fetch only `boards` and `space-folders`.
+- Outside a Space and Inbox it must fetch only `boards` and `space-folders`.
 - Slice 1 tests this: the network tab on `/overview` shows no per-Space task lists.
 
 **Task tabs.**
 
-- A task has no route of its own. Its href is the Space board with a task key, `/planning/space/:spaceId/:taskKey`, which opens `TaskView`. `buildBoardUrl` exists and builds it.
+- A task has no route of its own. Its href is the Space board with a task key, `/space/:spaceId/planning/:taskKey`, which opens `TaskView`. `buildBoardUrl` exists and builds it.
 - The tab label comes from the crumb that `TaskView` registers.
 
 **Profile.** There is no profile page today. Profile links to the new `/settings#profile` group.
@@ -189,7 +204,7 @@ Reused as they are:
 ### Slice 1: One sidebar replaces the nav rail and module sidebars
 
 - Scope:
-  - Lift `TasksProvider` and `SpaceDialogsProvider` into `AppFrame`, with `view: none` outside `/planning`.
+  - Lift `TasksProvider` and `SpaceDialogsProvider` into `AppFrame`, with `view: none` outside a Space and Inbox.
   - Build `AppSidebar` per R1, top to bottom:
     - workspace block (placeholder);
     - Overview, Execution, Knowledge, Calendar, Goals, Counters (Calendar and Counters only when their toggle is on);
@@ -352,5 +367,5 @@ These were applied to the PRD on 2026-12-16 with the user's approval:
 1. **R1:** Calendar and Counters show only when they are enabled in Settings, and both are on by default.
 2. **R3:** Profile opens the Profile group in Settings, which shows name and email read-only.
 3. **R22:** this replaces "animated route transitions" in the Scope Out of `ui-motion-loading.spec.md`.
-4. **Scope Out:** the sidebar entries for Execution Activity and Planning Home, Today and Tomorrow are removed. Their routes stay.
+4. **Scope Out:** the sidebar entries for Execution Activity and Planning Home, Today and Tomorrow are removed. The route of Execution Activity stays.
 5. **Open questions 1–5** are marked resolved, with the answers the PRD had assumed.

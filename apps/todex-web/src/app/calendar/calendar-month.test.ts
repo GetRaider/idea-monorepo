@@ -8,11 +8,14 @@ function block(spaceId: string | null, start: Date, end: Date) {
 
 describe("monthDays", () => {
   it("starts on the Monday on or before the first", () => {
-    const days = monthDays(new Date(2026, 10, 15));
+    const days = monthDays(new Date(2026, 10, 15), "monday");
     expect(days).toHaveLength(42);
     expect(dayKey(days[0]!)).toBe(dayKey(new Date(2026, 9, 26)));
-    expect(dayKey(monthDays(new Date(2026, 5, 1))[0]!)).toBe(
+    expect(dayKey(monthDays(new Date(2026, 5, 1), "monday")[0]!)).toBe(
       dayKey(new Date(2026, 5, 1)),
+    );
+    expect(dayKey(monthDays(new Date(2026, 10, 15), "sunday")[0]!)).toBe(
+      dayKey(new Date(2026, 10, 1)),
     );
   });
 });

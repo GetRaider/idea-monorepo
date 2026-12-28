@@ -8,7 +8,7 @@ import {
 import { and, asc, eq } from "drizzle-orm";
 import type { NodePgDatabase } from "drizzle-orm/node-postgres";
 
-import type { SeriesTemplate } from "@repo/api/todex";
+import type { SeriesTemplate, UpdateWorkspaceBody } from "@repo/api/todex";
 
 import { users } from "../../db/auth-schema";
 import { DRIZZLE_DB } from "../../db/tokens";
@@ -45,6 +45,20 @@ export class WorkspaceService {
       workspace: mapWorkspace(workspace),
       members: members.map(mapWorkspaceMember),
     };
+  }
+
+  async update(workspaceId: string, body: UpdateWorkspaceBody) {
+    const [workspace] = await this.db
+      .update(workspaces)
+      .set(body)
+      .where(eq(workspaces.id, workspaceId))
+      .returning();
+    if (!workspace) throw new NotFoundException("Workspace");
+    return mapWorkspace(workspace);
+  }
+
+  async remove(workspaceId: string) {
+    await this.db.delete(workspaces).where(eq(workspaces.id, workspaceId));
   }
 
   async listMemberProfiles(workspaceId: string) {
@@ -85,13 +99,17 @@ export class WorkspaceService {
       const target = members.find((member) => member.userId === userId);
       if (!target) throw new NotFoundException("Workspace member");
       const owners = members.filter((member) => member.role === "owner");
-      const remainingOwners = owners.filter((member) => member.userId !== userId);
+      const remainingOwners = owners.filter(
+        (member) => member.userId !== userId,
+      );
       if (target.role === "owner" && remainingOwners.length === 0) {
         throw new ConflictException(
           "The workspace needs another owner before this member can be removed",
         );
       }
-      const nextOwner = remainingOwners[0] ?? members.find((member) => member.userId !== userId);
+      const nextOwner =
+        remainingOwners[0] ??
+        members.find((member) => member.userId !== userId);
       if (!nextOwner) {
         throw new ConflictException(
           "The workspace needs another owner before this member can be removed",
@@ -115,7 +133,11 @@ export class WorkspaceService {
         )
         .where(eq(recurringSeries.workspaceId, workspaceId));
       for (const version of versions) {
-        const template = reassignOwner(version.template, userId, nextOwner.userId);
+        const template = reassignOwner(
+          version.template,
+          userId,
+          nextOwner.userId,
+        );
         if (template === version.template) continue;
         await tx
           .update(seriesTemplateVersions)

@@ -2,13 +2,9 @@
 
 import type { ReactElement } from "react";
 import { useRouter } from "next/navigation";
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuTrigger,
-} from "@repo/ui";
+import { ContextMenu, ContextMenuTrigger } from "@repo/ui";
 
+import { ContextMenuContent, ContextMenuItem } from "@components/ui";
 import { useShell } from "./shell-provider";
 import type { TabTarget } from "./shell-tabs";
 

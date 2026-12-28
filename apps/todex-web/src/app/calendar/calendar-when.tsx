@@ -47,19 +47,23 @@ export function CalendarWhenFields({
   );
 }
 
-function WhenField({
+function WhenField({ label, ...field }: DateTimeFieldProps) {
+  return (
+    <div className="flex flex-col gap-1">
+      <Label className="text-xs text-muted-foreground">{label}</Label>
+      <DateTimeField label={label} {...field} />
+    </div>
+  );
+}
+
+/** A day from the month picker and, unless it is all day, a time. */
+export function DateTimeField({
   label,
-  allDay,
+  allDay = false,
   iso,
   disabled,
   onChange,
-}: {
-  label: string;
-  allDay: boolean;
-  iso: string;
-  disabled?: boolean;
-  onChange: (iso: string) => void;
-}) {
+}: DateTimeFieldProps) {
   const date = isoToDateInput(iso);
   const minutes = minuteOfDay(new Date(iso));
 
@@ -72,31 +76,37 @@ function WhenField({
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs text-muted-foreground">{label}</Label>
-      <div className="flex items-center gap-2">
-        <DatePicker
-          appearance="plain"
-          emptyLabel="Date"
-          value={date}
-          disabled={disabled}
-          onChange={(next) => {
-            if (!next) return;
-            if (!allDay) return change(next, minutes);
-            const resolved = dateInputToLocalDayStartIso(next);
-            if (resolved) onChange(resolved);
-          }}
+    <div className="flex items-center gap-2">
+      <DatePicker
+        appearance="plain"
+        emptyLabel="Date"
+        clearable={false}
+        value={date}
+        disabled={disabled}
+        onChange={(next) => {
+          if (!next) return;
+          if (!allDay) return change(next, minutes);
+          const resolved = dateInputToLocalDayStartIso(next);
+          if (resolved) onChange(resolved);
+        }}
+      />
+      {allDay ? null : (
+        <TimeField
+          label={`${label} time`}
+          minutes={minutes}
+          disabled={disabled || !date}
+          className="w-20 bg-transparent text-sm tabular-nums text-foreground outline-none disabled:opacity-40"
+          onChange={(minute) => change(date, minute)}
         />
-        {allDay ? null : (
-          <TimeField
-            label={`${label} time`}
-            minutes={minutes}
-            disabled={disabled || !date}
-            className="w-20 bg-transparent text-sm tabular-nums text-foreground disabled:opacity-40"
-            onChange={(minute) => change(date, minute)}
-          />
-        )}
-      </div>
+      )}
     </div>
   );
+}
+
+interface DateTimeFieldProps {
+  label: string;
+  allDay?: boolean;
+  iso: string;
+  disabled?: boolean;
+  onChange: (iso: string) => void;
 }

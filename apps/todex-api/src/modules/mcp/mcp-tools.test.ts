@@ -156,6 +156,9 @@ function context(): TaskContext {
 
 function deps(overrides: Partial<McpToolDeps> = {}): McpToolDeps {
   return {
+    preferences: {
+      routeAgentTask: vi.fn(async (_workspaceId, _userId, body) => body),
+    },
     docs: { get: vi.fn(), create: vi.fn(), update: vi.fn() },
     relations: { hop: vi.fn(async () => []) },
     tasks: { get: vi.fn(), list: vi.fn(), create: vi.fn(), update: vi.fn() },

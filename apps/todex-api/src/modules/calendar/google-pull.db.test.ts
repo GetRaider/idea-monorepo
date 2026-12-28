@@ -66,6 +66,7 @@ describe.skipIf(!databaseUrl)("Google background pull (database)", () => {
       scope: "calendar",
     });
     connected.accessToken = async () => "token";
+    connected.syncUpcoming = async () => {};
     connected.ensureIntegration = async () => ({
       calendarId: "primary",
       syncToken,

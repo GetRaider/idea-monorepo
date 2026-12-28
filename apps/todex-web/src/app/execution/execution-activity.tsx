@@ -7,6 +7,7 @@ import { Spinner, cn } from "@repo/ui";
 import { staleContentClassName } from "@lib/stale-content";
 import { todexClient } from "@lib/todex-client";
 
+import { DatePicker } from "../planning/task-pickers";
 import { formatDuration } from "./execution-time";
 
 const BAR_COLORS = [
@@ -234,17 +235,17 @@ function DateField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="flex flex-col gap-1 text-xs tracking-wide text-muted-foreground">
+    <div className="flex flex-col gap-1 text-xs tracking-wide text-muted-foreground">
       {label}
-      <input
-        type="date"
+      <DatePicker
+        appearance="plain"
+        emptyLabel="Pick a day"
+        clearable={false}
+        triggerClassName="h-10 rounded-md border border-border px-3"
         value={value}
-        className="h-10 rounded-md border border-border bg-transparent px-3 text-sm text-foreground outline-none"
-        onChange={(event) => {
-          if (event.target.value) onChange(event.target.value);
-        }}
+        onChange={onChange}
       />
-    </label>
+    </div>
   );
 }
 

@@ -22,7 +22,10 @@ Status: approved
 
 - No data or backend exists: Google busy blocks, several Google calendars, block-start reminders, editing tracked time.
 - Other Redesign 2 areas: templates and "@" in descriptions (`redesign-2-knowledge-templates`), week starting on Sunday, a redesign of the Time distribution page.
-- Autoscale rules and Google sync do not change.
+- Autoscale rules do not change.
+- **Colors in Google:** events, "[Task]" events and upcoming repeats take the Google color closest to their Space's (`GOOGLE_COLOR_ID`; Google allows only its own 11). An event without a Space keeps its Google color. A new Space color reaches Google with the next sync.
+- **Arrows:** ‹ › move by the number of days shown: a week in the 7-day view, one day in the day view.
+- **Loading:** the calendar loads at least two weeks on both sides of the shown days (`calendar-window.ts`), so moving by days or a week mostly asks for nothing.
 - Features that v9 does not draw stay: copy, cut, paste, multi-select, copy link, keyboard shortcuts, participants, buffers, autoscale locks, meeting links, rescale preview, session details.
 
 ### Feature-level acceptance
@@ -195,7 +198,7 @@ Existing contracts reused as they are:
 - Scope:
   - Grid frame, day headers, hour lines, now line and shaded time outside plannable hours.
   - Block styles for events, tasks, sessions, declined and maybe. Dense style from 8 columns.
-  - All-day row with a collapse button. Collapsed, each day shows "N items"; a click expands the row.
+  - All-day row with a collapse button. Collapsed, each day that has items shows the first one, plus "+N" for the rest; a click on "+N" expands the row. Collapsing never redraws the grid.
   - Open tasks appear in the all-day row on their due date with a "Due" label. They are read-only there: no drag, no resize.
 - Out of scope: popover changes. Clicking a due task opens the current task card or panel.
 - Depends on: 1
@@ -207,7 +210,7 @@ Existing contracts reused as they are:
   - a task due on a visible day shows once in that day's all-day cell, and Done and Cancelled tasks do not show;
   - the collapsed state survives a reload;
   - rescale preview, buffers, locks and cut blocks are still recognisable.
-- Tests: `calendar-blocks.test.ts`: `adds due tasks to the all-day row`, `skips closed tasks`, `summarises a collapsed day`.
+- Tests: `calendar-blocks.test.ts`: `adds due tasks to the all-day row`, `skips closed tasks`, `leaves one block and a count per collapsed day`.
 - Verify: `pnpm --filter todex-web test && pnpm verify:affected`, then a manual check against v9.
 - Status: done
 

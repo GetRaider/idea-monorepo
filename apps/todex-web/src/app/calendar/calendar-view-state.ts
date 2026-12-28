@@ -12,6 +12,7 @@ export const DENSE_DAY_COUNT = 8;
 export const DEFAULT_FILTERS: CalendarFilters = {
   events: true,
   tasks: true,
+  busy: true,
   taskScope: false,
   hiddenSpaceIds: [],
 };
@@ -38,7 +39,7 @@ const STORAGE_KEYS = {
   filters: "todex.calendar.filters",
 } as const satisfies Record<keyof CalendarViewState, string>;
 
-/** FullCalendar views for 1 to 14 days, each starting on the day it is opened at. */
+/** FullCalendar views for 1 to 14 days, each starting on the day it is opened at and paged by its length. */
 export const CALENDAR_VIEWS: Record<string, CalendarViewOptions> =
   Object.fromEntries(
     Array.from({ length: MAX_DAY_COUNT }, (_, index) => [
@@ -47,6 +48,8 @@ export const CALENDAR_VIEWS: Record<string, CalendarViewOptions> =
         type: "timeGrid",
         duration: { days: index + 1 },
         dateAlignment: "day",
+        // Without it the arrows follow the alignment and move one day.
+        dateIncrement: { days: index + 1 },
       },
     ]),
   );
@@ -206,6 +209,8 @@ function readFilters(text: string | null): CalendarFilters {
     events: readSwitch("events"),
     tasks: readSwitch("tasks"),
     taskScope: readSwitch("taskScope"),
+    // The account keeps this one.
+    busy: DEFAULT_FILTERS.busy,
     hiddenSpaceIds: Array.isArray(stored.hiddenSpaceIds)
       ? stored.hiddenSpaceIds.filter((id) => typeof id === "string")
       : [],
@@ -238,7 +243,7 @@ function isCalendarMode(value: string | null): value is CalendarMode {
   return value === "planned" || value === "actual" || value === "both";
 }
 
-const FILTER_SWITCHES = ["events", "tasks", "taskScope"] as const;
+const FILTER_SWITCHES = ["events", "tasks", "taskScope", "busy"] as const;
 
 type FilterSwitch = (typeof FILTER_SWITCHES)[number];
 
@@ -247,6 +252,8 @@ export interface CalendarFilters {
   tasks: boolean;
   /** Lists an event's tasks inside its block. */
   taskScope: boolean;
+  /** Events that others organize in Google Calendar. */
+  busy: boolean;
   hiddenSpaceIds: string[];
 }
 
@@ -267,4 +274,5 @@ type CalendarViewOptions = {
   type: "timeGrid";
   duration: { days: number };
   dateAlignment: "day";
+  dateIncrement: { days: number };
 };

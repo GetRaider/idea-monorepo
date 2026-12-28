@@ -16,23 +16,12 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import {
-  Button,
-  ConfirmDialog,
-  Dialog,
-  DialogActions,
-  DialogCancelButton,
   DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuSeparator,
   DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   Input,
   Label,
   Popover,
-  PopoverContent,
   PopoverTrigger,
   cn,
 } from "@repo/ui";
@@ -43,6 +32,20 @@ import type {
   DocDatabasePropertyType,
 } from "@repo/api/todex";
 
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  DialogActions,
+  DialogCancelButton,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  Field,
+  PopoverContent,
+} from "@components/ui";
 import { todexClient } from "@lib/todex-client";
 
 export const PROPERTY_TYPES: EditableType[] = [
@@ -159,11 +162,7 @@ function PropertyPicker({
           {label}
         </button>
       </PopoverTrigger>
-      <PopoverContent
-        align="end"
-        className="w-48 bg-[#242424] p-1"
-        sideOffset={4}
-      >
+      <PopoverContent align="end" className="w-48" sideOffset={4}>
         <p className="px-2 py-1 text-xs text-muted-foreground">{label} by</p>
         {properties.map((property) => (
           <button
@@ -284,7 +283,8 @@ function FilterPill({
         </PopoverTrigger>
         <PopoverContent
           align="start"
-          className="w-60 space-y-2 bg-[#242424] p-2"
+          className="w-60"
+          bodyClassName="space-y-2 p-2"
           sideOffset={4}
         >
           <select
@@ -685,7 +685,7 @@ export function AddPropertyDialog({
   };
   return (
     <Dialog title="New column" onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
         <Field label="Name">
           <Input
             autoFocus
@@ -715,7 +715,7 @@ export function AddPropertyDialog({
         </Field>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={!name.trim()}>
+          <Button type="submit" size="lg" disabled={!name.trim()}>
             Add
           </Button>
         </DialogActions>
@@ -749,7 +749,7 @@ function OptionsDialog({
   };
   return (
     <Dialog title={`${property.name} options`} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
         <Field label="One option per line">
           <textarea
             autoFocus
@@ -761,7 +761,9 @@ function OptionsDialog({
         </Field>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit">Save</Button>
+          <Button type="submit" size="lg">
+            Save
+          </Button>
         </DialogActions>
       </form>
     </Dialog>
@@ -794,7 +796,7 @@ export function TextDialog({
   };
   return (
     <Dialog title={title} onClose={onClose}>
-      <form className="space-y-4" onSubmit={submit}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
         <Field label={label}>
           <Input
             autoFocus
@@ -805,21 +807,12 @@ export function TextDialog({
         </Field>
         <DialogActions>
           <DialogCancelButton />
-          <Button type="submit" disabled={!value.trim()}>
+          <Button type="submit" size="lg" disabled={!value.trim()}>
             {confirmLabel}
           </Button>
         </DialogActions>
       </form>
     </Dialog>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-2">
-      <Label className="text-muted-foreground">{label}</Label>
-      {children}
-    </div>
   );
 }
 

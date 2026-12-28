@@ -7,7 +7,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type MutableRefObject,
+  type Dispatch,
   type ReactNode,
+  type SetStateAction,
   type RefObject,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
@@ -23,33 +26,42 @@ import type {
   MoveTaskBody,
   ScheduleSlotInput,
   Task,
+  TaskCalendarRange,
   Space,
   SpaceFolder,
+  CreateSpaceBody,
   UpdateSpaceBody,
-  UpdateSpaceFolderBody,
   UpdateTaskBody,
 } from "@repo/api/todex";
 
 import { toast } from "@lib/toast";
+import { withViewTransition } from "@lib/view-transition";
 import { todexClient } from "@lib/todex-client";
-import { TASKS_ROOT_VIEW_ID, tasksUrlHelper } from "@/helpers/tasks-url.helper";
+import { tasksUrlHelper } from "@/helpers/tasks-url.helper";
 
 import {
   applyRootMove,
   groupRootsByStatus,
+  clearRecurrenceOnCancel,
   projectCompletedTask,
+  withMovedTask,
   localDayScheduleQuery,
   nestTasks,
+  scheduleSlotsFrom,
   type NestedTask,
   type TaskCreateDraft,
   newestCachedTask,
 } from "./task-helpers";
-import { COUNTERS_QUERY_KEY } from "./counters/use-counters";
-import type { DeleteTaskScope } from "./delete-task-dialog";
+import { COUNTERS_QUERY_KEY } from "../counters/use-counters";
+import { BLOCKED_TASKS_QUERY_KEY } from "./use-task-blockers";
 import {
-  applyTaskSelection,
-  selectionForContextTarget,
-} from "./task-selection";
+  ClearScheduleDialog,
+  clearSchedulePatch,
+  type ClearScheduleChoice,
+} from "./clear-schedule-dialog";
+import type { DeleteTaskScope } from "./delete-task-dialog";
+import { clearsRepeatingSchedule } from "./schedule-slot";
+import { applyTaskClick } from "./task-selection";
 
 const TasksContext = createContext<TasksContextValue | null>(null);
 
@@ -67,13 +79,14 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const [selectedTaskIds, setSelectedTaskIds] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  const [renamingTaskId, setRenamingTaskId] = useState<string | null>(null);
+  const [cursorTaskId, setCursorTaskId] = useState<string | null>(null);
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+  const renameDraftRef = useRef<string | null>(null);
   const anchorIdRef = useRef<string | null>(null);
   const [search, setSearch] = useState("");
-  const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
-  const [scheduleTargetBoardId, setScheduleTargetBoardId] = useState<
-    string | null
-  >(null);
-
   const foldersQuery = useQuery({
     queryKey: ["space-folders"],
     queryFn: () => todexClient.spaceFolders.list(),
@@ -90,58 +103,15 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   const selectedBoardId = view.kind === "board" ? view.spaceId : null;
   const selectedBoard =
     boards.find((board) => board.id === selectedBoardId) ?? null;
-  const scheduleQuery =
-    view.kind === "schedule"
-      ? localDayScheduleQuery(view.schedule === "today" ? 0 : 1)
-      : null;
-  const inboxBoardId = boards.find((board) => board.isInbox)?.id ?? null;
-  const resolvedScheduleBoardId =
-    (scheduleTargetBoardId &&
-    boards.some((board) => board.id === scheduleTargetBoardId)
-      ? scheduleTargetBoardId
-      : null) ??
-    inboxBoardId ??
-    boards[0]?.id ??
-    null;
-  const createBoardId =
-    view.kind === "board"
-      ? selectedBoardId
-      : view.kind === "schedule"
-        ? resolvedScheduleBoardId
-        : null;
-
-  const rootBoardKey = boards.map((board) => board.id).join("\n");
-  const rootTasksQuery = useQuery({
-    queryKey: ["tasks", "root", rootBoardKey],
-    queryFn: () =>
-      Promise.all(
-        boards.map((board) => todexClient.tasks.list({ spaceId: board.id })),
-      ).then((lists) => lists.flat()),
-    enabled: view.kind === "root" && boards.length > 0,
-    placeholderData: keepPreviousData,
-  });
   const boardTasksQuery = useQuery({
     ...spaceTasksQueryOptions(selectedBoardId),
     enabled: view.kind === "board" && !!selectedBoardId,
     placeholderData: keepPreviousData,
   });
-  const scheduleTasksQuery = useQuery({
-    ...scheduleTasksQueryOptions(scheduleQuery),
-    enabled: view.kind === "schedule" && !!scheduleQuery,
-    placeholderData: keepPreviousData,
-  });
-
-  const loadedTasks = useMemo(() => {
-    if (view.kind === "none") return [];
-    if (view.kind === "schedule") return scheduleTasksQuery.data ?? [];
-    if (view.kind === "root") return rootTasksQuery.data ?? [];
-    return boardTasksQuery.data ?? [];
-  }, [
-    view.kind,
-    scheduleTasksQuery.data,
-    rootTasksQuery.data,
-    boardTasksQuery.data,
-  ]);
+  const loadedTasks = useMemo(
+    () => (view.kind === "none" ? [] : (boardTasksQuery.data ?? [])),
+    [view.kind, boardTasksQuery.data],
+  );
 
   const visibleTasks = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -154,18 +124,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   }, [loadedTasks, search]);
 
   const tasks = loadedTasks;
-  const isTasksLoading =
-    view.kind === "schedule"
-      ? scheduleTasksQuery.isLoading
-      : view.kind === "root"
-        ? boards.length > 0 && rootTasksQuery.isLoading
-        : boardTasksQuery.isLoading;
-  const isTasksStale =
-    view.kind === "schedule"
-      ? scheduleTasksQuery.isPlaceholderData
-      : view.kind === "root"
-        ? rootTasksQuery.isPlaceholderData
-        : boardTasksQuery.isPlaceholderData;
+  const isTasksLoading = boardTasksQuery.isLoading;
+  const isTasksStale = boardTasksQuery.isPlaceholderData;
 
   const tree = useMemo(() => nestTasks(visibleTasks), [visibleTasks]);
   const groups = useMemo(() => groupRootsByStatus(tree), [tree]);
@@ -180,7 +140,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     }
     setSelectedTaskIdState(taskId);
     anchorIdRef.current = taskId;
-    setSelectedTaskIds(taskId ? new Set([taskId]) : new Set());
     const selected = taskId
       ? loadedTasks.find((task) => task.id === taskId)
       : undefined;
@@ -194,15 +153,21 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   };
 
   const viewHref = hrefForTasksView(view);
+  const surfacePath = tasksUrlHelper.routing.getTaskKeyFromPathname(pathname)
+    ? viewHref
+    : pathname;
+
+  useEffect(() => {
+    anchorIdRef.current = null;
+    setSelectedTaskIds(new Set());
+    setRenamingTaskId(null);
+    setCursorTaskId(null);
+  }, [surfacePath]);
 
   useEffect(() => {
     const previousPathname = pathnameRef.current;
     pathnameRef.current = pathname;
-    if (previousPathname !== pathname) {
-      anchorIdRef.current = null;
-      setSelectedTaskIds(new Set());
-    }
-    if (view.kind === "root" || view.kind === "none") {
+    if (view.kind === "none") {
       dismissedTaskKeyRef.current = null;
       setSelectedTaskIdState(null);
       return;
@@ -215,11 +180,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const match = loadedTasks.find((task) => task.taskKey === taskKey);
       if (match) {
         setSelectedTaskIdState(match.id);
-        setSelectedTaskIds((current) => {
-          if (current.has(match.id)) return current;
-          anchorIdRef.current = match.id;
-          return new Set([match.id]);
-        });
         if (view.kind === "board" && match.parentTaskId) {
           const parentTaskKey = loadedTasks.find(
             (task) => task.id === match.parentTaskId,
@@ -255,8 +215,20 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     viewHref,
   ]);
 
+  const [clearPrompt, setClearPrompt] = useState<ClearSchedulePrompt | null>(
+    null,
+  );
+  const clearAnswerRef = useRef<Promise<ClearScheduleChoice | null> | null>(
+    null,
+  );
+
   const invalidateTasks = () => {
     void queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    void queryClient.invalidateQueries({ queryKey: BLOCKED_TASKS_QUERY_KEY });
+    void queryClient.invalidateQueries({ queryKey: ["relations"] });
+    // The queue and the running session show the same tasks.
+    void queryClient.invalidateQueries({ queryKey: ["execution"] });
+    void queryClient.invalidateQueries({ queryKey: ["calendar-tasks"] });
     // Completing, reopening or deleting a Task changes linked Counters.
     void queryClient.invalidateQueries({ queryKey: COUNTERS_QUERY_KEY });
   };
@@ -265,27 +237,6 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     void queryClient.invalidateQueries({ queryKey: ["space-folders"] });
     void queryClient.invalidateQueries({ queryKey: ["boards"] });
   };
-
-  const createFolder = useMutation({
-    mutationFn: (name: string) => todexClient.spaceFolders.create({ name }),
-    onSuccess: (folder) => {
-      queryClient.setQueryData<SpaceFolder[]>(["space-folders"], (current) =>
-        current ? [...current, folder] : [folder],
-      );
-      toast.success(`Folder "${folder.name}" created`);
-    },
-    onError: () => toast.error("Could not create folder"),
-  });
-
-  const updateFolder = useMutation({
-    mutationFn: (input: { folderId: string; body: UpdateSpaceFolderBody }) =>
-      todexClient.spaceFolders.update(input.folderId, input.body),
-    onSuccess: (folder) => {
-      invalidateSpaces();
-      toast.success(`Folder "${folder.name}" saved`);
-    },
-    onError: () => toast.error("Could not save folder"),
-  });
 
   const removeFolder = useMutation({
     mutationFn: (folderId: string) => todexClient.spaceFolders.remove(folderId),
@@ -297,29 +248,15 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   });
 
   const createBoard = useMutation({
-    mutationFn: (input: {
-      name: string;
-      folderId: string | null;
-      quiet?: boolean;
-      color?: string;
-    }) =>
-      todexClient.spaces.create({
-        name: input.name,
-        folderId: input.folderId,
-        ...(input.color ? { color: input.color as Space["color"] } : {}),
-      }),
-    onSuccess: (board, input) => {
+    mutationFn: (body: CreateSpaceBody) => todexClient.spaces.create(body),
+    onSuccess: (board) => {
       queryClient.setQueryData<Space[]>(["boards"], (current) =>
         current ? [...current, board] : [board],
       );
-      if (input.quiet) return;
       toast.success(`Space "${board.name}" created`);
-      router.push(tasksUrlHelper.routing.buildBoardUrl(board.id));
+      router.push(tasksUrlHelper.routing.buildBoardUrl(board));
     },
-    onError: (_error, input) => {
-      if (input.quiet) didEnsureInboxRef.current = false;
-      toast.error("Could not create space");
-    },
+    onError: () => toast.error("Could not create the Space"),
   });
 
   useEffect(() => {
@@ -344,7 +281,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     boardsQuery.data,
     boardsQuery.isError,
     boardsQuery.isLoading,
-    createBoard,
+    queryClient,
   ]);
 
   const updateBoard = useMutation({
@@ -361,7 +298,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       toast.success(`Space "${board.name}" saved`);
       if (selectedBoardId === board.id) {
         router.replace(
-          tasksUrlHelper.routing.buildBoardUrl(board.id, selectedTask?.taskKey),
+          tasksUrlHelper.routing.buildBoardUrl(board, selectedTask?.taskKey),
         );
       }
     },
@@ -376,7 +313,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       toast.success("Space deleted");
       if (selectedBoardId === spaceId) {
         setSelectedTaskId(null);
-        router.push(tasksUrlHelper.routing.buildRootUrl());
+        router.push("/overview");
       }
     },
     onError: () => toast.error("Could not delete space"),
@@ -389,7 +326,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         parentTaskId?: string | null;
       } & TaskCreateDraft,
     ) => {
-      const spaceId = input.spaceId ?? createBoardId;
+      const spaceId = input.spaceId ?? selectedBoardId;
       if (!spaceId) throw new Error("No space");
       return todexClient.tasks.create({
         spaceId,
@@ -403,7 +340,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
           : {}),
         estimation: input.estimation,
         ...(input.dueDate !== undefined ? { dueDate: input.dueDate } : {}),
-        ...draftScheduleSlots(input, view.kind, scheduleQuery),
+        ...draftScheduleSlots(input),
         ...(input.epicId !== undefined ? { epicId: input.epicId } : {}),
       });
     },
@@ -411,7 +348,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       invalidateTasks();
       toast.success(`Task "${task.summary}" created`);
     },
-    onError: () => toast.error("Could not create task"),
+    onError: (_error, input) =>
+      toast.error(`Could not create "${input.summary}"`),
   });
 
   const updateTask = useMutation({
@@ -419,6 +357,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       taskId: string;
       body: TaskPatch;
       optimistic?: boolean;
+      silent?: boolean;
     }) => {
       const current = cachedTask(queryClient, input.taskId);
       const version = input.body.version ?? current?.version;
@@ -447,11 +386,11 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       );
       return { previous };
     },
-    onError: (_error, _input, context) => {
+    onError: (_error, input, context) => {
       context?.previous?.forEach(([queryKey, data]) => {
         queryClient.setQueryData(queryKey, data);
       });
-      toast.error("Could not save task");
+      if (!input.silent) toast.error("Could not save task");
     },
     onSuccess: (task, input) => {
       queryClient.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (current) =>
@@ -475,6 +414,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   });
 
   const moveTask = useMutation({
+    mutationKey: MOVE_TASK_KEY,
+    // One at a time, so a second drop waits for the version the first one saves.
+    scope: { id: "move-task" },
     mutationFn: (input: { taskId: string; body: TaskMove }) => {
       const current = cachedTask(queryClient, input.taskId);
       if (!current) throw new Error("Task version is missing");
@@ -492,31 +434,9 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       const previous = queryClient.getQueriesData<Task[]>({
         queryKey: ["tasks"],
       });
-      queryClient.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (current) => {
-        if (!current) return current;
-        const task = current.find((item) => item.id === input.taskId);
-        if (!task || task.parentTaskId) return current;
-        if (
-          input.body.status === TaskStatus.DONE &&
-          task.status !== TaskStatus.DONE
-        ) {
-          return projectCompletedTask(current, input.taskId);
-        }
-        const index =
-          input.body.index ??
-          current.filter(
-            (item) =>
-              item.parentTaskId == null &&
-              item.spaceId === task.spaceId &&
-              item.status === input.body.status &&
-              item.id !== task.id,
-          ).length;
-        return clearRecurrenceOnCancel(
-          applyRootMove(current, input.taskId, input.body.status, index),
-          input.taskId,
-          input.body.status,
-        );
-      });
+      queryClient.setQueriesData({ queryKey: ["tasks"] }, (current) =>
+        withMovedTask(current, input.taskId, input.body),
+      );
       return { previous };
     },
     onError: (_error, _input, context) => {
@@ -525,7 +445,17 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       });
       toast.error("Could not move task");
     },
+    onSuccess: (moved) =>
+      queryClient.setQueriesData<Task[]>({ queryKey: ["tasks"] }, (current) =>
+        Array.isArray(current)
+          ? current.map((item) =>
+              item.id === moved.id ? { ...item, version: moved.version } : item,
+            )
+          : current,
+      ),
     onSettled: () => {
+      // A refetch now would undo the drops still waiting.
+      if (queryClient.isMutating({ mutationKey: MOVE_TASK_KEY }) > 1) return;
       invalidateTasks();
       void queryClient.invalidateQueries({ queryKey: ["epics"] });
       void queryClient.invalidateQueries({ queryKey: ["epic"] });
@@ -548,59 +478,75 @@ export function TasksProvider({ children }: { children: ReactNode }) {
         scope,
       });
     },
-    onSuccess: () => {
+    onSuccess: (_result, { taskId }) => {
       setSelectedTaskId(null);
+      deselectTasks([taskId]);
       invalidateTasks();
       toast.success("Task deleted");
     },
     onError: () => toast.error("Could not delete task"),
   });
 
-  function selectTask(
+  function clickTask(
     taskId: string,
     gesture: { shift: boolean; toggle: boolean },
     orderedIds: readonly string[],
   ) {
-    if (!gesture.shift && !gesture.toggle) {
+    setCursorTaskId(taskId);
+    const next = applyTaskClick({
+      selectedIds: selectedTaskIds,
+      anchorId: anchorIdRef.current ?? selectedTaskId,
+      taskId,
+      orderedIds,
+      shift: gesture.shift,
+      toggle: gesture.toggle,
+    });
+    anchorIdRef.current = next.anchorId;
+    if (next.opens) {
       setSelectedTaskId(taskId);
       return;
     }
-    setSelectedTaskIds((current) => {
-      const selectedIds =
-        current.size > 0
-          ? current
-          : selectedTaskId
-            ? new Set([selectedTaskId])
-            : current;
-      const next = applyTaskSelection({
-        selectedIds,
-        anchorId: anchorIdRef.current ?? selectedTaskId,
-        taskId,
-        orderedIds,
-        shift: gesture.shift,
-        toggle: gesture.toggle,
-      });
-      anchorIdRef.current = next.anchorId;
-      return next.selectedIds;
-    });
+    setSelectedTaskIds(next.selectedIds);
   }
 
-  function focusTaskSelection(taskId: string) {
-    setSelectedTaskIds((current) => {
-      const selectedIds =
-        current.size > 0
-          ? current
-          : selectedTaskId
-            ? new Set([selectedTaskId])
-            : current;
-      return selectionForContextTarget(selectedIds, taskId);
-    });
-    anchorIdRef.current = taskId;
+  /** Selects from where the selection began, or `fromTaskId`, to `taskId`. */
+  function extendTaskSelection(
+    fromTaskId: string | null,
+    taskId: string,
+    orderedIds: readonly string[],
+  ) {
+    if (selectedTaskIds.size === 0) anchorIdRef.current = fromTaskId;
+    clickTask(taskId, { shift: true, toggle: false }, orderedIds);
+  }
+
+  function startRename(taskId: string) {
+    if (selectedTaskId) setSelectedTaskId(null);
+    renameDraftRef.current = null;
+    setRenamingTaskId(taskId);
   }
 
   function clearTaskSelection() {
     anchorIdRef.current = selectedTaskId;
-    setSelectedTaskIds(selectedTaskId ? new Set([selectedTaskId]) : new Set());
+    setSelectedTaskIds(new Set());
+  }
+
+  function deselectTasks(taskIds: string[]) {
+    setSelectedTaskIds((current) => {
+      const next = new Set(current);
+      for (const taskId of taskIds) next.delete(taskId);
+      return next;
+    });
+  }
+
+  /** Tasks cleared together share one question. */
+  function askClearSchedule() {
+    clearAnswerRef.current ??= new Promise<ClearScheduleChoice | null>(
+      (resolve) => setClearPrompt({ resolve }),
+    ).finally(() => {
+      clearAnswerRef.current = null;
+      setClearPrompt(null);
+    });
+    return clearAnswerRef.current;
   }
 
   function removeTasks(taskIds: string[], scope?: DeleteTaskScope) {
@@ -618,13 +564,8 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       .then(() => {
         if (selectedTaskId && taskIds.includes(selectedTaskId)) {
           setSelectedTaskId(null);
-        } else {
-          setSelectedTaskIds((current) => {
-            const next = new Set(current);
-            for (const taskId of taskIds) next.delete(taskId);
-            return next;
-          });
         }
+        deselectTasks(taskIds);
         invalidateTasks();
         toast.success(
           taskIds.length === 1
@@ -646,53 +587,81 @@ export function TasksProvider({ children }: { children: ReactNode }) {
       selectedTask,
       selectedTaskId,
       selectedTaskIds,
+      renamingTaskId,
+      cursorTaskId,
+      expandedIds,
       search,
-      createBoardId,
-      isCreateDialogOpen,
     },
     actions: {
       setSelectedTaskId,
-      selectTask,
-      focusTaskSelection,
+      clickTask,
+      extendTaskSelection,
+      startRename,
+      stopRename: () => setRenamingTaskId(null),
       clearTaskSelection,
+      selectTasks: (taskIds) => setSelectedTaskIds(new Set(taskIds)),
+      setCursorTaskId,
+      setExpandedIds,
       setSearch,
-      setScheduleTargetBoardId,
-      openCreateDialog: () => setIsCreateDialogOpen(true),
-      closeCreateDialog: () => setIsCreateDialogOpen(false),
-      createFolder: (name) => createFolder.mutateAsync(name),
-      updateFolder: (folderId, body) =>
-        updateFolder.mutateAsync({ folderId, body }),
       removeFolder: async (folderId) => {
         await removeFolder.mutateAsync(folderId);
       },
-      createBoard: (name, folderId, color) =>
-        createBoard.mutateAsync({ name, folderId, color }),
+      createBoard: (body) => createBoard.mutateAsync(body),
       updateBoard: (spaceId, body) =>
         updateBoard.mutateAsync({ spaceId, body }),
       removeBoard: async (spaceId) => {
         await removeBoard.mutateAsync(spaceId);
       },
       createTask: (summary, parentTaskId, draft) =>
-        createTask.mutate({ summary, parentTaskId, ...draft }),
-      updateTask: (taskId, body, options) =>
-        updateTask.mutateAsync({ taskId, body, optimistic: options?.quiet }),
+        createTask.mutateAsync({ summary, parentTaskId, ...draft }).then(
+          () => true,
+          () => false,
+        ),
+      updateTask: async (taskId, body, options) => {
+        const current = cachedTask(queryClient, taskId);
+        let patch = body;
+        if (current && clearsRepeatingSchedule(current, body.scheduleSlots)) {
+          const choice = await askClearSchedule();
+          if (choice) {
+            patch = { ...body, ...clearSchedulePatch(choice) };
+          } else {
+            const { scheduleSlots: _kept, ...rest } = body;
+            if (Object.keys(rest).length === 0) return current;
+            patch = rest;
+          }
+        }
+        return updateTask.mutateAsync({
+          taskId,
+          body: patch,
+          optimistic: options?.quiet,
+          silent: options?.silent,
+        });
+      },
       updateTaskStatus: (taskId, status) => {
         const previousStatus = cachedTask(queryClient, taskId)?.status;
-        updateTask.mutate(
-          { taskId, body: { status }, optimistic: true },
-          {
-            onSuccess: (updated) => {
-              if (status !== TaskStatus.CANCELLED || !previousStatus) return;
-              toast.success("Task cancelled", {
-                undo: () =>
-                  updateTask.mutate({
-                    taskId,
-                    body: { status: previousStatus, version: updated.version },
-                    optimistic: true,
-                  }),
-              });
-            },
-          },
+        withViewTransition(
+          () =>
+            updateTask.mutate(
+              { taskId, body: { status }, optimistic: true },
+              {
+                onSuccess: (updated) => {
+                  if (status !== TaskStatus.CANCELLED || !previousStatus)
+                    return;
+                  toast.success("Task cancelled", {
+                    undo: () =>
+                      updateTask.mutate({
+                        taskId,
+                        body: {
+                          status: previousStatus,
+                          version: updated.version,
+                        },
+                        optimistic: true,
+                      }),
+                  });
+                },
+              },
+            ),
+          taskId,
         );
       },
       moveTask: (taskId, body) => moveTask.mutate({ taskId, body }),
@@ -701,6 +670,7 @@ export function TasksProvider({ children }: { children: ReactNode }) {
     },
     meta: {
       createInputRef,
+      renameDraftRef,
       isLoading: foldersQuery.isLoading || boardsQuery.isLoading,
       isTasksLoading,
       isTasksStale,
@@ -708,7 +678,12 @@ export function TasksProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <TasksContext.Provider value={value}>{children}</TasksContext.Provider>
+    <TasksContext.Provider value={value}>
+      {children}
+      {clearPrompt ? (
+        <ClearScheduleDialog onChoose={clearPrompt.resolve} />
+      ) : null}
+    </TasksContext.Provider>
   );
 }
 
@@ -716,6 +691,16 @@ export function useTasks() {
   const value = use(TasksContext);
   if (!value) throw new Error("useTasks must be used within TasksProvider");
   return value;
+}
+
+export function allTasksQueryOptions(spaces: Space[]) {
+  return {
+    queryKey: ["tasks", "root", spaces.map((space) => space.id).join("\n")],
+    queryFn: () =>
+      Promise.all(
+        spaces.map((space) => todexClient.tasks.list({ spaceId: space.id })),
+      ).then((lists) => lists.flat()),
+  };
 }
 
 export function spaceTasksQueryOptions(spaceId: string | null) {
@@ -730,6 +715,21 @@ export function scheduleTasksQueryOptions(range: ScheduleRange | null) {
     queryKey: ["tasks", "schedule", range?.scheduleFrom, range?.scheduleTo],
     queryFn: () =>
       todexClient.tasks.list(range!).then((result) => result.tasks),
+  };
+}
+
+/** Repeats of the day that become tasks only once their time comes. */
+export function upcomingRepeatsQueryOptions(range: ScheduleRange | null) {
+  return {
+    // The Calendar's key: it caches the same whole answer.
+    queryKey: [
+      "tasks",
+      "calendar-range",
+      range?.scheduleFrom,
+      range?.scheduleTo,
+    ],
+    queryFn: () => todexClient.tasks.list(range!),
+    select: (result: TaskCalendarRange) => result.previews,
   };
 }
 
@@ -791,7 +791,12 @@ function applyOptimisticTaskPatch(
 }
 
 function taskPatch(body: TaskPatch): Partial<Task> {
-  const { scheduleSlots, transitionId: _transitionId, ...rest } = body;
+  const {
+    scheduleSlots,
+    scheduleScope: _scheduleScope,
+    transitionId: _transitionId,
+    ...rest
+  } = body;
   return {
     ...rest,
     ...(scheduleSlots !== undefined
@@ -807,53 +812,31 @@ function taskPatch(body: TaskPatch): Partial<Task> {
   };
 }
 
-function clearRecurrenceOnCancel(
-  tasks: Task[],
-  taskId: string,
-  status: Task["status"],
-): Task[] {
-  if (status !== TaskStatus.CANCELLED) return tasks;
-  return tasks.map((task) =>
-    task.id === taskId ? { ...task, recurrence: null } : task,
-  );
-}
-
 function hrefForTasksView(
   view: TasksView,
   taskKey?: string,
   parentTaskKey?: string,
 ): string | null {
-  if (view.kind === "board") {
-    return tasksUrlHelper.routing.buildBoardUrl(
-      view.spaceId,
-      taskKey,
-      parentTaskKey,
-    );
-  }
-  if (view.kind === "schedule") {
-    return tasksUrlHelper.routing.buildScheduleUrl(view.schedule, taskKey);
-  }
-  return null;
+  if (view.kind === "none") return null;
+  return tasksUrlHelper.routing.buildBoardUrl(
+    { id: view.spaceId, isInbox: view.isInbox },
+    taskKey,
+    parentTaskKey,
+  );
 }
 
 function resolveTasksView(pathname: string, boards: Space[]): TasksView {
-  if (!/^\/planning(?:\/|$)/.test(pathname)) return { kind: "none" };
-  const activeView = tasksUrlHelper.routing.getActiveViewFromPathname(pathname);
-  if (activeView === "today" || activeView === "tomorrow") {
-    return { kind: "schedule", schedule: activeView };
-  }
-  if (activeView === TASKS_ROOT_VIEW_ID || activeView === "") {
-    return { kind: "root" };
-  }
-  const board = boards.find((item) => item.id === activeView);
-  return { kind: "board", spaceId: board?.id ?? activeView };
+  const spaceId = tasksUrlHelper.routing.getSpaceIdFromPathname(
+    pathname,
+    boards,
+  );
+  if (!spaceId) return { kind: "none" };
+  const board = boards.find((item) => item.id === spaceId);
+  return { kind: "board", spaceId, isInbox: board?.isInbox ?? false };
 }
 
 export type TasksView =
-  | { kind: "none" }
-  | { kind: "root" }
-  | { kind: "board"; spaceId: string }
-  | { kind: "schedule"; schedule: "today" | "tomorrow" };
+  { kind: "none" } | { kind: "board"; spaceId: string; isInbox: boolean };
 
 interface TasksContextValue {
   state: {
@@ -865,46 +848,50 @@ interface TasksContextValue {
     selectedBoard: Space | null;
     selectedTask: Task | null;
     selectedTaskId: string | null;
+    /** Bulk selection only. The open task is `selectedTaskId`. */
     selectedTaskIds: ReadonlySet<string>;
+    renamingTaskId: string | null;
+    /** The task J/K, X, E and Enter act on. */
+    cursorTaskId: string | null;
+    /** Unfolded tasks and epics; opening a task mounts the list again, this stays. */
+    expandedIds: ReadonlySet<string>;
     search: string;
-    createBoardId: string | null;
-    isCreateDialogOpen: boolean;
   };
   actions: {
     setSelectedTaskId: (taskId: string | null) => void;
-    selectTask: (
+    clickTask: (
       taskId: string,
       gesture: { shift: boolean; toggle: boolean },
       orderedIds: readonly string[],
     ) => void;
-    focusTaskSelection: (taskId: string) => void;
+    /** Grows or shrinks the selection to `taskId`, as Shift+arrows do. */
+    extendTaskSelection: (
+      fromTaskId: string | null,
+      taskId: string,
+      orderedIds: readonly string[],
+    ) => void;
+    startRename: (taskId: string) => void;
+    stopRename: () => void;
     clearTaskSelection: () => void;
+    selectTasks: (taskIds: readonly string[]) => void;
+    setCursorTaskId: (taskId: string | null) => void;
+    setExpandedIds: Dispatch<SetStateAction<ReadonlySet<string>>>;
     setSearch: (search: string) => void;
-    setScheduleTargetBoardId: (spaceId: string) => void;
-    openCreateDialog: () => void;
-    closeCreateDialog: () => void;
-    createFolder: (name: string) => Promise<SpaceFolder>;
-    updateFolder: (
-      folderId: string,
-      body: UpdateSpaceFolderBody,
-    ) => Promise<SpaceFolder>;
     removeFolder: (folderId: string) => Promise<void>;
-    createBoard: (
-      name: string,
-      folderId: string | null,
-      color?: string,
-    ) => Promise<Space>;
+    createBoard: (body: CreateSpaceBody) => Promise<Space>;
     updateBoard: (spaceId: string, body: UpdateSpaceBody) => Promise<Space>;
     removeBoard: (spaceId: string) => Promise<void>;
+    /** Resolves to false when the request failed; the error is already shown. */
     createTask: (
       summary: string,
       parentTaskId: string | null,
       draft: TaskCreateDraft,
-    ) => void;
+    ) => Promise<boolean>;
     updateTask: (
       taskId: string,
       body: TaskPatch,
-      options?: { quiet?: boolean },
+      /** `silent` leaves reporting a failure to the caller. */
+      options?: { quiet?: boolean; silent?: boolean },
     ) => Promise<Task>;
     updateTaskStatus: (taskId: string, status: Task["status"]) => void;
     moveTask: (taskId: string, body: TaskMove) => void;
@@ -912,7 +899,9 @@ interface TasksContextValue {
     removeTasks: (taskIds: string[], scope?: DeleteTaskScope) => void;
   };
   meta: {
-    createInputRef: RefObject<HTMLInputElement>;
+    createInputRef: RefObject<HTMLInputElement | null>;
+    /** Closing the panel remounts the page; the typed title must survive it. */
+    renameDraftRef: MutableRefObject<string | null>;
     isLoading: boolean;
     isTasksLoading: boolean;
     isTasksStale: boolean;
@@ -921,25 +910,10 @@ interface TasksContextValue {
 
 function draftScheduleSlots(
   draft: TaskCreateDraft,
-  viewKind: string,
-  scheduleQuery: { scheduleFrom: string } | null,
 ): { scheduleSlots: ScheduleSlotInput[] } | Record<string, never> {
-  const startAt =
-    draft.scheduleDate !== undefined
-      ? draft.scheduleDate
-      : viewKind === "schedule" && scheduleQuery
-        ? scheduleQuery.scheduleFrom
-        : undefined;
-  if (!startAt) return {};
+  if (!draft.scheduleDate) return {};
   return {
-    scheduleSlots: [
-      {
-        startAt,
-        endAt: new Date(
-          Date.parse(startAt) + draft.estimation * 60_000,
-        ).toISOString(),
-      },
-    ],
+    scheduleSlots: scheduleSlotsFrom(draft.scheduleDate, draft.estimation),
   };
 }
 
@@ -954,6 +928,13 @@ function cachedTask(
   );
 }
 
+const MOVE_TASK_KEY = ["move-task"];
+
 type ScheduleRange = ReturnType<typeof localDayScheduleQuery>;
 type TaskPatch = Omit<UpdateTaskBody, "version"> & { version?: number };
+
+interface ClearSchedulePrompt {
+  resolve: (choice: ClearScheduleChoice | null) => void;
+}
+
 type TaskMove = Omit<MoveTaskBody, "version" | "transitionId">;

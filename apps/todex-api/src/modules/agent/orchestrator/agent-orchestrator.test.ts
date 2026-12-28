@@ -165,6 +165,32 @@ describe("AgentOrchestrator", () => {
     expect(harness.jobs.markCompleted).toHaveBeenCalledWith("job-1");
   });
 
+  it("runs a write without waiting when the user turned the question off", async () => {
+    const handle = vi.fn(async () => ({ id: "doc-1" }));
+    const harness = createHarness(handle, new Set(), false);
+    harness.complete
+      .mockResolvedValueOnce({
+        content: "",
+        toolCalls: [
+          { id: "call-3", name: "create_doc", arguments: { title: "Notes" } },
+        ],
+        promptTokens: 1,
+        completionTokens: 1,
+      })
+      .mockResolvedValueOnce({
+        content: "Created it",
+        toolCalls: [],
+        promptTokens: 1,
+        completionTokens: 1,
+      });
+
+    await harness.orchestrator.execute(job(), run());
+
+    expect(handle).toHaveBeenCalledTimes(1);
+    expect(harness.jobs.markAwaitingConfirmation).not.toHaveBeenCalled();
+    expect(harness.jobs.markCompleted).toHaveBeenCalledWith("job-1");
+  });
+
   it("does not offer or run write tools in ask mode", async () => {
     const handle = vi.fn(async () => ({ id: "doc-1" }));
     const harness = createHarness(handle);
@@ -215,6 +241,7 @@ describe("AgentOrchestrator", () => {
 function createHarness(
   handle: (input: unknown) => Promise<unknown>,
   allowed: Set<string> = new Set(),
+  asksFirst = true,
 ) {
   const registry = new ToolRegistry();
   registry.register([
@@ -273,6 +300,7 @@ function createHarness(
     { allowedKeys: async () => allowed } as never,
     llm as LlmClient,
     { publish: async () => undefined } as never,
+    { get: async () => ({ agentAsksFirst: asksFirst }) } as never,
   );
   return { orchestrator, runs, jobs, complete };
 }

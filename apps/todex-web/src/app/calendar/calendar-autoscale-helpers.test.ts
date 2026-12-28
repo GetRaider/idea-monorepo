@@ -1,10 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AutoscaleLock, CalendarEvent } from "@repo/api/todex";
 
-import {
-  describeLock,
-  editorAutoscale,
-} from "./calendar-autoscale-helpers";
+import { describeLock, editorAutoscale } from "./calendar-autoscale-helpers";
 
 const series = event({
   id: "series",
@@ -129,4 +126,3 @@ function event(overrides: Partial<CalendarEvent>): CalendarEvent {
     ...overrides,
   };
 }
-

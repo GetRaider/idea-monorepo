@@ -37,12 +37,18 @@ export function applyTaskSelection(
   return { selectedIds: new Set([input.taskId]), anchorId: input.taskId };
 }
 
-export function selectionForContextTarget(
-  selectedIds: ReadonlySet<string>,
-  taskId: string,
-): ReadonlySet<string> {
-  if (selectedIds.has(taskId)) return selectedIds;
-  return new Set([taskId]);
+/** A plain click opens the task and leaves the bulk selection alone. */
+export function applyTaskClick(
+  input: TaskSelectionInput,
+): TaskSelectionResult & { opens: boolean } {
+  if (input.shift || input.toggle) {
+    return { ...applyTaskSelection(input), opens: false };
+  }
+  return {
+    selectedIds: input.selectedIds,
+    anchorId: input.taskId,
+    opens: true,
+  };
 }
 
 export function orderedTaskIds(surface: Element | null): string[] {
@@ -53,27 +59,6 @@ export function orderedTaskIds(surface: Element | null): string[] {
     if (taskId) taskIds.push(taskId);
   }
   return taskIds;
-}
-
-export function collectDescendantIds(
-  tasks: ReadonlyArray<{ id: string; parentTaskId: string | null }>,
-  rootId: string,
-): Set<string> {
-  const descendantIds = new Set<string>();
-  const pending = tasks
-    .filter((task) => task.parentTaskId === rootId)
-    .map((task) => task.id);
-
-  while (pending.length > 0) {
-    const taskId = pending.pop();
-    if (!taskId || descendantIds.has(taskId)) continue;
-    descendantIds.add(taskId);
-    for (const task of tasks) {
-      if (task.parentTaskId === taskId) pending.push(task.id);
-    }
-  }
-
-  return descendantIds;
 }
 
 function taskIdsInRange(

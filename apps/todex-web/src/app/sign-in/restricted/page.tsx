@@ -1,10 +1,14 @@
 "use client";
 
-import { Suspense } from "react";
+import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { TriangleAlert } from "lucide-react";
+import { Lock, TriangleAlert } from "lucide-react";
+import { buttonVariants, cn } from "@repo/ui";
 
-import { JoinWaitlistButton } from "@components/join-waitlist";
+import { Button } from "@components/ui";
+import { AuthShell, authButtonClassName } from "@components/auth-shell";
+import { WaitlistCard } from "@components/waitlist-card";
 
 export default function RestrictedSignInPage() {
   return (
@@ -16,24 +20,49 @@ export default function RestrictedSignInPage() {
 
 function RestrictedMessage() {
   const error = useSearchParams().get("error");
-  const blocked = error === null || error === "access_restricted";
+  const isBlocked = error === null || error === "access_restricted";
+  const [isJoining, setIsJoining] = useState(false);
+
+  if (isJoining) return <WaitlistCard onBack={() => setIsJoining(false)} />;
+
+  if (!isBlocked) {
+    return (
+      <AuthShell
+        title="Google sign-in didn't finish"
+        subtitle="If you started from the desktop app, close this tab and try again from there."
+        icon={<TriangleAlert aria-hidden />}
+      >
+        <Link
+          href="/sign-in"
+          className={cn(buttonVariants(), authButtonClassName)}
+        >
+          Try again
+        </Link>
+      </AuthShell>
+    );
+  }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6">
-      <div className="flex max-w-sm flex-col items-center gap-3 text-center">
-        <TriangleAlert className="size-6 text-muted-foreground" aria-hidden />
-        <p className="text-base text-foreground">
-          {blocked
-            ? "Your account is not allowed to sign in."
-            : "Google sign-in didn't finish."}
-        </p>
-        <p className="text-sm text-muted-foreground">
-          {blocked
-            ? "You are not on the list yet."
-            : "Close this tab and try again from Todex."}
-        </p>
-        {blocked ? <JoinWaitlistButton className="mt-3 h-11 w-full" /> : null}
-      </div>
-    </main>
+    <AuthShell
+      title="This account is not invited yet"
+      subtitle="Todex is in early access. Join the waitlist, or sign in with the account that was invited."
+      icon={<Lock aria-hidden />}
+    >
+      <Button
+        className={authButtonClassName}
+        onClick={() => setIsJoining(true)}
+      >
+        Join the waitlist
+      </Button>
+      <Link
+        href="/sign-in"
+        className={cn(
+          buttonVariants({ variant: "outline" }),
+          authButtonClassName,
+        )}
+      >
+        Use another account
+      </Link>
+    </AuthShell>
   );
 }

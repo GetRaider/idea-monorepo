@@ -68,66 +68,74 @@ export function planDay(input: {
   );
 }
 
-/** The seven days ending on `until`, with what may be done to each. */
+/** The days from one date to another, with what may be done to each. */
 export function calendarDays<Entry extends CounterEntry>(input: {
+  from: string;
   until: string;
-  today: string;
   isActive: boolean;
+  /** Null on a day off the schedule that holds no marks. */
   targetOn: (date: string) => number | null;
+  /** What a day off the schedule gets once it is marked. */
+  ruleTargetOn: (date: string) => number;
   entries: readonly Entry[];
 }) {
-  return Array.from({ length: 7 }, (_, offset) => {
-    const date = addDaysToDate(input.until, offset - 6);
+  return datesBetween(input.from, input.until).map((date) => {
     const target = input.targetOn(date);
     const occurrences = input.entries.filter((entry) => entry.date === date);
     const completed = countStatus(occurrences, "completed");
-    const capacity = target ?? 1;
-    const loggable = input.isActive && target !== null && date <= input.today;
+    const capacity = target ?? input.ruleTargetOn(date);
     return {
       date,
       tracked: target !== null,
-      loggable,
+      loggable: input.isActive,
       fill: fillFor(completed, capacity),
       capacity,
       completed,
       skipped: countStatus(occurrences, "skipped"),
       failed: countStatus(occurrences, "failed"),
-      canComplete: loggable && completed < capacity,
+      canComplete: input.isActive && completed < capacity,
       occurrences,
     };
   });
 }
 
 /**
- * Consecutive scheduled days ending now. A skipped day neither breaks nor
- * extends, and today only breaks on a hand-set fail. Before the Counter existed
- * nothing is failed by default, so there an unmarked or part-done day ends the
- * streak instead.
+ * Runs of consecutive scheduled days, the current one first. A skipped day
+ * neither breaks nor extends, and today only breaks on a hand-set fail. Before
+ * the Counter existed nothing is failed by default, so there an unmarked or
+ * part-done day ends a run instead.
  */
-export function currentStreak(input: {
+export function streaks(input: {
   /** Saved days before today, in any order. */
   days: readonly SavedOutcome[];
   today: TodayProgress | null;
   createdOn: string;
   isScheduledOn: (date: string) => boolean;
-}): number {
+}): Streaks {
   const { today, createdOn } = input;
-  if (today?.hasFail) return 0;
-  let streak = today && today.completed >= today.target ? 1 : 0;
+  const runs = today?.hasFail ? [0] : [];
+  let run = 0;
+  if (today && !today.hasFail && today.completed >= today.target) run = 1;
+  function endRun() {
+    runs.push(run);
+    run = 0;
+  }
   const newestFirst = [...input.days].sort((left, right) =>
     right.date.localeCompare(left.date),
   );
   let laterDate = createdOn;
   for (const day of newestFirst) {
     if (day.date < createdOn) {
-      if (hasScheduledBetween(day.date, laterDate, input.isScheduledOn)) break;
+      if (hasScheduledBetween(day.date, laterDate, input.isScheduledOn))
+        endRun();
       laterDate = day.date;
-      if (day.outcome === "excused" && day.skipped === 0) break;
+      if (day.outcome === "excused" && day.skipped === 0) endRun();
     }
-    if (day.outcome === "failed") break;
-    if (day.outcome === "met") streak += 1;
+    if (day.outcome === "failed") endRun();
+    if (day.outcome === "met") run += 1;
   }
-  return streak;
+  endRun();
+  return { current: runs[0] ?? 0, best: Math.max(...runs) };
 }
 
 /** Days whose completions reached the day's target. */
@@ -152,6 +160,13 @@ export function countStatus(
   status: CounterOccurrenceStatus,
 ): number {
   return entries.filter((entry) => entry.status === status).length;
+}
+
+function datesBetween(from: string, until: string): string[] {
+  const dates: string[] = [];
+  for (let date = from; date <= until; date = addDaysToDate(date, 1))
+    dates.push(date);
+  return dates;
 }
 
 function hasScheduledBetween(
@@ -219,8 +234,7 @@ export interface CounterEntry {
 }
 
 export type DayPlan =
-  | { removeIds: string[]; add: CounterOccurrenceStatus[] }
-  | { error: string };
+  { removeIds: string[]; add: CounterOccurrenceStatus[] } | { error: string };
 
 export interface SavedOutcome {
   date: string;
@@ -232,4 +246,9 @@ export interface TodayProgress {
   completed: number;
   target: number;
   hasFail: boolean;
+}
+
+interface Streaks {
+  current: number;
+  best: number;
 }

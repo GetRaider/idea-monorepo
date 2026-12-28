@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -31,12 +32,17 @@ import type {
 
 import { toast } from "@lib/toast";
 import type { CalendarMode } from "./calendar-blocks";
+import { DEFAULT_TASK_MINUTES } from "./calendar-popover";
 import { applyScopeEdit, formatWallDate } from "@repo/api/todex";
 
 import { deviceTimeZone } from "./calendar-datetime";
-import { startGooglePulling } from "./google-pull-poller";
 import {
-  DEFAULT_VIEW_STATE,
+  refreshPulledCalendar,
+  startGooglePulling,
+} from "./google-pull-poller";
+import { covers, loadWindow, type CalendarRange } from "./calendar-window";
+import { useNewEventAutoscale } from "./use-new-event-autoscale";
+import {
   readViewState,
   viewStateEntries,
   withDayCount,
@@ -48,6 +54,8 @@ import {
 import { repeatCandidates } from "./calendar-task-events";
 import { nextScheduleSlots, retireSlot } from "./calendar-task-helpers";
 import type { DeleteTaskScope } from "../planning/delete-task-dialog";
+import { isWholeDaySlot } from "../planning/schedule-slot";
+import { usePreference } from "../settings/use-preference";
 import {
   SeriesScopeDialog,
   seriesEditRequest,
@@ -67,14 +75,17 @@ const CALENDAR_HOME = "/calendar";
 /** Google changes show up within a minute; Google push notifications replace this once the app runs in production. */
 const GOOGLE_PULL_INTERVAL_MS = 60_000;
 
+/** One list for all, so that data still on its way draws nothing again. */
+const NOTHING_LOADED: never[] = [];
+
 export function CalendarProvider({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? "";
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [range, setRange] = useState(initialRange);
-  const [viewState, setViewState] = useState(DEFAULT_VIEW_STATE);
+  // The layout mounts this in the browser only, so the first load asks for the right days.
+  const [viewState, setViewState] = useState(() => readViewState(readStorage));
+  const [range, setRange] = useState(() => initialRange(viewState.dayCount));
   const { mode } = viewState;
-  const [preferencesReady, setPreferencesReady] = useState(false);
   const [focusRequest, setFocusRequest] = useState<CalendarFocusRequest | null>(
     null,
   );
@@ -105,8 +116,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     () =>
       startGooglePulling({
         pull: todexClient.calendar.google.pull,
-        onChanged: () =>
-          void queryClient.invalidateQueries({ queryKey: ["calendar-events"] }),
+        onChanged: () => void refreshPulledCalendar(queryClient),
         intervalMs: GOOGLE_PULL_INTERVAL_MS,
         page: document,
         focusTarget: window,
@@ -115,9 +125,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const { from, to } = loadWindow(range);
   const eventsQuery = useQuery({
-    queryKey: ["calendar-events", range.from, range.to],
-    queryFn: () => todexClient.calendar.events.list(range),
+    queryKey: ["calendar-events", from, to],
+    queryFn: () => todexClient.calendar.events.list({ from, to }),
     placeholderData: keepPreviousData,
   });
   // Under "calendar-events" so every event change refreshes the links too.
@@ -139,11 +150,11 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
   });
   const scheduleQuery = useQuery({
     // Not "schedule": the sidebar caches a plain task list under that key for the same day.
-    queryKey: ["tasks", "calendar-range", range.from, range.to],
+    queryKey: ["tasks", "calendar-range", from, to],
     queryFn: () =>
       todexClient.tasks.list({
-        scheduleFrom: range.from,
-        scheduleTo: range.to,
+        scheduleFrom: from,
+        scheduleTo: to,
       }),
     placeholderData: keepPreviousData,
   });
@@ -167,18 +178,12 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     .map((board) => `${board.id}:${board.color}`)
     .join(",");
   const sessionsQuery = useQuery({
-    queryKey: [
-      "calendar-sessions",
-      range.from,
-      range.to,
-      timeZone,
-      spaceColorKey,
-    ],
+    queryKey: ["calendar-sessions", from, to, timeZone, spaceColorKey],
     enabled: mode === "actual" || mode === "both",
     queryFn: () =>
       todexClient.execution.calendar({
-        from: range.from,
-        to: range.to,
+        from,
+        to,
         timeZone,
       }),
     refetchInterval: (query) =>
@@ -190,10 +195,17 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     placeholderData: keepPreviousData,
   });
 
+  const isNextWindowLoading =
+    eventsQuery.isPlaceholderData ||
+    scheduleQuery.isPlaceholderData ||
+    sessionsQuery.isPlaceholderData;
+  const shownWindow = useRef({ from, to });
   useEffect(() => {
-    setViewState(readViewState(readStorage));
-    setPreferencesReady(true);
-  }, []);
+    if (!isNextWindowLoading) shownWindow.current = { from, to };
+  }, [isNextWindowLoading, from, to]);
+  // The window before mostly holds these days too; only a far jump has to wait.
+  const showingPrevious =
+    isNextWindowLoading && !covers(shownWindow.current, range);
 
   const changeViewState = useCallback((next: CalendarViewState) => {
     setViewState(next);
@@ -313,8 +325,12 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     onError: () => toast.error("Could not remove the lock"),
   });
 
+  const newEventAutoscale = useNewEventAutoscale();
   const createEvent = useMutation({
-    mutationFn: todexClient.calendar.events.create,
+    mutationFn: (body: unknown) =>
+      todexClient.calendar.events.create(
+        Object.assign({}, newEventAutoscale, body),
+      ),
     onSuccess: invalidateEvents,
     onError: () => toast.error("Could not create the event"),
   });
@@ -399,12 +415,14 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         spaceId: body.spaceId,
         summary: body.title,
         description: body.description ?? "",
-        estimation: Math.max(
-          1,
-          Math.round(
-            (Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000,
-          ),
-        ),
+        estimation: isWholeDaySlot(body)
+          ? DEFAULT_TASK_MINUTES
+          : Math.max(
+              1,
+              Math.round(
+                (Date.parse(body.endAt) - Date.parse(body.startAt)) / 60_000,
+              ),
+            ),
         scheduleSlots: [{ startAt: body.startAt, endAt: body.endAt }],
         recurrence: body.recurrence ?? null,
       }),
@@ -613,19 +631,24 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
     createLock.isPending ||
     removeLock.isPending;
 
+  const showBusy = usePreference("showBusy");
+  const filters = useMemo(
+    () => ({ ...viewState.filters, busy: showBusy.value }),
+    [viewState.filters, showBusy.value],
+  );
   const value = useMemo<CalendarContextValue>(
     () => ({
       state: {
         range,
-        events: eventsQuery.data ?? [],
-        locks: locksQuery.data ?? [],
-        templates: templatesQuery.data ?? [],
-        tasks: tasksQuery.data ?? [],
-        taskLinks: taskLinksQuery.data ?? [],
-        sessions: sessionsQuery.data?.sessions ?? [],
-        previews: scheduleQuery.data?.previews ?? [],
-        boards: boardsQuery.data ?? [],
-        filters: viewState.filters,
+        events: eventsQuery.data ?? NOTHING_LOADED,
+        locks: locksQuery.data ?? NOTHING_LOADED,
+        templates: templatesQuery.data ?? NOTHING_LOADED,
+        tasks: tasksQuery.data ?? NOTHING_LOADED,
+        taskLinks: taskLinksQuery.data ?? NOTHING_LOADED,
+        sessions: sessionsQuery.data?.sessions ?? NOTHING_LOADED,
+        previews: scheduleQuery.data?.previews ?? NOTHING_LOADED,
+        boards: boardsQuery.data ?? NOTHING_LOADED,
+        filters,
         mode,
         // A rescale preview is read in the day view; the saved count is kept.
         dayCount: rescale ? 1 : viewState.dayCount,
@@ -633,7 +656,6 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         hourHeight: viewState.hourHeight,
         allDayCollapsed: viewState.allDayCollapsed,
         miniMonthOpen: viewState.miniMonthOpen,
-        preferencesReady,
         focusRequest,
         scheduleOpen,
         scheduleTab,
@@ -643,10 +665,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
         link,
         selectedSessionId,
         isLoading: eventsQuery.isLoading,
-        showingPrevious:
-          eventsQuery.isPlaceholderData ||
-          scheduleQuery.isPlaceholderData ||
-          sessionsQuery.isPlaceholderData,
+        isRangeLoaded: eventsQuery.isSuccess && tasksSettled,
+        showingPrevious,
         saving,
       },
       actions: {
@@ -657,7 +677,10 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
               : next,
           );
         },
-        setFilters: (filters) => changeViewState({ ...viewState, filters }),
+        setFilters: (next) => {
+          showBusy.change(next.busy);
+          changeViewState({ ...viewState, filters: next });
+        },
         setMode: (next) => changeViewState(withMode(viewState, next)),
         setDayCount: (count) => changeViewState(withDayCount(viewState, count)),
         setHourHeight: (hourHeight) =>
@@ -772,9 +795,7 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       range,
       eventsQuery.data,
       eventsQuery.isLoading,
-      eventsQuery.isPlaceholderData,
-      scheduleQuery.isPlaceholderData,
-      sessionsQuery.isPlaceholderData,
+      showingPrevious,
       locksQuery.data,
       templatesQuery.data,
       tasksQuery.data,
@@ -784,8 +805,8 @@ export function CalendarProvider({ children }: { children: ReactNode }) {
       boardsQuery.data,
       mode,
       viewState,
+      filters,
       changeViewState,
-      preferencesReady,
       focusRequest,
       scheduleOpen,
       scheduleTab,
@@ -873,11 +894,11 @@ function removeStorage(key: string) {
   }
 }
 
-function initialRange(): { from: string; to: string } {
+function initialRange(dayCount: number): CalendarRange {
   const start = new Date();
   start.setHours(0, 0, 0, 0);
   const end = new Date(start);
-  end.setDate(end.getDate() + 8);
+  end.setDate(end.getDate() + dayCount);
   return { from: start.toISOString(), to: end.toISOString() };
 }
 
@@ -901,7 +922,6 @@ interface CalendarContextValue {
     hourHeight: HourHeight;
     allDayCollapsed: boolean;
     miniMonthOpen: boolean;
-    preferencesReady: boolean;
     focusRequest: CalendarFocusRequest | null;
     scheduleOpen: boolean;
     /** The tab To schedule shows. */
@@ -916,6 +936,8 @@ interface CalendarContextValue {
     link: CalendarLink | null;
     selectedSessionId: string | null;
     isLoading: boolean;
+    /** False until the first answer for the shown days. */
+    isRangeLoaded: boolean;
     showingPrevious: boolean;
     /** A calendar create, update, or delete is in flight. */
     saving: boolean;

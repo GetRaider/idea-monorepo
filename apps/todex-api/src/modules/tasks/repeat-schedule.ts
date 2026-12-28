@@ -1,4 +1,10 @@
-import { formatOccurrenceLocalKey, zonedLocalDateTime } from "@repo/api/todex";
+import {
+  addDaysToDate,
+  formatWallDate,
+  formatOccurrenceLocalKey,
+  TASK_WEEKDAYS,
+  zonedLocalDateTime,
+} from "@repo/api/todex";
 import type { ScheduleSlotInput, TaskRecurrence } from "@repo/api/todex";
 
 const REPEAT_SLOT_MS = 60 * 60_000;
@@ -18,7 +24,7 @@ export function repeatSchedule(input: {
   }
   const startAt =
     input.dueDate ??
-    defaultRepeatStart(input.now ?? new Date(), input.recurrence.timeZone);
+    defaultRepeatStart(input.now ?? new Date(), input.recurrence);
   const endAt = new Date(Date.parse(startAt) + REPEAT_SLOT_MS).toISOString();
   const added = { startAt, endAt };
   return {
@@ -36,9 +42,20 @@ export function recurrenceForGeneratedTask(
   return rule;
 }
 
-function defaultRepeatStart(now: Date, timeZone: string): string {
-  const date = formatOccurrenceLocalKey(now, timeZone).slice(0, 10);
+/** 09:00 on the first day from today that the rule repeats on. */
+function defaultRepeatStart(
+  now: Date,
+  { weekdays, timeZone }: TaskRecurrence,
+): string {
+  let date = formatWallDate(now, timeZone);
+  while (weekdays?.length && !weekdays.includes(weekdayOf(date))) {
+    date = addDaysToDate(date, 1);
+  }
   return zonedLocalDateTime(date, "09:00", timeZone).toISOString();
+}
+
+function weekdayOf(date: string) {
+  return TASK_WEEKDAYS[new Date(`${date}T00:00:00Z`).getUTCDay()]!;
 }
 
 function slotOffsetsFor(

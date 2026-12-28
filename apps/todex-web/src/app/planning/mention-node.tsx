@@ -118,13 +118,10 @@ function useMentionHref(targetType: string, targetId: string) {
     });
   }
   const task = tasksQuery.data?.find((item) => item.id === targetId);
-  const spaceName = boardsQuery.data?.find(
-    (board) => board.id === task?.spaceId,
-  )?.name;
   return mentionHref({
     targetType: DocMentionTarget.TASK,
     targetId,
     taskKey: task?.taskKey,
-    spaceId: task?.spaceId,
+    space: boardsQuery.data?.find((board) => board.id === task?.spaceId),
   });
 }

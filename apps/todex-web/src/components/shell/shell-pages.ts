@@ -50,16 +50,16 @@ const SHELL_PAGES: ShellPage[] = [
     module: "calendar",
   },
   {
-    href: "/planning/goals",
+    href: "/goals",
     label: "Goals",
     icon: GoalIcon,
-    matches: ["/planning/goals"],
+    matches: ["/goals"],
   },
   {
-    href: "/planning/counters",
+    href: "/counters",
     label: "Counters",
     icon: CounterIcon,
-    matches: ["/planning/counters"],
+    matches: ["/counters"],
     module: "counters",
   },
 ];

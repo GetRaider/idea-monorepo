@@ -20,7 +20,7 @@ import { TasksService } from "../tasks/tasks.service";
 import {
   TaskAgentReportsService,
   type TaskAgentReport,
-} from "./task-agent-reports.service";
+} from "../tasks/task-agent-reports.service";
 import { omitActualTime } from "./omit-actual-time";
 
 const DOC_TEXT_CAP = 8_000;

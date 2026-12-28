@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { assertScheduleSlots, onlyRetiresSlots } from "./task-slots";
+import { assertScheduleSlots, defaultScheduleScope } from "./task-slots";
 
 const morning = {
   id: "morning",
@@ -30,24 +30,37 @@ describe("assertScheduleSlots", () => {
   });
 });
 
-describe("onlyRetiresSlots", () => {
-  it("is true when a slot is retired and the others stay", () => {
-    expect(onlyRetiresSlots([morning], [retired])).toBe(true);
-    expect(onlyRetiresSlots([morning, evening], [retired, evening])).toBe(true);
+describe("defaultScheduleScope", () => {
+  it("stays with one occurrence when a slot is retired and the others stay", () => {
+    expect(defaultScheduleScope([morning], [retired])).toBe("occurrence");
+    expect(defaultScheduleScope([morning, evening], [retired, evening])).toBe(
+      "occurrence",
+    );
   });
 
-  it("is false when a slot also moves, is added or is dropped", () => {
+  it("is for the following ones too when a slot also moves, is added or is dropped", () => {
     const moved = { ...evening, endAt: "2030-01-03T20:00:00.000Z" };
-    expect(onlyRetiresSlots([morning, evening], [retired, moved])).toBe(false);
+    expect(defaultScheduleScope([morning, evening], [retired, moved])).toBe(
+      "following",
+    );
     expect(
-      onlyRetiresSlots([morning], [retired, { ...evening, id: undefined }]),
-    ).toBe(false);
-    expect(onlyRetiresSlots([morning, evening], [retired])).toBe(false);
+      defaultScheduleScope([morning], [retired, { ...evening, id: undefined }]),
+    ).toBe("following");
+    expect(
+      defaultScheduleScope([morning, evening, moved], [retired, evening]),
+    ).toBe("following");
   });
 
-  it("is false when nothing new is retired", () => {
-    expect(onlyRetiresSlots([retired, evening], [retired, evening])).toBe(
-      false,
+  it("stays with one occurrence when no time is left", () => {
+    expect(defaultScheduleScope([morning], [])).toBe("occurrence");
+    expect(defaultScheduleScope([morning, evening], [retired])).toBe(
+      "occurrence",
+    );
+  });
+
+  it("is for the following ones too when nothing new is retired", () => {
+    expect(defaultScheduleScope([retired, evening], [retired, evening])).toBe(
+      "following",
     );
   });
 });

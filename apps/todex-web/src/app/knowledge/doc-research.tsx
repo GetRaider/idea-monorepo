@@ -2,28 +2,58 @@
 
 import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Link2, Pencil, X } from "lucide-react";
+import { Pencil } from "lucide-react";
 import type { DocResearch } from "@repo/api/todex";
 
+import {
+  Button,
+  Dialog,
+  DialogActions,
+  DialogCancelButton,
+  Field,
+  TextField,
+} from "@components/ui";
 import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
 
-export function DocResearchProperty({
-  docId,
-  research,
-}: {
-  docId: string;
-  research: DocResearch | null;
-}) {
+import { ResearchLink } from "./knowledge.ui";
+
+/** The research link of a doc with a button to set it. */
+export function DocResearchValue({ docId, research }: DocResearchValueProps) {
+  const [isEditing, setIsEditing] = useState(false);
+  return (
+    <>
+      {research ? <ResearchLink research={research} /> : <span>None</span>}
+      <button
+        type="button"
+        aria-label={research ? "Edit research" : "Add research"}
+        className="-my-1 ml-1 flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-[#1b1b1f] hover:text-foreground"
+        onClick={() => setIsEditing(true)}
+      >
+        <Pencil className="size-3" aria-hidden />
+      </button>
+      {isEditing ? (
+        <ResearchDialog
+          docId={docId}
+          research={research}
+          onClose={() => setIsEditing(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+function ResearchDialog({ docId, research, onClose }: ResearchDialogProps) {
   const queryClient = useQueryClient();
-  const [editing, setEditing] = useState(false);
+  const [name, setName] = useState(research?.name ?? "");
+  const [url, setUrl] = useState(research?.url ?? "");
   const save = useMutation({
     mutationFn: (next: DocResearch | null) =>
       todexClient.docs.update(docId, { research: next }),
     onSuccess: (doc) => {
       queryClient.setQueryData(["docs", docId], doc);
       void queryClient.invalidateQueries({ queryKey: ["docs"] });
-      setEditing(false);
+      onClose();
     },
     onError: (error) =>
       toast.error(
@@ -31,126 +61,61 @@ export function DocResearchProperty({
       ),
   });
 
-  return (
-    <dl className="mb-6 flex flex-col gap-1.5 border-b border-[#222] pb-6 text-sm">
-      <div className="grid grid-cols-[160px_minmax(0,1fr)] items-center gap-3">
-        <dt className="flex min-w-0 items-center gap-2 text-[#8a8a8a]">
-          <Link2 className="size-4 shrink-0" aria-hidden />
-          <span className="truncate">Research</span>
-        </dt>
-        <dd className="min-h-9 rounded-md border-b border-[#262626]">
-          {editing ? (
-            <ResearchForm
-              research={research}
-              pending={save.isPending}
-              onCancel={() => setEditing(false)}
-              onSave={(next) => save.mutate(next)}
-            />
-          ) : (
-            <div className="flex h-9 min-w-0 items-center gap-2 px-2">
-              {research ? (
-                <a
-                  href={research.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="min-w-0 flex-1 truncate hover:underline"
-                >
-                  {research.name}
-                </a>
-              ) : (
-                <span className="min-w-0 flex-1 text-muted-foreground">
-                  None
-                </span>
-              )}
-              <button
-                type="button"
-                aria-label={research ? "Edit research" : "Add research"}
-                className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-surface hover:text-foreground"
-                onClick={() => setEditing(true)}
-              >
-                <Pencil className="size-3.5" aria-hidden />
-              </button>
-              {research ? (
-                <button
-                  type="button"
-                  aria-label="Remove research"
-                  className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-surface hover:text-foreground"
-                  onClick={() => save.mutate(null)}
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              ) : null}
-            </div>
-          )}
-        </dd>
-      </div>
-    </dl>
-  );
-}
-
-function ResearchForm({
-  research,
-  pending,
-  onCancel,
-  onSave,
-}: {
-  research: DocResearch | null;
-  pending: boolean;
-  onCancel: () => void;
-  onSave: (research: DocResearch) => void;
-}) {
-  const [name, setName] = useState(research?.name ?? "");
-  const [url, setUrl] = useState(research?.url ?? "");
-
   function submit(event: FormEvent) {
     event.preventDefault();
     const nextUrl = withProtocol(url);
     const nextName = name.trim() || researchNameFromUrl(nextUrl);
-    if (!nextName || !nextUrl) return;
-    onSave({ name: nextName, url: nextUrl });
+    if (!nextName || !url.trim()) return;
+    save.mutate({ name: nextName, url: nextUrl });
   }
 
   return (
-    <form
-      className="flex min-w-0 items-center gap-2 px-2 py-1"
-      onSubmit={submit}
-    >
-      <input
-        autoFocus
-        value={name}
-        disabled={pending}
-        placeholder="Name"
-        aria-label="Research name"
-        className="h-7 w-36 shrink-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        onChange={(event) => setName(event.target.value)}
-      />
-      <input
-        value={url}
-        disabled={pending}
-        placeholder="https://"
-        aria-label="Research link"
-        className="h-7 min-w-0 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-        onChange={(event) => setUrl(event.target.value)}
-        onBlur={() => {
-          if (name.trim() || !url.trim()) return;
-          setName(researchNameFromUrl(withProtocol(url)));
-        }}
-      />
-      <button
-        type="submit"
-        disabled={pending || !url.trim()}
-        className="h-7 shrink-0 rounded-md px-2 text-xs text-foreground hover:bg-surface disabled:opacity-40"
-      >
-        Save
-      </button>
-      <button
-        type="button"
-        className="h-7 shrink-0 rounded-md px-2 text-xs text-muted-foreground hover:bg-surface"
-        onClick={onCancel}
-      >
-        Cancel
-      </button>
-    </form>
+    <Dialog title="Research" onClose={onClose}>
+      <form className="flex flex-col gap-3.5" onSubmit={submit}>
+        <Field label="Link" htmlFor="research-link">
+          <TextField
+            id="research-link"
+            autoFocus
+            value={url}
+            placeholder="https://"
+            onChange={(event) => setUrl(event.target.value)}
+            onBlur={() => {
+              if (name.trim() || !url.trim()) return;
+              setName(researchNameFromUrl(withProtocol(url)));
+            }}
+          />
+        </Field>
+        <Field label="Name" htmlFor="research-name">
+          <TextField
+            id="research-name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+          />
+        </Field>
+        <DialogActions>
+          {research ? (
+            <Button
+              type="button"
+              variant="ghost"
+              className="mr-auto"
+              disabled={save.isPending}
+              onClick={() => save.mutate(null)}
+            >
+              Remove
+            </Button>
+          ) : null}
+          <DialogCancelButton />
+          <Button
+            type="submit"
+            size="lg"
+            loading={save.isPending}
+            disabled={!url.trim()}
+          >
+            Save
+          </Button>
+        </DialogActions>
+      </form>
+    </Dialog>
   );
 }
 
@@ -171,4 +136,13 @@ function researchNameFromUrl(url: string) {
   } catch {
     return "";
   }
+}
+
+interface DocResearchValueProps {
+  docId: string;
+  research: DocResearch | null;
+}
+
+interface ResearchDialogProps extends DocResearchValueProps {
+  onClose: () => void;
 }

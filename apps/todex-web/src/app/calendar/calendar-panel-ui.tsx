@@ -20,17 +20,7 @@ import {
   X,
   type LucideIcon,
 } from "lucide-react";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  cn,
-} from "@repo/ui";
+import { Popover, PopoverTrigger, Select, SelectValue, cn } from "@repo/ui";
 import { usePresence } from "@repo/ui/lib/use-presence";
 import {
   formatTaskRecurrence,
@@ -39,12 +29,19 @@ import {
   type TaskRecurrence,
 } from "@repo/api/todex";
 
+import {
+  PopoverContent,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@components/ui";
 import { formatMinuteOfDay, minuteOfDay } from "@lib/time-format";
 
 import { DatePicker } from "../planning/task-pickers";
 import { TaskRecurrencePicker } from "../planning/task-recurrence-picker";
 import {
   combineLocalDateAndTime,
+  isMidnightSchedule,
   isoToDateInput,
   isoToLocalTimeInput,
 } from "../planning/task-helpers";
@@ -237,13 +234,21 @@ export function InlineSelect({
   label: string;
   value: string;
   disabled?: boolean;
-  options: { value: string; label: string; disabled?: boolean }[];
+  options: {
+    value: string;
+    label: string;
+    mark?: ReactNode;
+    disabled?: boolean;
+  }[];
+  /** Shown before the value; the mark of the chosen option by default. */
   leading?: ReactNode;
   hideChevron?: boolean;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const beside = useBesideCard<HTMLButtonElement>();
+  const selected = options.find((option) => option.value === value);
+  const mark = leading ?? selected?.mark;
   return (
     <Select
       value={value}
@@ -260,13 +265,13 @@ export function InlineSelect({
           (hideChevron || disabled) && "[&>svg]:hidden",
         )}
       >
-        {leading ? (
+        {mark ? (
           // The trigger line-clamps direct spans, which clips glyphs; this wrapper opts out.
           <span className="!flex shrink-0 items-center !overflow-visible">
-            {leading}
+            {mark}
           </span>
         ) : null}
-        <SelectValue />
+        <SelectValue>{selected?.label}</SelectValue>
       </SelectTrigger>
       <SelectContent {...(open ? beside.placement() : null)}>
         {options.map((option) => (
@@ -275,7 +280,10 @@ export function InlineSelect({
             value={option.value}
             disabled={option.disabled}
           >
-            {option.label}
+            <span className="flex items-center gap-2">
+              {option.mark}
+              {option.label}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -348,10 +356,13 @@ export function DateTimeValue({
     const iso = combineLocalDateAndTime(dateValue, timeValue || "00:00");
     if (!iso) return;
     const nextStart = new Date(iso);
-    onChange({
-      start: nextStart.toISOString(),
-      end: new Date(nextStart.getTime() + minutes * 60_000).toISOString(),
-    });
+    const nextEnd = new Date(nextStart.getTime() + minutes * 60_000);
+    // Whole days stay whole over a clock change.
+    if (isMidnightSchedule(start) && isMidnightSchedule(end)) {
+      nextEnd.setTime(nextStart.getTime());
+      nextEnd.setDate(nextEnd.getDate() + Math.round(minutes / (24 * 60)));
+    }
+    onChange({ start: nextStart.toISOString(), end: nextEnd.toISOString() });
   }
 
   function moveEnd(timeValue: string) {
@@ -418,6 +429,7 @@ export function DatePickerValue({
     <DatePicker
       appearance="plain"
       emptyLabel="Date"
+      clearable={false}
       value={isoToDateInput(iso)}
       disabled={disabled}
       label={
@@ -470,41 +482,6 @@ export function RepeatValue({
       />
       <ChevronDown size={14} className="shrink-0 text-muted-foreground" />
     </span>
-  );
-}
-
-/** On/off switch, e.g. All day. */
-export function Switch({
-  label,
-  checked,
-  disabled,
-  onChange,
-}: {
-  label: string;
-  checked: boolean;
-  disabled?: boolean;
-  onChange: (checked: boolean) => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-label={label}
-      aria-checked={checked}
-      disabled={disabled}
-      className={cn(
-        "relative mx-1.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors disabled:opacity-50",
-        checked ? "bg-foreground" : "bg-accent",
-      )}
-      onClick={() => onChange(!checked)}
-    >
-      <span
-        className={cn(
-          "absolute h-4 w-4 rounded-full bg-background shadow transition-transform",
-          checked ? "translate-x-[1.125rem]" : "translate-x-0.5",
-        )}
-      />
-    </button>
   );
 }
 
@@ -940,7 +917,11 @@ export function DeleteEventButton({
           <Trash2 size={16} />
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="flex w-52 flex-col gap-1 p-1">
+      <PopoverContent
+        align="end"
+        className="w-52"
+        bodyClassName="flex flex-col gap-1"
+      >
         {canDeleteOne ? (
           <button
             type="button"

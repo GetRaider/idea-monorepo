@@ -1,3 +1,5 @@
+import type { Task } from "@repo/api/todex";
+
 const RECENTS_STORAGE_KEY = "todex:recent:v1";
 const MAX_RECENTS = 5;
 
@@ -31,4 +33,6 @@ export interface RecentItem {
   id: string;
   label: string;
   href: string;
+  /** Only for a task; items stored before it was kept lack it. */
+  task?: Pick<Task, "taskKey" | "status">;
 }

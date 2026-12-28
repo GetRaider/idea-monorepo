@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import type { SpaceDistribution } from "@repo/api/todex";
 
 import {
+  dailyMinutes,
+  parseDailyHours,
   syncDraftSpaces,
   distributionTotals,
   formatDuration,
@@ -106,13 +108,21 @@ describe("setAllocationLimit", () => {
   const start = [{ weekday: 4, minutes: 300, minMinutes: 0, maxMinutes: 300 }];
 
   it("sets a floor or a cap for one weekday", () => {
-    expect(setAllocationLimit(start, 4, "minMinutes", 180)[0]?.minMinutes).toBe(180);
-    expect(setAllocationLimit(start, 4, "maxMinutes", 360)[0]?.maxMinutes).toBe(360);
+    expect(setAllocationLimit(start, 4, "minMinutes", 180)[0]?.minMinutes).toBe(
+      180,
+    );
+    expect(setAllocationLimit(start, 4, "maxMinutes", 360)[0]?.maxMinutes).toBe(
+      360,
+    );
   });
 
   it("never lets a floor rise above or a cap fall below the allocation", () => {
-    expect(setAllocationLimit(start, 4, "minMinutes", 400)[0]?.minMinutes).toBe(300);
-    expect(setAllocationLimit(start, 4, "maxMinutes", 60)[0]?.maxMinutes).toBe(300);
+    expect(setAllocationLimit(start, 4, "minMinutes", 400)[0]?.minMinutes).toBe(
+      300,
+    );
+    expect(setAllocationLimit(start, 4, "maxMinutes", 60)[0]?.maxMinutes).toBe(
+      300,
+    );
   });
 });
 
@@ -145,17 +155,34 @@ describe("shortNights", () => {
 
 describe("anchorMovedToday", () => {
   const bounds = [
-    { weekday: 4, startMinute: 480, endMinute: 1410, startAnchorEventId: "wake" },
+    {
+      weekday: 4,
+      startMinute: 480,
+      endMinute: 1410,
+      startAnchorEventId: "wake",
+    },
   ];
 
   it("is true when today's occurrence of an anchor series changed", () => {
-    const moved = { id: "exception", seriesEventId: "wake", start: "2026-12-03T07:45:00.000Z" };
+    const moved = {
+      id: "exception",
+      seriesEventId: "wake",
+      start: "2026-12-03T07:45:00.000Z",
+    };
     expect(anchorMovedToday(moved, bounds, "2026-12-03", "UTC")).toBe(true);
   });
 
   it("is false for another day, another event, or a weekday without anchors", () => {
-    const tomorrow = { id: "x", seriesEventId: "wake", start: "2026-12-04T07:45:00.000Z" };
-    const other = { id: "gym", seriesEventId: null, start: "2026-12-03T08:00:00.000Z" };
+    const tomorrow = {
+      id: "x",
+      seriesEventId: "wake",
+      start: "2026-12-04T07:45:00.000Z",
+    };
+    const other = {
+      id: "gym",
+      seriesEventId: null,
+      start: "2026-12-03T08:00:00.000Z",
+    };
     expect(anchorMovedToday(tomorrow, bounds, "2026-12-03", "UTC")).toBe(false);
     expect(anchorMovedToday(other, bounds, "2026-12-03", "UTC")).toBe(false);
     expect(anchorMovedToday(tomorrow, bounds, "2026-12-04", "UTC")).toBe(false);
@@ -179,5 +206,29 @@ describe("syncDraftSpaces", () => {
       space("a", 60),
       space("new"),
     ]);
+  });
+});
+
+describe("daily time of a Space", () => {
+  const everyDay = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    weekday,
+    minutes: 90,
+    minMinutes: 0,
+    maxMinutes: 90,
+  }));
+
+  it("is known only when all weekdays agree", () => {
+    expect(dailyMinutes([])).toBe(0);
+    expect(dailyMinutes(everyDay)).toBe(90);
+    expect(dailyMinutes(everyDay.slice(1))).toBeNull();
+  });
+
+  it("reads hours as a decimal or a clock", () => {
+    expect(parseDailyHours("1.5")).toBe(90);
+    expect(parseDailyHours("1,25")).toBe(75);
+    expect(parseDailyHours("1:30")).toBe(90);
+    expect(parseDailyHours("4")).toBe(240);
+    expect(parseDailyHours("25")).toBeNull();
+    expect(parseDailyHours("many")).toBeNull();
   });
 });

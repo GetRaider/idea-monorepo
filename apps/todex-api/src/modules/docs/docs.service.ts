@@ -15,6 +15,7 @@ import {
   collectMentions,
   emptyCommonDocBody,
   emptyGoalDocBody,
+  goalPeriodOf,
   projectProse,
   readGoalDocBody,
   storedGoalDocBody,
@@ -30,6 +31,7 @@ import type {
   GoalDocBody,
   DocDatabaseCellValue,
   ListDocsQuery,
+  PlanningProgress,
   ProseDoc,
   UpdateCommonDocBody,
   UpdateDocBody,
@@ -45,11 +47,14 @@ import {
   docDatabaseProperties,
   docTasks,
   epics,
+  goalActivity,
   spaces,
   tasks,
   workspaces,
 } from "../../db/schema";
 import type { DocRow } from "../../db/schema";
+import { countDocTasks, listDocTasks } from "./doc-usage";
+import { goalChanges } from "./goal-activity";
 import { validateDocDatabaseCell } from "../doc-databases/doc-database-cell";
 import { mapDoc, mapDocSummary } from "../../db/mappers";
 import { planningProgress } from "../epics/progress";
@@ -112,7 +117,10 @@ export class DocsService {
         researchUrl: docs.researchUrl,
         body: docs.body,
         goalStatus: docs.goalStatus,
+        goalPriority: docs.goalPriority,
         goalDeadline: docs.goalDeadline,
+        goalYear: docs.goalYear,
+        goalQuarter: docs.goalQuarter,
         createdAt: docs.createdAt,
         updatedAt: docs.updatedAt,
       })
@@ -123,6 +131,7 @@ export class DocsService {
       row.type === DocType.GOAL ? [row.id] : [],
     );
     const progressByGoalId = await this.progressByGoal(goalIds);
+    const taskCounts = await countDocTasks(this.db, workspaceId);
     const hostIds = new Set(
       rows.length === 0
         ? []
@@ -138,6 +147,7 @@ export class DocsService {
         row,
         progressByGoalId.get(row.id) ?? null,
         hostIds.has(row.id),
+        taskCounts.get(row.id),
       ),
     );
   }
@@ -149,6 +159,11 @@ export class DocsService {
     return mapDoc(row, linkedTaskIds);
   }
 
+  async listTasks(workspaceId: string, docId: string) {
+    await this.requireInWorkspace(workspaceId, docId);
+    return listDocTasks(this.db, workspaceId, docId);
+  }
+
   /** placement puts the new doc inside a database instead of the folder tree. */
   async create(
     workspaceId: string,
@@ -156,7 +171,8 @@ export class DocsService {
     placement?: DatabasePlacement,
   ) {
     const spaceId = body.spaceId ?? (await this.inboxId(workspaceId));
-    await this.requireSpace(workspaceId, spaceId);
+    const space = await this.requireSpace(workspaceId, spaceId);
+    if (body.type === DocType.GOAL) assertGoalSpace(space);
     if (placement && body.folderId) {
       throw new BadRequestException("A database doc cannot be in a folder");
     }
@@ -237,7 +253,10 @@ export class DocsService {
       : null;
 
     const nextSpaceId = body.spaceId ?? existing.spaceId;
-    if (body.spaceId) await this.requireSpace(workspaceId, body.spaceId);
+    if (nextSpaceId !== existing.spaceId) {
+      const space = await this.requireSpace(workspaceId, nextSpaceId);
+      if (existing.type === DocType.GOAL) assertGoalSpace(space);
+    }
     const folderId = await this.folderForMove(existing, body, nextSpaceId);
     if (folderId) {
       await this.requireDocsFolder(workspaceId, folderId, nextSpaceId);
@@ -280,6 +299,9 @@ export class DocsService {
       if (body.linkedTaskIds) {
         await this.writeLinkedTasks(tx, existing.id, body.linkedTaskIds);
       }
+      if (nextBody && "why" in nextBody) {
+        await this.recordGoalChanges(tx, existing, nextBody);
+      }
     });
 
     await this.workspaceService.bumpUpdatedAt(workspaceId);
@@ -304,7 +326,8 @@ export class DocsService {
       return ids;
     });
     await this.workspaceService.bumpUpdatedAt(workspaceId);
-    for (const id of removedIds) await this.scheduleIndex(workspaceId, id, true);
+    for (const id of removedIds)
+      await this.scheduleIndex(workspaceId, id, true);
   }
 
   /**
@@ -395,8 +418,9 @@ export class DocsService {
       `Path: ${description.path}`,
       ...Object.entries(description.properties)
         .filter(([, value]) => value !== null && value !== "")
-        .map(([name, value]) =>
-          `${name}: ${Array.isArray(value) ? value.join(", ") : String(value)}`,
+        .map(
+          ([name, value]) =>
+            `${name}: ${Array.isArray(value) ? value.join(", ") : String(value)}`,
         ),
       row.plainText.content,
       row.plainText.why,
@@ -421,7 +445,7 @@ export class DocsService {
   }
 
   private async progressByGoal(goalIds: string[]) {
-    const progress = new Map<string, number>();
+    const progress = new Map<string, PlanningProgress>();
     if (goalIds.length === 0) return progress;
     const links = await this.db
       .select({ docId: docTasks.docId, status: tasks.status })
@@ -435,10 +459,7 @@ export class DocsService {
       statusesByGoal.set(link.docId, statuses);
     }
     for (const goalId of goalIds) {
-      progress.set(
-        goalId,
-        planningProgress(statusesByGoal.get(goalId) ?? []).progressPercent,
-      );
+      progress.set(goalId, planningProgress(statusesByGoal.get(goalId) ?? []));
     }
     return progress;
   }
@@ -508,12 +529,24 @@ export class DocsService {
     if (!parsed.success) {
       throw new BadRequestException(parsed.error.flatten());
     }
-    return mergeGoalBody(
-      readGoalDocBody(existing.body, {
-        status: existing.goalStatus,
-        deadline: existing.goalDeadline,
-      }),
-      parsed.data,
+    return mergeGoalBody(goalBodyOf(existing), parsed.data);
+  }
+
+  private async recordGoalChanges(
+    tx: DocsWriter,
+    existing: DocRow,
+    nextBody: GoalDocBody,
+  ) {
+    const changes = goalChanges(goalBodyOf(existing), nextBody);
+    if (changes.length === 0) return;
+    await tx.insert(goalActivity).values(
+      changes.map(({ kind, from, to }) => ({
+        id: randomUUID(),
+        goalId: existing.id,
+        kind,
+        fromValue: from,
+        toValue: to,
+      })),
     );
   }
 
@@ -618,11 +651,12 @@ export class DocsService {
 
   private async requireSpace(workspaceId: string, spaceId: string) {
     const [space] = await this.db
-      .select({ id: spaces.id })
+      .select({ isInbox: spaces.isInbox })
       .from(spaces)
       .where(and(eq(spaces.id, spaceId), eq(spaces.workspaceId, workspaceId)))
       .limit(1);
     if (!space) throw new ForbiddenException();
+    return space;
   }
 
   private async requireDocsFolder(
@@ -730,6 +764,23 @@ export class DocsService {
   }
 }
 
+/** Goals belong to the Spaces a person made; Inbox only holds what is to be sorted. */
+function assertGoalSpace(space: { isInbox: boolean }) {
+  if (space.isInbox) {
+    throw new BadRequestException("A goal needs a Space other than Inbox");
+  }
+}
+
+function goalBodyOf(goal: DocRow): GoalDocBody {
+  return readGoalDocBody(goal.body, {
+    status: goal.goalStatus,
+    priority: goal.goalPriority,
+    deadline: goal.goalDeadline,
+    year: goal.goalYear,
+    quarter: goal.goalQuarter,
+  });
+}
+
 function proseFields(body: DocBody): ProseField[] {
   if ("content" in body) return [{ key: "content", doc: body.content }];
   return [{ key: "why", doc: body.why }];
@@ -748,7 +799,10 @@ function applyProjectedFields(
     successCriteria: body.successCriteria,
     preconditions: body.preconditions,
     status: body.status,
+    priority: body.priority,
     deadline: body.deadline,
+    year: body.year,
+    quarter: body.quarter,
   };
 }
 
@@ -775,16 +829,19 @@ function fieldText(fields: ProjectedField[], key: ProseFieldKey) {
 
 /**
  * A goal's body is stored in two places: its prose in `docs.body`, its state in the
- * `goal_status` / `goal_deadline` columns. This is the split, in one place.
+ * `goal_*` columns. This is the split, in one place.
  */
 function splitDocBody(body: DocBody) {
   if ("content" in body) {
-    return { body, goalStatus: null, goalDeadline: null };
+    return { body, goalStatus: null, goalPriority: null };
   }
   return {
     body: storedGoalDocBody(body),
     goalStatus: body.status,
+    goalPriority: body.priority,
     goalDeadline: body.deadline,
+    goalYear: body.year,
+    goalQuarter: body.year === null ? null : body.quarter,
   };
 }
 
@@ -806,8 +863,26 @@ function mergeGoalBody(
     successCriteria: patch.successCriteria ?? existing.successCriteria,
     preconditions: patch.preconditions ?? existing.preconditions,
     status: patch.status ?? existing.status,
+    priority: patch.priority ?? existing.priority,
     deadline: patch.deadline === undefined ? existing.deadline : patch.deadline,
+    ...goalPeriod(existing, patch),
   };
+}
+
+/** A new due date plans the goal, unless the same change says when itself. */
+function goalPeriod(existing: GoalDocBody, patch: UpdateGoalDocBody) {
+  if (
+    patch.deadline &&
+    patch.deadline !== existing.deadline &&
+    patch.year === undefined &&
+    patch.quarter === undefined
+  ) {
+    return goalPeriodOf(patch.deadline);
+  }
+  const year = patch.year === undefined ? existing.year : patch.year;
+  const quarter =
+    patch.quarter === undefined ? existing.quarter : patch.quarter;
+  return { year, quarter: year === null ? null : quarter };
 }
 
 function keepMention(

@@ -2,6 +2,7 @@ import { httpClient } from "@repo/api/helpers";
 import {
   findMeetingUrl,
   formatGoogleEventDescription,
+  formatOccurrenceLocalKey,
   formatWallDate,
   formatWallDateTime,
   parseGoogleEventDescription,
@@ -10,6 +11,7 @@ import {
   wallTimeToUtc,
   type AutoscaleMode,
   type GoogleScopeTask,
+  type SpaceColor,
   type CalendarEvent,
   type CalendarRsvpStatus,
   type TaskRecurrence,
@@ -49,6 +51,8 @@ export function googleEventBody(
   scopeTasks: GoogleScopeTask[],
   selfEmail: string,
   details: string[] = [],
+  /** Null puts back the calendar's own color; undefined leaves the color alone. */
+  colorId?: string | null,
 ): Record<string, unknown> {
   const description = formatGoogleEventDescription({
     details,
@@ -75,6 +79,7 @@ export function googleEventBody(
   return {
     summary: event.title,
     description,
+    colorId,
     ...when,
     ...(recurrence ? { recurrence } : {}),
     attendees,
@@ -133,6 +138,22 @@ export function googleEventDetails(
     ...(buffers.length > 0 ? [`Buffer: ${buffers.join(" · ")}`] : []),
   ];
 }
+
+/** Google events take only its own 11 colors, so each Space color has its closest one. */
+export function googleColorId(spaceColor: string): string | undefined {
+  return GOOGLE_COLOR_ID[spaceColor as SpaceColor];
+}
+
+const GOOGLE_COLOR_ID: Record<SpaceColor, string> = {
+  "#B8A4D1": "3", // Grape
+  "#AD8570": "6", // Tangerine
+  "#93B7CC": "7", // Peacock
+  "#A1B6A1": "2", // Sage
+  "#C9A2AD": "4", // Flamingo
+  "#CEBD8C": "5", // Banana
+  "#8FBAB5": "10", // Basil
+  "#A5A9B0": "8", // Graphite
+};
 
 const RSVP_LABEL: Record<CalendarRsvpStatus, string> = {
   yes: "Yes",
@@ -275,6 +296,63 @@ function readRsvp(status: string | undefined): CalendarRsvpStatus | null {
   return null;
 }
 
+/** A slot from midnight to midnight has no time, so Google shows it all day. */
+export function googleTaskTimes(slot: TaskSlotTimes, timeZone: string) {
+  const [start, end] = [slot.startAt, slot.endAt].map((instant) =>
+    formatOccurrenceLocalKey(instant, timeZone).slice(0, 16).split("T"),
+  );
+  // A patch keeps the other kind of time unless it is cleared.
+  return start?.[1] === "00:00" && end?.[1] === "00:00"
+    ? {
+        start: { date: start[0], dateTime: null },
+        end: { date: end[0], dateTime: null },
+      }
+    : {
+        start: { dateTime: slot.startAt.toISOString(), date: null },
+        end: { dateTime: slot.endAt.toISOString(), date: null },
+      };
+}
+
+/** Where a task mirror stands in Google, and where Todex last put it. */
+export function readTaskMirror(
+  item: GoogleCalendarApiEvent,
+  timeZone: string,
+): TaskMirror | null {
+  const times = googleEventTimes(item, timeZone);
+  const saved = item.extendedProperties?.private;
+  if (!item.id || !saved?.todexTaskId || !times) return null;
+  return {
+    id: item.id,
+    taskId: saved.todexTaskId,
+    slotId: saved.todexSlotId ?? null,
+    ...times,
+    pushed:
+      saved.todexStart && saved.todexEnd
+        ? {
+            startAt: new Date(saved.todexStart),
+            endAt: new Date(saved.todexEnd),
+          }
+        : null,
+    updated: item.updated ? new Date(item.updated) : new Date(),
+  };
+}
+
+export function googleEventTimes(
+  item: GoogleCalendarApiEvent,
+  timeZone: string,
+): TaskSlotTimes | null {
+  const startAt = item.start && readGoogleEndpoint(item.start, timeZone);
+  const endAt = item.end && readGoogleEndpoint(item.end, timeZone);
+  return startAt && endAt ? { startAt, endAt } : null;
+}
+
+export function sameTimes(left: TaskSlotTimes, right: TaskSlotTimes) {
+  return (
+    left.startAt.getTime() === right.startAt.getTime() &&
+    left.endAt.getTime() === right.endAt.getTime()
+  );
+}
+
 function readGoogleEndpoint(
   endpoint: GoogleCalendarEndpoint,
   timeZone: string,
@@ -349,6 +427,20 @@ export interface GoogleEventDraft {
   etag: string | null;
   updated: Date;
   meetingUrl: string | null;
+}
+
+export interface TaskSlotTimes {
+  startAt: Date;
+  endAt: Date;
+}
+
+export interface TaskMirror extends TaskSlotTimes {
+  id: string;
+  taskId: string;
+  slotId: string | null;
+  /** Null on mirrors written before the times were kept. */
+  pushed: TaskSlotTimes | null;
+  updated: Date;
 }
 
 interface GoogleCalendarEndpoint {

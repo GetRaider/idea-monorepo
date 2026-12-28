@@ -115,6 +115,7 @@ export class TaskToolHandler {
             status: body.status,
             priority: body.priority,
             version: current.version,
+            transitionId: randomUUID(),
           });
         },
       },

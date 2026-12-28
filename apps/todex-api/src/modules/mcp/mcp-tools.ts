@@ -1,3 +1,4 @@
+import { randomUUID } from "crypto";
 import {
   BadRequestException,
   ForbiddenException,
@@ -43,9 +44,13 @@ export const getTaskSchema = z.object({ taskId: z.string().min(1) }).strict();
 
 export const createTaskSchema = CreateTaskBodySchema.strict();
 
-export const updateTaskSchema = UpdateTaskBodySchema.extend({
-  taskId: z.string().min(1),
-}).strict();
+/** The handler fills in the version and the transition itself. */
+export const updateTaskSchema = UpdateTaskBodySchema.omit({
+  version: true,
+  transitionId: true,
+})
+  .extend({ taskId: z.string().min(1) })
+  .strict();
 
 export const getTaskContextSchema = z
   .object({ taskId: z.string().min(1) })
@@ -189,6 +194,7 @@ const TOOLS: McpTool[] = [
       return deps.tasks.update(caller.workspaceId, taskId, {
         ...body,
         version: current.version,
+        transitionId: randomUUID(),
       });
     },
   },

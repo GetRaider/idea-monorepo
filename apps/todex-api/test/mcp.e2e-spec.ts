@@ -123,6 +123,7 @@ describe("MCP server (e2e)", () => {
     workspaceId = member.workspaceId;
     otherWorkspaceId = otherMember.workspaceId;
 
+    await spaces.ensureInbox(workspaceId);
     const space = await spaces.create(workspaceId, { name: "MCP space" });
     spaceId = space.id;
     const epic = await epics.create(workspaceId, spaceId, {

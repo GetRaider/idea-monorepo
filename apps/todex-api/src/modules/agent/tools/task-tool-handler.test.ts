@@ -55,13 +55,43 @@ describe("TaskToolHandler", () => {
     });
 
     expect(created.ok).toBe(true);
-    expect(tasks.create).toHaveBeenCalledWith("workspace-1", {
-      spaceId: "board-1",
-      summary: "Agent smoke test",
-      description: "",
-      status: undefined,
-      priority: undefined,
-      estimation: 30,
+    expect(tasks.create).toHaveBeenCalledWith(
+      "workspace-1",
+      {
+        spaceId: "board-1",
+        summary: "Agent smoke test",
+        description: "",
+        status: undefined,
+        priority: undefined,
+        estimation: 30,
+      },
+      "user-1",
+    );
+  });
+
+  it("closes a task without asking the model for lifecycle fields", async () => {
+    const tasks = {
+      get: vi.fn(async () => ({ id: "task-1", version: 4 })),
+      update: vi.fn(async () => ({ id: "task-1" })),
+    };
+    const updateTask = new TaskToolHandler(tasks as never, {} as never)
+      .handlers()
+      .find((handler) => handler.name === "update_task")!;
+
+    await updateTask.handle({
+      workspaceId: "workspace-1",
+      userId: "user-1",
+      args: { taskId: "task-1", status: "done" },
     });
+
+    expect(tasks.update).toHaveBeenCalledWith(
+      "workspace-1",
+      "task-1",
+      expect.objectContaining({
+        status: "done",
+        version: 4,
+        transitionId: expect.any(String),
+      }),
+    );
   });
 });

@@ -37,7 +37,6 @@
     "drizzle-orm": "catalog:",
     "express": "catalog:",
     "ioredis": "catalog:",
-    "mongoose": "^8.24.12",
     "pg": "catalog:",
     "reflect-metadata": "catalog:",
     "rxjs": "catalog:",
@@ -46,7 +45,6 @@
   "devDependencies": {
     "@nestjs/cli": "catalog:",
     "@nestjs/jwt": "catalog:",
-    "@nestjs/mongoose": "catalog:",
     "@nestjs/schematics": "catalog:",
     "@nestjs/testing": "catalog:",
     "@repo/eslint-config": "workspace:*",

@@ -41,7 +41,7 @@ describe("window state", () => {
         maximized: true,
       }),
     ).toEqual({
-      bounds: { x: 1, y: 2, width: 960, height: 600 },
+      bounds: { x: 1, y: 2, width: 1024, height: 600 },
       maximized: true,
     });
   });

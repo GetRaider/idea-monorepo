@@ -6,15 +6,14 @@ import {
   app,
   BrowserWindow,
   dialog,
-  Menu,
   screen,
   session,
   shell,
-  type MenuItemConstructorOptions,
   type WebContents,
 } from "electron";
 
 import { readDesktopConfig, type DesktopConfig } from "./config";
+import { installApplicationMenu } from "./menu";
 import {
   decideNavigation,
   isDesktopBrowserSignIn,
@@ -48,7 +47,9 @@ const windowStateFile = "window-state.json";
 let mainWindow: BrowserWindow | null = null;
 let openWindow: () => void = () => undefined;
 let browserSignInPending = false;
+let isQuitting = false;
 let showSignedInApp: (() => Promise<void>) | null = null;
+let openWebPage: (path: string) => void = () => undefined;
 
 function start(): void {
   let config: DesktopConfig;
@@ -63,7 +64,10 @@ function start(): void {
     return;
   }
   const statusPageUrl = resolveStatusPageUrl();
-  installApplicationMenu(!app.isPackaged);
+  installApplicationMenu(!app.isPackaged, (path) => {
+    focusExistingWindow();
+    openWebPage(path);
+  });
   if (!app.requestSingleInstanceLock()) {
     app.quit();
     return;
@@ -84,6 +88,9 @@ function start(): void {
     openWindow = () => createWindow(config, statusPageUrl, statePath);
     openWindow();
     app.on("activate", () => focusExistingWindow());
+  });
+  app.on("before-quit", () => {
+    isQuitting = true;
   });
   app.on("window-all-closed", () => {
     if (process.platform !== "darwin") app.quit();
@@ -120,6 +127,7 @@ function createWindow(
   mainWindow = browserWindow;
   if (saved.maximized) browserWindow.maximize();
   rememberWindowState(browserWindow, statePath);
+  if (process.platform === "darwin") hideOnClose(browserWindow);
   const boot = attachNavigation(browserWindow, config, statusPageUrl);
   browserWindow.on("closed", () => {
     if (mainWindow === browserWindow) mainWindow = null;
@@ -200,9 +208,15 @@ function attachNavigation(
     if (decision === "external") openInBrowser(url);
   };
 
-  showSignedInApp = async () => {
+  const showWebPage = async (path: string): Promise<void> => {
+    // Retire a boot still loading the web app, or it reports the aborted load as a failure.
+    bootGeneration++;
     viewingWeb = true;
-    await browserWindow.loadURL(signedInUrl(config.webUrl));
+    await browserWindow.loadURL(new URL(path, `${config.webUrl}/`).href);
+  };
+  showSignedInApp = () => showWebPage("/overview");
+  openWebPage = (path) => {
+    if (viewingWeb) void showWebPage(path).catch(() => undefined);
   };
   secureContents(
     browserWindow.webContents,
@@ -313,30 +327,23 @@ function rememberWindowState(
   });
 }
 
-function installApplicationMenu(isDev: boolean): void {
-  const viewSubmenu: MenuItemConstructorOptions[] = [
-    { role: "reload" },
-    { role: "forceReload" },
-    ...(isDev ? [{ role: "toggleDevTools" as const }] : []),
-    { type: "separator" },
-    { role: "resetZoom" },
-    { role: "zoomIn" },
-    { role: "zoomOut" },
-    { type: "separator" },
-    { role: "togglefullscreen" },
-  ];
-  const template: MenuItemConstructorOptions[] = [];
-  if (process.platform === "darwin") template.push({ role: "appMenu" });
-  else template.push({ label: "File", submenu: [{ role: "quit" }] });
-  template.push(
-    { role: "editMenu" },
-    { label: "View", submenu: viewSubmenu },
-    { role: "windowMenu" },
-  );
-  Menu.setApplicationMenu(Menu.buildFromTemplate(template));
+// Reminders run in the page, so on macOS a closed window keeps it alive until Quit.
+function hideOnClose(browserWindow: BrowserWindow): void {
+  browserWindow.on("close", (event) => {
+    if (isQuitting) return;
+    event.preventDefault();
+    if (!browserWindow.isFullScreen()) {
+      browserWindow.hide();
+      return;
+    }
+    // Hiding a full-screen window leaves an empty black Space behind.
+    browserWindow.once("leave-full-screen", () => browserWindow.hide());
+    browserWindow.setFullScreen(false);
+  });
 }
 
 function focusExistingWindow(): void {
+  isQuitting = false;
   if (!mainWindow || mainWindow.isDestroyed()) {
     openWindow();
     return;
@@ -370,10 +377,6 @@ async function acceptBrowserSession(
   await showSignedInApp?.();
   focusExistingWindow();
   return true;
-}
-
-function signedInUrl(webUrl: string): string {
-  return new URL("/overview", `${webUrl}/`).href;
 }
 
 function resolveStatusPageUrl(): string {

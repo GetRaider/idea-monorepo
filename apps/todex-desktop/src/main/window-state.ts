@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 
 export const DEFAULT_WINDOW_WIDTH = 1280;
 export const DEFAULT_WINDOW_HEIGHT = 800;
-export const MIN_WINDOW_WIDTH = 960;
+export const MIN_WINDOW_WIDTH = 1024;
 export const MIN_WINDOW_HEIGHT = 600;
 
 const MAX_WINDOW_EDGE = 16_000;

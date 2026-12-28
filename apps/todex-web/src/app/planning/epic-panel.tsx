@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Space } from "@repo/api/todex";
 
 import { EpicIcon } from "@components/icons";
@@ -16,6 +16,7 @@ import { EpicTasks, EpicTitle } from "./epic-section.ui";
 import { SpaceTile } from "./space-tile";
 import { TaskModeSwitch } from "./task-actions";
 import { TaskDescriptionEditor } from "./task-description-editor";
+import { QuickAddButton } from "./task-quick-add";
 import { PanelSection, TaskMeter } from "./task-section.ui";
 import type { EpicEditor } from "./use-epic-editor";
 
@@ -27,6 +28,7 @@ export function EpicPanel({
   onMode,
 }: EpicPanelProps) {
   const descriptionRef = useRef<TemplateTarget>(null);
+  const [isAddingTask, setIsAddingTask] = useState(false);
   const { tasks, doneCount } = editor;
 
   return (
@@ -60,7 +62,16 @@ export function EpicPanel({
             onChange={editor.changeDescription}
           />
         </PanelSection>
-        <PanelSection title="Tasks" count={tasks.length}>
+        <PanelSection
+          title="Tasks"
+          count={tasks.length}
+          actions={
+            <QuickAddButton
+              target={editor.epic.name}
+              onClick={() => setIsAddingTask(true)}
+            />
+          }
+        >
           {tasks.length > 0 ? (
             <div className="mb-3">
               <TaskMeter
@@ -71,10 +82,16 @@ export function EpicPanel({
               />
             </div>
           ) : null}
+          {isAddingTask ? (
+            <div className="mb-3">
+              <EpicQuickAdd
+                epic={editor.epic}
+                layout="card"
+                onClose={() => setIsAddingTask(false)}
+              />
+            </div>
+          ) : null}
           <EpicTasks editor={editor} />
-          <div className="mt-3">
-            <EpicQuickAdd epic={editor.epic} layout="card" />
-          </div>
         </PanelSection>
       </div>
     </div>

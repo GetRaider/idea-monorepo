@@ -11,6 +11,7 @@ import { BoardColumn } from "./board-column";
 import { useBoardPreferences } from "./board-preferences-provider";
 import { EpicRows } from "./epic-row";
 import { TaskCard } from "./task-card";
+import { QuickAddButton } from "./task-quick-add";
 import { useTasks } from "./tasks-provider";
 import { BoardDropZone, StatusGlyph } from "./task-board.ui";
 import { isOwnPlace, useBoardDrag } from "./task-drag";
@@ -28,6 +29,7 @@ export function TaskKanban({
   spaceNameById,
   showBoardName,
   quickAdd,
+  onAddTask,
   showEmptyHint,
   reorderEnabled,
   spaceId,
@@ -41,6 +43,8 @@ export function TaskKanban({
   showBoardName: boolean;
   /** Shown at the top of To Do. */
   quickAdd?: ReactNode;
+  /** Opens the quick add. */
+  onAddTask: () => void;
   /** Off when a filter or search can be what empties the column. */
   showEmptyHint: boolean;
   reorderEnabled: boolean;
@@ -97,6 +101,13 @@ export function TaskKanban({
                 <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
                   {count}
                 </span>
+                {status === TaskStatus.TODO ? (
+                  <QuickAddButton
+                    target={STATUS_LABEL[status]}
+                    className="-mr-1.5 ml-auto"
+                    onClick={onAddTask}
+                  />
+                ) : null}
                 {isClosedStatus(status) ? (
                   <button
                     type="button"

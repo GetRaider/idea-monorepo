@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useDndContext, useDraggable, useDroppable } from "@dnd-kit/core";
 import { TaskStatus } from "@repo/api/todex";
@@ -15,7 +16,7 @@ import { InlineTitle } from "./task-board.ui";
 import { TaskCard } from "./task-card";
 import { TaskPriorityChip } from "./task-chips";
 import type { EpicColumn } from "./task-helpers";
-import { TaskQuickAdd } from "./task-quick-add";
+import { QuickAddButton, TaskQuickAdd } from "./task-quick-add";
 import { TaskTree } from "./task-tree";
 import { useTasks } from "./tasks-provider";
 import { useUpdateEpic } from "./use-update-epic";
@@ -43,6 +44,7 @@ function EpicRow({ row, spaceId, layout }: EpicRowProps) {
   } = useTasks();
   // Kept with the unfolded tasks, so opening a task leaves the epic open.
   const { expanded: open, toggleExpanded } = useSubtasksOf(row.epic.id);
+  const [isAddingTask, setIsAddingTask] = useState(false);
   const { active } = useDndContext();
   const draggingSelf = active?.id === `epic:${row.epic.id}`;
   const draggable = useDraggable({
@@ -110,6 +112,14 @@ function EpicRow({ row, spaceId, layout }: EpicRowProps) {
             updateEpic.mutate({ epicId: row.epic.id, body: { priority } })
           }
         />
+        <QuickAddButton
+          target={row.epic.name}
+          className="-mx-0.5"
+          onClick={() => {
+            if (!open) toggleExpanded();
+            setIsAddingTask(true);
+          }}
+        />
         <button
           type="button"
           aria-expanded={open}
@@ -118,6 +128,7 @@ function EpicRow({ row, spaceId, layout }: EpicRowProps) {
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => {
             event.stopPropagation();
+            setIsAddingTask(false);
             toggleExpanded();
           }}
         >
@@ -141,6 +152,13 @@ function EpicRow({ row, spaceId, layout }: EpicRowProps) {
             onClick={(event) => event.stopPropagation()}
             onPointerDown={(event) => event.stopPropagation()}
           >
+            {isAddingTask ? (
+              <EpicQuickAdd
+                epic={row.epic}
+                layout={layout}
+                onClose={() => setIsAddingTask(false)}
+              />
+            ) : null}
             {layout === "card" ? (
               row.tasks.map((task) => (
                 <TaskCard key={task.id} node={task} showStatus />
@@ -148,7 +166,6 @@ function EpicRow({ row, spaceId, layout }: EpicRowProps) {
             ) : (
               <TaskTree nodes={row.tasks} spaceId={spaceId} showStatus />
             )}
-            <EpicQuickAdd epic={row.epic} layout={layout} />
           </div>
         </CollapsibleContent>
       </Collapsible>
@@ -157,7 +174,7 @@ function EpicRow({ row, spaceId, layout }: EpicRowProps) {
 }
 
 /** Adds tasks straight into the epic. */
-export function EpicQuickAdd({ epic, layout }: EpicQuickAddProps) {
+export function EpicQuickAdd({ epic, layout, onClose }: EpicQuickAddProps) {
   const {
     actions: { createTask },
   } = useTasks();
@@ -165,6 +182,7 @@ export function EpicQuickAdd({ epic, layout }: EpicQuickAddProps) {
     <TaskQuickAdd
       target={epic.name}
       layout={layout}
+      onClose={onClose}
       onCreate={({ summary, ...draft }) =>
         createTask(summary, null, {
           ...draft,
@@ -208,4 +226,5 @@ interface EpicRowProps extends Omit<EpicRowsProps, "rows"> {
 interface EpicQuickAddProps {
   epic: Epic;
   layout: "card" | "row";
+  onClose: () => void;
 }

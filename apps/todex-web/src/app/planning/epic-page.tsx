@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import type { Space } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
@@ -18,12 +18,14 @@ import { EpicTasks, EpicTitle } from "./epic-section.ui";
 import { SpaceTile } from "./space-tile";
 import { TaskModeSwitch } from "./task-actions";
 import { TaskDescriptionEditor } from "./task-description-editor";
+import { QuickAddButton } from "./task-quick-add";
 import { TaskCard, TaskMeter } from "./task-section.ui";
 import type { EpicEditor } from "./use-epic-editor";
 
 /** The open epic over the whole canvas. */
 export function EpicPage({ editor, space, navigation, onMode }: EpicPageProps) {
   const descriptionRef = useRef<TemplateTarget>(null);
+  const [isAddingTask, setIsAddingTask] = useState(false);
   const { epic, tasks, doneCount } = editor;
 
   return (
@@ -74,15 +76,28 @@ export function EpicPage({ editor, space, navigation, onMode }: EpicPageProps) {
           <TaskCard
             label="Tasks"
             header={
-              <h2 className="flex items-baseline gap-2 text-[15px] font-semibold leading-none">
-                Tasks
-                <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
-                  {tasks.length}
-                </span>
-              </h2>
+              <>
+                <h2 className="flex items-baseline gap-2 text-[15px] font-semibold leading-none">
+                  Tasks
+                  <span className="text-[13px] font-normal tabular-nums text-[#6f6f76]">
+                    {tasks.length}
+                  </span>
+                </h2>
+                <QuickAddButton
+                  target={epic.name}
+                  className="ml-auto"
+                  onClick={() => setIsAddingTask(true)}
+                />
+              </>
             }
           >
-            <EpicQuickAdd epic={epic} layout="row" />
+            {isAddingTask ? (
+              <EpicQuickAdd
+                epic={epic}
+                layout="row"
+                onClose={() => setIsAddingTask(false)}
+              />
+            ) : null}
             <EpicTasks editor={editor} />
           </TaskCard>
         </div>

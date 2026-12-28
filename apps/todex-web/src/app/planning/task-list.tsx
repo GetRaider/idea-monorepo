@@ -64,7 +64,7 @@ import {
   filterTaskGroups,
   hasActiveTaskFilters,
 } from "./task-filters";
-import { TaskQuickAdd } from "./task-quick-add";
+import { QuickAddButton, TaskQuickAdd } from "./task-quick-add";
 import { TaskTree } from "./task-tree";
 import { TaskToolbar } from "./task-toolbar";
 import {
@@ -92,11 +92,12 @@ export function TaskList() {
   const {
     state: { groups, selectedBoard, boards, search, tasks, selectedTaskIds },
     actions: { createTask, updateTask, moveTask },
-    meta: { createInputRef, isTasksStale },
+    meta: { isTasksStale },
   } = useTasks();
   const updateEpic = useUpdateEpic();
   const [drag, setDrag] = useState(IDLE_DRAG);
   const [areaFilter, setAreaFilter] = useState<string | null>(null);
+  const [isAddingTask, setIsAddingTask] = useState(false);
   const boardDetail = useBoardAxes(selectedBoard?.id ?? null);
   const spaceSections = boardDetail.data?.sections ?? [];
   const selectedAreaId =
@@ -255,15 +256,17 @@ export function TaskList() {
 
   useEffect(() => {
     setAreaFilter(null);
+    setIsAddingTask(false);
   }, [selectedBoard?.id]);
 
   function renderQuickAdd() {
+    if (!isAddingTask) return null;
     return (
       <TaskQuickAdd
         key={spaceId}
         target={STATUS_LABEL[TaskStatus.TODO]}
         layout={viewMode === "kanban" ? "card" : "row"}
-        inputRef={createInputRef}
+        onClose={() => setIsAddingTask(false)}
         onCreate={({ summary, ...draft }) =>
           createTask(summary, null, {
             ...draft,
@@ -286,6 +289,7 @@ export function TaskList() {
           showBoardName={false}
           reorderEnabled={reorderEnabled}
           quickAdd={renderQuickAdd()}
+          onAddTask={() => setIsAddingTask(true)}
           showEmptyHint={showEmptyHint}
         />
       );
@@ -301,6 +305,7 @@ export function TaskList() {
           showBoardName={false}
           spaceId={spaceId}
           quickAdd={renderQuickAdd()}
+          onAddTask={() => setIsAddingTask(true)}
           showEmptyHint={showEmptyHint}
           reorderEnabled={reorderEnabled}
         />
@@ -419,6 +424,7 @@ function ListSections({
   showBoardName,
   spaceId,
   quickAdd,
+  onAddTask,
   showEmptyHint,
   reorderEnabled,
 }: {
@@ -433,6 +439,7 @@ function ListSections({
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
+  onAddTask: () => void;
   showEmptyHint: boolean;
   reorderEnabled: boolean;
 }) {
@@ -488,6 +495,7 @@ function ListSections({
           showBoardName={showBoardName}
           spaceId={spaceId}
           quickAdd={section.status === TaskStatus.TODO ? quickAdd : undefined}
+          onAddTask={section.status === TaskStatus.TODO ? onAddTask : undefined}
           showEmptyHint={showEmptyHint}
           reorderEnabled={reorderEnabled && section.combined !== "closed"}
           combined={section.combined}
@@ -507,6 +515,7 @@ function ListSection({
   showBoardName,
   spaceId,
   quickAdd,
+  onAddTask,
   showEmptyHint,
   reorderEnabled,
   combined,
@@ -520,6 +529,8 @@ function ListSection({
   showBoardName: boolean;
   spaceId?: string;
   quickAdd?: ReactNode;
+  /** Opens the quick add; left out where tasks are not added. */
+  onAddTask?: () => void;
   showEmptyHint: boolean;
   reorderEnabled: boolean;
   combined?: CombinedSection;
@@ -570,7 +581,16 @@ function ListSection({
           combined={combined}
           disabled={open}
         >
-          {trigger}
+          <div className="relative">
+            {trigger}
+            {onAddTask ? (
+              <QuickAddButton
+                target={label}
+                className="absolute right-9 top-1/2 -translate-y-1/2"
+                onClick={onAddTask}
+              />
+            ) : null}
+          </div>
         </BoardDropZone>
         <div
           className={cn(

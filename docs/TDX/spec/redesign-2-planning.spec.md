@@ -11,7 +11,7 @@ Status: done
 - **Toolbar:** section tabs with open counts, Schedule, Filter (priority, has due date), Sort (adds Due date and Estimate), Group (list only), removable pills.
 - **Cards and rows:** key before the title, Today / Tomorrow chip, due chip only when overdue or within 3 days, lock when blocked, priority and estimate editable in place with Undo.
 - **Board:** Done and Cancelled collapse to narrow columns; In Progress has an empty state.
-- **Quick add:** always visible in To Do and Inbox, with priority, estimate and schedule or due date. In the list these show only while a title is being written.
+- **Quick add:** has priority, estimate and schedule or due date. It is always visible in Inbox. In To Do and in an epic, a + in the header opens it; Escape, or leaving it empty, closes it.
 - **Schedule without a time:** a slot from local midnight to the next local midnight. It sits in the all-day row and goes to Google as an all-day event.
 - **Clearing the schedule of a repeating task:** asks "This task only", "This and following tasks" or "Stop repeating" (`scheduleScope` in `UpdateTaskBody`; without it, only this one). Every occurrence that changed is mirrored to Google, and a manual sync removes "[Task]" events whose task has no time left.
 - **Setting a repeat on a task without a schedule or due date:** schedules it at 09:00 on the first day, from today, that the repeat runs on.

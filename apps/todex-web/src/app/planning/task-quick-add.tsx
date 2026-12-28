@@ -3,7 +3,7 @@
 import { useRef, useState, type KeyboardEvent, type RefObject } from "react";
 import { cn } from "@repo/ui";
 
-import { PlusSquareIcon } from "@components/icons";
+import { PlusIcon, PlusSquareIcon } from "@components/icons";
 
 import { isLeavingFocus, QuickAddChipGroup } from "./quick-add-chips";
 import {
@@ -19,12 +19,14 @@ export function TaskQuickAdd({
   layout,
   inputRef,
   onCreate,
+  onClose,
 }: TaskQuickAddProps) {
   const ownInputRef = useRef<HTMLInputElement>(null);
   const titleRef = inputRef ?? ownInputRef;
   const [title, setTitle] = useState("");
   const [isActive, setIsActive] = useState(false);
-  const showsChips = layout === "card" || isActive || title.trim() !== "";
+  const showsChips =
+    layout === "card" || onClose || isActive || title.trim() !== "";
   const [chips, setChips] = useState<QuickAddChips>({
     ...DEFAULT_QUICK_ADD_CHIPS,
     when: "",
@@ -53,7 +55,8 @@ export function TaskQuickAdd({
     if (event.key === "Escape") {
       event.stopPropagation();
       setTitle("");
-      event.currentTarget.blur();
+      if (onClose) onClose();
+      else event.currentTarget.blur();
     }
   }
 
@@ -61,7 +64,9 @@ export function TaskQuickAdd({
     <div
       onFocus={() => setIsActive(true)}
       onBlur={(event) => {
-        if (isLeavingFocus(event)) setIsActive(false);
+        if (!isLeavingFocus(event)) return;
+        setIsActive(false);
+        if (!title.trim()) onClose?.();
       }}
       className={cn(
         "group/quick flex shrink-0 gap-2",
@@ -74,6 +79,7 @@ export function TaskQuickAdd({
         <PlusSquareIcon size={13} className="shrink-0" />
         <input
           ref={titleRef}
+          autoFocus={onClose !== undefined}
           aria-label={`Quick add task to ${target}`}
           placeholder={`Add a task to ${target}`}
           value={title}
@@ -99,6 +105,33 @@ export function TaskQuickAdd({
   );
 }
 
+/** The + in a header that opens a quick add. */
+export function QuickAddButton({
+  target,
+  className,
+  onClick,
+}: QuickAddButtonProps) {
+  const label = `Add a task to ${target}`;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={cn(
+        "grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-surface hover:text-foreground",
+        className,
+      )}
+      onPointerDown={(event) => event.stopPropagation()}
+      onClick={(event) => {
+        event.stopPropagation();
+        onClick();
+      }}
+    >
+      <PlusIcon size={14} />
+    </button>
+  );
+}
+
 export interface QuickAddValues extends QuickAddDates {
   summary: string;
   priority: QuickAddChips["priority"];
@@ -112,4 +145,12 @@ interface TaskQuickAddProps {
   inputRef?: RefObject<HTMLInputElement | null>;
   /** Resolves to false when the task was not created. */
   onCreate: (values: QuickAddValues) => Promise<boolean>;
+  /** Set when the quick add is opened on demand: Escape, or leaving it empty, closes it. */
+  onClose?: () => void;
+}
+
+interface QuickAddButtonProps {
+  target: string;
+  className?: string;
+  onClick: () => void;
 }

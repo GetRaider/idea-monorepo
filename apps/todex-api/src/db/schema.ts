@@ -405,9 +405,15 @@ export const dayBounds = pgTable(
       () => calendarEvents.id,
       { onDelete: "set null" },
     ),
+    /** How much of the day goes to tasks; null = no limit of its own. */
+    executionMinutes: integer("execution_minutes"),
   },
   (table) => [
     primaryKey({ columns: [table.workspaceId, table.weekday] }),
+    check(
+      "day_bounds_execution_range",
+      sql`${table.executionMinutes} between 1 and 1440`,
+    ),
     check("day_bounds_weekday_range", sql`${table.weekday} between 0 and 6`),
     check(
       "day_bounds_order",

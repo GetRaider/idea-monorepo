@@ -18,8 +18,13 @@ import { cn } from "@repo/ui";
 import { Checkbox } from "@components/ui";
 import { CloseIcon } from "@components/icons";
 
+import { isClosedStatus } from "../planning/task-helpers";
 import { SubtasksToggle } from "../planning/task-subtasks";
-import { ExecutionSubtaskLine, ExecutionTaskMeta } from "./execution.ui";
+import {
+  AddToQueueButton,
+  ExecutionSubtaskLine,
+  ExecutionTaskMeta,
+} from "./execution.ui";
 import { moveQueueItem } from "./execution-queue-order";
 
 export function ExecutionQueueList({
@@ -27,7 +32,9 @@ export function ExecutionQueueList({
   selectedTaskIds,
   selectedSpaceId,
   overflowAt,
+  isAdding,
   onSelect,
+  onAdd,
   onRemove,
   onReorder,
 }: ExecutionQueueListProps) {
@@ -91,6 +98,8 @@ export function ExecutionQueueList({
               onSelect={(event) => {
                 if (!ignoreClick.current) onSelect(item.taskId, event);
               }}
+              isAdding={isAdding}
+              onAdd={onAdd}
               onRemove={() => onRemove(item.taskId)}
             />
           </Fragment>
@@ -114,7 +123,9 @@ function QueueRow({
   selected,
   blockedReason,
   overflows,
+  isAdding,
   onSelect,
+  onAdd,
   onRemove,
 }: QueueRowProps) {
   const drag = useDraggable({ id: item.taskId });
@@ -184,7 +195,15 @@ function QueueRow({
           className={cn("pb-2 pl-[87px]", isBlocked && "opacity-35")}
         >
           {subtasks.map((subtask) => (
-            <ExecutionSubtaskLine key={subtask.id} subtask={subtask} />
+            <ExecutionSubtaskLine key={subtask.id} subtask={subtask}>
+              {isClosedStatus(subtask.status) ? null : (
+                <AddToQueueButton
+                  task={subtask}
+                  disabled={isAdding}
+                  onAdd={onAdd}
+                />
+              )}
+            </ExecutionSubtaskLine>
           ))}
         </ul>
       ) : null}
@@ -263,6 +282,9 @@ interface ExecutionQueueListProps {
   /** Index of the first task that no longer fits today. */
   overflowAt: number | null;
   onSelect: (taskId: string, event: SelectionModifiers) => void;
+  isAdding: boolean;
+  /** Queues a subtask on its own. */
+  onAdd: (taskId: string) => void;
   onRemove: (taskId: string) => void;
   onReorder: (taskIds: string[]) => void;
 }
@@ -276,6 +298,8 @@ interface QueueRowProps {
   blockedReason: string | undefined;
   overflows: boolean;
   onSelect: (event: SelectionModifiers) => void;
+  isAdding: boolean;
+  onAdd: (taskId: string) => void;
   onRemove: () => void;
 }
 

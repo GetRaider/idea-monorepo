@@ -17,6 +17,7 @@ import {
   focusSeconds,
   sessionElapsedSeconds,
   type FocusMode,
+  totalEstimateMinutes,
 } from "./execution-time";
 import { useSessionPreferences } from "./session-preferences";
 import { playSessionSignal } from "./session-signal";
@@ -237,8 +238,7 @@ export function ExecutionProvider({ children }: { children: ReactNode }) {
       (tracking ? Math.max(0, Math.floor((now - syncedAt) / 1000)) : 0)
     : 0;
   const sessionElapsed = sessionElapsedSeconds(tasks, new Date(now));
-  const estimateMinutes =
-    tasks.reduce((sum, task) => sum + task.estimation, 0) || null;
+  const estimateMinutes = totalEstimateMinutes(tasks) || null;
   useGoalAlert({
     ready: storageReady,
     sessionId: session?.id ?? null,

@@ -54,12 +54,23 @@ export function isFinishedTask(task: { status: string }) {
   );
 }
 
+/** The estimate of the tasks together. */
+export function totalEstimateMinutes(tasks: EstimatedTask[]) {
+  return countedEstimates(tasks).reduce((sum, minutes) => sum + minutes, 0);
+}
+
 export function openEstimateMinutes(
-  tasks: Array<{ status: string; estimation: number }>,
+  tasks: Array<EstimatedTask & { status: string }>,
 ) {
-  return tasks
-    .filter((task) => !isFinishedTask(task))
-    .reduce((sum, task) => sum + task.estimation, 0);
+  return totalEstimateMinutes(tasks.filter((task) => !isFinishedTask(task)));
+}
+
+/** What each task adds to the total; a subtask is part of its parent when both are listed. */
+export function countedEstimates(tasks: EstimatedTask[]) {
+  const taskIds = new Set(tasks.map((task) => task.id));
+  return tasks.map((task) =>
+    task.parent && taskIds.has(task.parent.id) ? 0 : task.estimation,
+  );
 }
 
 /** The next unfinished task after `taskId`, starting over at the end. */
@@ -163,4 +174,10 @@ export type FocusMode = "timer" | "stopwatch";
 interface SessionInterval {
   startedAt: string;
   endedAt: string | null;
+}
+
+interface EstimatedTask {
+  id: string;
+  estimation: number;
+  parent?: { id: string } | null;
 }

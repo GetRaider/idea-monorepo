@@ -4,6 +4,8 @@ import {
   formatGoalClock,
   formatSpent,
   nextOpenTask,
+  countedEstimates,
+  totalEstimateMinutes,
   openEstimateMinutes,
   extendGoalMinutes,
   focusSeconds,
@@ -150,6 +152,21 @@ describe("session tasks", () => {
     expect(nextOpenTask(tasks, "c")?.id).toBe("a");
     expect(nextOpenTask(tasks.slice(0, 2), "a")).toBeUndefined();
     expect(openEstimateMinutes(tasks)).toBe(75);
+  });
+
+  it("counts a subtask as part of its parent only while both are open", () => {
+    const subtask = {
+      id: "s",
+      status: "todo",
+      estimation: 20,
+      parent: { id: "a" },
+    };
+    expect(countedEstimates([subtask, ...tasks])).toEqual([0, 30, 60, 45]);
+    expect(openEstimateMinutes([...tasks, subtask])).toBe(75);
+    expect(
+      openEstimateMinutes([{ ...tasks[1]!, id: "a" }, subtask, tasks[2]!]),
+    ).toBe(65);
+    expect(totalEstimateMinutes([subtask])).toBe(20);
   });
 
   it("shows overtime after the timer goal", () => {

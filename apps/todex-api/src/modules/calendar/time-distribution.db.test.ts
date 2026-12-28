@@ -217,6 +217,24 @@ describe.skipIf(!databaseUrl)("TimeDistributionService (database)", () => {
     });
   });
 
+  it("saves execution hours per weekday and clears them", async () => {
+    const { workspaceId } = await seed(database, []);
+    const monday = { weekday: 1, startMinute: 540, endMinute: 1080 };
+
+    const saved = await service.update(workspaceId, {
+      spaces: [],
+      dayBounds: [{ ...monday, executionMinutes: 300 }],
+    });
+    expect(saved.dayBounds[1]).toEqual({ ...monday, executionMinutes: 300 });
+    expect(saved.dayBounds[2]).not.toHaveProperty("executionMinutes");
+
+    const cleared = await service.update(workspaceId, {
+      spaces: [],
+      dayBounds: [{ ...monday, executionMinutes: null }],
+    });
+    expect(cleared.dayBounds[1]).toEqual(monday);
+  });
+
   it("refuses a Space from another workspace and writes nothing", async () => {
     const { workspaceId, spaceIds } = await seed(database, ["Mine"]);
     const { spaceIds: foreign } = await seed(database, ["Theirs"]);

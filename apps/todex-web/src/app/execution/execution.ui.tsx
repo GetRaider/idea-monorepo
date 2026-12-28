@@ -6,6 +6,7 @@ import { formatEstimation } from "@repo/api/todex";
 import type { ExecutionQueueTask } from "@repo/api/todex";
 import { cn } from "@repo/ui";
 
+import { PlusIcon } from "@components/icons";
 import { todexClient } from "@lib/todex-client";
 
 import { MetaDot } from "../goals/goal.ui";
@@ -128,6 +129,25 @@ export function ExecutionSubtaskLine({
   );
 }
 
+export function AddToQueueButton({
+  task,
+  disabled,
+  onAdd,
+}: AddToQueueButtonProps) {
+  return (
+    <button
+      type="button"
+      aria-label={`Add ${task.summary} to the queue`}
+      title="Add to queue"
+      className="flex size-[26px] shrink-0 items-center justify-center rounded-[7px] border border-[#2a2a2f] bg-white/[0.04] hover:bg-white/10 disabled:opacity-40"
+      disabled={disabled}
+      onClick={() => onAdd(task.id)}
+    >
+      <PlusIcon size={14} />
+    </button>
+  );
+}
+
 function ExecutionPriority({ priority }: Pick<ExecutionQueueTask, "priority">) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
@@ -208,4 +228,10 @@ interface SegmentedControlProps<Value extends string> {
     disabledReason?: string;
   }[];
   onChange: (value: Value) => void;
+}
+
+interface AddToQueueButtonProps {
+  task: Pick<ExecutionQueueTask, "id" | "summary">;
+  disabled: boolean;
+  onAdd: (taskId: string) => void;
 }

@@ -1,12 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import {
-  useMutation,
-  useQueries,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { TaskStatus } from "@repo/api/todex";
 import { Select, SelectValue, Spinner, cn } from "@repo/ui";
 
@@ -17,19 +12,14 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@components/ui";
-import { toast } from "@lib/toast";
 import { todexClient } from "@lib/todex-client";
-import {
-  FilterIcon,
-  PlusIcon,
-  SlidersIcon,
-  SparkleIcon,
-} from "@components/icons";
+import { FilterIcon, SlidersIcon, SparkleIcon } from "@components/icons";
 
 import { PriorityGlyph } from "../planning/task-board.ui";
 import { PRIORITY_LABEL, PRIORITY_ORDER } from "../planning/task-helpers";
 import { SubtasksToggle } from "../planning/task-subtasks";
 import {
+  AddToQueueButton,
   ColumnNote,
   ExecutionColumn,
   ExecutionSubtaskLine,
@@ -45,6 +35,7 @@ import {
   type SuggestionFilters,
   type SuggestionRow,
 } from "./execution-suggestions";
+import { useEnqueueTask } from "./use-enqueue-task";
 
 export function ExecutionSuggestionsPanel({
   showDone,
@@ -53,21 +44,11 @@ export function ExecutionSuggestionsPanel({
   showDone: boolean;
   onShowDoneChange: (show: boolean) => void;
 }) {
-  const queryClient = useQueryClient();
   const suggestions = useQuery({
     queryKey: ["execution", "suggestions", showDone],
     queryFn: () => todexClient.execution.suggestions(showDone),
   });
-  const enqueue = useMutation({
-    mutationFn: (taskId: string) => todexClient.execution.enqueue({ taskId }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["execution"] }),
-    onError: (error) =>
-      toast.error(
-        error instanceof Error && error.message
-          ? error.message
-          : "Could not add the task to the queue",
-      ),
-  });
+  const enqueue = useEnqueueTask();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filters, setFilters] = useState<SuggestionFilters>(
     DEFAULT_SUGGESTION_FILTERS,
@@ -306,33 +287,22 @@ function SuggestionItem({ row, isAdding, onAdd }: SuggestionItemProps) {
             ) : null}
           </ExecutionTaskMeta>
         </div>
-        <AddButton task={task} disabled={isAdding} onAdd={onAdd} />
+        <AddToQueueButton task={task} disabled={isAdding} onAdd={onAdd} />
       </div>
       {expanded && subtasks.length > 0 ? (
         <ul aria-label={`Subtasks of ${task.summary}`} className="pb-2 pl-8">
           {subtasks.map((subtask) => (
             <ExecutionSubtaskLine key={subtask.id} subtask={subtask}>
-              <AddButton task={subtask} disabled={isAdding} onAdd={onAdd} />
+              <AddToQueueButton
+                task={subtask}
+                disabled={isAdding}
+                onAdd={onAdd}
+              />
             </ExecutionSubtaskLine>
           ))}
         </ul>
       ) : null}
     </li>
-  );
-}
-
-function AddButton({ task, disabled, onAdd }: AddButtonProps) {
-  return (
-    <button
-      type="button"
-      aria-label={`Add ${task.summary} to the queue`}
-      title="Add to queue"
-      className="flex size-[26px] shrink-0 items-center justify-center rounded-[7px] border border-[#2a2a2f] bg-white/[0.04] hover:bg-white/10 disabled:opacity-40"
-      disabled={disabled}
-      onClick={() => onAdd(task.id)}
-    >
-      <PlusIcon size={14} />
-    </button>
   );
 }
 
@@ -422,11 +392,5 @@ const DUE_OPTIONS = [
 interface SuggestionItemProps {
   row: SuggestionRow;
   isAdding: boolean;
-  onAdd: (taskId: string) => void;
-}
-
-interface AddButtonProps {
-  task: SuggestionRow["task"];
-  disabled: boolean;
   onAdd: (taskId: string) => void;
 }

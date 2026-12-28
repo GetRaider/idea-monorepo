@@ -39,7 +39,7 @@ export function ExecutionCapacityCard() {
       >
         {overflows ? <WarningIcon size={13} /> : <ClockIcon size={13} />}
         Today&apos;s capacity
-        {totalMinutes > 0 ? (
+        {totalMinutes != null ? (
           <span
             className={cn(
               "ml-auto text-[13px] tabular-nums",
@@ -49,14 +49,19 @@ export function ExecutionCapacityCard() {
             <b className="font-semibold">
               {label(trackedMinutes + queuedMinutes)}
             </b>{" "}
-            of {label(totalMinutes)} ·{" "}
-            <b className="font-semibold">{percent}%</b>
+            of {label(totalMinutes)}
+            {percent != null ? (
+              <>
+                {" "}
+                · <b className="font-semibold">{percent}%</b>
+              </>
+            ) : null}
           </span>
         ) : null}
       </div>
       <div className="flex h-1.5 gap-0.5" aria-hidden>
         <CapacityBar
-          minutes={totalMinutes > 0 ? trackedMinutes : 0}
+          minutes={totalMinutes != null ? trackedMinutes : 0}
           className="bg-[#8fe0a8]"
         />
         <CapacityBar
@@ -64,7 +69,7 @@ export function ExecutionCapacityCard() {
           className="bg-[#d8d8dc]"
         />
         <CapacityBar
-          minutes={overflows ? over : totalMinutes > 0 ? free : 0}
+          minutes={overflows ? over : totalMinutes != null ? free : 0}
           className={overflows ? "bg-[#e5534b]" : "bg-[#26262b]"}
         />
       </div>
@@ -75,7 +80,7 @@ export function ExecutionCapacityCard() {
         <span>
           <Figure>{label(trackedMinutes)}</Figure> tracked
         </span>
-        {totalMinutes > 0 ? (
+        {totalMinutes != null ? (
           <span className={cn("ml-auto", overflows && "text-[#f0a0a0]")}>
             {overflows ? `Overflow by ${label(over)}` : `${label(free)} free`}
           </span>

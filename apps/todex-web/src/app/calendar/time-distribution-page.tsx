@@ -266,6 +266,41 @@ export function TimeDistributionPage() {
           }
           hint={(bounds) => (bounds.endMinute > MINUTES_PER_DAY ? "+1" : null)}
         />
+        <div className={cn(GRID_COLUMNS, "py-0.5")}>
+          <span
+            className="text-muted-foreground"
+            title="How much of the day goes to tasks"
+          >
+            Execution hours
+          </span>
+          <span />
+          {weekOrder.map((weekday) => (
+            <DurationCell
+              key={weekday}
+              label={`Execution hours on ${WEEKDAY_LABELS[weekday]}`}
+              minutes={executionMinutesOf(draft.dayBounds, weekday)}
+              onCommit={(minutes) =>
+                updateBounds(weekday, {
+                  executionMinutes: minutes > 0 ? minutes : undefined,
+                })
+              }
+            />
+          ))}
+          <span className="text-right tabular-nums">
+            {formatDuration(
+              weekOrder.reduce<number>(
+                (total, weekday) =>
+                  total + executionMinutesOf(draft.dayBounds, weekday),
+                0,
+              ),
+            )}
+          </span>
+        </div>
+        <p className="py-1 text-xs text-muted-foreground">
+          Execution hours are how much of the day goes to tasks. Today&apos;s
+          capacity uses them, or less when calendar events without tasks leave
+          less time. Empty days use the allocated hours below.
+        </p>
         <div className="mt-2 flex flex-wrap items-center gap-3 py-1 text-xs text-muted-foreground">
           <AnchorSelect
             label="Starts with"
@@ -358,6 +393,13 @@ export function TimeDistributionPage() {
         </div>
       </SectionCard>
     </PageShell>
+  );
+}
+
+function executionMinutesOf(dayBounds: DayBounds[], weekday: number) {
+  return (
+    dayBounds.find((bounds) => bounds.weekday === weekday)?.executionMinutes ??
+    0
   );
 }
 

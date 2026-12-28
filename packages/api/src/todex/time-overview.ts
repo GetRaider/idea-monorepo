@@ -168,7 +168,8 @@ export function expandEventOccurrences(
   return occurrences;
 }
 
-function unionMinutes(ranges: number[][]) {
+/** Minutes covered by the ranges (in ms); overlapping time counts once. */
+export function unionMinutes(ranges: number[][]) {
   const sorted = ranges
     .filter(([start, end]) => (end ?? 0) > (start ?? 0))
     .sort((left, right) => (left[0] ?? 0) - (right[0] ?? 0));

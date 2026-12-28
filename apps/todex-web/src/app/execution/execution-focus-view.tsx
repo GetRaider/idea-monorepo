@@ -21,6 +21,7 @@ import {
   isCountingTime,
   isFinishedTask,
   openEstimateMinutes,
+  totalEstimateMinutes,
 } from "./execution-time";
 import { ExtendGoal, SessionButton } from "./session-clock";
 
@@ -66,7 +67,7 @@ export function ExecutionFocusView({
   const reached =
     goalMinutes != null && sessionElapsedSeconds >= goalMinutes * 60;
   const reachedTone = mode === "timer" ? "text-[#f0c674]" : "text-[#8fe0a8]";
-  const totalMinutes = tasks.reduce((sum, task) => sum + task.estimation, 0);
+  const totalMinutes = totalEstimateMinutes(tasks);
 
   return createPortal(
     <div

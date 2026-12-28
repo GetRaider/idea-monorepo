@@ -32,6 +32,10 @@ Status: done
 
 **Capacity comes from data that already exists.** The day's total is the sum of today's allocations in `calendar.distribution` for Spaces, tracked time is `execution.activity` for today, and queued time is the sum of queued estimates. Left = total − tracked, never below zero. Without allocations the card shows queued and tracked time and no overflow. While no time is distributed for the day, the total is its plannable hours.
 
+**Execution hours cap the day.** A weekday can have execution hours (`day_bounds.execution_minutes`, set on the Time distribution page). Then the total is the smaller of those and what calendar events leave of the plannable hours. Events count with their travel time and once where they overlap; events with tasks, all-day and declined ones do not count. Without execution hours the total is as above.
+
+**A subtask is queued on its own or shown under its parent, never both.** Queueing a task does not queue its subtasks. "+" on a subtask line makes it a separate row that runs without the parent. While both are open in the queue or a session, only the parent's estimate counts.
+
 **Time is counted per task by intervals, as today.** The API can already stop one task (`release`) but not start one, because `focus` starts every open task or none. A new `track` route opens an interval for one task.
 
 - v9 says time is "split evenly" between checked tasks. Today each checked task gets the full time, and the session counts the union once. That stays, because changing it would alter recorded time. The hint says "Time counts for 2 tasks" without "split evenly".
@@ -79,7 +83,7 @@ ALTER TABLE "execution_sessions" ADD COLUMN "notes" text DEFAULT '' NOT NULL;
 
 ```ts
 // apps/todex-web/src/app/execution/execution-capacity.ts
-dayCapacity({ totalMinutes, trackedMinutes, queuedMinutes }): { left: number; free: number; over: number; percent: number };
+dayCapacity({ totalMinutes, trackedMinutes, queuedMinutes }): { left: number; free: number; over: number; percent: number | null };
 /** Index of the first queued task that no longer fits; null when all fit. */
 overflowIndex(estimations: number[], leftMinutes: number): number | null;
 ```

@@ -497,7 +497,9 @@ CREATE TABLE "day_bounds" (
 	"default_end_minute" integer NOT NULL,
 	"start_anchor_event_id" text,
 	"end_anchor_event_id" text,
+	"execution_minutes" integer,
 	CONSTRAINT "day_bounds_workspace_id_weekday_pk" PRIMARY KEY("workspace_id","weekday"),
+	CONSTRAINT "day_bounds_execution_range" CHECK ("day_bounds"."execution_minutes" between 1 and 1440),
 	CONSTRAINT "day_bounds_weekday_range" CHECK ("day_bounds"."weekday" between 0 and 6),
 	CONSTRAINT "day_bounds_order" CHECK (0 <= "day_bounds"."default_start_minute" and "day_bounds"."default_start_minute" < "day_bounds"."default_end_minute" and "day_bounds"."default_end_minute" <= 1800)
 );

@@ -4404,6 +4404,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "execution_minutes": {
+          "name": "execution_minutes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {},
@@ -4460,6 +4466,10 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
+        "day_bounds_execution_range": {
+          "name": "day_bounds_execution_range",
+          "value": "\"day_bounds\".\"execution_minutes\" between 1 and 1440"
+        },
         "day_bounds_weekday_range": {
           "name": "day_bounds_weekday_range",
           "value": "\"day_bounds\".\"weekday\" between 0 and 6"

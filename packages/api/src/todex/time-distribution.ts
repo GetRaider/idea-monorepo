@@ -49,6 +49,14 @@ export const DayBoundsSchema = z
     startAnchorEventId: z.string().min(1).nullable().optional(),
     /** A repeating event whose occurrence that night sets the end (e.g. Sleep). */
     endAnchorEventId: z.string().min(1).nullable().optional(),
+    /** How much of the day goes to tasks; without it the capacity follows the allocations. */
+    executionMinutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(MINUTES_PER_DAY)
+      .nullable()
+      .optional(),
   })
   .refine((row) => row.endMinute > row.startMinute, {
     message: "Day end must be after day start",

@@ -83,7 +83,7 @@ export function ExecutionSettings() {
       <SettingsGroup title="Capacity">
         <SettingsRow
           label="Daily capacity"
-          description="Hours per weekday, per Space. Execution and Overview compare plans against it."
+          description="Execution hours per weekday, and how they are shared between Spaces."
         >
           <ButtonLink href="/calendar/distribution">
             Time distribution

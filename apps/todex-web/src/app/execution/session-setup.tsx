@@ -25,6 +25,7 @@ import { nextEvent } from "../calendar/next-event";
 import { StatusGlyph } from "../planning/task-board.ui";
 import { useCalendarEnabled } from "../settings/use-calendar-enabled";
 import { ExecutionSpaceTile, SegmentedControl } from "./execution.ui";
+import { totalEstimateMinutes } from "./execution-time";
 import type { FocusMode } from "./execution-time";
 import {
   GOAL_PRESETS,
@@ -45,7 +46,7 @@ export function SessionSetup({
 }: SessionSetupProps) {
   const [first] = tasks;
   if (!first) return null;
-  const estimateMinutes = tasks.reduce((sum, task) => sum + task.estimation, 0);
+  const estimateMinutes = totalEstimateMinutes(tasks);
 
   return (
     <div className="flex max-w-[620px] flex-col gap-3.5 p-4">

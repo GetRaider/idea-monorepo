@@ -16,6 +16,7 @@ import {
   formatGoalClock,
   openEstimateMinutes,
   sessionRingProgress,
+  totalEstimateMinutes,
 } from "./execution-time";
 
 export function SessionClock({ onFocus, onFinish }: SessionClockProps) {
@@ -34,7 +35,7 @@ export function SessionClock({ onFocus, onFinish }: SessionClockProps) {
       elapsedSeconds: sessionElapsedSeconds,
       goalMinutes,
     }) * 100;
-  const totalMinutes = tasks.reduce((sum, task) => sum + task.estimation, 0);
+  const totalMinutes = totalEstimateMinutes(tasks);
 
   return (
     <TaskCard

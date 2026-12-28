@@ -527,6 +527,7 @@ export {
   buildTimeOverview,
   expandEventOccurrences,
   localDayStart,
+  unionMinutes,
   plannedIntervals,
   SpaceDayTimeSchema,
   TimeOverviewQuerySchema,

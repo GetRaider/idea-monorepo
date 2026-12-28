@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatEstimation, TaskStatus } from "@repo/api/todex";
@@ -10,15 +10,17 @@ import { EmptyState } from "@components/empty-state";
 import { BoltIcon, RowsIcon } from "@components/icons";
 
 import { applyTaskSelection } from "../planning/task-selection";
-import { ColumnNote, ExecutionColumn } from "./execution.ui";
+import { ExecutionColumn } from "./execution.ui";
 import { ExecutionCanvas } from "./execution-canvas";
 import { overflowIndex } from "./execution-capacity";
 import { useExecution } from "./execution-provider";
 import { ExecutionQueueList } from "./execution-queue-list";
 import { ExecutionSuggestionsPanel } from "./execution-suggestions-panel";
+import { countedEstimates, totalEstimateMinutes } from "./execution-time";
 import { readSessionPreferences } from "./session-preferences";
 import { SessionSetup } from "./session-setup";
 import { useDayCapacity } from "./use-day-capacity";
+import { useEnqueueTask } from "./use-enqueue-task";
 
 export default function ExecutionPage() {
   const {
@@ -28,6 +30,7 @@ export default function ExecutionPage() {
   } = useExecution();
   const router = useRouter();
   const capacity = useDayCapacity();
+  const enqueue = useEnqueueTask();
   const [selection, setSelection] = useState<QueueSelection>(EMPTY_SELECTION);
   const [showDone, setShowDone] = useState(false);
   const visibleQueue = showDone
@@ -41,16 +44,10 @@ export default function ExecutionPage() {
     )
     .map((item) => item.task);
   const selectedSpaceId = selectedTasks[0]?.spaceId ?? null;
-  const queuedMinutes = visibleQueue.reduce(
-    (total, item) => total + item.task.estimation,
-    0,
-  );
+  const queuedTasks = visibleQueue.map((item) => item.task);
   const overflowAt =
-    capacity.ready && capacity.totalMinutes > 0
-      ? overflowIndex(
-          visibleQueue.map((item) => item.task.estimation),
-          capacity.left,
-        )
+    capacity.ready && capacity.totalMinutes != null
+      ? overflowIndex(countedEstimates(queuedTasks), capacity.left)
       : null;
 
   function select(taskId: string, event: { shiftKey: boolean }) {
@@ -114,7 +111,7 @@ export default function ExecutionPage() {
                   capacity.over > 0 && "text-[#f0a0a0]",
                 )}
               >
-                {formatEstimation(queuedMinutes) || "0m"}
+                {formatEstimation(totalEstimateMinutes(queuedTasks)) || "0m"}
               </span>
             }
           >
@@ -132,6 +129,8 @@ export default function ExecutionPage() {
                 selectedSpaceId={selectedSpaceId}
                 overflowAt={overflowAt}
                 onSelect={select}
+                isAdding={enqueue.isPending}
+                onAdd={enqueue.mutate}
                 onRemove={removeQueued}
                 onReorder={reorderVisible}
               />

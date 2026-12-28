@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { AppModule } from "./modules/app.module";
 import { env } from "./env/env";
 import { crossSiteGuard } from "./guards/cross-site-guard";
+import { listenHost } from "./helpers/listen-host.helper";
 import { seedDevUsers } from "./dev-users";
 import {
   authorizationServerMetadata,
@@ -72,7 +73,8 @@ async function bootstrap() {
 
   const port = Number(env.port);
   if (env.auth.devLogin) await seedDevUsers();
-  await app.listen(port);
+  const host = listenHost(env.api.baseUrl);
+  await (host ? app.listen(port, host) : app.listen(port));
 }
 
 function isDiscoveryPath(path: string): boolean {

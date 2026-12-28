@@ -234,13 +234,21 @@ export function InlineSelect({
   label: string;
   value: string;
   disabled?: boolean;
-  options: { value: string; label: string; disabled?: boolean }[];
+  options: {
+    value: string;
+    label: string;
+    mark?: ReactNode;
+    disabled?: boolean;
+  }[];
+  /** Shown before the value; the mark of the chosen option by default. */
   leading?: ReactNode;
   hideChevron?: boolean;
   onChange: (value: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const beside = useBesideCard<HTMLButtonElement>();
+  const selected = options.find((option) => option.value === value);
+  const mark = leading ?? selected?.mark;
   return (
     <Select
       value={value}
@@ -257,13 +265,13 @@ export function InlineSelect({
           (hideChevron || disabled) && "[&>svg]:hidden",
         )}
       >
-        {leading ? (
+        {mark ? (
           // The trigger line-clamps direct spans, which clips glyphs; this wrapper opts out.
           <span className="!flex shrink-0 items-center !overflow-visible">
-            {leading}
+            {mark}
           </span>
         ) : null}
-        <SelectValue />
+        <SelectValue>{selected?.label}</SelectValue>
       </SelectTrigger>
       <SelectContent {...(open ? beside.placement() : null)}>
         {options.map((option) => (
@@ -272,7 +280,10 @@ export function InlineSelect({
             value={option.value}
             disabled={option.disabled}
           >
-            {option.label}
+            <span className="flex items-center gap-2">
+              {option.mark}
+              {option.label}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>

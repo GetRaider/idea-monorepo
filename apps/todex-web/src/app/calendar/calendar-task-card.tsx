@@ -25,8 +25,10 @@ import { toast } from "@lib/toast";
 import { DeleteTaskDialog } from "../planning/delete-task-dialog";
 import { ScheduleTimes } from "../planning/schedule-editor";
 import { scheduleDraft, slotFromDraft } from "../planning/schedule-slot";
-import { PriorityGlyph, StatusGlyph } from "../planning/task-board.ui";
-import { STATUS_LABEL, STATUS_ORDER } from "../planning/task-helpers";
+import {
+  PRIORITY_MENU_OPTIONS,
+  STATUS_MENU_OPTIONS,
+} from "../planning/task-board.ui";
 import type { CalendarBlock } from "./calendar-blocks";
 import { DEFAULT_TASK_MINUTES } from "./calendar-popover";
 import type { EventPreview } from "./calendar-event-preview";
@@ -246,11 +248,7 @@ function TaskFieldRows({
         <InlineSelect
           label="Status"
           value={draft.status}
-          leading={<StatusGlyph status={draft.status} />}
-          options={STATUS_ORDER.map((status) => ({
-            value: status,
-            label: STATUS_LABEL[status],
-          }))}
+          options={STATUS_MENU_OPTIONS}
           onChange={(status) => onChange({ status: status as Task["status"] })}
         />
       </LabelRow>
@@ -258,8 +256,7 @@ function TaskFieldRows({
         <InlineSelect
           label="Priority"
           value={draft.priority}
-          leading={<PriorityGlyph priority={draft.priority} />}
-          options={PRIORITY_OPTIONS}
+          options={PRIORITY_MENU_OPTIONS}
           onChange={(priority) =>
             onChange({ priority: priority as Task["priority"] })
           }
@@ -344,13 +341,6 @@ function estimateOptions(current: number | null) {
     })),
   ];
 }
-
-const PRIORITY_OPTIONS = [
-  { value: TaskPriority.LOW, label: "Low" },
-  { value: TaskPriority.MEDIUM, label: "Medium" },
-  { value: TaskPriority.HIGH, label: "High" },
-  { value: TaskPriority.CRITICAL, label: "Critical" },
-];
 
 interface CalendarTaskPreviewProps {
   /** Its block has no slot id when the task is not scheduled. */

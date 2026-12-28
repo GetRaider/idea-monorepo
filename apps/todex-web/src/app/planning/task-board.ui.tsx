@@ -184,7 +184,7 @@ export function TextMenu({
   label?: string;
   trigger?: ReactNode;
   ariaLabel: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
+  options: ReadonlyArray<{ value: string; label: string; mark?: ReactNode }>;
   onSelect: (value: string) => void;
   onCloseAutoFocus?: (event: Event) => void;
   className?: string;
@@ -215,6 +215,7 @@ export function TextMenu({
             key={option.value}
             onSelect={() => onSelect(option.value)}
           >
+            {option.mark}
             {option.label}
           </DropdownMenuItem>
         ))}
@@ -462,14 +463,16 @@ export const PRIORITY_DOT: Record<Task["priority"], string> = {
   [TaskPriority.CRITICAL]: "bg-[#bf5af2]",
 };
 
-const PRIORITY_MENU_OPTIONS = (
+export const PRIORITY_MENU_OPTIONS = (
   Object.keys(PRIORITY_LABEL) as Task["priority"][]
 ).map((priority) => ({
   value: priority,
   label: PRIORITY_LABEL[priority],
+  mark: <PriorityGlyph priority={priority} />,
 }));
 
-const STATUS_MENU_OPTIONS = STATUS_ORDER.map((status) => ({
+export const STATUS_MENU_OPTIONS = STATUS_ORDER.map((status) => ({
   value: status,
   label: STATUS_LABEL[status],
+  mark: <StatusGlyph status={status} />,
 }));

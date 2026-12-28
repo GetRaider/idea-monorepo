@@ -27,15 +27,14 @@ import { todexClient } from "@lib/todex-client";
 import { formatDuration } from "../execution/execution-time";
 import { TaskEventsPicker } from "../calendar/calendar-task-events-picker";
 import { useBoardAxes } from "./board-axes";
-import { PRIORITY_DOT, StatusGlyph } from "./task-board.ui";
+import {
+  PRIORITY_DOT,
+  STATUS_MENU_OPTIONS,
+  StatusGlyph,
+} from "./task-board.ui";
 import { SpaceTile } from "./space-tile";
 import { TaskPriorityChip } from "./task-chips";
-import {
-  dateInputToLocalDayStartIso,
-  isoToDateInput,
-  STATUS_LABEL,
-  STATUS_ORDER,
-} from "./task-helpers";
+import { dateInputToLocalDayStartIso, isoToDateInput } from "./task-helpers";
 import { DatePicker, EstimatePicker } from "./task-pickers";
 import { TaskRecurrencePicker } from "./task-recurrence-picker";
 import { TaskScheduleField } from "./task-schedule-field";
@@ -170,11 +169,7 @@ export function StatusSelect({ status, onSelect }: StatusSelectProps) {
       label="Status"
       value={status}
       onChange={(next) => onSelect(next as Task["status"])}
-      options={STATUS_ORDER.map((option) => ({
-        value: option,
-        label: STATUS_LABEL[option],
-        mark: <StatusGlyph status={option} />,
-      }))}
+      options={STATUS_MENU_OPTIONS}
     />
   );
 }

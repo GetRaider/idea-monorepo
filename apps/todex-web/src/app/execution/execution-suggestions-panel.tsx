@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import {
   useMutation,
   useQueries,
@@ -26,6 +26,8 @@ import {
   SparkleIcon,
 } from "@components/icons";
 
+import { PriorityGlyph } from "../planning/task-board.ui";
+import { PRIORITY_LABEL, PRIORITY_ORDER } from "../planning/task-helpers";
 import { SubtasksToggle } from "../planning/task-subtasks";
 import {
   ColumnNote,
@@ -342,9 +344,10 @@ function FilterSelect({
 }: {
   label: string;
   value: string;
-  options: ReadonlyArray<{ value: string; label: string }>;
+  options: ReadonlyArray<{ value: string; label: string; mark?: ReactNode }>;
   onChange: (value: string) => void;
 }) {
+  const selected = options.find((option) => option.value === value);
   return (
     <Select value={value} onValueChange={onChange}>
       <SelectTrigger
@@ -353,7 +356,8 @@ function FilterSelect({
       >
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
           <span className="shrink-0 text-muted-foreground">{label}</span>
-          <SelectValue />
+          {selected?.mark}
+          <SelectValue>{selected?.label}</SelectValue>
         </div>
       </SelectTrigger>
       <SelectContent>
@@ -363,7 +367,10 @@ function FilterSelect({
             value={option.value}
             className="text-xs"
           >
-            {option.label}
+            <span className="flex items-center gap-2">
+              {option.mark}
+              {option.label}
+            </span>
           </SelectItem>
         ))}
       </SelectContent>
@@ -382,11 +389,12 @@ const SORT_OPTIONS = [
 
 const PRIORITY_OPTIONS = [
   { value: "all", label: "Any" },
-  { value: "critical", label: "Critical" },
-  { value: "high", label: "High" },
-  { value: "medium", label: "Medium" },
-  { value: "low", label: "Low" },
-] as const;
+  ...PRIORITY_ORDER.map((priority) => ({
+    value: priority,
+    label: PRIORITY_LABEL[priority],
+    mark: <PriorityGlyph priority={priority} />,
+  })),
+];
 
 const ESTIMATION_OPTIONS = [
   { value: "all", label: "Any" },

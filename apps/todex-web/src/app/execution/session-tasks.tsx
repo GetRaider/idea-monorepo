@@ -7,6 +7,7 @@ import { cn } from "@repo/ui";
 import { Checkbox } from "@components/ui";
 import { PlusIcon } from "@components/icons";
 
+import { STATUS_LABEL } from "../planning/task-helpers";
 import { TaskCard } from "../planning/task-section.ui";
 import { ExecutionSpaceTile } from "./execution.ui";
 import { useExecution } from "./execution-provider";
@@ -93,7 +94,8 @@ export function SessionTasks({
                   {task.summary}
                 </span>
                 <span className="mt-1 block truncate text-xs tabular-nums text-muted-foreground">
-                  {task.taskKey} · {formatEstimation(task.estimation)} est.
+                  {task.taskKey} · {STATUS_LABEL[task.status]} ·{" "}
+                  {formatEstimation(task.estimation)} est.
                 </span>
               </button>
               <span className="whitespace-nowrap font-mono text-[11.5px] tabular-nums text-[#9fd8ae]">
@@ -119,7 +121,8 @@ export function SessionTasks({
               {item.task.summary}
             </p>
             <p className="mt-1 text-xs tabular-nums text-muted-foreground">
-              In queue · {formatEstimation(item.task.estimation)}
+              In queue · {STATUS_LABEL[item.task.status]} ·{" "}
+              {formatEstimation(item.task.estimation)}
             </p>
           </div>
           <button

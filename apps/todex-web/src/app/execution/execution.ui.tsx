@@ -16,7 +16,11 @@ import {
 } from "../planning/task-section.ui";
 import { SpaceTile } from "../planning/space-tile";
 import { PRIORITY_DOT, StatusGlyph } from "../planning/task-board.ui";
-import { isClosedStatus, PRIORITY_LABEL } from "../planning/task-helpers";
+import {
+  isClosedStatus,
+  PRIORITY_LABEL,
+  STATUS_LABEL,
+} from "../planning/task-helpers";
 
 /** A column that fills the page and scrolls on its own. */
 export function ExecutionColumn({
@@ -66,26 +70,33 @@ export function ExecutionSpaceTile({
   return <SpaceTile space={space} size={size} />;
 }
 
-/** Priority, Space, estimate under the name of a task; a subtask names its parent. */
+/** Priority, status, Space, estimate under the name of a task; a subtask names its parent. */
 export function ExecutionTaskMeta({
   task,
   children,
 }: {
   task: Pick<
     ExecutionQueueTask,
-    "priority" | "spaceId" | "spaceName" | "parent" | "estimation"
+    "priority" | "status" | "spaceId" | "spaceName" | "parent" | "estimation"
   >;
   children?: ReactNode;
 }) {
   return (
-    <span className="mt-1 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+    <span className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
       <ExecutionPriority priority={task.priority} />
       <MetaDot />
-      <ExecutionSpaceTile spaceId={task.spaceId} size={16} />
-      <span className="truncate">
-        {task.parent ? `in ${task.parent.summary}` : task.spaceName}
+      <span className="flex shrink-0 items-center gap-1.5">
+        <StatusGlyph status={task.status} />
+        {STATUS_LABEL[task.status]}
+        <MetaDot />
       </span>
-      <MetaDot />
+      <span className="flex min-w-0 items-center gap-1.5">
+        <ExecutionSpaceTile spaceId={task.spaceId} size={16} />
+        <span className="truncate">
+          {task.parent ? `in ${task.parent.summary}` : task.spaceName}
+        </span>
+        <MetaDot />
+      </span>
       <span className="shrink-0 tabular-nums">
         {formatEstimation(task.estimation)}
       </span>
@@ -118,7 +129,10 @@ export function ExecutionSubtaskLine({
         {subtask.summary}
       </span>
       <span className="flex shrink-0 items-center gap-1.5 text-xs text-muted-foreground">
-        <ExecutionPriority priority={subtask.priority} />
+        <ExecutionPriority
+          priority={subtask.priority}
+          labelClassName="max-[1439px]:sr-only"
+        />
         <MetaDot />
         <span className="tabular-nums">
           {formatEstimation(subtask.estimation)}
@@ -148,14 +162,17 @@ export function AddToQueueButton({
   );
 }
 
-function ExecutionPriority({ priority }: Pick<ExecutionQueueTask, "priority">) {
+function ExecutionPriority({
+  priority,
+  labelClassName,
+}: Pick<ExecutionQueueTask, "priority"> & { labelClassName?: string }) {
   return (
     <span className="flex shrink-0 items-center gap-1.5">
       <span
         aria-hidden
         className={cn("size-2 rounded-full", PRIORITY_DOT[priority])}
       />
-      {PRIORITY_LABEL[priority]}
+      <span className={labelClassName}>{PRIORITY_LABEL[priority]}</span>
     </span>
   );
 }
